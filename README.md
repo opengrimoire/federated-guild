@@ -258,7 +258,7 @@ python tests/test_rendimiento.py
 
 ### 📄 Licencia y contacto
 
-- **Licencia**: GNU General Public License 3.0
+- **Licencia**: Apache License 2.0
 - **Contacto técnico**: victorbenitogr@gmail.com
 - **Repositorio**: [GitHub](https://github.com/cluster-turismo-nl/federated-api)
 

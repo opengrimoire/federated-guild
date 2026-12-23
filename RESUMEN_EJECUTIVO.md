@@ -151,7 +151,7 @@ Desarrollar un prototipo de sistema de analítica y aprendizaje federado para el
 **Equipo de Desarrollo:** [Especificar contactos]  
 **Repositorio:** FederatedStreamAPI  
 **Tecnologías:** Python, FastAPI, Pandas, NumPy, Scikit-learn  
-**Licencia:** [Por definir según requerimientos del clúster]
+**Licencia:** Apache License 2.0
 
 ---
 
