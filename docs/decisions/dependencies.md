@@ -12,9 +12,13 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | `svelte`, `tailwindcss` | Interface | Checked 2026-12-25 |
 | `serde`, `serde_json`, `thiserror` | Formats and errors | Checked 2026-12-25. Standard choices, already part of Tauri |
 | `jiff` | Calendar dates without a time zone database | Checked 2026-12-25. Same author as `regex` |
-| `sha2` | Hash of a study | Checked 2026-12-25. RustCrypto |
+| `sha2`, `hkdf` | Hash of a study, keys of the secure sum | Checked 2026-12-25. RustCrypto |
 | `nalgebra` | Small matrix of a model | Checked 2026-12-25. Dimforge, used widely |
-| `chacha20` | Repeatable random numbers of the synthetic data | Checked 2026-12-25. RustCrypto |
+| `chacha20`, `chacha20poly1305` | Masks and encrypted pieces of the secure sum, and the synthetic data | Checked 2026-12-25. RustCrypto |
+| `x25519-dalek`, `ed25519-dalek` | Key agreement and signatures | Checked 2026-12-25. Dalek, used widely |
+| `vsss-rs` | Pieces of a secret over GF(256) | Checked 2026-12-25. One author. The author says that it was audited, but no public report was found. Only two functions are used, and the test vectors were compared with an independent implementation |
+| `getrandom`, `rand_core` | Random numbers of the operating system | Checked 2026-12-25. RustCrypto and the Rust Random project |
+| `zeroize` | Erases secrets from memory | Checked 2026-12-25. RustCrypto |
 
 ## Development only
 

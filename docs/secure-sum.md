@@ -35,7 +35,7 @@ The project writes no primitive. Each one comes from a maintained library.
 | Signature `SIG` | Ed25519, with strict verification | `ed25519-dalek` |
 | Key agreement `KA` | X25519, then HKDF with SHA-256 | `x25519-dalek`, `hkdf`, `sha2` |
 | Encryption `AE` | ChaCha20-Poly1305 | `chacha20poly1305` |
-| Secret sharing `SS` | Shamir over GF(256), one polynomial for each byte | `vsss-rs` |
+| Secret sharing `SS` | Shamir over GF(256) with the field polynomial of AES (`0x11b`), one polynomial for each byte | `vsss-rs` |
 | Generator `PRG` | HKDF with SHA-256, then ChaCha20 | `hkdf`, `chacha20` |
 | Random numbers | The operating system | `getrandom` |
 
@@ -71,22 +71,24 @@ The server decides who is in the frozen group, because it can say that an approv
 - Numbers are signed 128-bit integers. `guild-compute` turns values into integers with declared bounds.
 - Before the start, each party checks that `n` times each bound fits in a signed 128-bit integer. A total can then never wrap.
 - A number outside its bounds stops the local step with an error. Nothing is cut or replaced.
-- The sum works modulo `2^128`. A number is written as 16 bytes, with the lowest byte first. Integers in hashes and messages are written with the highest byte first.
+- The sum works modulo `2^128`. A number is written as 16 bytes, with the lowest byte first. Integers in hashes are written with the highest byte first: counts with 4 bytes, and bounds and totals with 16.
+- A set of members is a number of 16 bytes, with the highest byte first. The lowest bit is the first member of the group.
+- Each message has one possible form, and its length follows from the group and the terms. `crates/guild-secagg/vectors` has a complete example with fixed secrets, so that another implementation can check itself.
 - After the sum, each party refuses a total with a number outside `contributors × bounds`. A wrong mask changes every number to a random one. Each random number passes with a chance of about `contributors × (largest - smallest) / 2^128`, with the bounds of that number. For a count in a group of 30, this is less than `2^-122`. For the largest numbers of a model the chance is higher, but all the numbers must pass together.
 
 ## Session
 
 The session is a hash that names one attempt with one frozen group:
 
-`SHA-256("federated-guild secure-sum 1 session" | context | basis | bounds of each number | minimum group | minimum of contributors | n | t | for each member: identity, mask key, share key)`
+`SHA-256("federated-guild secure-sum 1 session" | context | basis | length | bounds of each number | minimum group | minimum of contributors | n | t | for each member: identity, mask key, share key)`
 
-Members are in the order of their identity bytes. The position of a member in this order, plus one, is its coordinate in the secret sharing. Each text label has its length in front.
+Members are in the order of their identity bytes. The position of a member in this order, plus one, is its coordinate in the secret sharing. Each text label has its length in front, as one byte.
 
 The basis is 32 zero bytes for the first sum. For the second one it is a hash of the session, the contributors and the checked total of the first one. Two members that see different counts then have different sessions, and no sum can mix them.
 
 The session goes into every derived key, every encryption and every later signature. If the server shows different groups to two members, they get different sessions and cannot read each other's pieces.
 
-Derived keys are `HKDF(salt = session, secret, purpose | first identity | second identity)`. There are three purposes: `share` (sender, then receiver), `pair mask` (lower identity, then higher) and `own mask` (the member twice).
+Derived keys are `HKDF(salt = session, secret, label | first identity | second identity)` with 32 bytes. The label is `"federated-guild secure-sum 1 "` and the purpose. ChaCha20 uses each mask key with a nonce of zeros, because each key makes only one mask. There are three purposes: `share` (sender, then receiver), `pair mask` (lower identity, then higher) and `own mask` (the member twice).
 
 ## The five exchanges
 

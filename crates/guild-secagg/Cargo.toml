@@ -10,3 +10,21 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+chacha20.workspace = true
+chacha20poly1305.workspace = true
+ed25519-dalek.workspace = true
+getrandom.workspace = true
+hkdf.workspace = true
+rand_core.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+vsss-rs.workspace = true
+x25519-dalek.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+chacha20 = { workspace = true, features = ["rng"] }
+proptest.workspace = true
+serde_json.workspace = true
