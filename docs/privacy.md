@@ -24,6 +24,7 @@ The [secure sum](secure-sum.md) follows a published protocol, but no external cr
 - **A fixed set of questions.** After a model, a member refuses another model with other fields about the same data. Choose all the fields at the start.
 - **Precision of a model.** The standard errors treat the periods of one organization as independent. Consecutive weeks or months are not, so the real precision is usually lower.
 - **Future computers.** The key exchange is not safe against a large quantum computer. Somebody who stores the messages today could open them if one exists later.
+- **One organization in several groups.** An installation uses the same public key in all its groups. Servers that work together can see that it is the same organization.
 - **Several identities of one organization** look like several organizations. The software cannot detect it.
 - **False data.** A member can send wrong numbers. The method protects values, not their truth.
 - **A very large member** can make almost the whole total, so the total describes that member.

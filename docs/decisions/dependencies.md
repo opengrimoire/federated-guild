@@ -23,8 +23,9 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | `tokio` | Runtime for the network and the timers | Checked 2026-12-25. Standard choice, already part of Tauri |
 | `axum` | HTTP routes of the server | Checked 2026-12-25. Tokio project. Only HTTP/1 |
 | `rustls`, with `aws-lc-rs` | TLS of the server | Checked 2026-12-25. Used widely. The server connects it to `tokio` with its own small wrapper |
-| `sqlx` | SQLite file of the server | Checked 2026-12-25. Only the SQLite driver, with the library included |
+| `sqlx` | SQLite files of the server and of a member | Checked 2026-12-25. Only the SQLite driver, with the library included |
 | `toml` | Settings of the server | Checked 2026-12-25. Same project as the parser of Cargo |
+| `reqwest` | Requests of a member | Checked 2026-12-25. Used widely. Only `rustls`, without cookies, compression or redirects |
 
 ## Development only
 

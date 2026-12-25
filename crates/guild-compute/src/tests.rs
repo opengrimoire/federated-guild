@@ -232,6 +232,27 @@ fn a_benchmark_has_the_average_of_all_rows() {
 }
 
 #[test]
+fn the_own_result_has_only_the_rows_of_one_organization() {
+    let study = benchmark();
+    let table = table(&study, rows(3, &[0]));
+    let Outcome::Benchmark(cells) = own_outcome(&study, &table).unwrap() else {
+        panic!("the study is a benchmark");
+    };
+    assert_eq!(cells.len(), usize::try_from(MONTHS).unwrap());
+    for cell in cells {
+        let own: Vec<f64> = table
+            .rows()
+            .iter()
+            .filter(|row| row.period == cell.period)
+            .map(|row| row.values[0].unwrap() as f64 / 100.0)
+            .collect();
+        let mean = own.iter().sum::<f64>() / own.len() as f64;
+        assert!((cell.all_rows.unwrap().mean - mean).abs() < 1e-9);
+        assert_eq!((cell.rows, cell.organizations), (3, 1));
+    }
+}
+
+#[test]
 fn the_averages_of_organizations_count_each_one_once() {
     let mut study = benchmark();
     study.rules.min_organizations = 5;

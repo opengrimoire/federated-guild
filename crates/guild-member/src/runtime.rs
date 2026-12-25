@@ -1,0 +1,1126 @@
+//! What the app and the program without a screen can ask for.
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use guild_compute::{Table, check_size};
+use guild_protocol::{
+    Approval, Charter, GroupId, Invitation, InvitationError, JoinRequest, Member, MemberList,
+    Phase, Proposal, ProposalId, Roster, ServerError, StudyStatus, SumId, Verified, server_address,
+};
+use guild_secagg::{Identity, Prepared, SigningKey, system_random};
+use guild_study::{Problem, Study};
+use jiff::Timestamp;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
+use serde::Serialize;
+use tokio::sync::Mutex as AsyncMutex;
+use zeroize::Zeroizing;
+
+use crate::client::{Client, Tokens};
+use crate::lifecycle::{Stop, StudyState};
+use crate::store::{self, Creation, Group, Mark, Proposed, Snapshot, Store, StudyResult, new_key};
+use crate::sum::{Worker, is_definite};
+use crate::transport::Transport;
+use crate::vault::VaultKey;
+use crate::{Error, Result};
+
+/// Gives the current time in seconds since 1970.
+pub type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
+
+/// The clock of the system.
+pub fn system_clock() -> Clock {
+    Arc::new(|| Timestamp::now().as_second())
+}
+
+/// The runtime of one installation. An installation is one organization, in any number of groups.
+pub struct Runtime<T> {
+    store: Store,
+    transport: T,
+    clock: Clock,
+    key: SigningKey,
+    tokens: Tokens,
+    /// What the server said about each study. It is only for people.
+    phases: Mutex<HashMap<ProposalId, Phase>>,
+    polling: AsyncMutex<()>,
+}
+
+/// How soon the next poll is useful.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Pace {
+    /// Nothing runs.
+    Idle,
+    /// A study runs, and the others wait for this member.
+    Active,
+}
+
+/// Something that did not work in a poll. The next poll tries it again.
+#[derive(Debug)]
+pub struct Trouble {
+    /// The group.
+    pub group: GroupId,
+    /// The study, when it is only about one.
+    pub study: Option<ProposalId>,
+    /// The reason.
+    pub error: Error,
+}
+
+/// The result of a poll.
+#[derive(Debug)]
+pub struct Report {
+    /// How soon the next poll is useful.
+    pub pace: Pace,
+    /// What did not work.
+    pub troubles: Vec<Trouble>,
+}
+
+/// The place of this organization in a group.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Membership {
+    /// It only administers the group.
+    Outside,
+    /// It answered an invitation, and the administrator has not added it yet.
+    Waiting,
+    /// It can take part in the next study.
+    Member,
+}
+
+/// An invitation that nobody used yet.
+#[derive(Clone, Serialize)]
+pub struct InvitationView {
+    /// The invited organization.
+    pub name: String,
+    /// The text to send to it. It is a secret between the administrator and this organization.
+    pub text: String,
+}
+
+/// A group as a person sees it.
+#[derive(Clone, Serialize)]
+pub struct GroupView {
+    /// Its identifier.
+    pub id: GroupId,
+    /// Its name.
+    pub name: String,
+    /// The address of its server.
+    pub server: String,
+    /// Whether this installation administers it.
+    pub is_administrator: bool,
+    /// The place of this organization.
+    pub membership: Membership,
+    /// The names of the organizations.
+    pub members: Vec<String>,
+    /// Open invitations. Only the administrator has them.
+    pub invitations: Vec<InvitationView>,
+}
+
+/// A study as a person sees it.
+#[derive(Clone, Debug, Serialize)]
+pub struct StudyView {
+    /// Its identifier.
+    pub id: ProposalId,
+    /// Its group.
+    pub group: GroupId,
+    /// Its exact content.
+    pub content: Study,
+    /// The end of the approval in seconds since 1970.
+    pub approval_end: i64,
+    /// Organizations that were in the group when the administrator proposed it.
+    pub invited: u32,
+    /// Its state for this organization. An administrator without an own organization has none.
+    pub state: Option<StudyState>,
+    /// Organizations that take part, after the start.
+    pub participants: Option<Vec<String>>,
+    /// What the server said in the last poll.
+    pub phase: Option<Phase>,
+    /// Whether this installation can start or withdraw it.
+    pub is_administrator: bool,
+}
+
+impl<T: Transport> Runtime<T> {
+    /// Opens the local database, and creates it with a new key for the organization when it does not exist.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the file cannot be used, or when `key` does not open it.
+    pub async fn open(database: &Path, key: &VaultKey, transport: T, clock: Clock) -> Result<Self> {
+        let store = Store::open(database, key).await?;
+        let key = store.identity().await?;
+        Ok(Self {
+            store,
+            transport,
+            clock,
+            key,
+            tokens: Tokens::default(),
+            phases: Mutex::default(),
+            polling: AsyncMutex::default(),
+        })
+    }
+
+    /// Closes the database.
+    pub async fn close(&self) {
+        self.store.close().await;
+    }
+
+    /// The public key of this organization.
+    pub fn identity(&self) -> Identity {
+        Identity::from(&self.key)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn key_bytes(&self) -> [u8; 32] {
+        self.key.to_bytes()
+    }
+
+    fn client<'a>(&'a self, group: &'a Group, key: &'a SigningKey) -> Client<'a, T> {
+        Client {
+            transport: &self.transport,
+            tokens: &self.tokens,
+            server: &group.server,
+            group: group.id,
+            key,
+        }
+    }
+
+    fn now(&self) -> i64 {
+        (self.clock)()
+    }
+
+    /// The date in UTC, for the rules about recent periods.
+    fn today(&self) -> Result<Date> {
+        let now = Timestamp::from_second(self.now())
+            .map_err(|_| Error::Broken("the clock of the system is not valid"))?;
+        Ok(TimeZone::UTC.to_datetime(now).date())
+    }
+
+    async fn group(&self, group: &GroupId) -> Result<Group> {
+        self.store
+            .group(&mut *self.store.read().await?, group)
+            .await
+    }
+
+    // Groups.
+
+    /// Creates a group on a server. This installation administers it. `organization` is the name of the own organization, when it takes part itself.
+    ///
+    /// # Errors
+    ///
+    /// Fails when a name or the address is not valid, or when the server does not accept the group. Then nothing stays here.
+    pub async fn create_group(
+        &self,
+        server: &str,
+        name: &str,
+        code: Option<String>,
+        organization: Option<&str>,
+    ) -> Result<GroupId> {
+        let key = new_key();
+        let charter = Charter::new(name.to_owned(), &key, &mut system_random());
+        let charter = Verified::sign(charter, &key)?;
+        let id = charter.id();
+        let list = organization
+            .map(|name| {
+                let empty = MemberList {
+                    group: id,
+                    version: 0,
+                    members: Vec::new(),
+                };
+                let member = Member {
+                    identity: self.identity(),
+                    name: name.to_owned(),
+                };
+                Verified::sign(empty.with(member), &key)
+            })
+            .transpose()?;
+        let group = Group {
+            id,
+            server: server_address(server)?,
+            charter,
+            administrator: Some(key),
+            creation: Some(Creation { code }),
+            join_request: None,
+            join_sent: false,
+            list,
+        };
+        let mut db = self.store.write().await?;
+        self.store.add_group(&mut db, &group).await?;
+        db.commit().await?;
+        if let Err(error) = self.send_group(&group).await {
+            let mut db = self.store.write().await?;
+            store::remove_group(&mut db, &id).await?;
+            db.commit().await?;
+            return Err(error);
+        }
+        Ok(id)
+    }
+
+    async fn send_group(&self, group: &Group) -> Result<()> {
+        let (Some(creation), Some(key)) = (&group.creation, &group.administrator) else {
+            return Ok(());
+        };
+        self.client(group, key)
+            .create(group.charter.bytes(), creation.code.clone())
+            .await?;
+        let mut db = self.store.write().await?;
+        store::set_created(&mut db, &group.id).await?;
+        db.commit().await?;
+        Ok(())
+    }
+
+    /// Makes an invitation for one organization. Its text is a secret for that organization. The app admits who answers it without another question.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the name is not valid or already used in the group.
+    pub async fn invite(&self, group: &GroupId, name: &str) -> Result<Zeroizing<String>> {
+        let group = self.group(group).await?;
+        let key = group
+            .administrator
+            .as_ref()
+            .ok_or(Error::NotAdministrator)?;
+        let invitation = Invitation::new(
+            group.server.as_str(),
+            group.id,
+            name.to_owned(),
+            &mut system_random(),
+        )?;
+        let mut db = self.store.write().await?;
+        let waiting = self.store.invitations(&mut db, &group.id).await?;
+        let members = group.list.iter().flat_map(|list| &list.members);
+        let is_used = waiting
+            .iter()
+            .map(|(invitation, _)| invitation.name())
+            .chain(members.map(|member| member.name.as_str()))
+            .any(|used| used.to_lowercase() == name.to_lowercase());
+        if is_used {
+            return Err(InvitationError::Name.into());
+        }
+        self.store.add_invitation(&mut db, &invitation).await?;
+        db.commit().await?;
+        match self.send_invitation(&group, key, &invitation).await {
+            Err(error) if is_definite(&error) => {
+                let mut db = self.store.write().await?;
+                store::remove_invitation(&mut db, &invitation.id()).await?;
+                db.commit().await?;
+                Err(error)
+            }
+            // The next poll sends it again.
+            _ => Ok(invitation.to_text()),
+        }
+    }
+
+    async fn send_invitation(
+        &self,
+        group: &Group,
+        key: &SigningKey,
+        invitation: &Invitation,
+    ) -> Result<()> {
+        self.client(group, key).invite(&invitation.id()).await?;
+        let mut db = self.store.write().await?;
+        store::set_invitation_sent(&mut db, &invitation.id()).await?;
+        db.commit().await?;
+        Ok(())
+    }
+
+    /// Answers an invitation.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the invitation is damaged or used, when the server has another group, or when this organization is already in the group.
+    pub async fn join(&self, invitation: &str) -> Result<GroupId> {
+        let invitation: Invitation = invitation.trim().parse()?;
+        let id = invitation.group();
+        let request = invitation.accept(&self.key)?;
+        let known = match self.group(&id).await {
+            Ok(group) => Some(group),
+            Err(Error::Unknown) => None,
+            Err(error) => return Err(error),
+        };
+        let is_new = known.is_none();
+        let mut group = match known {
+            Some(group) if self.is_member(&group) => return Err(Error::NotNow),
+            Some(group) => group,
+            None => self.invited_group(&invitation).await?,
+        };
+        group.join_request = Some(request.bytes().to_vec());
+        let mut db = self.store.write().await?;
+        if !self.store.add_group(&mut db, &group).await? {
+            store::set_join(&mut db, &id, Some(request.bytes())).await?;
+        }
+        db.commit().await?;
+        match self.send_join(&group).await {
+            Err(error) if is_definite(&error) => {
+                let mut db = self.store.write().await?;
+                if is_new {
+                    store::remove_group(&mut db, &id).await?;
+                } else {
+                    store::set_join(&mut db, &id, None).await?;
+                }
+                db.commit().await?;
+                Err(error)
+            }
+            // The next poll sends it again.
+            _ => Ok(id),
+        }
+    }
+
+    async fn invited_group(&self, invitation: &Invitation) -> Result<Group> {
+        let id = invitation.group();
+        let client = Client {
+            transport: &self.transport,
+            tokens: &self.tokens,
+            server: invitation.server(),
+            group: id,
+            key: &self.key,
+        };
+        // The invitation has the hash of the charter, so the server cannot give another administrator.
+        let charter: Verified<Charter> = Verified::open(&client.charter().await?)?;
+        if charter.id() != id {
+            return Err(Error::Contradiction("another group"));
+        }
+        Ok(Group {
+            id,
+            server: invitation.server().clone(),
+            charter,
+            administrator: None,
+            creation: None,
+            join_request: None,
+            join_sent: false,
+            list: None,
+        })
+    }
+
+    async fn send_join(&self, group: &Group) -> Result<()> {
+        let Some(request) = &group.join_request else {
+            return Ok(());
+        };
+        self.client(group, &self.key).join(request).await?;
+        let mut db = self.store.write().await?;
+        store::set_join_sent(&mut db, &group.id).await?;
+        db.commit().await?;
+        Ok(())
+    }
+
+    fn is_member(&self, group: &Group) -> bool {
+        group
+            .list
+            .as_ref()
+            .is_some_and(|list| list.member(&self.identity()).is_some())
+    }
+
+    /// The groups of this installation.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the database cannot be read.
+    pub async fn groups(&self) -> Result<Vec<GroupView>> {
+        let mut db = self.store.read().await?;
+        let mut views = Vec::new();
+        for group in self.store.groups(&mut db).await? {
+            let invitations = self.store.invitations(&mut db, &group.id).await?;
+            let membership = if self.is_member(&group) {
+                Membership::Member
+            } else if group.join_request.is_some() {
+                Membership::Waiting
+            } else {
+                Membership::Outside
+            };
+            let members = group.list.iter().flat_map(|list| &list.members);
+            views.push(GroupView {
+                id: group.id,
+                name: group.charter.name.clone(),
+                server: group.server.to_string(),
+                is_administrator: group.administrator.is_some(),
+                membership,
+                members: members.map(|member| member.name.clone()).collect(),
+                invitations: invitations
+                    .iter()
+                    .map(|(invitation, _)| InvitationView {
+                        name: invitation.name().to_owned(),
+                        text: invitation.to_text().to_string(),
+                    })
+                    .collect(),
+            });
+        }
+        Ok(views)
+    }
+
+    // Studies of an administrator.
+
+    /// Proposes a study to the members that the group has now.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the study is not valid, too large or too recent, when the group is too small, or when the server does not accept it.
+    pub async fn propose(
+        &self,
+        group: &GroupId,
+        study: Study,
+        approval_end: i64,
+        exchange_seconds: u32,
+    ) -> Result<ProposalId> {
+        let group = self.group(group).await?;
+        let key = group
+            .administrator
+            .as_ref()
+            .ok_or(Error::NotAdministrator)?;
+        let problems: Vec<Problem> = [study.problems(), study.timing_problems(self.today()?)]
+            .into_iter()
+            .flatten()
+            .collect();
+        if !problems.is_empty() {
+            return Err(Error::Study(problems));
+        }
+        let size = |list: &Verified<MemberList>| u32::try_from(list.members.len());
+        let found = group.list.as_ref().map_or(Ok(0), size).unwrap_or(u32::MAX);
+        let required = study.rules.min_group;
+        let Some(list) = group.list.as_ref().filter(|_| found >= required) else {
+            return Err(Error::TooFew { found, required });
+        };
+        check_size(&study, found)?;
+        let proposal = Proposal {
+            group: group.id,
+            members: list.id(),
+            study,
+            approval_end,
+            exchange_seconds,
+        };
+        let proposal = Verified::sign(proposal, key)?;
+        let id = proposal.id();
+        let mut db = self.store.write().await?;
+        store::add_proposal(&mut db, &proposal, found).await?;
+        if self.is_member(&group) {
+            store::add_study(&mut db, &proposal, list).await?;
+        }
+        db.commit().await?;
+        match self.send_proposal(&group, key, &proposal).await {
+            Err(error) if is_definite(&error) => {
+                self.forget_proposal(&id).await?;
+                Err(error)
+            }
+            // The next poll sends it again.
+            _ => Ok(id),
+        }
+    }
+
+    async fn forget_proposal(&self, id: &ProposalId) -> Result<()> {
+        let mut db = self.store.write().await?;
+        store::remove_proposal(&mut db, id).await?;
+        db.commit().await?;
+        Ok(())
+    }
+
+    async fn send_proposal(
+        &self,
+        group: &Group,
+        key: &SigningKey,
+        proposal: &Verified<Proposal>,
+    ) -> Result<()> {
+        let client = self.client(group, key);
+        // The server needs the list of the proposal first.
+        if let Some(list) = &group.list
+            && client.status().await?.members != Some(list.id())
+        {
+            client.add_list(list.bytes()).await?;
+        }
+        client.propose(proposal.bytes()).await?;
+        self.mark(&proposal.id(), Mark::Sent).await
+    }
+
+    async fn mark(&self, proposal: &ProposalId, mark: Mark) -> Result<()> {
+        let mut db = self.store.write().await?;
+        store::mark_proposal(&mut db, proposal, mark).await?;
+        db.commit().await?;
+        Ok(())
+    }
+
+    async fn proposed(&self, proposal: &ProposalId) -> Result<(Group, Proposed)> {
+        let mut db = self.store.read().await?;
+        let group = store::group_of_proposal(&mut db, proposal)
+            .await?
+            .ok_or(Error::NotAdministrator)?;
+        let group = self.store.group(&mut db, &group).await?;
+        let proposed = store::proposals(&mut db, &group)
+            .await?
+            .into_iter()
+            .find(|proposed| &proposed.document.id() == proposal)
+            .ok_or(Error::Unknown)?;
+        Ok((group, proposed))
+    }
+
+    /// Starts a study with the organizations that approved until now. Without this call it starts when everybody approved, or at the end of the approval.
+    ///
+    /// # Errors
+    ///
+    /// Fails when too few organizations approved, or when the study is not open any more.
+    pub async fn start(&self, proposal: &ProposalId) -> Result<()> {
+        let (group, proposed) = self.proposed(proposal).await?;
+        self.sign_start(&group, &proposed).await
+    }
+
+    async fn sign_start(&self, group: &Group, proposed: &Proposed) -> Result<()> {
+        let key = group
+            .administrator
+            .as_ref()
+            .ok_or(Error::NotAdministrator)?;
+        if proposed.withdrawn {
+            return Err(Error::NotNow);
+        }
+        let id = proposed.document.id();
+        let client = self.client(group, key);
+        let roster = match &proposed.roster {
+            Some(roster) => roster.clone(),
+            None => {
+                let list = client.list(&proposed.document.members).await?;
+                let list: Verified<MemberList> =
+                    Verified::open_from(&list, &group.charter.administrator)?;
+                if list.id() != proposed.document.members {
+                    return Err(Error::Contradiction("another member list"));
+                }
+                let mut seen = BTreeSet::new();
+                let approvals: Vec<Verified<Approval>> = client
+                    .approvals(&id)
+                    .await?
+                    .iter()
+                    .filter_map(|approval| Verified::<Approval>::open(approval).ok())
+                    .filter(|approval| {
+                        approval.proposal == id
+                            && list.member(&approval.member).is_some()
+                            && seen.insert(approval.member)
+                    })
+                    .collect();
+                let found = u32::try_from(approvals.len()).unwrap_or(u32::MAX);
+                let required = proposed.document.study.rules.min_group;
+                if found < required {
+                    return Err(Error::TooFew { found, required });
+                }
+                let roster = Verified::sign(Roster::new(id, &approvals), key)?;
+                // There is only one roster for a proposal, whatever happens to this program.
+                let mut db = self.store.write().await?;
+                let roster = store::sign_roster(&mut db, &id, &roster).await?;
+                db.commit().await?;
+                roster
+            }
+        };
+        client.start(&id, &roster).await
+    }
+
+    /// Withdraws a study that has not started.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the study started or ended.
+    pub async fn withdraw(&self, proposal: &ProposalId) -> Result<()> {
+        let (group, proposed) = self.proposed(proposal).await?;
+        let key = group
+            .administrator
+            .as_ref()
+            .ok_or(Error::NotAdministrator)?;
+        if proposed.roster.is_some() {
+            return Err(Error::NotNow);
+        }
+        if !proposed.sent {
+            return self.forget_proposal(proposal).await;
+        }
+        self.client(&group, key).withdraw(proposal).await?;
+        self.mark(proposal, Mark::Withdrawn).await
+    }
+
+    // Studies of a member.
+
+    async fn study(&self, proposal: &ProposalId) -> Result<(Group, store::Study)> {
+        let mut db = self.store.read().await?;
+        let (group, ..) = store::study_state(&mut db, proposal)
+            .await?
+            .ok_or(Error::Unknown)?;
+        let group = self.store.group(&mut db, &group).await?;
+        let study = store::study(&mut db, proposal, &group.charter.administrator).await?;
+        Ok((group, study))
+    }
+
+    /// Approves the exact content of a study with these rows. The rows stay on this computer, encrypted, until the study ends. A change in the original file does not change them.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the study is not acceptable or not open, or when the rows do not fit it.
+    pub async fn approve(&self, proposal: &ProposalId, snapshot: &Snapshot) -> Result<()> {
+        let (group, mut study) = self.study(proposal).await?;
+        if !study.state.can_become(StudyState::Approved)
+            || self.now() >= study.proposal.approval_end
+        {
+            return Err(Error::NotNow);
+        }
+        let content = &study.proposal.study;
+        let problems = content.timing_problems(self.today()?);
+        if !problems.is_empty() {
+            return Err(Error::Study(problems));
+        }
+        check_size(
+            content,
+            u32::try_from(study.list.members.len()).unwrap_or(u32::MAX),
+        )?;
+        check_sources(content, snapshot)?;
+        Table::new(content, snapshot.rows.clone())?;
+
+        let mut states = Vec::new();
+        let mut keys = Vec::new();
+        for sum in SumId::ALL {
+            let context = sum.context(proposal);
+            let (state, public) = Prepared::new(&self.key, context, &mut system_random());
+            states.push((sum, state.to_bytes()));
+            keys.push(public);
+        }
+        let approval = Approval {
+            proposal: *proposal,
+            member: self.identity(),
+            keys,
+        };
+        let approval = Verified::sign(approval, &self.key)?;
+        let mut db = self.store.write().await?;
+        let is_first = self
+            .store
+            .approve(&mut db, proposal, &approval, snapshot, &states)
+            .await?;
+        if !is_first {
+            return Err(Error::NotNow);
+        }
+        store::change_state(&mut db, proposal, StudyState::Approved).await?;
+        db.commit().await?;
+
+        study.state = StudyState::Approved;
+        study.approval = Some(approval.bytes().to_vec());
+        let client = self.client(&group, &self.key);
+        match self.worker(&group, &client).send_approval(&study).await {
+            Err(error) if is_definite(&error) => Err(error),
+            // The next poll sends it again.
+            _ => Ok(()),
+        }
+    }
+
+    /// Says no to a study. The server does not learn it, and the person can still approve it later.
+    ///
+    /// # Errors
+    ///
+    /// Fails when there was already a decision.
+    pub async fn decline(&self, proposal: &ProposalId) -> Result<()> {
+        self.decide(proposal, StudyState::Declined).await
+    }
+
+    /// Stops the help of this organization in a study that it approved. Its numbers can already be in a total when that total only waits for the last step.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the organization does not take part.
+    pub async fn stop(&self, proposal: &ProposalId) -> Result<()> {
+        let reason = Stop::Person;
+        self.decide(proposal, StudyState::Stopped { reason }).await
+    }
+
+    async fn decide(&self, proposal: &ProposalId, next: StudyState) -> Result<()> {
+        let mut db = self.store.write().await?;
+        store::change_state(&mut db, proposal, next).await?;
+        db.commit().await?;
+        Ok(())
+    }
+
+    /// The studies of all groups, from the newest one in each group.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the database cannot be read.
+    pub async fn studies(&self) -> Result<Vec<StudyView>> {
+        let mut db = self.store.read().await?;
+        let mut views = Vec::new();
+        for group in self.store.groups(&mut db).await? {
+            let is_administrator = group.administrator.is_some();
+            let studies = store::studies(&mut db, &group).await?;
+            let own: BTreeSet<ProposalId> = studies.iter().map(|study| study.id).collect();
+            for study in studies {
+                let participants = study.start.as_ref().map(|start| {
+                    let identities = start.roster.identities();
+                    let members = study.list.members.iter();
+                    members
+                        .filter(|member| identities.contains(&member.identity))
+                        .map(|member| member.name.clone())
+                        .collect()
+                });
+                views.push(StudyView {
+                    id: study.id,
+                    group: study.group,
+                    content: study.proposal.study.clone(),
+                    approval_end: study.proposal.approval_end,
+                    invited: u32::try_from(study.list.members.len()).unwrap_or(u32::MAX),
+                    state: Some(study.state),
+                    participants,
+                    phase: self.phase(&study.id),
+                    is_administrator,
+                });
+            }
+            let proposed = store::proposals(&mut db, &group).await?;
+            for proposed in proposed.into_iter().rev() {
+                let id = proposed.document.id();
+                if own.contains(&id) {
+                    continue;
+                }
+                views.push(StudyView {
+                    id,
+                    group: group.id,
+                    content: proposed.document.study.clone(),
+                    approval_end: proposed.document.approval_end,
+                    invited: proposed.size,
+                    state: None,
+                    participants: None,
+                    phase: self.phase(&id),
+                    is_administrator,
+                });
+            }
+        }
+        Ok(views)
+    }
+
+    fn phase(&self, study: &ProposalId) -> Option<Phase> {
+        let phases = self.phases.lock().unwrap_or_else(PoisonError::into_inner);
+        phases.get(study).copied()
+    }
+
+    /// The result of a study, when it is here.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the study is not known.
+    pub async fn result(&self, proposal: &ProposalId) -> Result<Option<StudyResult>> {
+        let mut db = self.store.read().await?;
+        self.store.result(&mut db, proposal).await
+    }
+
+    // The work in the background.
+
+    /// Asks each server for news, and does everything that is possible now. A problem in one study does not stop the others.
+    ///
+    /// # Errors
+    ///
+    /// Fails only when the local database cannot be used.
+    pub async fn poll(&self) -> Result<Report> {
+        let _only = self.polling.lock().await;
+        let mut db = self.store.read().await?;
+        let groups = self.store.groups(&mut db).await?;
+        drop(db);
+        let mut report = Report {
+            pace: Pace::Idle,
+            troubles: Vec::new(),
+        };
+        for group in groups {
+            let id = group.id;
+            if let Err(error) = self.administer(group, &mut report).await {
+                report.trouble(id, None, error);
+            }
+            // The administrator can change the list a moment ago.
+            let group = self.group(&id).await?;
+            if let Err(error) = self.follow(group, &mut report).await {
+                report.trouble(id, None, error);
+            }
+        }
+        self.store.forget_deleted().await?;
+        Ok(report)
+    }
+
+    /// The part of the administrator.
+    async fn administer(&self, mut group: Group, report: &mut Report) -> Result<()> {
+        let Some(key) = group.administrator.clone() else {
+            return Ok(());
+        };
+        self.send_group(&group).await?;
+        let id = group.id;
+        let server = group.server.clone();
+        let client = Client {
+            transport: &self.transport,
+            tokens: &self.tokens,
+            server: &server,
+            group: id,
+            key: &key,
+        };
+        let status = client.status().await?;
+        if let Some(list) = &group.list
+            && status.members != Some(list.id())
+        {
+            client.add_list(list.bytes()).await?;
+        }
+        let mut db = self.store.read().await?;
+        let invitations = self.store.invitations(&mut db, &id).await?;
+        let proposals = store::proposals(&mut db, &group).await?;
+        drop(db);
+        for (invitation, _) in invitations.iter().filter(|(_, sent)| !sent) {
+            self.send_invitation(&group, &key, invitation).await?;
+        }
+        if status.waiting > 0 {
+            self.admit(&client, &mut group, &key, &invitations).await?;
+        }
+        for proposed in proposals {
+            let study = proposed.document.id();
+            let state = status
+                .studies
+                .iter()
+                .find(|status| status.proposal == study)
+                .map(|status| status.state);
+            self.remember(&study, state);
+            if let Err(error) = self.lead(&group, &key, &proposed, state).await {
+                report.trouble(id, Some(study), error);
+            }
+        }
+        Ok(())
+    }
+
+    /// Adds the organizations that answered their invitation to the member list.
+    async fn admit(
+        &self,
+        client: &Client<'_, T>,
+        group: &mut Group,
+        key: &SigningKey,
+        invitations: &[(Invitation, bool)],
+    ) -> Result<()> {
+        let old = group.list.as_ref().map(|list| (**list).clone());
+        let old = old.unwrap_or(MemberList {
+            group: group.id,
+            version: 0,
+            members: Vec::new(),
+        });
+        let mut list = old.clone();
+        let mut done = Vec::new();
+        for request in client.requests().await? {
+            // The proof inside shows that the answer comes from who has the text of the invitation.
+            let Ok(request) = Verified::<JoinRequest>::open(&request) else {
+                continue;
+            };
+            done.push(request.invitation);
+            let member = invitations
+                .iter()
+                .find_map(|(invitation, _)| invitation.admit(&request));
+            if let Some(member) = member
+                && list.member(&member.identity).is_none()
+            {
+                list = list.with(member);
+            }
+        }
+        if list != old {
+            list.version = old.version.saturating_add(1);
+            let list = Verified::sign(list, key)?;
+            let is_member = list.member(&self.identity()).is_some();
+            let mut db = self.store.write().await?;
+            store::set_list(&mut db, &list, is_member).await?;
+            db.commit().await?;
+            client.add_list(list.bytes()).await?;
+            group.list = Some(list);
+        }
+        // The server forgets an answer only after the list with the organization is there.
+        for invitation in done {
+            client.remove_invitation(&invitation).await?;
+            let mut db = self.store.write().await?;
+            store::remove_invitation(&mut db, &invitation).await?;
+            db.commit().await?;
+        }
+        Ok(())
+    }
+
+    /// Moves a study of the administrator until it starts.
+    async fn lead(
+        &self,
+        group: &Group,
+        key: &SigningKey,
+        proposed: &Proposed,
+        state: Option<Phase>,
+    ) -> Result<()> {
+        let study = &proposed.document;
+        let is_late = self.now() >= study.approval_end;
+        if !proposed.sent {
+            if is_late {
+                return self.forget_proposal(&study.id()).await;
+            }
+            return self.send_proposal(group, key, study).await;
+        }
+        let Some(Phase::Open { approvals }) = state else {
+            return Ok(());
+        };
+        let is_ready =
+            approvals >= study.study.rules.min_group && (approvals >= proposed.size || is_late);
+        if !proposed.withdrawn && (proposed.roster.is_some() || is_ready) {
+            return self.sign_start(group, proposed).await;
+        }
+        Ok(())
+    }
+
+    fn remember(&self, study: &ProposalId, phase: Option<Phase>) {
+        let mut phases = self.phases.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(phase) = phase {
+            phases.insert(*study, phase);
+        }
+    }
+
+    fn worker<'a>(&'a self, group: &'a Group, client: &'a Client<'a, T>) -> Worker<'a, T> {
+        Worker {
+            store: &self.store,
+            client,
+            group,
+            key: &self.key,
+        }
+    }
+
+    /// The part of the member.
+    async fn follow(&self, mut group: Group, report: &mut Report) -> Result<()> {
+        if group.join_request.is_none() && !self.is_member(&group) {
+            return Ok(());
+        }
+        if !group.join_sent {
+            self.send_join(&group).await?;
+        }
+        let server = group.server.clone();
+        let client = Client {
+            transport: &self.transport,
+            tokens: &self.tokens,
+            server: &server,
+            group: group.id,
+            key: &self.key,
+        };
+        let status = match client.status().await {
+            // The server does not have a list with this organization yet.
+            Err(Error::Server(ServerError::Forbidden))
+                if group.join_request.is_some() || group.administrator.is_some() =>
+            {
+                return Ok(());
+            }
+            status => status?,
+        };
+        if let Some(newest) = status.members
+            && group.administrator.is_none()
+            && group.list.as_ref().map(Verified::id) != Some(newest)
+        {
+            let list = self.fetch_list(&client, &group, &newest).await?;
+            let version = group.list.as_ref().map_or(0, |list| list.version);
+            if list.version <= version {
+                return Err(Error::Contradiction("an old member list"));
+            }
+            let is_member = list.member(&self.identity()).is_some();
+            let mut db = self.store.write().await?;
+            store::set_list(&mut db, &list, is_member).await?;
+            db.commit().await?;
+            group.list = Some(list);
+        }
+        for status in &status.studies {
+            self.remember(&status.proposal, Some(status.state));
+            match self.work(&client, &group, status).await {
+                Ok(pace) => report.pace = report.pace.max(pace),
+                Err(error) => {
+                    if matches!(status.state, Phase::Frozen(_)) {
+                        report.pace = Pace::Active;
+                    }
+                    report.trouble(group.id, Some(status.proposal), error);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    async fn fetch_list(
+        &self,
+        client: &Client<'_, T>,
+        group: &Group,
+        id: &guild_protocol::ListId,
+    ) -> Result<Verified<MemberList>> {
+        let list = client.list(id).await?;
+        let list: Verified<MemberList> = Verified::open_from(&list, &group.charter.administrator)?;
+        if &list.id() != id || list.group != group.id {
+            return Err(Error::Contradiction("another member list"));
+        }
+        Ok(list)
+    }
+
+    /// Works on one study of the status.
+    async fn work(
+        &self,
+        client: &Client<'_, T>,
+        group: &Group,
+        status: &StudyStatus,
+    ) -> Result<Pace> {
+        let id = &status.proposal;
+        let mut db = self.store.read().await?;
+        let known = store::study_state(&mut db, id).await?;
+        drop(db);
+        match known {
+            None if matches!(status.state, Phase::Done | Phase::Failed { .. }) => {
+                return Ok(Pace::Idle);
+            }
+            None if !self.discover(client, group, id).await? => return Ok(Pace::Idle),
+            Some((_, state, finished))
+                if state.is_over() && (finished || state != StudyState::Done) =>
+            {
+                return Ok(Pace::Idle);
+            }
+            Some((other, ..)) if other != group.id => {
+                return Err(Error::Contradiction("a study of another group"));
+            }
+            _ => {}
+        }
+        let mut db = self.store.read().await?;
+        let study = store::study(&mut db, id, &group.charter.administrator).await?;
+        drop(db);
+        match self.worker(group, client).step(study, status).await {
+            // The study moved on after the server gave its status. The next poll sees it.
+            Err(Error::Server(ServerError::NotNow)) => return Ok(Pace::Active),
+            result => result?,
+        }
+        let mut db = self.store.read().await?;
+        let state = store::study_state(&mut db, id).await?;
+        let is_running = matches!(status.state, Phase::Frozen(_))
+            && state.is_some_and(|(_, state, _)| state.takes_part());
+        Ok(if is_running { Pace::Active } else { Pace::Idle })
+    }
+
+    /// Gets a new study. It returns false when it is not for this organization.
+    async fn discover(
+        &self,
+        client: &Client<'_, T>,
+        group: &Group,
+        id: &ProposalId,
+    ) -> Result<bool> {
+        let proposal = client.proposal(id).await?;
+        let proposal: Verified<Proposal> =
+            Verified::open_from(&proposal, &group.charter.administrator)?;
+        if &proposal.id() != id || proposal.group != group.id {
+            return Err(Error::Contradiction("another study"));
+        }
+        let list = match &group.list {
+            Some(list) if list.id() == proposal.members => list.clone(),
+            _ => self.fetch_list(client, group, &proposal.members).await?,
+        };
+        if list.member(&self.identity()).is_none() {
+            return Ok(false);
+        }
+        let mut db = self.store.write().await?;
+        store::add_study(&mut db, &proposal, &list).await?;
+        db.commit().await?;
+        Ok(true)
+    }
+}
+
+impl Report {
+    fn trouble(&mut self, group: GroupId, study: Option<ProposalId>, error: Error) {
+        self.troubles.push(Trouble {
+            group,
+            study,
+            error,
+        });
+    }
+}
+
+/// Each field and segment needs a source, and two of them cannot have the same one. The history compares studies with these texts.
+fn check_sources(study: &Study, snapshot: &Snapshot) -> Result<()> {
+    let fields = study.fields.iter().map(|field| field.id.as_str());
+    let segments = study.segments.iter().map(|segment| segment.id.as_str());
+    let needed: BTreeSet<&str> = fields.chain(segments).collect();
+    let found: BTreeSet<&str> = snapshot.sources.keys().map(String::as_str).collect();
+    let different: BTreeSet<&String> = snapshot.sources.values().collect();
+    if needed == found && different.len() == snapshot.sources.len() {
+        Ok(())
+    } else {
+        Err(Error::Sources)
+    }
+}

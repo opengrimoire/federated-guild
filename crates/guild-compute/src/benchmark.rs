@@ -341,6 +341,40 @@ pub(crate) fn results(
     }
 }
 
+/// The comparison with only the rows of one organization. It has every cell with data, and always the spread of the rows.
+pub(crate) fn own_results(
+    study: &Study,
+    measures: &[Measure],
+    table: &Table,
+) -> Result<Vec<CellResult>, ComputeError> {
+    let cells = values_by_cell(study, table, measures)?;
+    let mut results = Vec::new();
+    for (position, values) in cells.iter().enumerate() {
+        if values.is_empty() {
+            continue;
+        }
+        let (cell, measure) = (position / measures.len(), position % measures.len());
+        let field = field_of(study, &measures[measure])?.1;
+        let (period, levels) = study.cell_at(cell).ok_or(ComputeError::InvalidStudy)?;
+        let numbers = values.iter().map(|&value| i128::from(value));
+        results.push(CellResult {
+            period,
+            levels,
+            measure,
+            organizations: 1,
+            rows: values.len() as u64,
+            all_rows: spread(
+                values.len() as i128,
+                numbers.clone().sum(),
+                numbers.map(|value| value * value).sum(),
+                10_f64.powi(i32::from(field.decimals)),
+            ),
+            by_organization: None,
+        });
+    }
+    Ok(results)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

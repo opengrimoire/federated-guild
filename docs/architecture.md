@@ -42,6 +42,17 @@ A study is a small, versioned definition: the question, the fields with meaning,
 
 Each sum has the five exchanges of the secure sum. After the approval, the computers do everything alone.
 
+## The runtime of a member
+
+The app and the program without a screen use the same runtime. It has one SQLite file and makes requests to the server from time to time.
+
+- **Keys.** An installation has one key for its organization, and one more key for each group that it administers.
+- **Secrets.** Keys, rows, protocol states and results are encrypted in the file. The key of the file comes from outside: from the keyring of the system in the app, and from a key file in the program without a screen.
+- **Rows.** An approval keeps a copy of the rows that the study needs. A later change in the original file does not change them. The copy is deleted when the study ends.
+- **Messages.** The runtime writes each message and the new state together, and sends the message after that. A crash or a lost answer only sends the same bytes again.
+- **History.** The runtime checks the list of contributors against the earlier results before it signs that list. A result that would isolate a few organizations stops the study for this member.
+- **Administrator.** The runtime of the administrator admits organizations that answered an invitation, and starts a study when everybody approved or when the approval ends.
+
 ## The server
 
 The server is one program with one SQLite file. It takes one argument, the path of a TOML file with its settings. One server holds many separate groups.

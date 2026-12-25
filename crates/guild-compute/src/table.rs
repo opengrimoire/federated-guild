@@ -1,9 +1,11 @@
 //! The local rows of one organization, already in the terms of a study.
 
 use guild_study::{Period, Study};
+use serde::{Deserialize, Serialize};
 
 /// One row after the local preparation.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Row {
     /// The period of the row.
     pub period: Period,

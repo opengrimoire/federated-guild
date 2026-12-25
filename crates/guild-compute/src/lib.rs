@@ -235,6 +235,20 @@ pub fn outcome(
     }
 }
 
+/// The same result with only the rows of one organization, to compare it with the group. It never leaves the device.
+///
+/// # Errors
+///
+/// Fails when the organization has too few rows for a model.
+pub fn own_outcome(study: &Study, table: &Table) -> Result<Outcome, ComputeError> {
+    match &study.analysis {
+        Analysis::Benchmark { measures } => {
+            benchmark::own_results(study, measures, table).map(Outcome::Benchmark)
+        }
+        Analysis::Regression(_) => own_model(study, table).map(Outcome::Regression),
+    }
+}
+
 /// Checks that both sums of a study fit for a number of members, also when nothing is hidden.
 ///
 /// # Errors

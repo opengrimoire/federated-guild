@@ -1,0 +1,635 @@
+use std::collections::{BTreeMap, HashMap};
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use guild_compute::{Outcome, Row, Table, counts, outcome, select, values};
+use guild_protocol::{Failure, GroupId, ProposalId, ServerError, hex};
+use guild_secagg::system_random;
+use guild_server::config::{Config, Creation, Limits};
+use guild_server::listener::{Listener, Peer};
+use guild_server::{Service, http};
+use guild_study::Study;
+
+use crate::{
+    Clock, Error, Membership, Method, Network, Pace, Report, Request, Response, Runtime, Snapshot,
+    Stop, StudyState, Transport, TransportError, VaultKey,
+};
+
+const START: i64 = 1_790_000_000;
+const HOUR: i64 = 60 * 60;
+const SECONDS: u32 = 60;
+const CODE: &str = "a code for the tests";
+const SOURCE: &str = "a column of a member";
+
+/// A folder that disappears after the test.
+pub(crate) struct Folder(pub PathBuf);
+
+impl Folder {
+    pub fn new() -> Self {
+        let mut bytes = [0; 16];
+        rand_core::Rng::fill_bytes(&mut system_random(), &mut bytes);
+        let name = hex::encode(bytes);
+        // A folder in memory, because the programs of a test wait for the disk thousands of times.
+        let memory = PathBuf::from("/dev/shm");
+        let parent = if memory.is_dir() {
+            memory
+        } else {
+            std::env::temp_dir()
+        };
+        let path = parent.join(format!("guild-member-{name}"));
+        std::fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+type Change = Box<dyn Fn(&Request, &mut Response) + Send + Sync>;
+
+/// How the network of a test behaves.
+#[derive(Default)]
+struct Faults {
+    /// Cuts each different request before the server gets it the first time, and before its answer arrives the second time.
+    cuts: AtomicBool,
+    seen: Mutex<HashMap<Vec<u8>, u32>>,
+    /// Changes an answer, as a server that lies.
+    change: Mutex<Option<Change>>,
+}
+
+struct Line {
+    network: Network,
+    faults: Arc<Faults>,
+}
+
+impl Transport for Line {
+    async fn send(&self, request: Request) -> Result<Response, TransportError> {
+        // A login has a new number each time, so its content does not count.
+        let is_login = request.url.path().ends_with("/login");
+        let content = if is_login { &[] } else { &*request.body };
+        let method = format!("{:?} {} ", request.method, request.url);
+        let request_key = [method.as_bytes(), content].concat();
+        let time = {
+            let mut seen = self.faults.seen.lock().unwrap();
+            let times = seen.entry(request_key).or_default();
+            *times += 1;
+            *times
+        };
+        let cuts = self.faults.cuts.load(Ordering::Relaxed);
+        if cuts && time == 1 {
+            return Err(TransportError::Unreachable);
+        }
+        let mut response = self.network.send(request.clone()).await?;
+        if cuts && time == 2 {
+            return Err(TransportError::Unreachable);
+        }
+        if let Some(change) = &*self.faults.change.lock().unwrap() {
+            change(&request, &mut response);
+        }
+        Ok(response)
+    }
+}
+
+/// A member with its files, which a test can restart.
+struct Shop {
+    runtime: Runtime<Line>,
+    folder: Folder,
+    key: VaultKey,
+    faults: Arc<Faults>,
+    clock: Clock,
+}
+
+impl Shop {
+    async fn new(clock: Clock) -> Self {
+        let folder = Folder::new();
+        let key = VaultKey::random(&mut system_random());
+        let faults = Arc::new(Faults::default());
+        let runtime = Self::open(&folder, &key, &faults, &clock).await;
+        Self {
+            runtime,
+            folder,
+            key,
+            faults,
+            clock,
+        }
+    }
+
+    async fn open(
+        folder: &Folder,
+        key: &VaultKey,
+        faults: &Arc<Faults>,
+        clock: &Clock,
+    ) -> Runtime<Line> {
+        let line = Line {
+            network: Network::new(None).unwrap(),
+            faults: Arc::clone(faults),
+        };
+        Runtime::open(&folder.0.join("member.db"), key, line, Arc::clone(clock))
+            .await
+            .unwrap()
+    }
+
+    /// Ends the program and starts it again.
+    async fn restart(&mut self) {
+        self.runtime.close().await;
+        self.runtime = Self::open(&self.folder, &self.key, &self.faults, &self.clock).await;
+    }
+
+    /// One poll. After a cut the program starts again from its file.
+    async fn poll(&mut self) -> Report {
+        let report = self.runtime.poll().await.unwrap();
+        for trouble in &report.troubles {
+            let is_cut = matches!(trouble.error, Error::Transport(TransportError::Unreachable));
+            assert!(
+                is_cut && self.faults.cuts.load(Ordering::Relaxed),
+                "{trouble:?}"
+            );
+        }
+        if !report.troubles.is_empty() {
+            self.restart().await;
+        }
+        report
+    }
+
+    async fn state(&self, study: &ProposalId) -> Option<StudyState> {
+        let studies = self.runtime.studies().await.unwrap();
+        studies
+            .into_iter()
+            .find(|view| &view.id == study)
+            .and_then(|view| view.state)
+    }
+
+    fn disk(&self) -> Vec<u8> {
+        std::fs::read_dir(&self.folder.0)
+            .unwrap()
+            .flat_map(|file| std::fs::read(file.unwrap().path()).unwrap())
+            .collect()
+    }
+
+    /// Tries until the network lets it pass.
+    async fn join(&mut self, invitation: &str) -> GroupId {
+        loop {
+            match self.runtime.join(invitation).await {
+                Ok(group) => return group,
+                Err(Error::Transport(_)) => self.restart().await,
+                Err(error) => panic!("{error}"),
+            }
+        }
+    }
+}
+
+/// A real server on this computer, with members that each have their own files.
+struct World {
+    address: String,
+    time: Arc<AtomicI64>,
+    service: Arc<Service>,
+    shops: Vec<Shop>,
+    group: GroupId,
+    _folder: Folder,
+}
+
+impl World {
+    /// The first shop is also the administrator.
+    async fn new(size: usize, cuts: bool) -> Self {
+        let folder = Folder::new();
+        let time = Arc::new(AtomicI64::new(START));
+        let clock: Clock = {
+            let time = Arc::clone(&time);
+            Arc::new(move || time.load(Ordering::Relaxed))
+        };
+        // The members sign the address, so it must be known before the server starts.
+        let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let listen: SocketAddr = free.local_addr().unwrap();
+        drop(free);
+        let address = format!("http://{listen}");
+        let config = Config {
+            listen,
+            address: address.parse().unwrap(),
+            database: folder.0.join("server.db"),
+            creation: Creation::Code(CODE.to_owned()),
+            behind_proxy: false,
+            tls: None,
+            limits: Limits {
+                burst: 1_000_000,
+                ..Limits::default()
+            },
+        };
+        let service = Arc::new(Service::new(&config, Arc::clone(&clock)).await.unwrap());
+        let listener = Listener::bind(&config, |error| panic!("{error}"))
+            .await
+            .unwrap();
+        let app = http::router(Arc::clone(&service), &config)
+            .into_make_service_with_connect_info::<Peer>();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let worker = Arc::clone(&service);
+        tokio::spawn(async move { worker.run(|error| panic!("{error}")).await });
+
+        let mut shops = Vec::new();
+        for _ in 0..size {
+            shops.push(Shop::new(Arc::clone(&clock)).await);
+        }
+        let group = shops[0]
+            .runtime
+            .create_group(
+                &address,
+                "Shops of the market",
+                Some(CODE.to_owned()),
+                Some("Shop 0"),
+            )
+            .await
+            .unwrap();
+        for shop in &shops {
+            shop.faults.cuts.store(cuts, Ordering::Relaxed);
+        }
+        let mut world = Self {
+            address,
+            time,
+            service,
+            shops,
+            group,
+            _folder: folder,
+        };
+        for number in 1..size {
+            let name = format!("Shop {number}");
+            let invitation = world.shops[0]
+                .runtime
+                .invite(&group, &name)
+                .await
+                .unwrap()
+                .to_string();
+            // A cut invitation reaches the server with the next poll.
+            for _ in 0..6 {
+                world.shops[0].poll().await;
+            }
+            assert_eq!(world.shops[number].join(&invitation).await, group);
+        }
+        for _ in 0..200 {
+            world.round().await;
+            if world.everybody_is_in().await {
+                return world;
+            }
+        }
+        panic!("the group is not complete");
+    }
+
+    async fn everybody_is_in(&self) -> bool {
+        for shop in &self.shops {
+            let groups = shop.runtime.groups().await.unwrap();
+            let is_in = groups.iter().any(|group| {
+                group.membership == Membership::Member && group.members.len() == self.shops.len()
+            });
+            if !is_in {
+                return false;
+            }
+        }
+        true
+    }
+
+    async fn round(&mut self) {
+        for shop in &mut self.shops {
+            shop.poll().await;
+        }
+    }
+
+    /// Polls some members until each one has a state that fits.
+    async fn until(
+        &mut self,
+        shops: &[usize],
+        study: &ProposalId,
+        fits: impl Fn(Option<StudyState>) -> bool,
+    ) {
+        for _ in 0..600 {
+            let mut all = true;
+            for &number in shops {
+                self.shops[number].poll().await;
+                all &= fits(self.shops[number].state(study).await);
+            }
+            if all {
+                return;
+            }
+        }
+        let mut states = Vec::new();
+        for &number in shops {
+            states.push(self.shops[number].state(study).await);
+        }
+        panic!("the study stays at {states:?}");
+    }
+
+    async fn propose(&mut self, study: Study) -> ProposalId {
+        let end = self.time.load(Ordering::Relaxed) + HOUR;
+        self.shops[0]
+            .runtime
+            .propose(&self.group, study, end, SECONDS)
+            .await
+            .unwrap()
+    }
+
+    /// Proposes a study and approves it in some shops.
+    async fn approved(&mut self, study: Study, shops: &[usize]) -> ProposalId {
+        let proposal = self.propose(study).await;
+        let everybody: Vec<usize> = (0..self.shops.len()).collect();
+        self.until(&everybody, &proposal, |state| state.is_some())
+            .await;
+        for &number in shops {
+            self.shops[number]
+                .runtime
+                .approve(&proposal, &snapshot(number))
+                .await
+                .unwrap();
+        }
+        proposal
+    }
+
+    async fn wait(&self, seconds: i64) {
+        self.time.fetch_add(seconds, Ordering::Relaxed);
+        self.service.work().await.unwrap();
+    }
+}
+
+fn study() -> Study {
+    let text = include_str!("../../guild-protocol/src/tests/study.json");
+    let text = text.replace(
+        r#"[{ "kind": "organizations" }]"#,
+        r#"[{ "kind": "organizations" }, { "kind": "rows" }]"#,
+    );
+    serde_json::from_str(&text).unwrap()
+}
+
+/// The rows of a shop. Shop 0 has no data in the first month.
+fn snapshot(number: usize) -> Snapshot {
+    let study = study();
+    let rows = (0..study.period_count())
+        .filter(|&month| number != 0 || month > 0)
+        .map(|month| Row {
+            period: study.cell_at(month).unwrap().0,
+            levels: Vec::new(),
+            values: vec![Some(1000 * (number as i64 + 1) + 7 * month as i64)],
+        })
+        .collect();
+    Snapshot {
+        sources: BTreeMap::from([("income".to_owned(), SOURCE.to_owned())]),
+        rows,
+    }
+}
+
+/// The result that a trusted person with all rows would calculate.
+fn expected(shops: &[usize]) -> Outcome {
+    let study = study();
+    let tables: Vec<Table> = shops
+        .iter()
+        .map(|&number| Table::new(&study, snapshot(number).rows).unwrap())
+        .collect();
+    let add = |parts: Vec<Vec<i128>>| -> Vec<i128> {
+        (0..parts[0].len())
+            .map(|position| parts.iter().map(|part| part[position]).sum())
+            .collect()
+    };
+    let total = add(tables
+        .iter()
+        .map(|table| counts(&study, table).unwrap())
+        .collect());
+    let selection = select(&study, &total, 0).unwrap();
+    let total = add(tables
+        .iter()
+        .map(|table| values(&study, table, &selection).unwrap())
+        .collect());
+    outcome(&study, &selection, &total).unwrap()
+}
+
+fn done(state: Option<StudyState>) -> bool {
+    state == Some(StudyState::Done)
+}
+
+fn contains(bytes: &[u8], part: &[u8]) -> bool {
+    bytes.windows(part.len()).any(|window| window == part)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_study_survives_a_cut_and_a_restart_at_every_request() {
+    let everybody = [0, 1, 2, 3, 4];
+    let mut world = World::new(5, true).await;
+    let proposal = world.approved(study(), &everybody).await;
+    world.until(&everybody, &proposal, done).await;
+    for shop in &world.shops {
+        let result = shop.runtime.result(&proposal).await.unwrap().unwrap();
+        assert_eq!(result.group, expected(&everybody));
+        assert!(result.own.is_some());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_study_goes_on_without_a_member_that_disappears() {
+    let everybody = [0, 1, 2, 3, 4, 5, 6, 7];
+    let present = [0, 1, 2, 3, 4, 5, 6];
+    let mut world = World::new(8, false).await;
+    let proposal = world.approved(study(), &everybody).await;
+    // Shop 7 does not answer any more, so each exchange that waits for it ends with its time.
+    for _ in 0..4 {
+        for _ in 0..8 {
+            for number in present {
+                world.shops[number].poll().await;
+            }
+        }
+        world.wait(i64::from(SECONDS)).await;
+    }
+    for number in present {
+        let shop = &world.shops[number];
+        assert_eq!(shop.state(&proposal).await, Some(StudyState::Done));
+        let result = shop.runtime.result(&proposal).await.unwrap().unwrap();
+        assert_eq!(result.group, expected(&present));
+    }
+    // It comes back while the others have not deleted the total, and gets the same result.
+    world
+        .until(&[7], &proposal, |state| {
+            state.is_some_and(StudyState::is_over)
+        })
+        .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_second_study_cannot_isolate_the_member_that_is_missing() {
+    let everybody = [0, 1, 2, 3, 4, 5, 6, 7];
+    let mut world = World::new(8, false).await;
+    let first = world.approved(study(), &everybody).await;
+    world.until(&everybody, &first, done).await;
+
+    // The same rows with one member fewer: the difference of both totals would be the rows of that member.
+    let mut again = study();
+    again.title = "Another title".to_owned();
+    let second = world.approved(again, &everybody[1..]).await;
+    world.shops[0].runtime.start(&second).await.unwrap();
+    let refused = |state| {
+        matches!(
+            state,
+            Some(StudyState::Failed {
+                reason: Failure::Refused
+            })
+        )
+    };
+    let mut stopped = false;
+    for _ in 0..15 {
+        for number in 0..8 {
+            world.shops[number].poll().await;
+            let state = world.shops[number].state(&second).await;
+            stopped |= matches!(
+                state,
+                Some(StudyState::Stopped {
+                    reason: Stop::FewMembersDiffer
+                })
+            );
+            assert!(!done(state));
+        }
+    }
+    assert!(stopped);
+    for number in 1..8 {
+        assert!(refused(world.shops[number].state(&second).await));
+        let result = world.shops[number].runtime.result(&second).await.unwrap();
+        assert!(result.is_none());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_person_can_decline_and_stop() {
+    let mut world = World::new(8, false).await;
+    let proposal = world.approved(study(), &[0, 1, 2, 3, 4, 5, 6]).await;
+    world.shops[7].runtime.decline(&proposal).await.unwrap();
+    world.shops[6].runtime.stop(&proposal).await.unwrap();
+    // A member that stopped cannot approve again.
+    let again = world.shops[6]
+        .runtime
+        .approve(&proposal, &snapshot(6))
+        .await;
+    assert!(matches!(again, Err(Error::NotNow)));
+    world.shops[0].runtime.start(&proposal).await.unwrap();
+    world
+        .until(&[0, 1, 2, 3, 4, 5, 6], &proposal, |state| {
+            state.is_some_and(StudyState::is_over)
+        })
+        .await;
+    for number in 0..6 {
+        let result = world.shops[number].runtime.result(&proposal).await.unwrap();
+        assert_eq!(result.unwrap().group, expected(&[0, 1, 2, 3, 4, 5]));
+    }
+    world.shops[7].poll().await;
+    assert_eq!(
+        world.shops[7].state(&proposal).await,
+        Some(StudyState::LeftOut)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_file_of_a_member_shows_no_secret() {
+    let everybody = [0, 1, 2, 3, 4];
+    let mut world = World::new(5, false).await;
+    let proposal = world.approved(study(), &everybody).await;
+    let look = |world: &World| {
+        let disk = world.shops[1].disk();
+        // The control: something that is not a secret is there.
+        assert!(contains(&disk, b"Shops of the market"));
+        assert!(!contains(&disk, SOURCE.as_bytes()));
+        assert!(!contains(&disk, b"\"values\":"));
+        assert!(!contains(
+            &disk,
+            world.shops[1].runtime.key_bytes().as_slice()
+        ));
+    };
+    look(&world);
+    world.until(&everybody, &proposal, done).await;
+    look(&world);
+    let stranger = VaultKey::random(&mut system_random());
+    let line = Line {
+        network: Network::new(None).unwrap(),
+        faults: Arc::default(),
+    };
+    let path = world.shops[1].folder.0.join("member.db");
+    let clock = Arc::clone(&world.shops[1].clock);
+    let opened = Runtime::open(&path, &stranger, line, clock).await;
+    assert!(matches!(opened, Err(Error::WrongKey)));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_server_cannot_give_another_administrator_or_list() {
+    let world = World::new(2, false).await;
+    let other = world.shops[1]
+        .runtime
+        .create_group(&world.address, "Other shops", Some(CODE.to_owned()), None)
+        .await
+        .unwrap();
+    let network = Network::new(None).unwrap();
+    let url = format!("{}/v1/groups/{other}/charter", world.address);
+    let charter = network
+        .send(Request {
+            method: Method::Get,
+            url: url.parse().unwrap(),
+            token: None,
+            body: Vec::new(),
+            limit: 4096,
+        })
+        .await
+        .unwrap()
+        .body;
+
+    let invitation = world.shops[0]
+        .runtime
+        .invite(&world.group, "New shop")
+        .await
+        .unwrap();
+    let guest = Shop::new(Arc::clone(&world.shops[0].clock)).await;
+    *guest.faults.change.lock().unwrap() = Some(Box::new(move |request, response| {
+        if request.url.path().ends_with("/charter") {
+            response.body.clone_from(&charter);
+        }
+    }));
+    let joined = guest.runtime.join(&invitation).await;
+    assert!(matches!(joined, Err(Error::Contradiction(_))));
+    assert!(guest.runtime.groups().await.unwrap().is_empty());
+
+    // Without the lie, the same invitation works, and works only once.
+    *guest.faults.change.lock().unwrap() = None;
+    guest.runtime.join(&invitation).await.unwrap();
+    let second = Shop::new(Arc::clone(&world.shops[0].clock)).await;
+    let joined = second.runtime.join(&invitation).await;
+    assert!(matches!(joined, Err(Error::Server(ServerError::Conflict))));
+    assert!(second.runtime.groups().await.unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_approval_needs_rows_that_fit_and_different_sources() {
+    let mut world = World::new(5, false).await;
+    let proposal = world.approved(study(), &[]).await;
+    let runtime = &world.shops[1].runtime;
+    let mut no_source = snapshot(1);
+    no_source.sources.clear();
+    let refused = runtime.approve(&proposal, &no_source).await;
+    assert!(matches!(refused, Err(Error::Sources)));
+    let mut too_large = snapshot(1);
+    too_large.rows[0].values = vec![Some(i64::MAX)];
+    let refused = runtime.approve(&proposal, &too_large).await;
+    assert!(matches!(refused, Err(Error::Table(_))));
+    assert_eq!(
+        world.shops[1].state(&proposal).await,
+        Some(StudyState::Proposed)
+    );
+    let start = world.shops[0].runtime.start(&proposal).await;
+    assert!(matches!(
+        start,
+        Err(Error::TooFew {
+            found: 0,
+            required: 5
+        })
+    ));
+    assert_eq!(world.shops[1].poll().await.pace, Pace::Idle);
+
+    world.shops[0].runtime.withdraw(&proposal).await.unwrap();
+    let withdrawn = Some(StudyState::Failed {
+        reason: Failure::Withdrawn,
+    });
+    world
+        .until(&[0, 1, 2, 3, 4], &proposal, |state| state == withdrawn)
+        .await;
+}
