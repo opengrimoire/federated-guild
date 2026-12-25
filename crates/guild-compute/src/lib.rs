@@ -15,7 +15,9 @@ mod table;
 use guild_study::{Analysis, Regression, Study, limits};
 use serde::{Deserialize, Serialize};
 
-pub use benchmark::{BenchmarkSelection, CellResult, HiddenCell, Spread, VisibleCell};
+pub use benchmark::{
+    BenchmarkSelection, CellNumbers, CellResult, CellValues, HiddenCell, Spread, Sums, VisibleCell,
+};
 pub use check::{Check, Prediction, check, naive_predictions};
 pub use history::{FrozenStudy, Refusal, Release, group_refusal, refusal, sources_refusal};
 pub use model::{Coefficient, LocalModel, Model, own_model};
@@ -52,6 +54,9 @@ pub enum ComputeError {
     /// No feature of the model has enough organizations.
     #[error("no part of the model has enough organizations")]
     NothingToEstimate,
+    /// This version cannot say in words what the numbers of a model are.
+    #[error("the numbers of a model cannot be shown")]
+    NotShown,
 }
 
 /// The parts of a result that enough organizations share.
@@ -157,6 +162,47 @@ pub fn still_enough(study: &Study, counts: &[i128], lost: u32, selection: &Selec
     select(study, counts, lost).as_ref() == Ok(selection)
 }
 
+/// The selection when every organization has data everywhere, so nothing is hidden.
+fn select_everything(study: &Study) -> Result<Selection, ComputeError> {
+    select(
+        study,
+        &vec![i128::from(limits::GROUP); count_length(study)?],
+        0,
+    )
+}
+
+/// Says what the numbers that an organization sent mean: the ones of the first sum, and the ones of the second sum with its selection.
+///
+/// # Errors
+///
+/// Fails when the numbers do not belong to the study, and with [`ComputeError::NotShown`] for a model.
+pub fn describe(
+    study: &Study,
+    counts: &[i128],
+    second: Option<(&Selection, &[i128])>,
+) -> Result<Vec<CellNumbers>, ComputeError> {
+    let Analysis::Benchmark { measures } = &study.analysis else {
+        return Err(ComputeError::NotShown);
+    };
+    let second = match second {
+        None => None,
+        Some((Selection::Benchmark(selection), numbers)) => Some((selection, numbers)),
+        Some((Selection::Regression(_), _)) => return Err(ComputeError::InvalidStudy),
+    };
+    benchmark::describe(study, measures, counts, second)
+}
+
+/// The most that an organization sends when it takes part in a study. The second sum leaves out the cells where too few organizations have data, and nobody knows them before the first sum.
+///
+/// # Errors
+///
+/// Fails when the study is not valid or too large, and with [`ComputeError::NotShown`] for a model.
+pub fn preview(study: &Study, table: &Table) -> Result<Vec<CellNumbers>, ComputeError> {
+    let everything = select_everything(study)?;
+    let numbers = values(study, table, &everything)?;
+    describe(study, &counts(study, table)?, Some((&everything, &numbers)))
+}
+
 /// The largest absolute value of one member in each position of the second sum.
 ///
 /// # Errors
@@ -257,8 +303,7 @@ pub fn own_outcome(study: &Study, table: &Table) -> Result<Outcome, ComputeError
 ///
 /// Returns [`ComputeError::TooLarge`] when they do not fit.
 pub fn check_size(study: &Study, members: u32) -> Result<(), ComputeError> {
-    let everything = vec![i128::from(limits::GROUP); count_length(study)?];
-    let bounds = value_bounds(study, &select(study, &everything, 0)?)?;
+    let bounds = value_bounds(study, &select_everything(study)?)?;
     let fits = |bound: &u128| {
         bound
             .checked_mul(u128::from(members))

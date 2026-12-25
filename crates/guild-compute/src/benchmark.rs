@@ -74,6 +74,45 @@ pub struct CellResult {
     pub by_organization: Option<Spread>,
 }
 
+/// A sum of numbers and the sum of their squares, as the integers that go into a shared sum.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sums {
+    /// The sum. One is the last decimal of the field divided by `2^fraction_bits`.
+    pub sum: i128,
+    /// The sum of the squares. One is the square of the unit of `sum`.
+    pub squares: i128,
+    /// Binary digits after the point.
+    pub fraction_bits: u32,
+}
+
+/// The part of one organization in the second sum, for one cell and one measure.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CellValues {
+    /// Whether the organization has enough rows in the cell.
+    pub has_data: bool,
+    /// Its rows in the cell. Zero when they are not enough.
+    pub rows: u64,
+    /// The values of its rows, if the study asks for all rows.
+    pub all_rows: Option<Sums>,
+    /// Its average and the square of it, if the study asks for the averages of organizations.
+    pub by_organization: Option<Sums>,
+}
+
+/// Everything that one organization gives about one cell and one measure, before its protection.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CellNumbers {
+    /// The period.
+    pub period: Period,
+    /// The position of the category in each segment.
+    pub levels: Vec<usize>,
+    /// The position of the measure in the study.
+    pub measure: usize,
+    /// The first sum: whether the organization counts in the cell.
+    pub has_data: bool,
+    /// The second sum. It is missing when the second sum does not contain the cell.
+    pub values: Option<CellValues>,
+}
+
 fn field_of<'a>(study: &'a Study, measure: &Measure) -> Result<(usize, &'a Field), ComputeError> {
     let position = study
         .fields
@@ -336,6 +375,75 @@ pub(crate) fn results(
     }
     if reader.0.is_empty() {
         Ok(results)
+    } else {
+        Err(ComputeError::WrongTotal)
+    }
+}
+
+fn flag(number: i128) -> Result<bool, ComputeError> {
+    match number {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => Err(ComputeError::WrongTotal),
+    }
+}
+
+/// Says what each number of one organization means.
+pub(crate) fn describe(
+    study: &Study,
+    measures: &[Measure],
+    counts: &[i128],
+    second: Option<(&BenchmarkSelection, &[i128])>,
+) -> Result<Vec<CellNumbers>, ComputeError> {
+    check_length(counts, count_length(study, measures))?;
+    let mut cells = Vec::with_capacity(counts.len());
+    for (position, &count) in counts.iter().enumerate() {
+        let (period, levels) = study
+            .cell_at(position / measures.len())
+            .ok_or(ComputeError::InvalidStudy)?;
+        cells.push(CellNumbers {
+            period,
+            levels,
+            measure: position % measures.len(),
+            has_data: flag(count)?,
+            values: None,
+        });
+    }
+    let Some((selection, numbers)) = second else {
+        return Ok(cells);
+    };
+    let mut reader = Reader(numbers);
+    for visible in &selection.visible {
+        let measure = measures
+            .get(visible.measure)
+            .ok_or(ComputeError::InvalidStudy)?;
+        let field = field_of(study, measure)?.1;
+        let head = reader.take(2)?;
+        let mut values = CellValues {
+            has_data: flag(head[0])?,
+            rows: u64::try_from(head[1]).map_err(|_| ComputeError::WrongTotal)?,
+            all_rows: None,
+            by_organization: None,
+        };
+        for statistic in &measure.statistics {
+            let numbers = reader.take(2)?;
+            let sums = |fraction_bits| Sums {
+                sum: numbers[0],
+                squares: numbers[1],
+                fraction_bits,
+            };
+            match statistic {
+                Statistic::Rows => values.all_rows = Some(sums(0)),
+                Statistic::Organizations => values.by_organization = Some(sums(mean_bits(field))),
+            }
+        }
+        cells
+            .get_mut(visible.cell * measures.len() + visible.measure)
+            .ok_or(ComputeError::InvalidStudy)?
+            .values = Some(values);
+    }
+    if reader.0.is_empty() {
+        Ok(cells)
     } else {
         Err(ComputeError::WrongTotal)
     }

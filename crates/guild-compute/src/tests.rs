@@ -252,6 +252,68 @@ fn the_own_result_has_only_the_rows_of_one_organization() {
     }
 }
 
+/// Puts a description back into the two vectors.
+fn vectors(cells: &[CellNumbers]) -> (Vec<i128>, Vec<i128>) {
+    let mut values = Vec::new();
+    for cell in cells.iter().filter_map(|cell| cell.values) {
+        values.extend([i128::from(cell.has_data), i128::from(cell.rows)]);
+        for sums in [cell.all_rows, cell.by_organization].into_iter().flatten() {
+            values.extend([sums.sum, sums.squares]);
+        }
+    }
+    let counts = cells.iter().map(|cell| i128::from(cell.has_data)).collect();
+    (counts, values)
+}
+
+#[test]
+fn the_preview_has_every_number_that_can_leave() {
+    let mut study = benchmark();
+    study.rules.min_rows = 3;
+    let mut tables = group(&study, 0..4, &[0, 1]);
+    // The first organization has two rows of tours in one month, which are too few.
+    let mut own = rows(0, &[0, 1]);
+    own.extend([row(2, 2, &[700]), row(2, 2, &[900])]);
+    tables[0] = table(&study, own);
+
+    let preview = preview(&study, &tables[0]).unwrap();
+    assert_eq!(preview.len(), count_length(&study).unwrap());
+    let hidden = preview
+        .iter()
+        .find(|cell| (cell.period, cell.levels[0]) == (study.first_period.plus(2), 2))
+        .unwrap();
+    assert!(!hidden.has_data);
+    assert_eq!(hidden.values.unwrap().rows, 0);
+    assert_eq!(hidden.values.unwrap().all_rows.unwrap().sum, 0);
+
+    let counts = counts(&study, &tables[0]).unwrap();
+    let selection = select_all(&study, &tables).unwrap();
+    let values = values(&study, &tables[0], &selection).unwrap();
+    let sent = describe(&study, &counts, Some((&selection, &values))).unwrap();
+    // The description loses no number, and it says nothing that the approval did not show.
+    assert_eq!(vectors(&sent), (counts.clone(), values.clone()));
+    assert!(sent.iter().any(|cell| cell.values.is_none()));
+    for (sent, shown) in sent.iter().zip(&preview) {
+        let mut expected = shown.clone();
+        if sent.values.is_none() {
+            expected.values = None;
+        }
+        assert_eq!(sent, &expected);
+    }
+
+    let short = &values[..values.len() - 1];
+    assert_eq!(
+        describe(&study, &counts, Some((&selection, short))),
+        Err(ComputeError::WrongTotal)
+    );
+}
+
+#[test]
+fn the_numbers_of_a_model_have_no_words_yet() {
+    let study = regression(vec![price()], false);
+    let table = table(&study, rows(1, &[0]));
+    assert_eq!(preview(&study, &table), Err(ComputeError::NotShown));
+}
+
 #[test]
 fn the_averages_of_organizations_count_each_one_once() {
     let mut study = benchmark();
