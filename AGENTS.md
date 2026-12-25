@@ -2,7 +2,7 @@
 
 Federated Guild lets organizations obtain shared insights and train shared models without giving their raw data to anybody. Each organization calculates on its own device, and one central server combines protected results. It is a free, open-source (Apache 2.0) framework with a desktop app.
 
-The project is starting again from zero. The tracked Python code is an old demo.
+The first prototype is in development.
 
 ## How to read this file
 
@@ -81,7 +81,7 @@ These rules are **Proposed**, but treat them as binding until the maintainer cha
 
 ## Old system
 
-Commit `e54224c` is the last one with only the old Python code. Do not extend, fix or import it. It is not a base for the new product:
+The old demo is only in the Git history. Commit `e54224c` is the last one that has it. Do not extend, fix or import it. It is not a base for the new product:
 
 - It trains no federated model. The aggregated model is empty, and predictions come from fixed factors.
 - Its metrics come from synthetic data on the server.
@@ -96,4 +96,25 @@ Commit `e54224c` is the last one with only the old Python code. Do not extend, f
 - Write documentation in simplified technical English: short sentences, active voice and one idea per sentence.
 - Use sentence case. Do not hard-wrap paragraphs. Do not use em dashes or double dashes in prose.
 - `goal/` holds local planning notes and is ignored by Git. Never commit it or link to it from tracked files.
-- Add build, test and check commands to this file when they exist.
+
+## Docs
+
+| File | Content |
+| --- | --- |
+| [docs/architecture.md](docs/architecture.md) | Parts, limits between them, and the flow of a study |
+| [docs/privacy.md](docs/privacy.md) | The contract with the users: what each party sees, and what is not protected |
+| [docs/decisions/dependencies.md](docs/decisions/dependencies.md) | Why each dependency is here |
+
+## Commands
+
+You need Node, Rust, `uv`, `cargo-audit` and the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/). Run `pnpm install` and `pnpm run setup` once. The setup installs the Python packages, a browser for tests and a Git hook that checks commit messages.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm run validate` | Runs every check: format, repository rules, builds, lint, types, tests, licenses and audits |
+| `pnpm run app` | Starts the app for development |
+| `pnpm run format` | Formats Rust, TypeScript, Svelte and Python |
+| `pnpm run test` | Runs all tests. `test:rust`, `test:web` and `test:browser` run one part |
+| `pnpm run check:rules` | Finds colors outside the token file, texts outside the catalogs, native controls, crates that depend on Tauri, and wrong commit messages |
+
+Put an exception to an audit in `.cargo/audit.toml` with its date and reason. An advisory with a fix that can be installed is never ignored.
