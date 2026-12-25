@@ -5,12 +5,36 @@ use std::collections::{BTreeMap, BTreeSet};
 use guild_study::{Field, Study};
 use serde::{Deserialize, Serialize};
 
+/// How a doubt of a file was solved, such as what a dash means. The keys are words of the program that read the file. An answer is there only when the file had the doubt.
+pub type Answers = BTreeMap<String, String>;
+
+/// Whether the doubts that both files had were solved in the same way.
+fn agree<Answer: PartialEq>(
+    one: &BTreeMap<String, Answer>,
+    other: &BTreeMap<String, Answer>,
+) -> bool {
+    one.iter()
+        .all(|(key, answer)| other.get(key).is_none_or(|other| answer == other))
+}
+
+/// Whether two maps of texts agree and know at least one common text. Without a common text, nothing shows that both speak about the same column.
+fn share<Answer: PartialEq>(
+    one: &BTreeMap<String, Answer>,
+    other: &BTreeMap<String, Answer>,
+) -> bool {
+    one.keys().any(|text| other.contains_key(text)) && agree(one, other)
+}
+
 /// The numbers and the rows that a member connected to a study. It has no value and no name of a file.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Sources {
-    /// Which rows of the file are used. It is equal only for the same filters.
-    pub filter: String,
+    /// A text that is equal only for the same columns with the date of a row.
+    pub date: String,
+    /// Which rows are used: for each column with a filter, whether the rows with a text stay.
+    pub filters: BTreeMap<String, BTreeMap<String, bool>>,
+    /// How the doubts about the rows were solved.
+    pub answers: Answers,
     /// The source of each field, by its identifier.
     pub fields: BTreeMap<String, FieldSource>,
     /// The source of each segment, by its identifier.
@@ -25,6 +49,17 @@ pub struct FieldSource {
     pub column: String,
     /// The factor that changes the unit.
     pub factor: String,
+    /// How the doubts about the numbers were solved.
+    pub answers: Answers,
+}
+
+impl FieldSource {
+    /// Whether the same cell gives the same number in both.
+    fn agrees(&self, other: &Self) -> bool {
+        self.column == other.column
+            && self.factor == other.factor
+            && agree(&self.answers, &other.answers)
+    }
 }
 
 /// Where the categories of a segment come from.
@@ -38,6 +73,8 @@ pub enum SegmentSource {
     },
     /// The texts of a column. A text without a category leaves its rows out.
     Texts {
+        /// A text that is equal only for the same column.
+        column: String,
         /// The identifier of the category of each text.
         levels: BTreeMap<String, Option<String>>,
     },
@@ -48,19 +85,31 @@ impl SegmentSource {
     fn agrees(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Constant { level }, Self::Constant { level: other }) => level == other,
-            (Self::Texts { levels }, Self::Texts { levels: others }) => {
-                let mut shared = levels
-                    .iter()
-                    .filter_map(|(text, level)| Some((level, others.get(text)?)))
-                    .peekable();
-                shared.peek().is_some() && shared.all(|(level, other)| level == other)
-            }
+            (
+                Self::Texts { column, levels },
+                Self::Texts {
+                    column: other,
+                    levels: others,
+                },
+            ) => column == other && share(levels, others),
             _ => false,
         }
     }
 }
 
 impl Sources {
+    /// Whether both use the same rows of the file. A text that only one filter knows is new in the file, so it changes no earlier row.
+    fn same_rows(&self, other: &Self) -> bool {
+        self.date == other.date
+            && self.filters.keys().eq(other.filters.keys())
+            && self
+                .filters
+                .values()
+                .zip(other.filters.values())
+                .all(|(one, other)| share(one, other))
+            && agree(&self.answers, &other.answers)
+    }
+
     /// Whether each field and segment of the study has a source, nothing else has one, and no column gives the numbers of two fields.
     pub fn fit(&self, study: &Study) -> bool {
         let fields: BTreeSet<&String> = study.fields.iter().map(|field| &field.id).collect();
@@ -72,6 +121,11 @@ impl Sources {
     }
 }
 
+/// Whether two fields ask for the same numbers, as far as their names say it. The unit and the meaning do not count: an administrator can change a word of them, and the other members would give the same numbers again.
+pub(crate) fn same_name(one: &Field, other: &Field) -> bool {
+    one.id == other.id || one.label.to_lowercase() == other.label.to_lowercase()
+}
+
 /// A study with the sources of this member.
 #[derive(Clone, Copy)]
 pub(crate) struct Connected<'a> {
@@ -80,47 +134,48 @@ pub(crate) struct Connected<'a> {
 }
 
 impl<'a> Connected<'a> {
-    pub(crate) fn column(self, field: &str) -> Option<&'a str> {
-        let source = self.sources.fields.get(field)?;
-        Some(source.column.as_str())
+    fn source(self, field: &Field) -> Option<&'a FieldSource> {
+        self.sources.fields.get(&field.id)
     }
 
-    /// Pairs of fields that have the same numbers. An equal identifier is enough, because a column can have a new name.
+    /// Pairs of fields that have the same numbers. An equal name is enough, because a column can have a new name.
     fn shared(self, other: Self) -> impl Iterator<Item = (&'a Field, &'a Field)> {
         let pairs = self
             .study
             .fields
             .iter()
             .flat_map(move |field| other.study.fields.iter().map(move |other| (field, other)));
-        pairs.filter(move |(field, second)| self.same_numbers(&field.id, other, &second.id))
+        pairs.filter(move |(field, second)| {
+            let columns = (self.source(field), other.source(second));
+            same_name(field, second)
+                || matches!(columns, (Some(one), Some(two)) if one.column == two.column)
+        })
     }
 
+    /// Whether two fields of both studies, by their identifiers, have the same numbers.
     pub(crate) fn same_numbers(self, field: &str, other: Self, second: &str) -> bool {
-        let column = self.column(field);
-        field == second || (column.is_some() && column == other.column(second))
+        self.shared(other)
+            .any(|(one, two)| one.id == field && two.id == second)
     }
 
     pub(crate) fn shares_numbers(self, other: Self) -> bool {
         self.shared(other).next().is_some()
     }
 
-    /// Whether both studies ask for the same field and this member connected something else.
+    /// Whether both studies ask for the same numbers and this member would give others.
     ///
     /// The other members probably did not change. Then the difference between the two totals is the change of this member alone, and with another unit that is its complete value.
     pub(crate) fn changed_a_field(self, other: Self) -> bool {
         self.shared(other).any(|(field, second)| {
-            let same_question = field.id == second.id
-                && field.unit == second.unit
-                && field.meaning == second.meaning;
-            same_question
-                && self.sources.fields.get(&field.id) != other.sources.fields.get(&second.id)
+            let sources = (self.source(field), other.source(second));
+            !matches!(sources, (Some(one), Some(two)) if one.agrees(two))
         })
     }
 
     /// Whether both use the same rows of the file and divide them in the same way.
     pub(crate) fn same_division(self, other: Self) -> bool {
         let (first, second) = (&self.study.segments, &other.study.segments);
-        self.sources.filter == other.sources.filter
+        self.sources.same_rows(other.sources)
             && first.len() == second.len()
             && first.iter().zip(second).all(|(one, two)| {
                 let levels = one.levels.iter().map(|level| &level.id);
@@ -141,6 +196,7 @@ mod tests {
     fn texts(pairs: &[(&str, Option<&str>)]) -> SegmentSource {
         let pairs = pairs.iter();
         SegmentSource::Texts {
+            column: "zone".to_owned(),
             levels: pairs
                 .map(|&(text, level)| (text.to_owned(), level.map(str::to_owned)))
                 .collect(),
@@ -165,5 +221,28 @@ mod tests {
         assert!(constant("north").agrees(&constant("north")));
         assert!(!constant("north").agrees(&constant("south")));
         assert!(!constant("north").agrees(&first));
+        let SegmentSource::Texts { levels, .. } = first.clone() else {
+            unreachable!()
+        };
+        let column = "zone of the customer".to_owned();
+        assert!(!first.agrees(&SegmentSource::Texts { column, levels }));
+    }
+
+    #[test]
+    fn only_a_doubt_that_both_files_had_can_have_two_answers() {
+        let source = |answers: &[(&str, &str)]| {
+            let answers = answers.iter();
+            FieldSource {
+                column: "income".to_owned(),
+                factor: "1".to_owned(),
+                answers: answers
+                    .map(|&(doubt, answer)| (doubt.to_owned(), answer.to_owned()))
+                    .collect(),
+            }
+        };
+        let zero = source(&[("dash", "zero")]);
+        assert!(zero.agrees(&source(&[])) && source(&[]).agrees(&zero));
+        assert!(zero.agrees(&source(&[("dash", "zero"), ("comma", "decimals")])));
+        assert!(!zero.agrees(&source(&[("dash", "missing")])));
     }
 }

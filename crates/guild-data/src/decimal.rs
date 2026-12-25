@@ -171,6 +171,10 @@ pub(crate) struct NumberText {
     pub(crate) comma: Option<Decimal>,
     /// The currency or the percent sign next to it.
     pub(crate) tag: Option<&'static str>,
+    /// Whether the digits have a point.
+    pub(crate) has_point: bool,
+    /// Whether the digits have a comma.
+    pub(crate) has_comma: bool,
 }
 
 impl NumberText {
@@ -181,7 +185,13 @@ impl NumberText {
             Decimal::from_digits(negative, &whole, part)
         };
         let (point, comma) = (number(Mark::Point), number(Mark::Comma));
-        (point.is_some() || comma.is_some()).then_some(Self { point, comma, tag })
+        (point.is_some() || comma.is_some()).then(|| Self {
+            point,
+            comma,
+            tag,
+            has_point: body.contains('.'),
+            has_comma: body.contains(','),
+        })
     }
 
     /// The mark that this text proves. `None` when both fit.

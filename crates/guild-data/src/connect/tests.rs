@@ -1,3 +1,4 @@
+use guild_compute::{BenchmarkSelection, Release, Selection, sources_refusal};
 use guild_study::{
     Analysis, Combine, FORMAT, Field, Level, Measure, Period, PeriodUnit, RowUnit, Rules, Segment,
     Statistic, Study,
@@ -335,6 +336,54 @@ fn a_filter_must_know_every_text() {
     assert_ne!(prepared.sources, all.expect("no question").sources);
 }
 
+/// The history of the member finds a second reading of the same file only when the sources show it.
+#[test]
+fn the_sources_show_every_answer_about_the_file() {
+    let study = study();
+    let sources = |text: &str, change: fn(&mut Mapping)| {
+        let (findings, _, prepared) = result(text, &study, change);
+        prepared
+            .unwrap_or_else(|_| panic!("something is open: {findings:?}"))
+            .sources
+    };
+    let income = |sources: &Sources| sources.fields["income"].answers.clone();
+    let pair = |doubt: &str, answer: &str| (doubt.to_owned(), answer.to_owned());
+
+    let unclear = "Fecha,Zona,Ingresos\n2025-01-03,Norte,\"1,200\"\n2025-02-03,Sur,\"2,300\"\n2025-03-28,Sur,\"4,100\"\n";
+    let point = sources(unclear, |mapping| {
+        set_income(mapping, |mark, _, _| *mark = Some(Mark::Point));
+    });
+    let comma = sources(unclear, |mapping| {
+        set_income(mapping, |mark, _, _| *mark = Some(Mark::Comma));
+    });
+    assert_eq!(income(&point), [pair("comma", "thousands")].into());
+    assert_eq!(income(&comma), [pair("comma", "decimals")].into());
+
+    let dash = NORMAL.replace("800,00", "-");
+    let dash = sources(&dash, |mapping| {
+        set_income(mapping, |_, _, dash| *dash = Some(Dash::Zero));
+    });
+    assert_eq!(income(&dash)["dash"], "zero");
+
+    let equal = format!("{NORMAL}28/03/2025;Norte;950,25\nTotal;;100,00\n");
+    let kept = sources(&equal, |mapping| mapping.equal_rows = Some(Keep::Keep));
+    let answers = [
+        pair("date order", "day first"),
+        pair("equal rows", "keep"),
+        pair("totals", "leave out"),
+    ];
+    assert_eq!(kept.answers, answers.into());
+
+    // A file without the doubts says nothing about them, also with an old answer.
+    let clean =
+        "Fecha,Zona,Ingresos\n2025-01-03,Norte,1200\n2025-02-03,Sur,2300\n2025-03-28,Sur,4100\n";
+    let clean = sources(clean, |mapping| {
+        mapping.equal_rows = Some(Keep::LeaveOut);
+        set_income(mapping, |_, _, dash| *dash = Some(Dash::Zero));
+    });
+    assert!(income(&clean).is_empty() && clean.answers.is_empty());
+}
+
 #[test]
 fn other_months_are_left_out_and_empty_months_are_shown() {
     let text = NORMAL.replace("15/02/2025", "15/02/2024");
@@ -399,13 +448,28 @@ fn next_month_needs_only_the_differences() {
 }
 
 #[test]
-fn how_a_file_is_read_does_not_change_its_sources() {
+fn another_export_of_the_same_table_can_follow() {
     let other = NORMAL.replace(';', "\t").replace("1.200,50", "1200,50");
     let sources = |text: &str| {
         let (_, _, prepared) = result(text, &study(), |_| {});
         prepared.expect("no question").sources
     };
-    assert_eq!(sources(NORMAL), sources(&other));
+    let earlier = Release {
+        study: study(),
+        sources: sources(NORMAL),
+        contributors: ["one".to_owned()].into(),
+        lost: 0,
+        assumed_lost: 0,
+        counts: Vec::new(),
+        selection: Selection::Benchmark(BenchmarkSelection {
+            visible: Vec::new(),
+            hidden: Vec::new(),
+        }),
+    };
+    assert_eq!(
+        sources_refusal([earlier.origin()], &study(), &sources(&other)),
+        Ok(())
+    );
 }
 
 #[test]

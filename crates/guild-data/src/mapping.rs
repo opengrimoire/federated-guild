@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use guild_compute::{FieldSource, SegmentSource, Sources};
+use guild_compute::{Answers, FieldSource, SegmentSource, Sources};
 use guild_study::{Combine, Field, Study};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -228,18 +228,20 @@ impl Mapping {
         }
     }
 
-    /// What the history of the member compares between studies. Only the date and the filters say which rows are used, because the other choices repair the file.
-    pub(crate) fn sources(&self, study: &Study) -> Option<Sources> {
+    /// What the history of the member compares between studies. The columns, the factors and the filters come from the person, and the readings from the file.
+    pub(crate) fn sources(&self, study: &Study, readings: Readings) -> Option<Sources> {
+        let Readings { rows, mut fields } = readings;
         let fields = study.fields.iter().map(|field| {
-            let source = match &self.fields.get(&field.id)?.source {
-                NumberSource::Rows => FieldSource {
-                    column: "rows".to_owned(),
-                    factor: Factor::default().to_string(),
-                },
-                NumberSource::Column { column, factor, .. } => FieldSource {
-                    column: column_text(column),
-                    factor: factor.to_string(),
-                },
+            let (column, factor) = match &self.fields.get(&field.id)?.source {
+                NumberSource::Rows => ("rows".to_owned(), Factor::default().to_string()),
+                NumberSource::Column { column, factor, .. } => {
+                    (column_text(column), factor.to_string())
+                }
+            };
+            let source = FieldSource {
+                column,
+                factor,
+                answers: fields.remove(&field.id).unwrap_or_default(),
             };
             Some((field.id.clone(), source))
         });
@@ -248,7 +250,8 @@ impl Mapping {
                 SegmentLink::Constant { level } => SegmentSource::Constant {
                     level: level.clone(),
                 },
-                SegmentLink::Column { texts, .. } => SegmentSource::Texts {
+                SegmentLink::Column { column, texts } => SegmentSource::Texts {
+                    column: column_text(column),
                     levels: texts.clone(),
                 },
             };
@@ -262,22 +265,31 @@ impl Mapping {
                 .map(column_text)
                 .collect(),
         };
-        let mut filters: Vec<String> = self
-            .filters
-            .iter()
-            .map(|filter| {
-                let kept = filter.texts.iter().filter(|(_, keep)| **keep == Keep::Keep);
-                let kept: Vec<_> = kept.map(|(text, _)| text).collect();
-                format!("{}{kept:?}", column_text(&filter.column))
-            })
-            .collect();
-        filters.sort();
+        let mut filters: BTreeMap<String, BTreeMap<String, bool>> = BTreeMap::new();
+        for filter in &self.filters {
+            let texts = filters.entry(column_text(&filter.column)).or_default();
+            for (text, keep) in &filter.texts {
+                // Two filters of one column keep only the rows that both keep.
+                *texts.entry(text.clone()).or_insert(true) &= *keep == Keep::Keep;
+            }
+        }
         Some(Sources {
-            filter: format!("{date}{}", filters.concat()),
+            date,
+            filters,
+            answers: rows,
             fields: fields.collect::<Option<_>>()?,
             segments: segments.collect::<Option<_>>()?,
         })
     }
+}
+
+/// How the doubts of a file were solved, by the person or by the file itself. A doubt that the file does not have is not here.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Readings {
+    /// The doubts about the rows.
+    pub(crate) rows: Answers,
+    /// The doubts about the numbers of each field, by its identifier.
+    pub(crate) fields: BTreeMap<String, Answers>,
 }
 
 /// A text that is equal only for the same column. The quotes keep names with digits and brackets apart.

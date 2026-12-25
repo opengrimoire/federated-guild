@@ -567,6 +567,7 @@ fn column(name: &str) -> FieldSource {
     FieldSource {
         column: format!("column {name}"),
         factor: "1".to_owned(),
+        answers: Answers::new(),
     }
 }
 
@@ -575,11 +576,19 @@ fn sources(study: &Study) -> Sources {
     let segments = study.segments.iter().map(|segment| {
         let levels = segment.levels.iter().map(|level| level.id.clone());
         let levels = levels.map(|id| (id.clone(), Some(id))).collect();
-        (segment.id.clone(), SegmentSource::Texts { levels })
+        (
+            segment.id.clone(),
+            SegmentSource::Texts {
+                column: segment.id.clone(),
+                levels,
+            },
+        )
     });
     let fields = study.fields.iter().map(|field| &field.id);
     Sources {
-        filter: String::new(),
+        date: "date".to_owned(),
+        filters: BTreeMap::new(),
+        answers: Answers::new(),
         fields: fields.map(|id| (id.clone(), column(id))).collect(),
         segments: segments.collect(),
     }
@@ -674,7 +683,13 @@ fn attack_the_same_question_with_other_names() {
         refusal(std::slice::from_ref(&first), &second),
         Err(Refusal::FewMembersDiffer)
     );
+    // Another column under the same label is a changed answer, and another label is another question.
     second.sources.fields = BTreeMap::from([("sales".to_owned(), column("tickets"))]);
+    assert_eq!(
+        refusal(std::slice::from_ref(&first), &second),
+        Err(Refusal::OtherNumbers)
+    );
+    second.study.fields[0].label = "Tickets".to_owned();
     assert_eq!(refusal(&[first], &second), Ok(()));
 }
 
@@ -860,7 +875,7 @@ fn attack_the_same_question_after_a_member_changed_its_answer() {
         let earlier = std::slice::from_ref(&first);
         assert_eq!(refusal(earlier, &second), Err(refusal_expected));
         assert_eq!(
-            sources_refusal(earlier, &study, &second.sources),
+            sources_refusal([first.origin()], &study, &second.sources),
             Err(refusal_expected)
         );
     };
@@ -873,7 +888,24 @@ fn attack_the_same_question_after_a_member_changed_its_answer() {
         Refusal::OtherNumbers,
     );
     refused(
-        &|sources| sources.filter = "only paid".to_owned(),
+        &|sources| {
+            let paid = BTreeMap::from([("paid".to_owned(), true)]);
+            sources.filters.insert("status".to_owned(), paid);
+        },
+        Refusal::OtherDivision,
+    );
+    refused(
+        &|sources| sources.date = "date of payment".to_owned(),
+        Refusal::OtherDivision,
+    );
+    refused(
+        &|sources| {
+            for source in sources.segments.values_mut() {
+                if let SegmentSource::Texts { column, .. } = source {
+                    *column = "sector of the customer".to_owned();
+                }
+            }
+        },
         Refusal::OtherDivision,
     );
     refused(
@@ -888,9 +920,69 @@ fn attack_the_same_question_after_a_member_changed_its_answer() {
     );
     assert_eq!(refusal(std::slice::from_ref(&first), &first), Ok(()));
     assert_eq!(
-        sources_refusal(std::slice::from_ref(&first), &study, &first.sources),
+        sources_refusal([first.origin()], &study, &first.sources),
         Ok(())
     );
+}
+
+/// An administrator can change a word of the meaning or the name of the unit. The other members would give the same numbers again, so another factor of this member still shows its value.
+#[test]
+fn attack_a_changed_answer_behind_a_changed_word() {
+    let first = release(&benchmark(), 0..8, &[0]);
+    let mut study = benchmark();
+    study.fields[0].meaning += ".";
+    study.fields[0].unit = "thousands".to_owned();
+    let mut sources = sources(&study);
+    assert_eq!(sources_refusal([first.origin()], &study, &sources), Ok(()));
+    sources.fields.get_mut("income").unwrap().factor = "0.001".to_owned();
+    assert_eq!(
+        sources_refusal([first.origin()], &study, &sources),
+        Err(Refusal::OtherNumbers)
+    );
+}
+
+/// The same file with another answer to one of its doubts gives other numbers.
+#[test]
+fn attack_the_same_file_with_another_answer() {
+    let study = benchmark();
+    let with = |sources: &mut Sources, dash: &str, equal: &str| {
+        let income = sources.fields.get_mut("income").unwrap();
+        income.answers = Answers::from([("dash".to_owned(), dash.to_owned())]);
+        sources.answers = Answers::from([("equal rows".to_owned(), equal.to_owned())]);
+    };
+    let mut first = release(&study, 0..8, &[0]);
+    with(&mut first.sources, "zero", "keep");
+    let refused = |dash: &str, equal: &str| {
+        let mut second = first.clone();
+        with(&mut second.sources, dash, equal);
+        refusal(std::slice::from_ref(&first), &second)
+    };
+    assert_eq!(refused("zero", "keep"), Ok(()));
+    assert_eq!(refused("missing", "keep"), Err(Refusal::OtherNumbers));
+    assert_eq!(refused("zero", "leave out"), Err(Refusal::OtherDivision));
+    // The doubts are not in every file.
+    let clean = sources(&study);
+    assert_eq!(sources_refusal([first.origin()], &study, &clean), Ok(()));
+}
+
+/// A new month brings new texts to a column with a filter. They change no earlier row.
+#[test]
+fn a_filter_can_know_new_texts() {
+    let study = benchmark();
+    let filtered = |texts: &[(&str, bool)]| {
+        let texts = texts.iter().map(|&(text, keep)| (text.to_owned(), keep));
+        let mut release = release(&study, 0..8, &[0]);
+        let filters = [("status".to_owned(), texts.collect())];
+        release.sources.filters = BTreeMap::from(filters);
+        release
+    };
+    let first = filtered(&[("paid", true), ("cancelled", false)]);
+    let check = |texts| refusal(std::slice::from_ref(&first), &filtered(texts));
+    let new = [("paid", true), ("cancelled", false), ("returned", false)];
+    assert_eq!(check(&new), Ok(()));
+    let other = [("paid", true), ("cancelled", true)];
+    assert_eq!(check(&other), Err(Refusal::OtherDivision));
+    assert_eq!(check(&[("sold", true)]), Err(Refusal::OtherDivision));
 }
 
 /// The total without sectors minus the visible sectors is the hidden one.

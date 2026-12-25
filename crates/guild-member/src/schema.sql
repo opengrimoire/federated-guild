@@ -89,7 +89,19 @@ CREATE TABLE IF NOT EXISTS counts (
     total BLOB NOT NULL
 ) STRICT;
 
--- The disclosure history. Nothing deletes it.
+-- The numbers that left this computer, written before they leave. Nothing deletes them.
+CREATE TABLE IF NOT EXISTS sent (
+    number INTEGER PRIMARY KEY,
+    study BLOB NOT NULL REFERENCES studies (id),
+    sum INTEGER NOT NULL,
+    -- Encrypted. The content of the study, and the local columns that the numbers come from.
+    origin BLOB NOT NULL,
+    -- Encrypted. The numbers before their protection.
+    numbers BLOB NOT NULL,
+    UNIQUE (study, sum)
+) STRICT;
+
+-- The totals that this member helped to open or saw. Nothing deletes them.
 CREATE TABLE IF NOT EXISTS releases (
     number INTEGER PRIMARY KEY,
     study BLOB NOT NULL REFERENCES studies (id),

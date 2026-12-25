@@ -1,11 +1,12 @@
 //! Complete studies with real programs: crashes, absent members, two attacks, and a search for private values.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use guild_compute::{
-    FieldSource, Outcome, Row, SegmentSource, Sources, Table, counts, outcome, select, values,
+    Answers, FieldSource, Outcome, Row, SegmentSource, Sources, Table, counts, outcome, select,
+    values,
 };
 use guild_data::rows;
 use guild_member::{Snapshot, StudyState};
@@ -81,8 +82,10 @@ impl Case {
         let source = |id: &String| FieldSource {
             column: format!("{COLUMN}_{id}"),
             factor: "1".to_owned(),
+            answers: Answers::new(),
         };
         let texts = |segment: &Segment| SegmentSource::Texts {
+            column: format!("{COLUMN}_{}", segment.id),
             levels: segment
                 .levels
                 .iter()
@@ -92,7 +95,9 @@ impl Case {
         let fields = study.fields.iter().map(|field| &field.id);
         let segments = study.segments.iter();
         let sources = Sources {
-            filter: String::new(),
+            date: format!("{COLUMN}_date"),
+            filters: BTreeMap::new(),
+            answers: Answers::new(),
             fields: fields.map(|id| (id.clone(), source(id))).collect(),
             segments: segments.map(|one| (one.id.clone(), texts(one))).collect(),
         };

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use guild_compute::Row;
+use guild_compute::{Answers, Row};
 use guild_study::{Combine, Field, RowUnit};
 
 use super::{Counter, Work};
@@ -145,6 +145,8 @@ impl<'a> Work<'a> {
         if has_marks.into_iter().any(Option::is_some) {
             self.report.marks.insert(field.id.clone(), mark);
         }
+        let answers = answers(&look, mark);
+        self.readings.fields.insert(field.id.clone(), answers);
         let mut wrong = Counter::default();
         let mut missing = 0;
         for &row in rows {
@@ -372,6 +374,25 @@ impl<'a> Work<'a> {
         let is_grouped = self.study.row != RowUnit::Record;
         (is_money && is_grouped && is_small).then_some(THOUSAND)
     }
+}
+
+/// What the marks and the dashes of a column mean, for the ones that it has.
+fn answers(look: &Look<'_>, mark: Mark) -> Answers {
+    let role = |is_decimal| if is_decimal { "decimals" } else { "thousands" };
+    let dash = look.dash.map(|dash| match dash {
+        Dash::Zero => "zero",
+        Dash::Missing => "missing",
+    });
+    let survey = &look.survey;
+    let answers = [
+        ("point", survey.has_point.then(|| role(mark == Mark::Point))),
+        ("comma", survey.has_comma.then(|| role(mark == Mark::Comma))),
+        ("dash", dash.filter(|_| survey.dash.is_some())),
+    ];
+    let known = answers
+        .into_iter()
+        .filter_map(|(doubt, answer)| Some((doubt.to_owned(), answer?.to_owned())));
+    known.collect()
 }
 
 /// Decimals of a number in a message.

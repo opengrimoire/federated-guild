@@ -19,7 +19,8 @@ use guild_secagg::{
 use crate::client::Client;
 use crate::lifecycle::{Stop, StudyState};
 use crate::store::{
-    self, AttemptState, CountsTotal, Group, Snapshot, Stage, Start, Store, Study, StudyResult,
+    self, AttemptState, CountsTotal, Group, Origin, Snapshot, Stage, Start, Store, Study,
+    StudyResult,
 };
 use crate::transport::Transport;
 use crate::{Error, Result};
@@ -556,16 +557,9 @@ impl<T: Transport> Worker<'_, T> {
             (Stage::Shared, Exchange::Contribute) => {
                 let delivery = self.client.take(&study.id, active.sum, "delivery").await?;
                 let delivery = Delivery::from_bytes(session, &delivery)?;
-                let numbers = self.numbers(study, active).await?;
-                let (state, message) = Shared::from_bytes(&attempt.state)?
-                    .contribute(self.key, session, &delivery, &numbers)?;
-                let next = Move {
-                    from: Stage::Shared,
-                    to: Stage::Contributed,
-                    state: state.to_bytes(),
-                    message: message.to_bytes(),
-                };
-                self.store_move(study, active, next).await.map(Some)
+                self.contribute(study, active, &attempt, &delivery)
+                    .await
+                    .map(Some)
             }
             (Stage::Contributed, Exchange::Confirm | Exchange::Reveal) => {
                 self.confirm(study, active, &attempt).await.map(Some)
@@ -590,17 +584,65 @@ impl<T: Transport> Worker<'_, T> {
         }
     }
 
-    /// The numbers of this organization for a sum.
-    async fn numbers(&self, study: &Study, active: &Active) -> Result<Vec<i128>> {
+    /// Protects the numbers of this organization, or stops when it sent other ones for the same question.
+    ///
+    /// This is the last moment for that check. The others can open a total with these numbers even when this member does not sign the list of contributors. The check, the record and the protected message are one transaction, so two studies cannot pass at the same time.
+    async fn contribute(
+        &self,
+        study: &mut Study,
+        active: &Active,
+        attempt: &AttemptState,
+        delivery: &Delivery,
+    ) -> Result<bool> {
         let mut db = self.store.read().await?;
         let snapshot = self.store.snapshot(&mut db, &study.id).await?;
         drop(db);
         let content = &study.proposal.study;
         let table = Table::new(content, snapshot.rows)?;
-        Ok(match &active.basis {
+        let numbers = match &active.basis {
             None => counts(content, &table)?,
             Some((_, selection)) => values(content, &table, selection)?,
-        })
+        };
+        let (state, message) = Shared::from_bytes(&attempt.state)?.contribute(
+            self.key,
+            &active.session,
+            delivery,
+            &numbers,
+        )?;
+        let next = Move {
+            from: Stage::Shared,
+            to: Stage::Contributed,
+            state: state.to_bytes(),
+            message: message.to_bytes(),
+        };
+        let origin = Origin {
+            study: content.clone(),
+            sources: snapshot.sources,
+        };
+
+        let mut db = self.store.write().await?;
+        let allowed = self
+            .store
+            .check_sources(&mut db, &study.id, &origin.study, &origin.sources)
+            .await?;
+        if let Err(refusal) = allowed {
+            let next = StudyState::Stopped {
+                reason: refusal.into(),
+            };
+            store::change_state(&mut db, &study.id, next).await?;
+            db.commit().await?;
+            study.state = next;
+            // The attempt did not move. The next round of the caller sends the refusal.
+            return Ok(true);
+        }
+        if !self.write_move(&mut db, study, active, &next).await? {
+            return Ok(false);
+        }
+        self.store
+            .add_sent(&mut db, &study.id, active.sum, &origin, &numbers)
+            .await?;
+        db.commit().await?;
+        Ok(true)
     }
 
     /// Signs the list of contributors, or refuses when the total would show too much. The check and the record are one transaction, and the signature leaves after it.

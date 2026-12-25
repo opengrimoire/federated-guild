@@ -11,7 +11,7 @@ use crate::dates::DateOrder;
 use crate::decimal::Mark;
 use crate::file::{ColumnRef, DataFile};
 use crate::finding::{Finding, Need, Rows};
-use crate::mapping::{Mapping, SegmentLink};
+use crate::mapping::{Mapping, Readings, SegmentLink};
 use crate::prepare::{self, Record};
 use crate::survey::{Days, Example, cell_text};
 
@@ -99,6 +99,7 @@ pub fn connect(file: &DataFile, study: &Study, mapping: &Mapping) -> Connection 
         study,
         mapping,
         report: Report::default(),
+        readings: Readings::default(),
         findings: Vec::new(),
     };
     let prepared = work.run();
@@ -119,6 +120,7 @@ struct Work<'a> {
     study: &'a Study,
     mapping: &'a Mapping,
     report: Report,
+    readings: Readings,
     findings: Vec<Finding>,
 }
 
@@ -215,7 +217,8 @@ impl<'a> Work<'a> {
             let count = rows.len();
             self.findings.push(Finding::TooManyRows { count, max });
         }
-        let sources = self.mapping.sources(self.study)?;
+        let readings = std::mem::take(&mut self.readings);
+        let sources = self.mapping.sources(self.study, readings)?;
         Some(Prepared { rows, sources })
     }
 

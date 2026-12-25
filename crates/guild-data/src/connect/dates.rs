@@ -88,6 +88,14 @@ impl Work<'_> {
         }
         let order = chosen.or_else(|| survey.order());
         self.report.order = order.filter(|_| text.is_some());
+        if let Some(order) = self.report.order {
+            let answer = match order {
+                DateOrder::DayFirst => "day first",
+                DateOrder::MonthFirst => "month first",
+            };
+            let answers = &mut self.readings.rows;
+            answers.insert("date order".to_owned(), answer.to_owned());
+        }
         match (&survey.ambiguous, order) {
             (Some(example), None) => {
                 let example = example.clone();

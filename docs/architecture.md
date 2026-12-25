@@ -65,7 +65,7 @@ These rules prevent a wrong number without a warning:
 | Equal rows, cancelled rows, new categories, other sheets with the same columns | The person decides |
 | The name of the column says thousands, or most values fit only with a factor | The person decides |
 
-The program keeps the connection and not the file. The next file needs answers only for what changed. The names of the columns, the factors, the filters and the categories also go to the local history. A member that changes them cannot repeat the same question about the same months, because the difference between both totals would show its change.
+The program keeps the connection and not the file. The next file needs answers only for what changed. The names of the columns, the factors, the filters, the categories and the answers also go to the local history. A member that changes them cannot repeat the same question about the same months, because the difference between both totals would show its change. Two questions are the same when their fields have the same identifier, the same label or the same column. So a column with a new name cannot answer an old question again. An answer counts only when both files had the same doubt. A new text in a filter or in the categories is not a change. The runtime checks this before the approval, and again in the transaction that writes the protected numbers. A refusal after that is too late, because the others can open the total without the signature of this member.
 
 `cargo run -p guild-lab -- files` reads 48 generated files with these faults. 16 need no help, 2 need one confirmation, 10 need one answer, and 20 get a message that says what is wrong. The last group has files that no program can read without a guess. The generated files are not a sample of real files, so these numbers do not say how often a real file connects.
 
@@ -78,7 +78,7 @@ The app and the program without a screen use the same runtime. It has one SQLite
 - **Rows.** An approval keeps a copy of the rows that the study needs. A later change in the original file does not change them. The copy is deleted when the study ends. If the server never answers again, the study ends alone 60 days after its approval and its exchanges.
 - **Servers.** The runtime works with several servers at the same time, so a slow one does not stop the others. A request has a total time limit of 5 minutes.
 - **Messages.** The runtime writes each message and the new state together, and sends the message after that. A crash or a lost answer only sends the same bytes again.
-- **History.** The runtime checks the list of contributors against the earlier results before it signs that list. A result that would isolate a few organizations stops the study for this member.
+- **History.** The runtime checks the list of contributors against the earlier results before it signs that list. A result that would isolate a few organizations stops the study for this member. The history also keeps the numbers that this member sent, encrypted, so a person can check later what left the computer.
 - **Administrator.** The runtime of the administrator admits organizations that answered an invitation, and starts a study when everybody approved or when the approval ends. It does not start a study when its group and the earlier groups together could isolate a member.
 
 ## The server

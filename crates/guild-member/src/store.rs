@@ -7,10 +7,10 @@ use std::path::Path;
 use std::str::FromStr;
 use std::time::Duration;
 
-use guild_compute::{Outcome, Release, Row, Sources};
+use guild_compute::{Outcome, Refusal, Release, Row, Sources, sources_refusal};
 use guild_protocol::{
     Approval, Charter, Document, Documents, GroupId, Invitation, InvitationId, MemberList, Message,
-    Proposal, ProposalId, Roster, SumId, Verified,
+    Proposal, ProposalId, Roster, Sum, SumId, Verified,
 };
 use guild_secagg::{Basis, Identity, SigningKey, system_random};
 use serde::de::DeserializeOwned;
@@ -26,7 +26,8 @@ use crate::lifecycle::StudyState;
 use crate::vault::{Place, Vault, VaultKey};
 use crate::{Error, Result};
 
-const VERSION: i64 = 1;
+/// The number of `schema.sql` and of the records in it. A change of either one raises it.
+const VERSION: i64 = 2;
 const CONNECTIONS: u32 = 4;
 const BUSY: Duration = Duration::from_secs(10);
 
@@ -138,6 +139,14 @@ pub struct StudyResult {
     pub own: Option<Outcome>,
 }
 
+/// Where numbers that this member sent come from.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Origin {
+    pub study: guild_study::Study,
+    pub sources: Sources,
+}
+
 /// The state of a member inside one attempt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Stage {
@@ -245,7 +254,9 @@ impl Store {
         sqlx::raw_sql(include_str!("schema.sql"))
             .execute(&pool)
             .await?;
-        sqlx::raw_sql("PRAGMA user_version = 1")
+        // SQLite takes no parameters here, and `VERSION` is a constant of this file.
+        let set_version = format!("PRAGMA user_version = {VERSION}");
+        sqlx::raw_sql(sqlx::AssertSqlSafe(set_version))
             .execute(&pool)
             .await?;
         Ok(Self {
@@ -574,6 +585,64 @@ impl Store {
     }
 
     // The disclosure history.
+
+    /// Checks the sources of a study against the numbers that this member sent before and the results that it saw.
+    ///
+    /// The counts of a study that ended without a second sum do not matter here. Otherwise nobody could repair a wrong connection after such a study.
+    pub async fn check_sources(
+        &self,
+        db: &mut SqliteConnection,
+        study: &ProposalId,
+        content: &guild_study::Study,
+        sources: &Sources,
+    ) -> Result<std::result::Result<(), Refusal>> {
+        let releases = self.releases(db).await?;
+        let rows: Vec<(Vec<u8>, i64, Vec<u8>, String)> = query_as(
+            "SELECT sent.study, sent.sum, sent.origin, studies.state
+             FROM sent JOIN studies ON studies.id = sent.study
+             WHERE sent.study <> ? ORDER BY sent.number",
+        )
+        .bind(&study.0[..])
+        .fetch_all(db)
+        .await?;
+        let mut origins: Vec<Origin> = Vec::new();
+        for (study, number, sealed, state) in rows {
+            let sum = usize::try_from(number)
+                .ok()
+                .and_then(|number| SumId::ALL.get(number).copied())
+                .ok_or(Error::Broken("sent numbers have an impossible sum"))?;
+            if sum.sum == Sum::Counts && read::<StudyState>(state.as_bytes())?.is_over() {
+                continue;
+            }
+            let place = Place("origin", &[&study, &[sum.index() as u8]]);
+            origins.push(read(&self.vault.open(place, &sealed)?)?);
+        }
+        let sent = origins
+            .iter()
+            .map(|origin| (&origin.study, &origin.sources));
+        let earlier = releases.iter().map(Release::origin).chain(sent);
+        Ok(sources_refusal(earlier, content, sources))
+    }
+
+    /// Adds the numbers of one sum to the history, before they leave.
+    pub async fn add_sent(
+        &self,
+        db: &mut SqliteConnection,
+        study: &ProposalId,
+        sum: SumId,
+        origin: &Origin,
+        numbers: &[i128],
+    ) -> Result<()> {
+        let place: &[&[u8]] = &[&study.0, &[sum.index() as u8]];
+        query("INSERT INTO sent (study, sum, origin, numbers) VALUES (?, ?, ?, ?)")
+            .bind(&study.0[..])
+            .bind(index(sum))
+            .bind(self.seal(Place("origin", place), &write(origin)?))
+            .bind(self.seal(Place("numbers", place), &write(&numbers)?))
+            .execute(db)
+            .await?;
+        Ok(())
+    }
 
     pub async fn releases(&self, db: &mut SqliteConnection) -> Result<Vec<Release>> {
         let rows: Vec<(Vec<u8>, i64, Vec<u8>)> =

@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use guild_study::{Analysis, Feature, Measure, PeriodUnit, Study};
 use serde::{Deserialize, Serialize};
 
-use crate::sources::{Connected, Sources};
+use crate::sources::{Connected, Sources, same_name};
 use crate::{ComputeError, Selection, organizations, still_enough, training_periods};
 
 /// The total of one second sum that a member helped to open, or is about to open.
@@ -44,7 +44,7 @@ pub enum Refusal {
     /// The same numbers with other categories, periods or fields. The difference could show a part that was hidden.
     #[error("an earlier result has the same data divided in another way")]
     OtherDivision,
-    /// The same question with another column or another unit. The difference could show the change of this member alone.
+    /// The same question with another column, another unit or another reading of the file. The difference could show the change of this member alone.
     #[error("an earlier result used other numbers for the same field")]
     OtherNumbers,
     /// A release that contradicts itself.
@@ -75,6 +75,11 @@ fn within_organizations(study: &Study) -> bool {
 }
 
 impl Release {
+    /// The study and what this member connected to it.
+    pub fn origin(&self) -> (&Study, &Sources) {
+        (&self.study, &self.sources)
+    }
+
     fn connected(&self) -> Connected<'_> {
         Connected {
             study: &self.study,
@@ -93,26 +98,26 @@ fn overlap(one: Connected<'_>, other: Connected<'_>) -> Result<bool, Refusal> {
     Ok(one.shares_numbers(other) && same_kind && first.0 < second.1 && second.0 < first.1)
 }
 
-/// Checks what a member connects to a new study against its earlier results, before it approves.
+/// Checks what a member connects to a study against what it connected to earlier ones, before it approves and before it sends numbers. After that the others can open the total without its help.
 ///
 /// # Errors
 ///
 /// Fails when the same field has other numbers, or when the same numbers have other rows or categories. The total would stay closed later for the same reason.
-pub fn sources_refusal(
-    earlier: &[Release],
+pub fn sources_refusal<'a>(
+    earlier: impl IntoIterator<Item = (&'a Study, &'a Sources)>,
     study: &Study,
     sources: &Sources,
 ) -> Result<(), Refusal> {
     let new = Connected { study, sources };
-    for release in earlier {
-        let release = release.connected();
-        if !overlap(release, new)? {
+    for (study, sources) in earlier {
+        let earlier = Connected { study, sources };
+        if !overlap(earlier, new)? {
             continue;
         }
-        if release.changed_a_field(new) {
+        if earlier.changed_a_field(new) {
             return Err(Refusal::OtherNumbers);
         }
-        if !release.same_division(new) {
+        if !earlier.same_division(new) {
             return Err(Refusal::OtherDivision);
         }
     }
@@ -133,7 +138,11 @@ pub fn refusal(earlier: &[Release], new: &Release) -> Result<(), Refusal> {
             related.push(release);
         }
     }
-    sources_refusal(earlier, &new.study, &new.sources)?;
+    sources_refusal(
+        earlier.iter().map(Release::origin),
+        &new.study,
+        &new.sources,
+    )?;
     let minimum = |release: &Release| release.study.rules.min_organizations;
     let strictest = related
         .iter()
@@ -169,9 +178,8 @@ impl<T: Ord> FrozenStudy<'_, T> {
             released_months(other.study).ok_or(Refusal::Unreadable)?,
         );
         let same_field = self.study.fields.iter().any(|field| {
-            other.study.fields.iter().any(|other| {
-                field.id == other.id || field.label.to_lowercase() == other.label.to_lowercase()
-            })
+            let mut others = other.study.fields.iter();
+            others.any(|other| same_name(field, other))
         });
         Ok(same_field && first.0 < second.1 && second.0 < first.1)
     }

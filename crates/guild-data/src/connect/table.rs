@@ -32,6 +32,8 @@ impl Work<'_> {
                 let similar = sheets.iter().filter(|sheet| sheet.same_columns);
                 let sheets: Vec<String> = similar.map(|sheet| sheet.name.clone()).collect();
                 if !sheets.is_empty() {
+                    let answer = sheet.clone();
+                    self.readings.rows.insert("sheet".to_owned(), answer);
                     self.findings.push(Finding::SimilarSheets { sheets });
                 }
             }
@@ -72,7 +74,7 @@ impl Work<'_> {
 
     pub(super) fn without_totals(&mut self, all: Vec<usize>) -> Vec<usize> {
         let (mut certain, mut possible) = (Counter::default(), Counter::default());
-        let mut dated = 0;
+        let (mut dated, mut has_totals) = (0, false);
         let mut kept = Vec::with_capacity(all.len());
         let count = all.len();
         for row in all {
@@ -95,6 +97,7 @@ impl Work<'_> {
                 // The label of a total is usually in the place of the date.
                 (Some((Total::Possible, _)), None) => !has_date,
             };
+            has_totals |= found.is_some();
             match found {
                 Some((_, cell)) if is_total => {
                     dated += usize::from(has_date);
@@ -109,6 +112,9 @@ impl Work<'_> {
                 kept.push(row);
             }
         }
+        if has_totals {
+            self.answer_rows("totals", self.mapping.totals.unwrap_or(Keep::LeaveOut));
+        }
         self.report.totals = certain.count;
         if let Some(rows) = certain.rows(count) {
             self.findings.push(Finding::Totals { rows, dated });
@@ -120,9 +126,6 @@ impl Work<'_> {
     }
 
     pub(super) fn without_equal(&mut self, rows: Vec<usize>) -> Vec<usize> {
-        if self.mapping.equal_rows == Some(Keep::Keep) {
-            return rows;
-        }
         let count = rows.len();
         let mut equal = Counter::default();
         let mut known: HashMap<u64, usize> = HashMap::with_capacity(count);
@@ -133,16 +136,30 @@ impl Work<'_> {
             if is_equal {
                 equal.add(|| Example::new(self.file, row, self.file.cell(row, 0)));
             }
-            if !is_equal || self.mapping.equal_rows.is_none() {
+            if !is_equal || self.mapping.equal_rows != Some(Keep::LeaveOut) {
                 kept.push(row);
             }
         }
-        if self.mapping.equal_rows.is_some() {
-            self.report.equal = equal.count;
-        } else if let Some(rows) = equal.rows(count) {
-            self.findings.push(Finding::EqualRows { rows });
+        match (self.mapping.equal_rows, equal.rows(count)) {
+            (_, None) => {}
+            (None, Some(rows)) => self.findings.push(Finding::EqualRows { rows }),
+            (Some(answer), Some(rows)) => {
+                self.answer_rows("equal rows", answer);
+                if answer == Keep::LeaveOut {
+                    self.report.equal = rows.count;
+                }
+            }
         }
         kept
+    }
+
+    fn answer_rows(&mut self, doubt: &str, answer: Keep) {
+        let answer = match answer {
+            Keep::Keep => "keep",
+            Keep::LeaveOut => "leave out",
+        };
+        let answers = &mut self.readings.rows;
+        answers.insert(doubt.to_owned(), answer.to_owned());
     }
 
     pub(super) fn filtered(&mut self, rows: Vec<usize>) -> Vec<usize> {

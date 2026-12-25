@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
 
-use guild_compute::{FrozenStudy, Table, check_size, group_refusal, sources_refusal};
+use guild_compute::{FrozenStudy, Table, check_size, group_refusal};
 use guild_protocol::{
     Approval, Charter, GroupId, Invitation, InvitationError, JoinRequest, Member, MemberList,
     Message, Phase, Proposal, ProposalId, Roster, ServerError, StudyStatus, SumId, Verified,
@@ -676,8 +676,10 @@ impl<T: Transport> Runtime<T> {
         }
         {
             let mut db = self.store.read().await?;
-            let earlier = self.store.releases(&mut db).await?;
-            sources_refusal(&earlier, content, &snapshot.sources).map_err(Error::ChangedSources)?;
+            self.store
+                .check_sources(&mut db, proposal, content, &snapshot.sources)
+                .await?
+                .map_err(Error::ChangedSources)?;
         }
         Table::new(content, snapshot.rows.clone())?;
 

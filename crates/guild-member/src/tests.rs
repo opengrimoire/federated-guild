@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use guild_compute::{
-    FieldSource, Outcome, Refusal, Row, Sources, Table, counts, outcome, select, values,
+    Answers, FieldSource, Outcome, Refusal, Row, Sources, Table, counts, outcome, select, values,
 };
 use guild_protocol::{
     Approval, Documents, Failure, GroupId, ProposalId, ServerError, Verified, hex, limits,
@@ -368,6 +368,7 @@ fn sources(column: &str) -> Sources {
     let source = FieldSource {
         column: column.to_owned(),
         factor: "1".to_owned(),
+        answers: Answers::new(),
     };
     Sources {
         fields: BTreeMap::from([("income".to_owned(), source)]),
@@ -519,6 +520,44 @@ async fn a_second_study_cannot_isolate_the_member_that_is_missing() {
         let result = world.shops[number].runtime.result(&second).await.unwrap();
         assert!(result.is_none());
     }
+}
+
+/// Both approvals happen before the first result, so the approval cannot see the difference. A refusal at the signature is also too late, because the others can open the total.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_studies_at_the_same_time_cannot_get_two_answers() {
+    let mut world = World::new(8, false).await;
+    let mut content = study();
+    content.title = "Another title".to_owned();
+    let proposals = [
+        world.approved(study(), &[]).await,
+        world.approved(content, &[]).await,
+    ];
+    for number in 0..8 {
+        for (place, proposal) in proposals.iter().enumerate() {
+            let mut rows = snapshot(number);
+            if number == 1 && place == 1 {
+                let source = rows.sources.fields.get_mut("income").unwrap();
+                source.factor = "1000".to_owned();
+            }
+            let runtime = &world.shops[number].runtime;
+            runtime.approve(proposal, &rows).await.unwrap();
+        }
+    }
+    let stopped = Some(StudyState::Stopped {
+        reason: Stop::OtherNumbers,
+    });
+    let mut stops = [false; 2];
+    let mut results = [false; 2];
+    for _ in 0..30 {
+        world.round().await;
+        for (place, proposal) in proposals.iter().enumerate() {
+            stops[place] |= world.shops[1].state(proposal).await == stopped;
+            results[place] |= done(world.shops[0].state(proposal).await);
+        }
+    }
+    // One study has the numbers of this member, and the other one ends without a result.
+    assert!(stops[0] != stops[1], "{stops:?}");
+    assert_eq!(results, stops.map(|stopped| !stopped));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

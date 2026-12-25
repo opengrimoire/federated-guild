@@ -84,6 +84,10 @@ pub(crate) struct NumberSurvey {
     pub(crate) comma: Option<Example>,
     pub(crate) ambiguous: Option<Example>,
     pub(crate) tags: BTreeSet<&'static str>,
+    /// Whether a number has a point, for decimals or for thousands.
+    pub(crate) has_point: bool,
+    /// Whether a number has a comma, for decimals or for thousands.
+    pub(crate) has_comma: bool,
 }
 
 impl NumberSurvey {
@@ -103,6 +107,8 @@ impl NumberSurvey {
                 NumberCell::Text(number) => {
                     survey.numbers += 1;
                     survey.tags.extend(number.tag);
+                    survey.has_point |= number.has_point;
+                    survey.has_comma |= number.has_comma;
                     let evidence = match number.proves() {
                         Some(Mark::Point) => &mut survey.point,
                         Some(Mark::Comma) => &mut survey.comma,
