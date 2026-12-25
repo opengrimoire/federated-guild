@@ -197,6 +197,55 @@ fn a_second_sum_continues_with_the_contributors_of_the_first_one() {
 }
 
 #[test]
+fn a_basis_survives_a_restart() {
+    let four: Members = (1..5).collect();
+    let basis = crate::Basis {
+        hash: [1; 32],
+        group: [2; 32],
+        contributors: four,
+    };
+    let bytes = basis.to_bytes();
+    assert_eq!(crate::Basis::from_bytes(&bytes), Ok(basis));
+    assert_eq!(basis.contributors(), four);
+    for wrong in [&bytes[1..], &[bytes.as_slice(), &[0]].concat()] {
+        assert_eq!(
+            crate::Basis::from_bytes(wrong),
+            Err(crate::Error::Malformed)
+        );
+    }
+}
+
+#[test]
+fn a_basis_has_only_members_of_the_group() {
+    let everybody = Members::all(5);
+    let first = group(terms(5, 1, 1), 2);
+    let keys = first.keys.clone();
+    let mut basis = first
+        .share(everybody)
+        .contribute(everybody, &vec![vec![1]; 5])
+        .confirm(everybody)
+        .reveal(everybody)
+        .total()
+        .unwrap()
+        .basis();
+    let mut rng = random(3);
+    let messages = keys
+        .iter()
+        .map(|key| Prepared::new(key, CONTEXT, &mut rng).1)
+        .collect::<Vec<_>>();
+    let with = |basis| {
+        let terms = Terms {
+            basis: Some(basis),
+            ..terms(5, 1, 1)
+        };
+        Session::new(terms, &roster(&keys), messages.clone()).map(|_| ())
+    };
+    assert_eq!(with(basis), Ok(()));
+    basis.contributors.insert(5);
+    assert_eq!(with(basis), Err(Error::Basis));
+}
+
+#[test]
 fn a_mask_has_the_same_numbers_for_every_length() {
     let key = zeroize::Zeroizing::new([3; 32]);
     let mut long = vec![0; 1000];

@@ -45,7 +45,7 @@ The authors of `vsss-rs` say that it had security audits. No public report was f
 
 All members must agree on these terms before the first message:
 
-- **Context:** 32 bytes. It is a hash of the group, the version of the signed list, the study, which sum of the study it is, and the number of the attempt. `guild-protocol` calculates it.
+- **Context:** 32 bytes. It is a hash of the id of the proposal, which sum of the study it is, and the number of the attempt. The proposal is a document that the administrator signed, and its id covers the group, the member list and the study. `guild-protocol` calculates it.
 - **Length** of the vector, up to 200,000 numbers.
 - **Bounds:** the smallest and the largest value of each number of one member. A count goes from 0 to 1. A value goes from `-bound` to `bound`, and `guild-compute` calculates each bound from the study.
 - **Minimum group:** the smallest frozen group that the study accepts.

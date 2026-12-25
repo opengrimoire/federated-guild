@@ -18,7 +18,7 @@ A group has few organizations (5 to 30), one server, desktop computers that are 
 | `crates/guild-data` | CSV and Excel import, mapping, checks | Send anything |
 | `crates/guild-compute` | Local statistics, disclosure rules, model fitting | Network or storage |
 | `crates/guild-secagg` | Fixed-point encoding and the secure sum | Network, clock or storage |
-| `crates/guild-protocol` | Identities, membership list, messages, signatures | Storage |
+| `crates/guild-protocol` | Signed documents of a group and a study, invitations, login, and the group that both sides freeze from the same documents | Storage |
 | `crates/guild-member` | Runtime of a member and its program without a screen | Listen on a port |
 | `crates/guild-server` | The server program with one SQLite file | Learn the values of one member |
 | `crates/guild-lab` | Synthetic data, simulations, many members on one machine | Ship to users |

@@ -558,6 +558,7 @@ fn release(study: &Study, members: std::ops::Range<i64>, sectors: &[usize]) -> R
             .map(|member| format!("member {member}"))
             .collect::<BTreeSet<_>>(),
         lost: 0,
+        assumed_lost: 0,
         selection: select(study, &counts, 0).unwrap(),
         counts,
     };
@@ -728,6 +729,29 @@ fn attack_a_difference_with_lost_members() {
         Err(Refusal::FewMembersDiffer)
     );
     assert_eq!(refusal(&[large], &release(&study, 0..10, &[0])), Ok(()));
+}
+
+/// The second attempt of a sum hides more, because the first one lost members. The record keeps the real loss, because a larger one would excuse larger differences.
+#[test]
+fn a_selection_for_a_larger_loss_is_valid() {
+    let study = benchmark();
+    let mut later = release(&study, 0..8, &[0]);
+    let mut tables = group(&study, 0..4, &[0, 1]);
+    tables.extend(group(&study, 4..8, &[0]));
+    later.counts = count_total(&study, &tables);
+    later.selection = select(&study, &later.counts, 2).unwrap();
+    assert_ne!(
+        later.selection,
+        select(&study, &later.counts, 0).unwrap(),
+        "a loss of two hides the second sector"
+    );
+    assert_eq!(later.check(), Err(ComputeError::InvalidStudy));
+    later.assumed_lost = 2;
+    assert_eq!(later.check(), Ok(()));
+    later.lost = 1;
+    assert_eq!(later.check(), Ok(()));
+    later.lost = 6;
+    assert_eq!(later.check(), Err(ComputeError::InvalidStudy));
 }
 
 /// Two models with the same definition can hide different sectors, and then their rows are different.

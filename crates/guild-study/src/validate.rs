@@ -119,8 +119,8 @@ pub enum Problem {
     TooRecent(String),
 }
 
-/// A text for people has visible characters only. Hidden ones can make two different texts look the same.
-fn is_visible_text(text: &str, max: usize) -> bool {
+/// Whether a text for people is short and has visible characters only. Hidden ones can make two different texts look the same.
+pub fn is_visible_text(text: &str, max: usize) -> bool {
     let hidden = |character: char| {
         character.is_control()
             || matches!(character, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')

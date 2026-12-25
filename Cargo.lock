@@ -1539,6 +1539,23 @@ version = "0.1.0"
 [[package]]
 name = "guild-protocol"
 version = "0.1.0"
+dependencies = [
+ "chacha20",
+ "ed25519-dalek",
+ "guild-compute",
+ "guild-secagg",
+ "guild-study",
+ "hkdf",
+ "jiff 1.1.1",
+ "proptest",
+ "rand_core",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.24",
+ "url",
+ "zeroize",
+]
 
 [[package]]
 name = "guild-secagg"

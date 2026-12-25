@@ -23,6 +23,8 @@ pub struct Release {
     pub contributors: BTreeSet<String>,
     /// Members that are in the counts and not in the total. Nobody knows in which counts they are.
     pub lost: u32,
+    /// The loss that the selection was chosen for. The second attempt of a sum uses the loss that the first one showed, and hides more.
+    pub assumed_lost: u32,
     /// The total of the first sum.
     pub counts: Vec<i128>,
     /// The parts of the result that the total contains.
@@ -345,7 +347,12 @@ impl Release {
             .collect());
         if fields.is_none()
             || segments.is_none()
-            || !still_enough(&self.study, &self.counts, self.lost, &self.selection)
+            || !still_enough(
+                &self.study,
+                &self.counts,
+                self.lost.max(self.assumed_lost),
+                &self.selection,
+            )
         {
             return Err(ComputeError::InvalidStudy);
         }

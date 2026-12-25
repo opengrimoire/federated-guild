@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use sha2::Digest;
 
 use crate::crypto::{Identity, Purpose};
+use crate::messages::Reader;
 use crate::terms::{Bounds, MAX_GROUP, Terms};
 use crate::{Error, Keys, Members};
 
@@ -17,6 +18,39 @@ pub struct Basis {
     pub(crate) hash: [u8; 32],
     pub(crate) group: [u8; 32],
     pub(crate) contributors: Members,
+}
+
+impl Basis {
+    /// The contributors of the first sum.
+    pub fn contributors(&self) -> Members {
+        self.contributors
+    }
+
+    /// Writes the basis, so that a program can continue with the second sum after a restart.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        [
+            self.hash.as_slice(),
+            &self.group,
+            &self.contributors.to_bytes(),
+        ]
+        .concat()
+    }
+
+    /// Reads a basis that this program wrote. It proves nothing about a basis from somebody else.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Malformed`] when the length is wrong or a position is impossible.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+        let mut reader = Reader(bytes);
+        let basis = Self {
+            hash: reader.array()?,
+            group: reader.array()?,
+            contributors: reader.members(MAX_GROUP)?,
+        };
+        reader.end()?;
+        Ok(basis)
+    }
 }
 
 /// The public facts of one attempt with one frozen group.
@@ -60,7 +94,8 @@ impl Session {
             keys.verify(&terms.context)?;
         }
         if let Some(basis) = &terms.basis
-            && basis.group != group_hash(&members)
+            && (basis.group != group_hash(&members)
+                || !basis.contributors.is_subset(Members::all(size)))
         {
             return Err(Error::Basis);
         }

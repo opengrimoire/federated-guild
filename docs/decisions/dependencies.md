@@ -11,6 +11,7 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | `tauri`, `tauri-build` | Desktop app | Checked 2026-12-25. Maintained by the Tauri program |
 | `svelte`, `tailwindcss` | Interface | Checked 2026-12-25 |
 | `serde`, `serde_json`, `thiserror` | Formats and errors | Checked 2026-12-25. Standard choices, already part of Tauri |
+| `url` | Reads and checks the address of a server | Checked 2026-12-25. Servo project, already part of Tauri |
 | `jiff` | Calendar dates without a time zone database | Checked 2026-12-25. Same author as `regex` |
 | `sha2`, `hkdf` | Hash of a study, keys of the secure sum | Checked 2026-12-25. RustCrypto |
 | `nalgebra` | Small matrix of a model | Checked 2026-12-25. Dimforge, used widely |

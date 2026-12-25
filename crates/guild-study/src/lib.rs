@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 pub use period::{Period, PeriodError, PeriodUnit};
-pub use validate::{Problem, limits};
+pub use validate::{Problem, is_visible_text, limits};
 
 /// The version of the format that this program reads and writes.
 pub const FORMAT: u32 = 1;
