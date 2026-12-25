@@ -5,4 +5,5 @@ target/
 pnpm-lock.yaml
 apps/client/src-tauri/gen/
 **/fixtures/
+crates/guild-secagg/vectors/
 tools/oracle/
