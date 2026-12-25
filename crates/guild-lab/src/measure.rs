@@ -157,10 +157,19 @@ fn median(mut numbers: Vec<f64>) -> f64 {
     }
 }
 
-/// The part of the elements that has a property, as a percentage.
+/// The part of the elements that has a property, as a percentage. Without elements, it is not a number.
 fn percent<T>(elements: &[T], has: impl Fn(&T) -> bool) -> f64 {
     let found = elements.iter().filter(|element| has(element)).count();
     100.0 * found as f64 / elements.len() as f64
+}
+
+/// A percentage for a table, or a dash when it does not exist.
+fn cell(percentage: f64) -> String {
+    if percentage.is_nan() {
+        "-".to_owned()
+    } else {
+        format!("{percentage:.1}%")
+    }
 }
 
 /// How to run the measurement.
@@ -206,7 +215,7 @@ pub fn models(settings: Settings) -> Result<(), LabError> {
                         .filter(|it| it.difficulty != Difficulty::None)
                         .collect();
                     println!(
-                        "| {name} | {organizations} | {shared:.4} | {own:.4} | {:.4} | {:.4} | {:.1}% | {:.1}% | {:.1}% | {:.1}% | {:.1}% | {:.1}% |",
+                        "| {name} | {organizations} | {shared:.4} | {own:.4} | {:.4} | {:.4} | {:.1}% | {} | {} | {} | {} | {} |",
                         error(|it| it.last.naive_error),
                         error(|it| if it.recommended {
                             it.last.shared_error
@@ -214,11 +223,11 @@ pub fn models(settings: Settings) -> Result<(), LabError> {
                             it.last.own_error
                         }),
                         100.0 * (1.0 - shared / own),
-                        percent(&all, gains),
-                        percent(&all, |it| it.last.shared_error > 1.1 * it.last.own_error),
-                        percent(&difficult, |it| gains(it)),
-                        percent(&worse, |it| !it.recommended),
-                        percent(&better, |it| !it.recommended),
+                        cell(percent(&all, gains)),
+                        cell(percent(&all, |it| it.last.shared_error > 1.1 * it.last.own_error)),
+                        cell(percent(&difficult, |it| gains(it))),
+                        cell(percent(&worse, |it| !it.recommended)),
+                        cell(percent(&better, |it| !it.recommended)),
                     );
                 }
             }

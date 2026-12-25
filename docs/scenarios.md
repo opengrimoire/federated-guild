@@ -89,3 +89,16 @@ These definitions were written before the first run.
 | Averages and spreads | Relative difference of 1e-9 |
 | Coefficients and common level of a model | Absolute difference of 1e-5 |
 | Standard errors, penalty and size of the rest | Relative difference of 1e-4 |
+
+## What the measurement decided
+
+The limits existed before the first run: with 10 organizations, a readable comparison shows at least 70% of its cells, and a useful model gives at least 70% of the organizations a lower error and reduces the median error by at least 10%, when the effects differ a little and the history has 12 months. `cargo run --release -p guild-lab -- measure` prints all the numbers.
+
+- **A comparison is useful when enough organizations share each category.** The shops and the offices show almost every cell with 10 organizations. In the region, each organization has only one sector, so 10 organizations show 24% of the cells and 20 show 74%. The supported minimum is 20 organizations. A smaller group works, but it can see few cells.
+- **Longer periods do not help.** Quarters show the same share of cells as months, because the limit is the number of organizations and not the number of rows.
+- **The shared model did not pass.** With 10 organizations, 66% (region) and 69% (shops) had a lower error, and the median error fell 6% and 9%. More organizations did not change this. The app does not offer models. The sums and the solver stay in `guild-compute`.
+- **The shared model helps most with short histories and similar organizations.** With 36 months, the own model is better for most organizations unless the effects are equal.
+- **The local check is careful.** With nothing in common, it finds about 95% of the harm. It also rejects more than half of the models that help.
+- **Noise is not part of the prototype.** For one row, it costs little. For a complete organization, it makes every average useless in groups of this size.
+
+This evidence comes from synthetic data. It shows that the method works and when it helps. It does not show that a real organization needs it, or how different real organizations are.
