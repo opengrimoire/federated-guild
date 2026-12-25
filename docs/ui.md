@@ -28,14 +28,14 @@ The app has one signature, and it answers the only question that matters here: w
 
 | Screen          | What it is for                            | What it has                                                                                                                  |
 | --------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Start           | Only while there is no group              | "Join a group" with one field for the invitation, and "Create a group"                                                       |
+| Start | Only while there is no group | "Join a group" with one field for the invitation, "Create a group", and "Go on from a copy" |
 | Studies         | The first screen                          | The studies that need a decision, then those that run, then the results. Each one is a line with its state                   |
 | Study           | One page for the whole life of a study    | The question, the state and what to do now. Then the definition, who takes part, and what this computer sent                 |
 | Connect a file  | A step of the study before the approval   | The file, a guess for each field, a preview, and what needs an answer                                                        |
 | Groups          | Who is in each group                      | The organizations, the server, and for the administrator the invitations and "Propose a study"                               |
 | Propose a study | A step for the administrator              | A template, the question, the categories, the periods, and at the side what each organization will send and what it will get |
 | History         | A record that a legal department can read | Each study with the numbers that left this computer, and an export                                                           |
-| Settings        |                                           | Language, theme, copy of the key, work in the background, version and licenses                                               |
+| Settings | | Language, theme, copy, version and licenses |
 
 The navigation has four words: Studies, Groups, History, Settings. The number of studies that need a decision stands beside "Studies".
 
@@ -138,6 +138,17 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 - The average of the group is a line or a mark. The spread is a soft band, and its name is "Most organizations". Its help says how it is calculated.
 - Few points stay readable: each point has a mark, and a missing month is a gap. The app never joins its two sides.
 - Below each chart is a table with the same numbers. It can go to a CSV file, and copied cells work in a spreadsheet.
+
+## Copy
+
+- The app offers a copy at once after the first group, and again when a study ended after the last copy. The offer is one sentence and one button, and it never stops the person.
+- The key of the copy is shown once. Its window belongs to the app and not to a page, so nothing behind it can close it. Escape does not close it.
+- The app can go on from a copy at the start, and also when its data has no key any more.
+- The app writes text to the clipboard. Without permission for the clipboard it selects the text, and says which keys copy it.
+
+## Closing the window
+
+An approved study needs the computer. When the person closes the window during such a study, the app says so and offers two actions: "Keep it open in the background", which makes the window small, and "Close". Without such a study the window closes at once.
 
 ## Color
 

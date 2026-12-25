@@ -13,3 +13,20 @@ test("back returns to each earlier view, and the same view twice counts once", (
   expect(route.back()).toBeUndefined();
   expect(route.view).toEqual({ area: "studies" });
 });
+
+test("a finished step cannot be opened again with back", () => {
+  const route = new Route();
+  route.open({ area: "groups" });
+  route.open({ area: "groups", page: "create" });
+  route.finish({ area: "groups" });
+  expect(route.view).toEqual({ area: "groups" });
+  expect(route.back()).toBe(0);
+  expect(route.view).toEqual({ area: "studies" });
+});
+
+test("back leaves a step also when nothing was before it", () => {
+  const route = new Route();
+  route.finish({ area: "groups", page: "join" });
+  expect(route.back()).toBe(0);
+  expect(route.view).toEqual({ area: "groups" });
+});

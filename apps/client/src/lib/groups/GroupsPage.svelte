@@ -1,45 +1,79 @@
 <script lang="ts">
-  import type { Desk } from "$lib/app/desk.svelte";
   import Page from "$lib/app/Page.svelte";
+  import type { Shell } from "$lib/app/shell";
   import type { Group } from "$lib/backend";
+  import CopyOffer from "$lib/copies/CopyOffer.svelte";
+  import Button from "$lib/parts/Button.svelte";
   import { words } from "$lib/texts/index.svelte";
+  import Invitations from "./Invitations.svelte";
+  import Start from "./Start.svelte";
 
   interface Props {
-    desk: Desk;
+    app: Shell;
   }
 
-  const { desk }: Props = $props();
+  const { app }: Props = $props();
 
   const t = $derived(words.t.groups);
+  const groups = $derived(app.desk.groups);
 </script>
 
-{#snippet names(label: string, list: readonly string[])}
-  <dt class="text-text-2">{label}</dt>
-  <dd class="max-sm:mb-3">
-    <ul class="columns-[14rem] gap-x-8">
-      {#each list as name, index (index)}<li class="break-inside-avoid wrap-break-word">{name}</li>{/each}
-    </ul>
-  </dd>
-{/snippet}
+{#snippet term(label: string)}<dt class="text-text-2">{label}</dt>{/snippet}
 
-{#snippet group({ name, server, is_administrator, membership, members, invited }: Group)}
+{#snippet one(group: Group)}
   <section class="mt-8 first-of-type:mt-6">
-    <h2 class="border-b border-rule-strong pb-1.5 text-section font-semibold wrap-break-word">{name}</h2>
-    {#if is_administrator}<p class="mt-3">{t.administers}</p>{/if}
-    {#if membership === "waiting"}<p class="mt-3">{t.waiting}</p>{/if}
+    <h2 class="border-b border-rule-strong pb-1.5 text-section font-semibold wrap-break-word">
+      {group.name}
+    </h2>
+    {#if group.membership === "waiting"}<p class="mt-3">{t.waiting}</p>{/if}
+    {#if group.is_administrator}
+      <p class="mt-3">{t.administers}</p>
+    {/if}
     <dl class="mt-3 grid gap-x-8 sm:grid-cols-[8rem_1fr] sm:gap-y-3">
-      {#if members.length > 0}{@render names(t.organizations, members)}{/if}
-      {#if invited.length > 0}{@render names(t.invited, invited)}{/if}
-      <dt class="text-text-2">{t.server}</dt>
-      <dd class="break-all">{server}</dd>
+      {#if group.members.length > 0}
+        {@render term(t.organizations)}
+        <dd class="max-sm:mb-3">
+          <ul class="columns-[14rem] gap-x-8">
+            {#each group.members as name, index (index)}
+              <li class="break-inside-avoid wrap-break-word">{name}</li>
+            {/each}
+          </ul>
+        </dd>
+      {/if}
+      {#if group.is_administrator}
+        {@render term(t.invitations)}
+        <dd class="max-sm:mb-3"><Invitations {app} {group} /></dd>
+      {/if}
+      {@render term(t.server)}
+      <dd class="break-all">{group.server}</dd>
     </dl>
   </section>
 {/snippet}
 
-<Page title={words.t.areas.groups} {desk}>
-  {#each desk.groups as one (one.id)}
-    {@render group(one)}
+{#snippet actions()}
+  {#if groups.length > 0}
+    <Button
+      onclick={() => {
+        app.open({ area: "groups", page: "join" });
+      }}
+    >
+      {words.t.join.title}
+    </Button>
+    <Button
+      onclick={() => {
+        app.open({ area: "groups", page: "create" });
+      }}
+    >
+      {words.t.create.title}
+    </Button>
+  {/if}
+{/snippet}
+
+<Page {app} title={words.t.areas.groups} {actions}>
+  {#if groups.length === 0}
+    <Start {app} />
   {:else}
-    <p class="mt-6">{t.none}</p>
-  {/each}
+    <CopyOffer {app} />
+    {#each groups as group (group.id)}{@render one(group)}{/each}
+  {/if}
 </Page>

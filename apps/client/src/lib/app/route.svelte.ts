@@ -1,11 +1,15 @@
-/** What the page area shows. */
-export type View = { readonly area: "studies" } | { readonly area: "groups" } | { readonly area: "settings" };
+/** What the page area shows. A view without a `page` is the first one of its area. */
+export type View =
+  | { readonly area: "studies" | "groups" | "settings" }
+  | { readonly area: "groups"; readonly page: "join" | "create" };
 
 interface Place {
   readonly view: View;
   /** Pixels above the visible part. */
   readonly scroll: number;
 }
+
+const isSame = (one: View, other: View): boolean => JSON.stringify(one) === JSON.stringify(other);
 
 /** The view on screen and the ones before it. The app has no addresses, so the browser cannot keep them. */
 export class Route {
@@ -14,18 +18,28 @@ export class Route {
 
   /** Opens a view, and remembers how far down the last one was. It returns whether the view changed. */
   open(view: View, scroll = 0): boolean {
-    if (JSON.stringify(view) === JSON.stringify(this.view)) return false;
+    if (isSame(view, this.view)) return false;
     this.#past = [...this.#past, { view: this.view, scroll }];
     this.view = view;
     return true;
   }
 
-  /** Returns to the view before this one, if there is one, and says how far down it was. */
+  /** Opens the view that follows a finished step. The step is over, so going back does not return to it. */
+  finish(view: View): void {
+    this.#past = this.#past.filter((place) => !isSame(place.view, view));
+    this.view = view;
+  }
+
+  /** Returns to the view before this one, or to the first one of the area. It says how far down that one was. */
   back(): number | undefined {
     const before = this.#past.at(-1);
-    if (!before) return undefined;
-    this.#past = this.#past.slice(0, -1);
-    this.view = before.view;
-    return before.scroll;
+    if (before) {
+      this.#past = this.#past.slice(0, -1);
+      this.view = before.view;
+      return before.scroll;
+    }
+    if (!("page" in this.view)) return undefined;
+    this.view = { area: this.view.area };
+    return 0;
   }
 }

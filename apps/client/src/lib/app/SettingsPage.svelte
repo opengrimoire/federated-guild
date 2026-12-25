@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     type About,
-    type Backend,
     type Fault,
     faultOf,
     type Language,
@@ -13,22 +12,25 @@
   import Segmented from "$lib/parts/Segmented.svelte";
   import { words } from "$lib/texts/index.svelte";
   import { faultSentence } from "$lib/texts/sentences";
+  import MakeCopy from "$lib/copies/MakeCopy.svelte";
   import { preferences } from "./preferences.svelte";
+  import type { Shell } from "./shell";
 
   interface Props {
-    backend: Backend;
+    app: Shell;
   }
 
-  const { backend }: Props = $props();
+  const { app }: Props = $props();
 
   let about = $state.raw<About>();
   let problem = $state.raw<Fault | "other">();
 
   const t = $derived(words.t.settings);
+  const copy = $derived(app.desk.groups.length > 0 ? app.desk.overview?.copy : undefined);
 
   async function ask(): Promise<void> {
     try {
-      about = await backend.about();
+      about = await app.backend.about();
     } catch (error) {
       problem = faultOf(error) ?? "other";
     }
@@ -58,6 +60,15 @@
         onselect={(language: Language) => void preferences.chooseLanguage(language)}
       />
     </dd>
+    {#if copy}
+      <dt class="self-start text-text-2 sm:pt-1.5">{words.t.copies.title}</dt>
+      <dd class="max-sm:mb-4">
+        <MakeCopy {app} />
+        {#if copy.made !== null}
+          <p class="mt-1 text-note text-text-3">{words.t.copies.last(words.format.day(copy.made))}</p>
+        {/if}
+      </dd>
+    {/if}
     {#if about}
       <dt class="text-text-2">{t.data}</dt>
       <dd class="break-all max-sm:mb-4">{about.folder}</dd>

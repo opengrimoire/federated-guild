@@ -8,6 +8,7 @@ export class Format {
   readonly #day: Intl.DateTimeFormat;
   readonly #distance: Intl.RelativeTimeFormat;
   readonly #count: Intl.NumberFormat;
+  readonly #sortable: Intl.DateTimeFormat;
 
   constructor(locale: string, timeZone?: string) {
     const zone = timeZone === undefined ? {} : { timeZone };
@@ -21,6 +22,8 @@ export class Format {
     this.#day = new Intl.DateTimeFormat(locale, { ...zone, day: "numeric", month: "long", year: "numeric" });
     this.#distance = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
     this.#count = new Intl.NumberFormat(locale);
+    // Sweden writes a date as year, month and day.
+    this.#sortable = new Intl.DateTimeFormat("sv-SE", zone);
   }
 
   count(value: number): string {
@@ -30,6 +33,11 @@ export class Format {
   /** A day and an hour near today, in the time zone of the computer. */
   moment(seconds: number): string {
     return this.#moment.format(seconds * 1000);
+  }
+
+  /** A day in the time zone of the computer, for the name of a file. Names in this order sort by time. */
+  sortableDay(seconds: number): string {
+    return this.#sortable.format(seconds * 1000);
   }
 
   /** A day with its year. */

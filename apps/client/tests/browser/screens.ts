@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 /** A state of the interface that is worth looking at. */
 export interface Screen {
   readonly name: string;
-  /** State of the example core, from `src/lib/backend/fixtures.ts`. */
+  /** State of the example core, from `src/lib/backend/fixtures/index.ts`. */
   readonly core?: string;
   /** Shows the text at twice its size. */
   readonly isLarge?: boolean;
@@ -38,6 +38,37 @@ export const SCREENS: readonly Screen[] = [
   { name: "studies-offline", core: "offline" },
   { name: "studies-locked", core: "locked" },
   { name: "studies-large", isLarge: true },
+  { name: "studies-lost", core: "lost", open: (page) => page.getByRole("status").first().waitFor() },
+  {
+    name: "start-join",
+    core: "empty",
+    open: async (page: Page): Promise<void> => {
+      await page.getByLabel(/^Invit/u).fill("guild1-6f0a");
+      await page.getByText("Hotel Aurora").waitFor();
+    },
+  },
+  {
+    name: "create",
+    core: "empty",
+    open: (page) => page.getByRole("button", { name: /^(Create a group|Crear un grupo)/u }).click(),
+  },
+  {
+    name: "invitation",
+    open: async (page: Page): Promise<void> => {
+      await openArea(page, GROUPS);
+      await page
+        .getByRole("button", { name: /Invita.* (for|para) /u })
+        .first()
+        .click();
+    },
+  },
+  {
+    name: "copy-key",
+    open: async (page: Page): Promise<void> => {
+      await openArea(page, SETTINGS);
+      await page.getByRole("button", { name: /^(Make a copy|Hacer una copia)/u }).click();
+    },
+  },
   { name: "groups", open: (page) => openArea(page, GROUPS) },
   { name: "groups-large", isLarge: true, open: (page) => openArea(page, GROUPS) },
   { name: "settings", open: (page) => openArea(page, SETTINGS) },

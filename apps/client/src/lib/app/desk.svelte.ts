@@ -58,11 +58,13 @@ export class Desk {
     this.problem = faultOf(error) ?? "other";
   }
 
+  /** Asks the servers now, for example when the person comes back to the window. */
   async look(): Promise<void> {
+    if (!this.overview) return;
     try {
       await this.#backend.look();
     } catch (error) {
-      faultOf(error);
+      this.#fail(error);
     }
   }
 

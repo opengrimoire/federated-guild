@@ -1,16 +1,19 @@
 <script lang="ts">
-  import type { Desk } from "$lib/app/desk.svelte";
   import Page from "$lib/app/Page.svelte";
+  import type { Shell } from "$lib/app/shell";
+  import CopyOffer from "$lib/copies/CopyOffer.svelte";
+  import Start from "$lib/groups/Start.svelte";
   import { words } from "$lib/texts/index.svelte";
   import { partOf, PARTS } from "./parts";
   import StudyRow from "./StudyRow.svelte";
 
   interface Props {
-    desk: Desk;
+    app: Shell;
   }
 
-  const { desk }: Props = $props();
+  const { app }: Props = $props();
 
+  const desk = $derived(app.desk);
   const t = $derived(words.t.studies);
   const parts = $derived(
     PARTS.map((part) => ({
@@ -20,7 +23,8 @@
   );
 </script>
 
-<Page title={words.t.areas.studies} {desk}>
+<Page {app} title={words.t.areas.studies}>
+  {#if desk.groups.length > 0}<CopyOffer {app} />{/if}
   {#each parts as { part, studies } (part)}
     <section class="mt-8 first-of-type:mt-6">
       <h2 class="border-b border-rule-strong pb-1.5 text-section font-semibold">{t[part]}</h2>
@@ -33,6 +37,6 @@
       </ul>
     </section>
   {:else}
-    <p class="mt-6">{desk.groups.length === 0 ? words.t.groups.none : t.none}</p>
+    {#if desk.groups.length === 0}<Start {app} />{:else}<p class="mt-6">{t.none}</p>{/if}
   {/each}
 </Page>

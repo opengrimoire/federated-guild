@@ -4,6 +4,8 @@ import type { Texts } from "./en";
 export const es: Texts = {
   name: "Federated Guild",
   tryAgain: "Intentar de nuevo",
+  back: "Volver",
+  done: "Listo",
   areas: {
     label: "Áreas",
     menu: "Menú",
@@ -133,12 +135,73 @@ export const es: Texts = {
   tooFew: (found, required) => `${found} organizaciones están listas, y el estudio necesita ${required}.`,
   otherFault: "La aplicación tiene una falla. Ciérrala y ábrela de nuevo.",
   groups: {
-    none: "Esta computadora todavía no está en ningún grupo.",
-    administers: "Tú lo administras",
-    waiting: "Quien administra el grupo todavía no agrega a tu organización",
+    administers: "Tú administras este grupo.",
+    waiting:
+      "Ya te uniste. La computadora de quien administra el grupo agrega a tu organización la próxima vez que su aplicación esté abierta.",
     organizations: "Organizaciones",
-    invited: "Invitadas",
+    invitations: "Invitaciones",
     server: "Servidor",
+  },
+  join: {
+    title: "Unirse a un grupo",
+    invitation: "Invitación",
+    note: "Pega todo el texto que te envió quien administra el grupo.",
+    group: "Grupo",
+    organization: "Tu organización",
+    join: "Unirse",
+    already: "Esta computadora ya está en este grupo.",
+  },
+  create: {
+    title: "Crear un grupo",
+    who: "Para quien invita a las organizaciones y propone los estudios.",
+    name: "Nombre del grupo",
+    organization: "Tu organización",
+    organizationNote: "Déjalo vacío si solo administras el grupo y no aportas datos.",
+    server: "Dirección del servidor",
+    serverNote: "Te la da quien opera el servidor.",
+    code: "Código",
+    codeNote: "Solo si el servidor pide uno.",
+    create: "Crear",
+  },
+  invite: {
+    organization: "Nombre de la organización",
+    invite: "Invitar",
+    waiting: "Todavía no están en el grupo",
+    show: "Mostrar",
+    title: (organization) => `Invitación para ${organization}`,
+    note: (organization) =>
+      `Envía este texto solo a ${organization}. Cualquiera que lo tenga puede unirse con este nombre.`,
+  },
+  copies: {
+    title: "Copia",
+    never:
+      "Tu lugar en el grupo y tus resultados están solo en esta computadora. Con una copia puedes continuar desde otra.",
+    old: (studies, count, day) =>
+      studies === 1
+        ? `Tu última copia es del ${day}. No tiene tu último estudio.`
+        : `Tu última copia es del ${day}. No tiene tus últimos ${count} estudios.`,
+    last: (day) => `Última copia: ${day}`,
+    make: "Hacer una copia",
+    fileName: (day) => `Federated Guild ${day}.guildcopy`,
+    keyTitle: "Clave de la copia",
+    keyNote:
+      "Nadie puede abrir la copia sin esta clave, y la aplicación no la muestra otra vez. Guárdala aparte del archivo.",
+    keep: "Ya tengo la clave",
+    back: "Continuar desde una copia",
+    use: "Elegir el archivo de la copia",
+    key: "Clave de la copia",
+    restore: "Continuar desde esta copia",
+  },
+  copyField: {
+    copy: "Copiar",
+    copied: "Copiado",
+    selected: "Presiona Ctrl y C para copiarlo",
+  },
+  closing: {
+    title: "Un estudio necesita esta computadora",
+    why: "Tu organización está en un estudio que no ha terminado. Si la aplicación está cerrada, tu computadora no responde y tus números pueden quedar fuera del resultado.",
+    close: "Cerrar",
+    keep: "Dejarla abierta en segundo plano",
   },
   settings: {
     theme: "Tema",

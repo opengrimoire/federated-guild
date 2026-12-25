@@ -16,7 +16,7 @@
   const { children, kind = "plain", pending = false, attach, onclick, ...rest }: Props = $props();
 
   const KINDS = {
-    main: "bg-accent text-on-accent font-semibold",
+    main: "border border-transparent bg-accent text-on-accent font-semibold",
     plain: "border border-rule-strong enabled:hover:bg-hover",
     quiet: "enabled:hover:bg-hover",
   };

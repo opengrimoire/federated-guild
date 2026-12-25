@@ -5,8 +5,13 @@
   import Navigation from "$lib/app/Navigation.svelte";
   import { Route, type View } from "$lib/app/route.svelte";
   import SettingsPage from "$lib/app/SettingsPage.svelte";
+  import ClosingDialog from "$lib/app/ClosingDialog.svelte";
+  import type { Shell } from "$lib/app/shell";
   import type { Backend } from "$lib/backend";
+  import KeyDialog from "$lib/copies/KeyDialog.svelte";
+  import CreatePage from "$lib/groups/CreatePage.svelte";
   import GroupsPage from "$lib/groups/GroupsPage.svelte";
+  import JoinPage from "$lib/groups/JoinPage.svelte";
   import IconButton from "$lib/parts/IconButton.svelte";
   import { returnFocus } from "$lib/parts/layers";
   import Popover from "$lib/parts/Popover.svelte";
@@ -35,6 +40,7 @@
   let main = $state<HTMLElement>();
   let menuButton = $state<HTMLElement>();
   let isMenuOpen = $state(false);
+  let copyKey = $state<string>();
 
   /** Larger text needs more room, so the layout changes earlier. */
   const zoom = $derived(
@@ -76,7 +82,15 @@
     if (scroll !== undefined) void settle(scroll);
   }
 
-  /** The page of each area. The type does not let an area without a page. */
+  function finish(view: View): void {
+    route.finish(view);
+    void settle(0);
+  }
+
+  // svelte-ignore state_referenced_locally
+  const app: Shell = { backend, desk, open, finish, back, showCopyKey: (key) => (copyKey = key) };
+
+  /** The first page of each area. The type does not let an area without a page. */
   const pages: Readonly<Record<View["area"], Snippet>> = $derived({ studies, groups, settings });
 
   /** A dialog covers the page, so the keys of the page wait. */
@@ -96,15 +110,26 @@
   }
 </script>
 
-<svelte:window {onkeydown} {onmouseup} />
+<svelte:window {onkeydown} {onmouseup} onfocus={() => void desk.look()} />
 
 {#snippet navigation()}
   <Navigation view={route.view} undecided={desk.undecided} onopen={open} />
 {/snippet}
 
-{#snippet studies()}<StudiesPage {desk} />{/snippet}
-{#snippet groups()}<GroupsPage {desk} />{/snippet}
-{#snippet settings()}<SettingsPage {backend} />{/snippet}
+{#snippet studies()}<StudiesPage {app} />{/snippet}
+{#snippet groups()}
+  {#if !("page" in route.view)}
+    <GroupsPage {app} />
+  {:else if route.view.page === "join"}
+    <JoinPage {app} />
+  {:else}
+    <CreatePage {app} />
+  {/if}
+{/snippet}
+{#snippet settings()}<SettingsPage {app} />{/snippet}
+
+<ClosingDialog {backend} />
+{#if copyKey !== undefined}<KeyDialog {copyKey} onclose={() => (copyKey = undefined)} />{/if}
 
 <div bind:clientWidth={width} class="flex h-dvh overflow-hidden bg-frame text-body text-text">
   {#if hasNavigation}

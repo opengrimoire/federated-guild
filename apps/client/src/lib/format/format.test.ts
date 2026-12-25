@@ -13,6 +13,7 @@ test("a moment has the day and the hour of the computer", () => {
   expect(plain(spanish.moment(moment))).toBe("31 de diciembre a las 5:00 p.m.");
   expect(english.day(moment)).toBe("December 31, 2026");
   expect(spanish.day(moment)).toBe("31 de diciembre de 2026");
+  expect(spanish.sortableDay(moment)).toBe("2026-12-31");
 });
 
 test("a distance uses the largest unit and never promises more time than there is", () => {

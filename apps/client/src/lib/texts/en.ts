@@ -8,6 +8,8 @@ type OtherFormat = Extract<ReadError, { kind: "unsupported" }>["format"];
 export const en = {
   name: "Federated Guild",
   tryAgain: "Try again",
+  back: "Back",
+  done: "Done",
   areas: {
     label: "Areas",
     menu: "Menu",
@@ -137,12 +139,73 @@ export const en = {
     `${found} organizations are ready, and the study needs ${required}.`,
   otherFault: "The app has a fault. Close it and open it again.",
   groups: {
-    none: "This computer is in no group yet.",
-    administers: "You administer it",
-    waiting: "The administrator has not added your organization yet",
+    administers: "You administer this group.",
+    waiting:
+      "You joined. The administrator's computer adds your organization the next time that its app is open.",
     organizations: "Organizations",
-    invited: "Invited",
+    invitations: "Invitations",
     server: "Server",
+  },
+  join: {
+    title: "Join a group",
+    invitation: "Invitation",
+    note: "Paste the whole text that the administrator sent you.",
+    group: "Group",
+    organization: "Your organization",
+    join: "Join",
+    already: "This computer is already in this group.",
+  },
+  create: {
+    title: "Create a group",
+    who: "For the person who invites the organizations and proposes the studies.",
+    name: "Name of the group",
+    organization: "Your organization",
+    organizationNote: "Leave it empty if you only administer the group and bring no data.",
+    server: "Address of the server",
+    serverNote: "The person who operates the server gives it to you.",
+    code: "Code",
+    codeNote: "Only if the server asks for one.",
+    create: "Create",
+  },
+  invite: {
+    organization: "Name of the organization",
+    invite: "Invite",
+    waiting: "Not in the group yet",
+    show: "Show",
+    title: (organization: string): string => `Invitation for ${organization}`,
+    note: (organization: string): string =>
+      `Send this text only to ${organization}. Whoever has it can join with this name.`,
+  },
+  copies: {
+    title: "Copy",
+    never:
+      "Your place in the group and your results are only on this computer. With a copy you can go on from another one.",
+    old: (studies: number, count: string, day: string): string =>
+      studies === 1
+        ? `Your last copy is of ${day}. It does not have your last study.`
+        : `Your last copy is of ${day}. It does not have your last ${count} studies.`,
+    last: (day: string): string => `Last copy: ${day}`,
+    make: "Make a copy",
+    fileName: (day: string): string => `Federated Guild ${day}.guildcopy`,
+    keyTitle: "Key of the copy",
+    keyNote:
+      "Nobody can open the copy without this key, and the app does not show it again. Keep it apart from the file.",
+    keep: "I have the key",
+    back: "Go on from a copy",
+    use: "Choose the file of the copy",
+    key: "Key of the copy",
+    restore: "Go on from this copy",
+  },
+  copyField: {
+    copy: "Copy",
+    copied: "Copied",
+    selected: "Press Ctrl and C to copy it",
+  },
+  closing: {
+    title: "A study needs this computer",
+    why: "Your organization is in a study that has not ended. If the app is closed, your computer does not answer, and your numbers can stay out of the result.",
+    close: "Close",
+    keep: "Keep it open in the background",
   },
   settings: {
     theme: "Theme",
