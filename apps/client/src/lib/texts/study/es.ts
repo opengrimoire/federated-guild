@@ -18,6 +18,8 @@ export const study: StudyPageTexts = {
     month: { sum: "Varias filas del mismo mes se suman", mean: "Varias filas del mismo mes se promedian" },
   },
   accepted: (low, high) => `Acepta de ${low} a ${high}`,
+  commercial: "Marcado como precio, venta o costo",
+  notCommercial: "No está marcado como precio, venta o costo",
   time: "Tiempo",
   times: {
     month: (first, last) => `Cada mes de ${first} a ${last}`,
@@ -94,7 +96,7 @@ export const study: StudyPageTexts = {
     member_list: () =>
       "Alguien podría agregar organizaciones inventadas y dejar a la tuya como la única real. Revisa si conoces los nombres de las que participan.",
     counts: () =>
-      "El grupo ve cuántas organizaciones tienen datos en cada parte. Junto con lo que ya saben, eso puede mostrar si la tuya tiene datos ahí.",
+      "El grupo ve cuántas organizaciones tienen datos en cada parte. Junto con lo que ya saben, eso puede mostrar si la tuya tiene datos ahí. Si tu conexión se corta a la mitad del estudio, el cambio de estos conteos también lo muestra.",
     rows: (unit) => `El grupo ve el total de ${unit} de cada parte visible.`,
     large_member: (unit) =>
       `Si la mayoría de las cifras de una parte son de tu organización, el promedio que junta todo (${unit}) describe sobre todo a la tuya.`,

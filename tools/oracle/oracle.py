@@ -104,7 +104,9 @@ def check_comparison(study: Json, rows: pd.DataFrame, cells: list[Json], report:
     report.equal("visible cells", len(cells), len(expected))
     for cell in cells:
         group = expected[(int(cell["period"][-2:]) - 1, cell["levels"][0])]
-        averages = group.groupby("organization")["value"].mean()
+        # The average of an organization has one decimal more than the field, rounded to the nearest one.
+        sums = group.groupby("organization")["value"].agg(["sum", "size"])
+        averages = (20 * sums["sum"] + sums["size"]) // (2 * sums["size"]) / 10
         report.equal("organizations", cell["organizations"], len(averages))
         report.equal("rows", cell["rows"], len(group))
         for name, values in (("all_rows", group["value"]), ("by_organization", averages)):

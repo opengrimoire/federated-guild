@@ -196,22 +196,21 @@ fn page<T>(parts: Vec<T>, page: usize) -> Vec<T> {
     parts.into_iter().skip(before).take(PART_COUNT).collect()
 }
 
-/// A number for the screen, in the unit of the field. `power` is 2 for a square.
+/// A number for the screen, in the unit of its field.
 #[expect(
     clippy::cast_precision_loss,
     reason = "the screen rounds the number, and the export has the exact one"
 )]
-fn rounded(number: i128, fraction_bits: u32, decimals: u8, power: i32) -> f64 {
-    let bits = i32::try_from(fraction_bits).unwrap_or(i32::MAX);
-    number as f64 / 2_f64.powi(bits) / 10_f64.powi(i32::from(decimals) * power)
+fn rounded(number: i128, decimals: u32) -> f64 {
+    number as f64 / 10_f64.powi(decimals.cast_signed())
 }
 
 impl SumView {
     fn new(sums: &Sums, field: &Field) -> Self {
-        let bits = sums.fraction_bits;
+        let decimals = u32::from(field.decimals) + sums.more_decimals;
         Self {
-            sum: rounded(sums.sum, bits, field.decimals, 1),
-            squares: rounded(sums.squares, 2 * bits, field.decimals, 2),
+            sum: rounded(sums.sum, decimals),
+            squares: rounded(sums.squares, 2 * decimals),
         }
     }
 }
@@ -270,7 +269,7 @@ pub(crate) struct Compared {
 
 impl GroupNumbers {
     fn new(cell: &CellResult, field: &Field) -> Self {
-        let bound = |bound: i64| rounded(i128::from(bound), 0, field.decimals, 1);
+        let bound = |bound: i64| rounded(i128::from(bound), field.decimals.into());
         let most = cell.by_organization.and_then(|spread| {
             let deviation = spread.deviation?;
             Some(Most {
@@ -463,8 +462,8 @@ mod tests {
         assert_eq!((most.low, most.high), (0.75, 1.25));
         cell.by_organization = Some(spread(1e12));
         let most = GroupNumbers::new(cell, field).most.unwrap();
-        assert_eq!(most.low, rounded(field.min.into(), 0, field.decimals, 1));
-        assert_eq!(most.high, rounded(field.max.into(), 0, field.decimals, 1));
+        assert_eq!(most.low, rounded(field.min.into(), field.decimals.into()));
+        assert_eq!(most.high, rounded(field.max.into(), field.decimals.into()));
     }
 
     #[test]

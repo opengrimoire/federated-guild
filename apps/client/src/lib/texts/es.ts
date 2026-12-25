@@ -73,8 +73,8 @@ export const es: Texts = {
     combination:
       "Junto con resultados anteriores, este podría mostrar los números de unas pocas organizaciones.",
     other_division:
-      "Un estudio anterior tiene los mismos datos con otras categorías o periodos. Los dos juntos podrían mostrar una parte que estaba oculta.",
-    other_numbers: "Un estudio anterior usó otra columna u otra unidad para los mismos datos.",
+      "Un estudio anterior divide los mismos datos de otra forma, como otras categorías, otros periodos u otros mínimos. Los dos juntos podrían mostrar una parte que estaba oculta.",
+    other_numbers: "Un estudio anterior usó otra columna, otra unidad u otros límites para los mismos datos.",
     missing_record:
       "Tu organización participó en un estudio sobre los mismos meses, y esta computadora no tiene el registro. Por eso no puede revisar si los dos resultados juntos muestran tus números.",
     contradiction: "Los números del grupo se contradicen, así que tu computadora no continuó.",

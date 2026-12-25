@@ -119,16 +119,38 @@ pub enum Problem {
     TooRecent(String),
 }
 
+/// Characters that show nothing, or that change the order of the others.
+fn is_hidden(character: char) -> bool {
+    character.is_control()
+        || matches!(character,
+            '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}'
+            | '\u{180b}'..='\u{180f}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}'
+            | '\u{2060}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}'
+            | '\u{ffa0}' | '\u{fff0}'..='\u{fffb}' | '\u{e0000}'..='\u{e0fff}')
+}
+
+/// Marks that stand on the character before them, such as an accent.
+fn is_mark(character: char) -> bool {
+    matches!(character,
+        '\u{300}'..='\u{36f}' | '\u{1ab0}'..='\u{1aff}' | '\u{1dc0}'..='\u{1dff}'
+        | '\u{20d0}'..='\u{20ff}' | '\u{fe20}'..='\u{fe2f}')
+}
+
+/// A letter of a real language needs no more marks than this. A long row of them covers the lines around it.
+const MARKS: usize = 2;
+
 /// Whether a text for people is short and has visible characters only. Hidden ones can make two different texts look the same.
 pub fn is_visible_text(text: &str, max: usize) -> bool {
-    let hidden = |character: char| {
-        character.is_control()
-            || matches!(character, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
-    };
+    let mut marks = 0;
+    let has_many_marks = text.chars().any(|character| {
+        marks = if is_mark(character) { marks + 1 } else { 0 };
+        marks > MARKS
+    });
     !text.is_empty()
+        && !has_many_marks
         && text.trim() == text
         && text.chars().count() <= max
-        && !text.chars().any(hidden)
+        && !text.chars().any(is_hidden)
 }
 
 fn is_identifier(id: &str) -> bool {

@@ -20,8 +20,8 @@ pub use benchmark::{
 };
 pub use check::{Check, Prediction, check, naive_predictions};
 pub use history::{
-    FrozenStudy, Refusal, Release, expected_refusal, group_refusal, missing_refusal, refusal,
-    sources_refusal,
+    EarlierGroup, FrozenStudy, Refusal, Release, definition_refusal, group_refusal,
+    members_refusal, missing_refusal, refusal, sources_refusal,
 };
 pub use model::{Coefficient, LocalModel, Model, own_model};
 pub use regression::{Column, RegressionSelection, training_periods};

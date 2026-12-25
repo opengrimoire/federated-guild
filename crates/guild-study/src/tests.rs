@@ -243,10 +243,24 @@ fn rejects_repeated_identifiers_and_hidden_characters() {
         study.segments[0].levels[1].id = "hotel".to_owned()
     });
     assert_eq!(repeated, [Problem::Duplicate("hotel".to_owned())]);
-    let hidden = problems_after(benchmark(), |study| {
-        study.title = "Income\u{202e}".to_owned()
-    });
-    assert_eq!(hidden, [Problem::Text("title".to_owned())]);
+    let hidden = [
+        "Income\u{202e}",
+        "In\u{ad}come",
+        "\u{3164}",
+        "\u{2800}",
+        "Income\u{fe0f}",
+        "Income\u{e0041}",
+        "Income\u{301}\u{301}\u{301}",
+    ];
+    for title in hidden {
+        let problems = problems_after(benchmark(), |study| study.title = title.to_owned());
+        assert_eq!(problems, [Problem::Text("title".to_owned())], "{title:?}");
+    }
+    // Some systems write an accent as a character of its own.
+    for title in ["Ocupaci\u{f3}n", "Ocupacio\u{301}n", "東京"] {
+        let problems = problems_after(benchmark(), |study| study.title = title.to_owned());
+        assert_eq!(problems, [], "{title:?}");
+    }
     let identifier = problems_after(benchmark(), |study| {
         study.segments[0].id = "The sector".to_owned()
     });

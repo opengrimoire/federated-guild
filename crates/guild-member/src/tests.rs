@@ -350,6 +350,28 @@ impl World {
         proposal
     }
 
+    /// Some members go on alone. Each exchange that waits for the others ends with its time.
+    async fn go_on_with(&mut self, present: &[usize]) {
+        for _ in 0..4 {
+            for _ in 0..8 {
+                for &number in present {
+                    self.shops[number].poll().await;
+                }
+            }
+            self.wait(i64::from(SECONDS)).await;
+        }
+    }
+
+    /// Whether this member has the total of the counts of a study.
+    async fn knows_counts(&self, number: usize, study: &ProposalId) -> bool {
+        let store = &self.shops[number].runtime.store;
+        let mut db = store.read().await.unwrap();
+        crate::store::counts(&mut db, study)
+            .await
+            .unwrap()
+            .is_some()
+    }
+
     async fn wait(&self, seconds: i64) {
         self.time.fetch_add(seconds, Ordering::Relaxed);
         self.service.work().await.unwrap();
@@ -449,15 +471,8 @@ async fn a_study_goes_on_without_a_member_that_disappears() {
     let present = [0, 1, 2, 3, 4, 5, 6];
     let mut world = World::new(8, false).await;
     let proposal = world.approved(study(), &everybody).await;
-    // Shop 7 does not answer any more, so each exchange that waits for it ends with its time.
-    for _ in 0..4 {
-        for _ in 0..8 {
-            for number in present {
-                world.shops[number].poll().await;
-            }
-        }
-        world.wait(i64::from(SECONDS)).await;
-    }
+    // Shop 7 does not answer any more.
+    world.go_on_with(&present).await;
     for number in present {
         let shop = &world.shops[number];
         assert_eq!(shop.state(&proposal).await, Some(StudyState::Done));
@@ -536,6 +551,91 @@ async fn a_second_study_cannot_isolate_the_member_that_is_missing() {
         // The members stopped at the start, so not even a count left.
         assert!(runtime.disclosure(&second).await.unwrap().is_none());
     }
+}
+
+/// The difference between two counts of the same question says in which parts one member has data. The server can cut the connection of a member after the start, so a check of the complete group is not enough.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn attack_a_member_that_is_missing_only_in_the_second_counts() {
+    let everybody = [0, 1, 2, 3, 4, 5, 6, 7];
+    let present = &everybody[..7];
+    let mut world = World::new(8, false).await;
+    let first = world.approved(study(), &everybody).await;
+    world.until(&everybody, &first, done).await;
+
+    let mut again = study();
+    again.title = "Another title".to_owned();
+    let second = world.approved(again, &everybody).await;
+    world
+        .until(&everybody, &second, |state| {
+            state == Some(StudyState::Running)
+        })
+        .await;
+    world.go_on_with(present).await;
+    for &number in present {
+        let state = world.shops[number].state(&second).await;
+        assert!(
+            matches!(state, Some(StudyState::Failed { .. })),
+            "{state:?}"
+        );
+        assert!(!world.knows_counts(number, &second).await);
+    }
+}
+
+/// A study that ends after its counts leaves no result, and its counts say the same about the members.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn attack_counts_of_a_study_without_a_result() {
+    let everybody = [0, 1, 2, 3, 4, 5, 6, 7];
+    let mut world = World::new(8, false).await;
+    let first = world.approved(study(), &everybody).await;
+    while !world.knows_counts(0, &first).await {
+        world.shops[0].poll().await;
+        for number in 1..8 {
+            if !world.knows_counts(number, &first).await {
+                world.shops[number].poll().await;
+            }
+        }
+    }
+    for number in 1..5 {
+        world.shops[number].runtime.stop(&first).await.unwrap();
+    }
+    let failed = |state| matches!(state, Some(StudyState::Failed { .. }));
+    world.until(&everybody, &first, failed).await;
+    assert!(
+        world.shops[0]
+            .runtime
+            .result(&first)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    let mut again = study();
+    again.title = "Another title".to_owned();
+    let second = world.approved(again, &everybody[..7]).await;
+    assert!(matches!(
+        world.shops[0].runtime.start(&second).await,
+        Err(Error::UnsafeGroup(Refusal::FewMembersDiffer))
+    ));
+
+    // The counts with another limit would show who has values between both limits.
+    let mut limits = study();
+    limits.title = "A third title".to_owned();
+    limits.fields[0].max -= 1;
+    let limits = world.approved(limits, &[]).await;
+    let runtime = &world.shops[1].runtime;
+    assert!(matches!(
+        runtime.approve(&limits, &snapshot(1)).await,
+        Err(Error::ChangedSources(Refusal::OtherNumbers))
+    ));
+    // A person can still repair a wrong connection after a study without a result.
+    let mut repaired = study();
+    repaired.title = "A fourth title".to_owned();
+    let repaired = world.approved(repaired, &[]).await;
+    let mut other_unit = snapshot(1);
+    let source = other_unit.sources.fields.get_mut("income").unwrap();
+    source.factor = "1000".to_owned();
+    let runtime = &world.shops[1].runtime;
+    runtime.approve(&repaired, &other_unit).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

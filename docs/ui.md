@@ -43,7 +43,7 @@ The navigation has four words: Studies, Groups, History, Settings. The number of
 
 This is the most important screen. It answers these questions in this order, on one page without tabs:
 
-1. **What is asked?** The question, the periods and the categories, with the words of the study.
+1. **What is asked?** The question, the periods and the categories, with the words of the study. Each number also says whether the administrator marked it as a price, a sale or a cost, because only these numbers have a delay.
 2. **Who asks and who takes part?** The administrator, the server and the name of each organization.
 3. **What do I use?** The file and the column for each field. This stands above the line: it stays on this computer.
 4. **What leaves this computer?** The line, and under it the own numbers for each period and category, in orange. They are the numbers before the protection. The protected ones do not exist yet, because each computer makes them when the group is complete.
@@ -104,8 +104,8 @@ While a person can only wait, the page also says what happens next: when the stu
 | Stopped: person             | "You stopped it."                                                                                                                                                     |
 | Stopped: few members differ | "The group is almost the same as in an earlier study. The difference between both results could show the numbers of a few organizations."                             |
 | Stopped: combination        | "Together with earlier results, this one could show the numbers of a few organizations."                                                                              |
-| Stopped: other division     | "An earlier study has the same data with other categories or periods. Both together could show a part that was hidden."                                               |
-| Stopped: other numbers      | "An earlier study used another column or another unit for the same data."                                                                                             |
+| Stopped: other division     | "An earlier study divides the same data in another way, such as other categories, periods or minimums. Both together could show a part that was hidden."                                               |
+| Stopped: other numbers      | "An earlier study used another column, another unit or other limits for the same data."                                                                                             |
 | Stopped: missing record     | "Your organization took part in a study about the same months, and this computer has no record of it. So it cannot check if both results together show your numbers." |
 | Stopped: contradiction      | "The numbers of the group contradict each other, so your computer did not continue."                                                                                  |
 | Failed: withdrawn           | "The administrator withdrew it."                                                                                                                                      |

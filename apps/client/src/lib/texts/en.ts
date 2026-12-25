@@ -99,8 +99,8 @@ export const en = {
       "The group is almost the same as in an earlier study. The difference between both results could show the numbers of a few organizations.",
     combination: "Together with earlier results, this one could show the numbers of a few organizations.",
     other_division:
-      "An earlier study has the same data with other categories or periods. Both together could show a part that was hidden.",
-    other_numbers: "An earlier study used another column or another unit for the same data.",
+      "An earlier study divides the same data in another way, such as other categories, periods or minimums. Both together could show a part that was hidden.",
+    other_numbers: "An earlier study used another column, another unit or other limits for the same data.",
     missing_record:
       "Your organization took part in a study about the same months, and this computer has no record of it. So it cannot check if both results together show your numbers.",
     contradiction: "The numbers of the group contradict each other, so your computer did not continue.",

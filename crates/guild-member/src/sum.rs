@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use guild_compute::{
-    ComputeError, Refusal, Release, Selection, Table, counts, expected_refusal, outcome,
+    ComputeError, Refusal, Release, Selection, Table, counts, members_refusal, outcome,
     own_outcome, refusal, select, values,
 };
 use guild_protocol::{
@@ -20,8 +20,8 @@ use guild_secagg::{
 use crate::client::Client;
 use crate::lifecycle::{Stop, StudyState};
 use crate::store::{
-    self, AttemptState, CountsTotal, Group, Numbers, Origin, Snapshot, Stage, Start, Store, Study,
-    StudyResult,
+    self, AttemptState, CountGroup, CountsTotal, Group, Numbers, Origin, Snapshot, Stage, Start,
+    Store, Study, StudyResult,
 };
 use crate::transport::Transport;
 use crate::{Error, Result};
@@ -63,17 +63,6 @@ fn unless_definite(answer: Result<()>) -> Result<()> {
     })
 }
 
-/// Two totals of counts are safe together when they have the same members, or when many organizations are in each difference.
-fn may_count(earlier: &[BTreeSet<String>], new: &BTreeSet<String>, minimum: u32) -> bool {
-    let is_safe = |first: &BTreeSet<String>, second: &BTreeSet<String>| {
-        let alone = first.difference(second).count();
-        alone == 0 || alone >= minimum as usize
-    };
-    earlier
-        .iter()
-        .all(|earlier| is_safe(earlier, new) && is_safe(new, earlier))
-}
-
 fn names(session: &Session, members: Members) -> BTreeSet<String> {
     members_of(session.identities(members))
 }
@@ -91,10 +80,25 @@ pub(crate) async fn expected_stop(
     study: &Study,
     members: BTreeSet<Identity>,
 ) -> Result<Option<Refusal>> {
+    counts_stop(store, db, study, None, &members_of(members)).await
+}
+
+/// Whether this member may help to open the counts of these members, after everything that it knows: the counts and results of other studies, and the other attempts of this one.
+async fn counts_stop(
+    store: &Store,
+    db: &mut sqlx::SqliteConnection,
+    study: &Study,
+    sum: Option<SumId>,
+    members: &BTreeSet<String>,
+) -> Result<Option<Refusal>> {
     let sources = store.snapshot(db, &study.id).await?.sources;
-    let earlier = store.releases(db).await?;
-    let content = &study.proposal.study;
-    Ok(expected_refusal(&earlier, content, &sources, &members_of(members)).err())
+    let counts = store
+        .count_groups(db, sum.map(|sum| (&study.id, sum)))
+        .await?;
+    let releases = store.releases(db).await?;
+    let earlier = counts.iter().map(CountGroup::known);
+    let earlier = earlier.chain(releases.iter().map(Release::group));
+    Ok(members_refusal(earlier, &study.proposal.study, &sources, members).err())
 }
 
 /// A sum with its session, and with what the second sum continues.
@@ -774,16 +778,16 @@ impl<T: Transport> Worker<'_, T> {
         active: &Active,
         members: Members,
     ) -> Result<Option<Stop>> {
-        if active.basis.is_none() {
+        let Some((basis, _)) = &active.basis else {
             let contributors = names(&active.session, members);
-            let earlier = store::count_lists(db, &study.id, active.sum).await?;
-            let minimum = study.proposal.study.rules.min_organizations;
-            if !may_count(&earlier, &contributors, minimum) {
-                return Ok(Some(Stop::FewMembersDiffer));
+            let refused =
+                counts_stop(self.store, db, study, Some(active.sum), &contributors).await?;
+            if let Some(reason) = refused {
+                return Ok(Some(reason.into()));
             }
             store::add_count_list(db, &study.id, active.sum, &contributors).await?;
             return Ok(None);
-        }
+        };
         let snapshot = self.store.snapshot(db, &study.id).await?;
         let release = active
             .release(study, &snapshot, members)
@@ -795,32 +799,23 @@ impl<T: Transport> Worker<'_, T> {
         if let Err(reason) = refusal(&earlier, &release) {
             return Ok(Some(reason.into()));
         }
+        // The values also say who has data in the visible parts. A list that is equal to the counts of this study adds nothing to what these counts already show.
+        let counted = names(&active.session, basis.basis.contributors());
+        let mut counts = self.store.count_groups(db, None).await?;
+        counts.retain(|group| group.contributors != counted);
+        let earlier = counts.iter().map(CountGroup::known);
+        let checked = members_refusal(
+            earlier,
+            &release.study,
+            &release.sources,
+            &release.contributors,
+        );
+        if let Err(reason) = checked {
+            return Ok(Some(reason.into()));
+        }
         self.store
             .add_release(db, &study.id, active.sum, &release)
             .await?;
         Ok(None)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn members(numbers: impl IntoIterator<Item = u32>) -> BTreeSet<String> {
-        numbers
-            .into_iter()
-            .map(|number| number.to_string())
-            .collect()
-    }
-
-    #[test]
-    fn a_second_total_of_counts_cannot_isolate_a_few_members() {
-        let first = [members(0..20)];
-        assert!(may_count(&first, &members(0..20), 5));
-        assert!(may_count(&first, &members(0..15), 5));
-        assert!(!may_count(&first, &members(0..19), 5));
-        assert!(!may_count(&first, &members(1..21), 5));
-        assert!(!may_count(&first, &members(5..21), 5));
-        assert!(may_count(&first, &members(5..25), 5));
     }
 }

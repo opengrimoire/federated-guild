@@ -189,7 +189,7 @@ A state can be written to bytes, because a computer can turn off between two exc
 1. It stores the new state and the message together before it sends the message. After a crash it sends the same bytes again.
 2. It encrypts stored states, and deletes them when the sum ends or its time is over.
 3. It uses the keys of an approval in one session only. If the server shows two groups or two sets of terms for the same context, it accepts the first one and refuses the other. It never makes two contributions with different numbers in one session, so it freezes the table of the member at the approval.
-4. It writes the list of contributors into the disclosure history before the member signs in exchange 4, together with the counts and the selection that the sum uses. From that signature on, `t` other members can finish the sum without this one. So the member treats the total as published, also when it never sees it.
+4. It writes the list of contributors into the disclosure history before the member signs in exchange 4, together with the counts and the selection that the sum uses. From that signature on, `t` other members can finish the sum without this one. So the member treats the total as published, also when it never sees it. Before the signature, it compares the list with every list in the history about the same fields and months, of counts and of values, also from studies that ended early.
 
 An old backup of a state could make a member sign two lists. The runtime therefore leaves these states out of every backup.
 

@@ -91,19 +91,10 @@ fn safe(text: &str) -> String {
     }
 }
 
-/// The exact decimal form of `number / 2^bits / 10^decimals`.
-fn exact(number: i128, bits: u32, decimals: u32) -> String {
-    let size = number.unsigned_abs();
-    let one = 1_u128 << bits;
-    let mut digits = (size / one).to_string();
-    let mut rest = size % one;
-    let mut places = usize::try_from(decimals).unwrap_or(usize::MAX);
-    while rest > 0 {
-        rest *= 10;
-        digits.push(char::from(b'0' + u8::try_from(rest / one).unwrap_or(0)));
-        rest %= one;
-        places += 1;
-    }
+/// The exact decimal form of `number / 10^decimals`.
+fn exact(number: i128, decimals: u32) -> String {
+    let mut digits = number.unsigned_abs().to_string();
+    let places = usize::try_from(decimals).unwrap_or(usize::MAX);
     if digits.len() <= places {
         digits.insert_str(0, &"0".repeat(places + 1 - digits.len()));
     }
@@ -118,14 +109,11 @@ fn exact(number: i128, bits: u32, decimals: u32) -> String {
 }
 
 fn both(sums: Option<&Sums>, field: &Field) -> [String; 2] {
-    let decimals = u32::from(field.decimals);
-    match sums {
-        Some(sums) => [
-            exact(sums.sum, sums.fraction_bits, decimals),
-            exact(sums.squares, 2 * sums.fraction_bits, 2 * decimals),
-        ],
-        None => Default::default(),
-    }
+    let Some(sums) = sums else {
+        return Default::default();
+    };
+    let decimals = u32::from(field.decimals) + sums.more_decimals;
+    [exact(sums.sum, decimals), exact(sums.squares, 2 * decimals)]
 }
 
 /// More decimals than the field has. An average needs a few of them, and the other ones of the machine say nothing.
@@ -364,15 +352,12 @@ mod tests {
 
     #[test]
     fn an_exported_number_is_exact() {
-        assert_eq!(exact(12_345, 0, 2), "123.45");
-        assert_eq!(exact(-5, 0, 2), "-0.05");
-        assert_eq!(exact(-1200, 0, 2), "-12");
-        assert_eq!(exact(0, 40, 6), "0");
-        assert_eq!(exact(3, 1, 1), "0.15");
-        assert_eq!(exact(1, 4, 0), "0.0625");
-        let largest = 1_000_000_000_000_000_i128 << 40;
-        assert_eq!(exact(largest, 40, 0), "1000000000000000");
-        assert_eq!(exact((1 << 80) + 1, 80, 0).len(), 82);
+        assert_eq!(exact(12_345, 2), "123.45");
+        assert_eq!(exact(-5, 2), "-0.05");
+        assert_eq!(exact(-1200, 2), "-12");
+        assert_eq!(exact(0, 6), "0");
+        let largest = 10_i128.pow(32) + 1;
+        assert_eq!(exact(largest, 14), "1000000000000000000.00000000000001");
     }
 
     #[test]

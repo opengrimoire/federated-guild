@@ -23,6 +23,9 @@ export const study = {
     },
   } satisfies Record<Exclude<RowUnit, "record">, Record<Combine, string>>,
   accepted: (low: string, high: string): string => `Accepts from ${low} to ${high}`,
+  /** The administrator says it, and it decides how recent the last period can be. */
+  commercial: "Marked as a price, a sale or a cost",
+  notCommercial: "Not marked as a price, a sale or a cost",
   time: "Time",
   times: {
     month: (first: string, last: string): string => `Each month from ${first} to ${last}`,
@@ -103,7 +106,7 @@ export const study = {
     member_list: () =>
       "Somebody could add invented organizations and leave yours as the only real one. Look if you know the names of the organizations that take part.",
     counts: () =>
-      "The group sees how many organizations have data in each part. Together with what they know, this can show if yours has data there.",
+      "The group sees how many organizations have data in each part. Together with what they know, this can show if yours has data there. If your connection ends in the middle of the study, the change of these counts shows it too.",
     rows: (unit) => `The group sees how many ${unit} each visible part has in total.`,
     large_member: (unit) =>
       `If most of the ${unit} of a part are yours, its average of all ${unit} describes mostly your organization.`,

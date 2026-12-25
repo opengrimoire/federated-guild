@@ -5,12 +5,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::{ComputeError, Table, check_length, organizations};
 
-/// Members times the largest value of one member must stay below this many bits.
-const CAPACITY_BITS: u32 = 126;
-/// Enough bits for the largest group of the format.
-const GROUP_BITS: u32 = 10;
-/// More fraction bits than this add nothing to the precision of a result.
-const MAX_FRACTION_BITS: u32 = 40;
+/// The average of one organization has this many decimals more than its field.
+///
+/// Each further decimal excludes possible averages when somebody searches for the ones that give a published average and spread. Without any, there are few possible averages, and the search is also easy.
+const MEAN_DECIMALS: u32 = 1;
+/// One in the last of these decimals.
+const MEAN_SCALE: u32 = 10_u32.pow(MEAN_DECIMALS);
 
 /// A cell with enough organizations for one measure.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,12 +77,12 @@ pub struct CellResult {
 /// A sum of numbers and the sum of their squares, as the integers that go into a shared sum.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Sums {
-    /// The sum. One is the last decimal of the field divided by `2^fraction_bits`.
+    /// The sum. One is the last decimal of the field divided by `10^more_decimals`.
     pub sum: i128,
     /// The sum of the squares. One is the square of the unit of `sum`.
     pub squares: i128,
-    /// Binary digits after the point.
-    pub fraction_bits: u32,
+    /// Decimals that the sum has and the field does not have.
+    pub more_decimals: u32,
 }
 
 /// The part of one organization in the second sum, for one cell and one measure.
@@ -126,14 +126,6 @@ fn field_of<'a>(study: &'a Study, measure: &Measure) -> Result<(usize, &'a Field
 /// The largest absolute value that a field accepts.
 fn largest(field: &Field) -> u128 {
     u128::from(field.min.unsigned_abs().max(field.max.unsigned_abs())).max(1)
-}
-
-/// The fraction bits of the average of one organization. They depend only on the study, so every member uses the same.
-fn mean_bits(field: &Field) -> u32 {
-    let value_bits = u128::BITS - largest(field).leading_zeros();
-    ((CAPACITY_BITS - GROUP_BITS) / 2)
-        .saturating_sub(value_bits)
-        .min(MAX_FRACTION_BITS)
 }
 
 /// Divides and rounds to the nearest integer. The divisor is positive.
@@ -244,7 +236,7 @@ pub(crate) fn value_bounds(
                     ]);
                 }
                 Statistic::Organizations => {
-                    let mean = value << mean_bits(field);
+                    let mean = value * u128::from(MEAN_SCALE);
                     bounds.extend([mean, mean.checked_mul(mean).ok_or(ComputeError::TooLarge)?]);
                 }
             }
@@ -264,7 +256,6 @@ pub(crate) fn values(
     let mut vector = Vec::new();
     for visible in &selection.visible {
         let measure = &measures[visible.measure];
-        let field = field_of(study, measure)?.1;
         let values = cells
             .get(visible.cell * measures.len() + visible.measure)
             .ok_or(ComputeError::InvalidStudy)?;
@@ -282,7 +273,7 @@ pub(crate) fn values(
                 }
                 Statistic::Organizations => {
                     let mean = if rows > 0 {
-                        divide_rounded(sum << mean_bits(field), rows)
+                        divide_rounded(sum * i128::from(MEAN_SCALE), rows)
                     } else {
                         0
                     };
@@ -366,7 +357,7 @@ pub(crate) fn results(
                 }
                 Statistic::Organizations => {
                     let sums = reader.take(2)?;
-                    let scale = scale * 2_f64.powi(mean_bits(field).cast_signed());
+                    let scale = scale * f64::from(MEAN_SCALE);
                     result.by_organization = spread(head[0], sums[0], sums[1], scale);
                 }
             }
@@ -417,7 +408,6 @@ pub(crate) fn describe(
         let measure = measures
             .get(visible.measure)
             .ok_or(ComputeError::InvalidStudy)?;
-        let field = field_of(study, measure)?.1;
         let head = reader.take(2)?;
         let mut values = CellValues {
             has_data: flag(head[0])?,
@@ -427,14 +417,14 @@ pub(crate) fn describe(
         };
         for statistic in &measure.statistics {
             let numbers = reader.take(2)?;
-            let sums = |fraction_bits| Sums {
+            let sums = |more_decimals| Sums {
                 sum: numbers[0],
                 squares: numbers[1],
-                fraction_bits,
+                more_decimals,
             };
             match statistic {
                 Statistic::Rows => values.all_rows = Some(sums(0)),
-                Statistic::Organizations => values.by_organization = Some(sums(mean_bits(field))),
+                Statistic::Organizations => values.by_organization = Some(sums(MEAN_DECIMALS)),
             }
         }
         cells

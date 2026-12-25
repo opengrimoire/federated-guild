@@ -86,7 +86,7 @@ These definitions were written before the first run.
 | Result | Limit |
 | --- | --- |
 | Counts of a comparison and of a model | Equal |
-| Averages and spreads | Relative difference of 1e-9 |
+| Averages and spreads. The tool rounds the average of each organization in the same way: one decimal more than the field | Relative difference of 1e-9 |
 | Coefficients and common level of a model | Absolute difference of 1e-5 |
 | Standard errors, penalty and size of the rest | Relative difference of 1e-4 |
 

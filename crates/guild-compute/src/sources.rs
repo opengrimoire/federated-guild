@@ -162,6 +162,13 @@ impl<'a> Connected<'a> {
         self.shared(other).next().is_some()
     }
 
+    /// Whether both studies read the same numbers with other limits or decimals, or combine them in another way.
+    pub(crate) fn changed_a_definition(self, other: Self) -> bool {
+        let rules = |field: &Field| (field.min, field.max, field.decimals, field.combine as u8);
+        self.shared(other)
+            .any(|(field, second)| rules(field) != rules(second))
+    }
+
     /// Whether both studies ask for the same numbers and this member would give others.
     ///
     /// The other members probably did not change. Then the difference between the two totals is the change of this member alone, and with another unit that is its complete value.

@@ -42,7 +42,7 @@ pub fn system_clock() -> Clock {
 
 /// The runtime of one installation. An installation is one organization, in any number of groups.
 pub struct Runtime<T> {
-    store: Store,
+    pub(crate) store: Store,
     transport: T,
     clock: Clock,
     key: SigningKey,

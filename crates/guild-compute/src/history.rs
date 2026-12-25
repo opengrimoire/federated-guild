@@ -4,6 +4,7 @@
 //!
 //! A member knows only the totals that it took part in. Totals of other groups can complete a combination that it cannot see. The runtime makes this impossible inside one study, and `docs/privacy.md` states the limit between studies.
 
+use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
 use guild_study::{Analysis, Feature, Measure, PeriodUnit, Study};
@@ -44,7 +45,7 @@ pub enum Refusal {
     /// The same numbers with other categories, periods or fields. The difference could show a part that was hidden.
     #[error("an earlier result has the same data divided in another way")]
     OtherDivision,
-    /// The same question with another column, another unit or another reading of the file. The difference could show the change of this member alone.
+    /// The same question with another column, another unit, other limits or another reading of the file. The difference could show the change of a few members.
     #[error("an earlier result used other numbers for the same field")]
     OtherNumbers,
     /// This member took part in a study about the same months, and its record is not here.
@@ -83,6 +84,15 @@ impl Release {
         (&self.study, &self.sources)
     }
 
+    /// The members inside the total, for [`members_refusal`].
+    pub fn group(&self) -> EarlierGroup<'_> {
+        EarlierGroup {
+            study: &self.study,
+            sources: Some(&self.sources),
+            contributors: &self.contributors,
+        }
+    }
+
     fn connected(&self) -> Connected<'_> {
         Connected {
             study: &self.study,
@@ -91,21 +101,74 @@ impl Release {
     }
 }
 
+/// Whether two studies have rows of the same month.
+fn share_months(one: &Study, other: &Study) -> Result<bool, Refusal> {
+    let (first, second) = (
+        released_months(one).ok_or(Refusal::Unreadable)?,
+        released_months(other).ok_or(Refusal::Unreadable)?,
+    );
+    Ok(first.0 < second.1 && second.0 < first.1)
+}
+
+/// Whether two studies can ask about the same numbers, for somebody that does not know the columns. An equal name or label of a field is enough.
+fn overlap_by_name(one: &Study, other: &Study) -> Result<bool, Refusal> {
+    let same_field = one
+        .fields
+        .iter()
+        .any(|field| other.fields.iter().any(|other| same_name(field, other)));
+    Ok(same_field && share_months(one, other)?)
+}
+
 /// Whether two studies of this member ask about the same numbers in some month.
 fn overlap(one: Connected<'_>, other: Connected<'_>) -> Result<bool, Refusal> {
-    let (first, second) = (
-        released_months(one.study).ok_or(Refusal::Unreadable)?,
-        released_months(other.study).ok_or(Refusal::Unreadable)?,
-    );
     let same_kind = within_organizations(one.study) == within_organizations(other.study);
-    Ok(one.shares_numbers(other) && same_kind && first.0 < second.1 && second.0 < first.1)
+    Ok(one.shares_numbers(other) && same_kind && share_months(one.study, other.study)?)
+}
+
+/// Whether the definitions of two studies select or divide the same rows in another way. Only equal divisions can be compared cell by cell.
+fn divides_differently(one: &Study, other: &Study) -> bool {
+    let covers = |long: &Study, short: &Study| {
+        released_months(long)
+            .zip(released_months(short))
+            .is_some_and(|(long, short)| short.0 <= long.0 && long.1 <= short.1)
+    };
+    let (first, second) = (one.first_period.unit(), other.first_period.unit());
+    let same_periods = match first.cmp(&second) {
+        Ordering::Equal => true,
+        // The parts of a longer period add up to it only when both contain exactly the same rows.
+        Ordering::Greater => one.rules.min_rows == 1 && covers(one, other),
+        Ordering::Less => one.rules.min_rows == 1 && covers(other, one),
+    };
+    one.row != other.row || one.rules.min_rows != other.rules.min_rows || !same_periods
+}
+
+/// Checks the definition of the numbers against every study that got numbers of this member, also when it ended after its counts.
+///
+/// A value outside the limits of a field becomes missing. So another limit moves only the organizations with values between both limits, and the difference shows them. The answer depends only on the definitions and never on the values of this member.
+///
+/// # Errors
+///
+/// Fails when the same numbers have other limits, other decimals or another way to combine them.
+pub fn definition_refusal<'a>(
+    earlier: impl IntoIterator<Item = (&'a Study, &'a Sources)>,
+    study: &Study,
+    sources: &Sources,
+) -> Result<(), Refusal> {
+    let new = Connected { study, sources };
+    for (study, sources) in earlier {
+        let earlier = Connected { study, sources };
+        if overlap(earlier, new)? && earlier.changed_a_definition(new) {
+            return Err(Refusal::OtherNumbers);
+        }
+    }
+    Ok(())
 }
 
 /// Checks what a member connects to a study against what it connected to earlier ones, before it approves and before it sends numbers. After that the others can open the total without its help.
 ///
 /// # Errors
 ///
-/// Fails when the same field has other numbers, or when the same numbers have other rows or categories. The total would stay closed later for the same reason.
+/// Fails when the same field has other numbers or limits, or when the same numbers have other rows, periods or categories. The total would stay closed later for the same reason.
 pub fn sources_refusal<'a>(
     earlier: impl IntoIterator<Item = (&'a Study, &'a Sources)>,
     study: &Study,
@@ -117,10 +180,10 @@ pub fn sources_refusal<'a>(
         if !overlap(earlier, new)? {
             continue;
         }
-        if earlier.changed_a_field(new) {
+        if earlier.changed_a_definition(new) || earlier.changed_a_field(new) {
             return Err(Refusal::OtherNumbers);
         }
-        if !earlier.same_division(new) {
+        if divides_differently(earlier.study, new.study) || !earlier.same_division(new) {
             return Err(Refusal::OtherDivision);
         }
     }
@@ -185,15 +248,28 @@ pub fn refusal(earlier: &[Release], new: &Release) -> Result<(), Refusal> {
     allowed_together(groups)
 }
 
-/// Checks the group of a study at its start against the earlier totals of this member, before any number leaves.
+/// A group in counts or in a result that this member knows.
+#[derive(Clone, Copy, Debug)]
+pub struct EarlierGroup<'a> {
+    /// The study.
+    pub study: &'a Study,
+    /// What this member connected to it, or nothing when it sent no numbers.
+    pub sources: Option<&'a Sources>,
+    /// The members inside.
+    pub contributors: &'a BTreeSet<String>,
+}
+
+/// Checks the members of a new study against the earlier groups that this member knows: at the start with the complete group, before any number leaves, and again with the members inside each sum, before the signature that opens it.
 ///
-/// It expects that every member of the group stays until the end. When a member disappears later, [`refusal`] still checks the real total. A group that would only be safe after somebody disappears is refused here too.
+/// Every sum says who has data. So two groups that differ by one member show in which cells that member has data, even if the later sums never happen. Members that left and members that joined count apart, because the numbers of some do not cover the numbers of others: a difference has nobody or many members on each side.
+///
+/// [`refusal`] compares the results cell by cell after this.
 ///
 /// # Errors
 ///
-/// Returns the first reason why the total would stay closed.
-pub fn expected_refusal(
-    earlier: &[Release],
+/// Returns the first reason to stop.
+pub fn members_refusal<'a>(
+    earlier: impl IntoIterator<Item = EarlierGroup<'a>>,
     study: &Study,
     sources: &Sources,
     members: &BTreeSet<String>,
@@ -201,20 +277,33 @@ pub fn expected_refusal(
     let new = Connected { study, sources };
     let mut groups = BTreeSet::from([members]);
     let mut minimum = study.rules.min_organizations;
-    for release in earlier {
-        if overlap(release.connected(), new)? {
-            groups.insert(&release.contributors);
-            minimum = minimum.max(release.study.rules.min_organizations);
+    for group in earlier {
+        // The counts say who has data in every kind of study, so the kind does not matter here.
+        let is_related = match group.sources {
+            Some(sources) => {
+                let earlier = Connected {
+                    study: group.study,
+                    sources,
+                };
+                earlier.shares_numbers(new) && share_months(group.study, study)?
+            }
+            None => overlap_by_name(group.study, study)?,
+        };
+        if is_related {
+            groups.insert(group.contributors);
+            minimum = minimum.max(group.study.rules.min_organizations);
         }
     }
     let minimum = usize::try_from(minimum).unwrap_or(usize::MAX);
-    for group in &groups {
-        // The counts of two groups never differ by more than the larger of these numbers.
-        let left = group.difference(members).count();
-        let joined = members.difference(group).count();
-        if *group != members && left.max(joined) < minimum {
-            return Err(Refusal::FewMembersDiffer);
-        }
+    let is_safe = |one: &BTreeSet<String>, other: &BTreeSet<String>| {
+        let alone = one.difference(other).count();
+        alone == 0 || alone >= minimum
+    };
+    if groups
+        .iter()
+        .any(|group| !is_safe(group, members) || !is_safe(members, group))
+    {
+        return Err(Refusal::FewMembersDiffer);
     }
     allowed_together(groups)
 }
@@ -231,15 +320,7 @@ pub struct FrozenStudy<'a, T> {
 impl<T: Ord> FrozenStudy<'_, T> {
     /// Whether both studies can ask about the same numbers. Only the members know their columns, so an equal name or label of a field is enough.
     fn overlaps(&self, other: &Self) -> Result<bool, Refusal> {
-        let (first, second) = (
-            released_months(self.study).ok_or(Refusal::Unreadable)?,
-            released_months(other.study).ok_or(Refusal::Unreadable)?,
-        );
-        let same_field = self.study.fields.iter().any(|field| {
-            let mut others = other.study.fields.iter();
-            others.any(|other| same_name(field, other))
-        });
-        Ok(same_field && first.0 < second.1 && second.0 < first.1)
+        overlap_by_name(self.study, other.study)
     }
 }
 
@@ -402,9 +483,7 @@ fn visible_counts(side: Side<'_>) -> Result<Vec<Option<i128>>, Refusal> {
 fn compare_measures(earlier: Side<'_>, new: Side<'_>, minimum: u32) -> Result<(), Refusal> {
     let (first, second) = (&earlier.0.study, &new.0.study);
     // A row without a known category leaves the study, so other categories mean other rows.
-    if !earlier.0.connected().same_division(new.0.connected())
-        || first.rules.min_rows != second.rules.min_rows
-        || first.row != second.row
+    if divides_differently(first, second) || !earlier.0.connected().same_division(new.0.connected())
     {
         return Err(Refusal::OtherDivision);
     }
@@ -423,20 +502,9 @@ fn compare_measures(earlier: Side<'_>, new: Side<'_>, minimum: u32) -> Result<()
         }
         return Ok(());
     }
-    // Months and quarters: the parts of a longer period add up to it. That is safe only when both contain exactly the same rows.
-    let (long, short) = if first_unit > second_unit {
-        (first, second)
-    } else {
-        (second, first)
-    };
+    // Months and quarters with the same rows: a hidden part of one could still show through the other.
     let complete = |cells: &[Option<i128>]| cells.iter().all(Option::is_some);
-    let covers = {
-        let (long, short) = (released_months(long), released_months(short));
-        long.zip(short)
-            .is_some_and(|(long, short)| short.0 <= long.0 && long.1 <= short.1)
-    };
-    let every_row = first.rules.min_rows == 1;
-    if pair.same_group && covers && every_row && complete(&first_cells) && complete(&second_cells) {
+    if pair.same_group && complete(&first_cells) && complete(&second_cells) {
         Ok(())
     } else {
         Err(Refusal::OtherDivision)

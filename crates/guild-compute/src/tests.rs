@@ -333,6 +333,83 @@ fn the_averages_of_organizations_count_each_one_once() {
     assert!((spread.deviation.unwrap() - 31.144_823_004_794_87).abs() < 1e-9);
 }
 
+/// Every group of averages of five organizations that gives these two sums. The averages are the ones that this many rows of whole numbers from 1 to 5 can have.
+fn averages_behind(sum: i128, squares: i128, scale: i128) -> usize {
+    let possible: BTreeSet<i128> = (3..=8)
+        .flat_map(|rows| (rows..=5 * rows).map(move |sum| (2 * sum * scale + rows) / (2 * rows)))
+        .collect();
+    let possible: Vec<i128> = possible.into_iter().collect();
+    let mut found = 0;
+    let mut open = vec![(0, 0, sum, squares)];
+    while let Some((taken, first, sum, squares)) = open.pop() {
+        if taken == 5 {
+            found += usize::from((sum, squares) == (0, 0));
+            continue;
+        }
+        for (position, &average) in possible.iter().enumerate().skip(first) {
+            if average * (5 - taken) > sum || average * average > squares {
+                break;
+            }
+            open.push((
+                taken + 1,
+                position,
+                sum - average,
+                squares - average * average,
+            ));
+        }
+    }
+    found
+}
+
+/// The sum and the sum of squares of a few averages can have only one solution when the averages are exact. So they are rounded, and more than one group fits.
+#[test]
+fn attack_the_averages_behind_a_published_average_and_spread() {
+    let mut study = benchmark();
+    study.rules.min_organizations = 5;
+    study.rules.min_rows = 3;
+    study.fields[0].decimals = 0;
+    study.fields[0].min = 1;
+    study.fields[0].max = 5;
+    study.analysis = Analysis::Benchmark {
+        measures: vec![Measure {
+            field: "income".to_owned(),
+            statistics: vec![Statistic::Organizations],
+        }],
+    };
+    let stars: [&[i64]; 5] = [
+        &[5, 4, 4],
+        &[3, 3, 4, 5, 5, 1, 2],
+        &[5, 5, 4, 5],
+        &[2, 3, 4, 4, 5, 5],
+        &[1, 4, 4, 5, 3],
+    ];
+    let tables: Vec<_> = stars
+        .iter()
+        .map(|stars| {
+            let rows = stars.iter().map(|&value| row(0, 0, &[value])).collect();
+            table(&study, rows)
+        })
+        .collect();
+    let selection = select_all(&study, &tables).unwrap();
+    let total = value_total(&study, &tables, &selection);
+    assert_eq!(total[..2], [5, 25]);
+    assert_eq!(total[2], 43 + 33 + 48 + 38 + 34);
+    assert!(averages_behind(total[2], total[3], 10) > 1);
+
+    let exact = |scale: i128| -> (i128, i128) {
+        let averages = stars.iter().map(|stars| {
+            let rows = i128::try_from(stars.len()).unwrap();
+            let sum: i128 = stars.iter().map(|&value| i128::from(value)).sum();
+            (2 * sum * scale + rows) / (2 * rows)
+        });
+        averages.fold((0, 0), |(sum, squares), average| {
+            (sum + average, squares + average * average)
+        })
+    };
+    let (sum, squares) = exact(1_000_000);
+    assert_eq!(averages_behind(sum, squares, 1_000_000), 1);
+}
+
 #[test]
 fn a_shared_model_is_equal_to_one_with_all_rows_together() {
     let study = regression(vec![price(), Feature::Season, sector()], false);
@@ -1164,10 +1241,15 @@ fn a_group_that_is_almost_the_same_is_refused_before_any_number_leaves() {
     let earlier = [release(&study, 0..12, &[0])];
     let check = |earlier: &[Release], study: &Study, members: std::ops::Range<usize>| {
         let members = members.map(|member| format!("member {member}")).collect();
-        expected_refusal(earlier, study, &sources(study), &members)
+        members_refusal(
+            earlier.iter().map(Release::group),
+            study,
+            &sources(study),
+            &members,
+        )
     };
     assert_eq!(check(&earlier, &study, 0..12), Ok(()));
-    for close in [0..11, 0..13, 1..13, 4..12] {
+    for close in [0..11, 0..13, 1..13, 4..12, 1..17, 5..13] {
         let refused = Err(Refusal::FewMembersDiffer);
         assert_eq!(check(&earlier, &study, close), refused);
     }
@@ -1186,6 +1268,87 @@ fn a_group_that_is_almost_the_same_is_refused_before_any_number_leaves() {
     later.first_period = later.first_period.plus(length);
     later.last_period = later.last_period.plus(length);
     assert_eq!(check(&earlier, &later, 0..11), Ok(()));
+}
+
+/// The counts already say who has data, so a server does not need any result: one member less in the second counts is enough.
+#[test]
+fn a_second_total_of_counts_cannot_isolate_a_few_members() {
+    let mut study = benchmark();
+    study.rules.min_organizations = 5;
+    let members = |range: std::ops::Range<u32>| -> BTreeSet<String> {
+        range.map(|member| member.to_string()).collect()
+    };
+    let first = members(0..20);
+    let own = sources(&study);
+    let mut unknown = study.clone();
+    unknown.fields[0].id = "other_name".to_owned();
+    // A member that sent nothing to the first study knows only the names of its fields.
+    for (earlier, sources) in [(&study, Some(&own)), (&unknown, None)] {
+        let check = |range| {
+            let group = EarlierGroup {
+                study: earlier,
+                sources,
+                contributors: &first,
+            };
+            members_refusal([group], &study, &own, &members(range))
+        };
+        for safe in [0..20, 0..15, 5..25, 0..25] {
+            assert_eq!(check(safe), Ok(()));
+        }
+        for close in [0..19, 1..21, 5..21, 1..25] {
+            assert_eq!(check(close), Err(Refusal::FewMembersDiffer));
+        }
+    }
+}
+
+/// An administrator lowers the limit until the largest value of one member becomes missing in the second study.
+#[test]
+fn attack_other_limits_for_the_same_numbers() {
+    let study = benchmark();
+    let own = sources(&study);
+    let changes: [fn(&mut guild_study::Field); 4] = [
+        |field| field.max -= 1,
+        |field| field.min += 1,
+        |field| field.decimals += 1,
+        |field| {
+            field.combine = match field.combine {
+                Combine::Sum => Combine::Mean,
+                Combine::Mean => Combine::Sum,
+            }
+        },
+    ];
+    for change in changes {
+        let mut other = study.clone();
+        change(&mut other.fields[0]);
+        let refused = Err(Refusal::OtherNumbers);
+        assert_eq!(definition_refusal([(&study, &own)], &other, &own), refused);
+        assert_eq!(sources_refusal([(&study, &own)], &other, &own), refused);
+        let length = i32::try_from(other.period_count()).unwrap();
+        other.first_period = other.first_period.plus(length);
+        other.last_period = other.last_period.plus(length);
+        assert_eq!(sources_refusal([(&study, &own)], &other, &own), Ok(()));
+    }
+}
+
+/// Two counts with another minimum of rows, another row or other periods show how many rows a few members have.
+#[test]
+fn attack_the_same_rows_divided_by_another_definition() {
+    let study = benchmark();
+    let own = sources(&study);
+    let mut more_rows = study.clone();
+    more_rows.rules.min_rows += 1;
+    let mut other_row = study.clone();
+    other_row.row = if study.row == RowUnit::Record {
+        RowUnit::Week
+    } else {
+        RowUnit::Record
+    };
+    for other in [more_rows, other_row] {
+        assert_eq!(
+            sources_refusal([(&study, &own)], &other, &own),
+            Err(Refusal::OtherDivision)
+        );
+    }
 }
 
 /// Two groups without a common member, and then both with one member more. No member sees the three totals, but the administrator signs the three groups.

@@ -120,6 +120,36 @@ async fn the_group_sees_who_takes_part_and_how_much_data_each_cell_has() {
     assert_eq!(counts, [(5, 5), (6, 6), (6, 6), (6, 6), (6, 6), (6, 6)]);
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_member_that_disappears_between_both_sums_shows_where_it_has_data() {
+    let everybody = [0, 1, 2, 3, 4, 5, 6, 7];
+    let present = &everybody[1..];
+    let mut world = World::new(8, false).await;
+    let proposal = world.approved(study(), &everybody).await;
+    while !world.knows_counts(0, &proposal).await {
+        world.round().await;
+    }
+    for &number in present {
+        while !world.knows_counts(number, &proposal).await {
+            world.shops[number].poll().await;
+        }
+    }
+    // Shop 0 has no data in the first month, and its connection ends here.
+    world.go_on_with(present).await;
+    let result = result(&world.shops[1], &proposal).await;
+    let mut db = world.shops[1].runtime.store.read().await.unwrap();
+    let counts = crate::store::counts(&mut db, &proposal)
+        .await
+        .unwrap()
+        .unwrap();
+    let missing: Vec<i128> = cells(&result)
+        .iter()
+        .zip(counts.total)
+        .map(|(cell, before)| before - i128::from(cell.organizations))
+        .collect();
+    assert_eq!(missing, [0, 1, 1, 1, 1, 1]);
+}
+
 #[test]
 fn the_average_of_all_rows_describes_a_very_large_member() {
     let mut study = study();

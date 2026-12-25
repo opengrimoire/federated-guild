@@ -8,7 +8,8 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use guild_compute::{
-    Outcome, Refusal, Release, Row, Selection, Sources, missing_refusal, sources_refusal,
+    EarlierGroup, Outcome, Refusal, Release, Row, Selection, Sources, definition_refusal,
+    missing_refusal, sources_refusal,
 };
 use guild_protocol::{
     Approval, Charter, Document, Documents, GroupId, Invitation, InvitationId, MemberList, Message,
@@ -153,6 +154,12 @@ pub(crate) struct Origin {
     pub sources: Sources,
 }
 
+impl Origin {
+    fn parts(&self) -> (&guild_study::Study, &Sources) {
+        (&self.study, &self.sources)
+    }
+}
+
 /// The numbers of one sum before their protection.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -243,6 +250,9 @@ type StudyRow = (
     Option<Vec<u8>>,
     bool,
 );
+
+/// Study, sum, contributors, proposal and charter.
+type CountRow = (Vec<u8>, i64, Vec<u8>, Vec<u8>, Vec<u8>);
 
 /// Stage, state, message and whether the message arrived.
 type AttemptRow = (i64, Vec<u8>, Option<Vec<u8>>, bool);
@@ -681,7 +691,7 @@ impl Store {
 
     /// Checks the sources of a study against the numbers that this member sent before and the results that it saw.
     ///
-    /// The counts of a study that ended without a second sum do not matter here. Otherwise nobody could repair a wrong connection after such a study.
+    /// For the counts of a study that ended without a second sum, only the definition of the numbers matters. Otherwise nobody could repair a wrong connection after such a study.
     pub async fn check_sources(
         &self,
         db: &mut SqliteConnection,
@@ -701,20 +711,67 @@ impl Store {
         .bind(&study.0[..])
         .fetch_all(db)
         .await?;
-        let mut origins: Vec<Origin> = Vec::new();
+        let (mut origins, mut only_counts): (Vec<Origin>, Vec<Origin>) = Default::default();
         for (study, number, sealed, state) in rows {
             let sum = sum_at(number)?;
+            let origin = self.open_origin(&study, sum, &sealed)?;
             if sum.sum == Sum::Counts && read::<StudyState>(state.as_bytes())?.is_over() {
-                continue;
+                only_counts.push(origin);
+            } else {
+                origins.push(origin);
             }
-            let place = Place("origin", &[&study, &[sum.index() as u8]]);
-            origins.push(read(&self.vault.open(place, &sealed)?)?);
         }
-        let sent = origins
-            .iter()
-            .map(|origin| (&origin.study, &origin.sources));
+        if let Err(refusal) =
+            definition_refusal(only_counts.iter().map(Origin::parts), content, sources)
+        {
+            return Ok(Err(refusal));
+        }
+        let sent = origins.iter().map(Origin::parts);
         let earlier = releases.iter().map(Release::origin).chain(sent);
         Ok(sources_refusal(earlier, content, sources))
+    }
+
+    fn open_origin(&self, study: &[u8], sum: SumId, sealed: &[u8]) -> Result<Origin> {
+        let place = Place("origin", &[study, &[sum.index() as u8]]);
+        read(&self.vault.open(place, sealed)?)
+    }
+
+    /// The members inside every total of counts that this member signed or saw, except the one of this sum.
+    pub async fn count_groups(
+        &self,
+        db: &mut SqliteConnection,
+        except: Option<(&ProposalId, SumId)>,
+    ) -> Result<Vec<CountGroup>> {
+        let rows: Vec<CountRow> = query_as(
+            "SELECT count_lists.study, count_lists.sum, count_lists.contributors, studies.proposal, groups.charter
+             FROM count_lists
+             JOIN studies ON studies.id = count_lists.study
+             JOIN groups ON groups.id = studies.group_id",
+        )
+        .fetch_all(&mut *db)
+        .await?;
+        let mut groups = Vec::new();
+        for (study, number, contributors, proposal, charter) in rows {
+            let sum = sum_at(number)?;
+            if except.is_some_and(|(id, it)| id.0[..] == study[..] && it == sum) {
+                continue;
+            }
+            // Every sum of one study has the same sources.
+            let sent: Option<(i64, Vec<u8>)> =
+                query_as("SELECT sum, origin FROM sent WHERE study = ? ORDER BY sum LIMIT 1")
+                    .bind(&study)
+                    .fetch_optional(&mut *db)
+                    .await?;
+            let origin = sent
+                .map(|(number, sealed)| self.open_origin(&study, sum_at(number)?, &sealed))
+                .transpose()?;
+            groups.push(CountGroup {
+                study: open_proposal(&proposal, &charter)?.study.clone(),
+                sources: origin.map(|origin| origin.sources),
+                contributors: read(&contributors)?,
+            });
+        }
+        Ok(groups)
     }
 
     /// Adds the numbers of one sum to the history, before they leave.
@@ -799,6 +856,31 @@ fn sum_at(number: i64) -> Result<SumId> {
         .ok_or(Error::Broken("sent numbers have an impossible sum"))
 }
 
+/// The members inside a total of counts, with the study that asked for it.
+pub(crate) struct CountGroup {
+    study: guild_study::Study,
+    /// Nothing when this member sent no numbers.
+    sources: Option<Sources>,
+    pub contributors: BTreeSet<String>,
+}
+
+impl CountGroup {
+    pub fn known(&self) -> EarlierGroup<'_> {
+        EarlierGroup {
+            study: &self.study,
+            sources: self.sources.as_ref(),
+            contributors: &self.contributors,
+        }
+    }
+}
+
+/// Opens a proposal with the key of the administrator that its group has.
+fn open_proposal(proposal: &[u8], charter: &[u8]) -> Result<Verified<Proposal>> {
+    let charter = Verified::<Charter>::open(charter)
+        .map_err(|_| Error::Broken("a signed document changed"))?;
+    document(proposal, &charter.administrator)
+}
+
 /// Checks a study against the ones that this organization took part in without a record here.
 pub(crate) async fn check_missing(
     db: &mut SqliteConnection,
@@ -816,9 +898,7 @@ pub(crate) async fn check_missing(
     .await?;
     let mut missing = Vec::new();
     for (proposal, charter) in rows {
-        let charter = Verified::<Charter>::open(&charter)
-            .map_err(|_| Error::Broken("a signed document changed"))?;
-        missing.push(document::<Proposal>(&proposal, &charter.administrator)?);
+        missing.push(open_proposal(&proposal, &charter)?);
     }
     let missing = missing.iter().map(|proposal| &proposal.study);
     Ok(missing_refusal(missing, content))
@@ -1309,21 +1389,6 @@ pub(crate) async fn forget_before(
         .execute(db)
         .await?;
     Ok(())
-}
-
-/// The contributors of the other totals of counts of a study.
-pub(crate) async fn count_lists(
-    db: &mut SqliteConnection,
-    study: &ProposalId,
-    except: SumId,
-) -> Result<Vec<BTreeSet<String>>> {
-    let rows: Vec<Vec<u8>> =
-        query_scalar("SELECT contributors FROM count_lists WHERE study = ? AND sum <> ?")
-            .bind(&study.0[..])
-            .bind(index(except))
-            .fetch_all(db)
-            .await?;
-    rows.iter().map(|contributors| read(contributors)).collect()
 }
 
 pub(crate) async fn add_count_list(

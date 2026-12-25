@@ -32,6 +32,7 @@
         t.accepted(low, withUnit(high, field.unit)),
         t.rows[study.row],
         ...(study.row === "record" ? [] : [t.combines[study.row][field.combine]]),
+        field.commercial ? t.commercial : t.notCommercial,
       ];
       return { ...field, rules: rules.map((rule) => `${rule}.`).join(" ") };
     }),
