@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { StudyLine } from "$lib/backend";
   import { words } from "$lib/texts/index.svelte";
-  import { faultSentence, reasonSentence, situationSentence } from "$lib/texts/sentences";
+  import { reasonSentence, situationSentence, troubleSentence } from "$lib/texts/sentences";
 
   interface Props {
     study: StudyLine;
@@ -24,6 +24,6 @@
   <div class="max-sm:mt-1">
     <p>{situationSentence(study, words, now)}</p>
     {#if reason !== undefined}<p class="text-note text-text-2">{reason}</p>{/if}
-    {#if study.fault}<p class="text-note text-text-2">{faultSentence(study.fault, words)}</p>{/if}
+    {#if study.fault}<p class="text-note text-text-2">{troubleSentence(study.fault, words)}</p>{/if}
   </div>
 </li>

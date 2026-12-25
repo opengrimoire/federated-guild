@@ -2,6 +2,7 @@
   import {
     type About,
     type Backend,
+    type Fault,
     faultOf,
     type Language,
     LANGUAGES,
@@ -11,6 +12,7 @@
   import Notice from "$lib/parts/Notice.svelte";
   import Segmented from "$lib/parts/Segmented.svelte";
   import { words } from "$lib/texts/index.svelte";
+  import { faultSentence } from "$lib/texts/sentences";
   import { preferences } from "./preferences.svelte";
 
   interface Props {
@@ -20,6 +22,7 @@
   const { backend }: Props = $props();
 
   let about = $state.raw<About>();
+  let problem = $state.raw<Fault | "other">();
 
   const t = $derived(words.t.settings);
 
@@ -27,7 +30,7 @@
     try {
       about = await backend.about();
     } catch (error) {
-      faultOf(error);
+      problem = faultOf(error) ?? "other";
     }
   }
 
@@ -64,7 +67,10 @@
       <dd>{about.version}</dd>
     {/if}
   </dl>
-  {#if !preferences.kept}
-    <div class="mt-8"><Notice>{t.notKept}</Notice></div>
+  {#if problem}
+    <div class="mt-8"><Notice>{faultSentence(problem, words)}</Notice></div>
+  {/if}
+  {#if preferences.trouble}
+    <div class="mt-8"><Notice>{t.troubles[preferences.trouble]}</Notice></div>
   {/if}
 </div>

@@ -26,16 +26,16 @@ The app has one signature, and it answers the only question that matters here: w
 
 ## Screens
 
-| Screen | What it is for | What it has |
-| --- | --- | --- |
-| Start | Only while there is no group | "Join a group" with one field for the invitation, and "Create a group" |
-| Studies | The first screen | The studies that need a decision, then those that run, then the results. Each one is a line with its state |
-| Study | One page for the whole life of a study | The question, the state and what to do now. Then the definition, who takes part, and what this computer sent |
-| Connect a file | A step of the study before the approval | The file, a guess for each field, a preview, and what needs an answer |
-| Groups | Who is in each group | The organizations, the server, and for the administrator the invitations and "Propose a study" |
-| Propose a study | A step for the administrator | A template, the question, the categories, the periods, and at the side what each organization will send and what it will get |
-| History | A record that a legal department can read | Each study with the numbers that left this computer, and an export |
-| Settings | | Language, theme, copy of the key, work in the background, version and licenses |
+| Screen          | What it is for                            | What it has                                                                                                                  |
+| --------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Start           | Only while there is no group              | "Join a group" with one field for the invitation, and "Create a group"                                                       |
+| Studies         | The first screen                          | The studies that need a decision, then those that run, then the results. Each one is a line with its state                   |
+| Study           | One page for the whole life of a study    | The question, the state and what to do now. Then the definition, who takes part, and what this computer sent                 |
+| Connect a file  | A step of the study before the approval   | The file, a guess for each field, a preview, and what needs an answer                                                        |
+| Groups          | Who is in each group                      | The organizations, the server, and for the administrator the invitations and "Propose a study"                               |
+| Propose a study | A step for the administrator              | A template, the question, the categories, the periods, and at the side what each organization will send and what it will get |
+| History         | A record that a legal department can read | Each study with the numbers that left this computer, and an export                                                           |
+| Settings        |                                           | Language, theme, copy of the key, work in the background, version and licenses                                               |
 
 The navigation has four words: Studies, Groups, History, Settings. The number of studies that need a decision stands beside "Studies".
 
@@ -54,15 +54,15 @@ The button says "Approve and take part". The other one says "Do not take part". 
 
 ## Words
 
-| Say | Do not say |
-| --- | --- |
-| group, organization, administrator | federation, node, client, tenant |
-| study | job, task, round, session |
+| Say                                  | Do not say                         |
+| ------------------------------------ | ---------------------------------- |
+| group, organization, administrator   | federation, node, client, tenant   |
+| study                                | job, task, round, session          |
 | what will be sent, protected numbers | payload, masked vector, ciphertext |
-| too few participants | below threshold, k-anonymity |
-| invitation | token, credential |
-| copy of the key | key material, seed |
-| the computers are working on it | aggregating, round 3 of 5 |
+| too few participants                 | below threshold, k-anonymity       |
+| invitation                           | token, credential                  |
+| copy of the key                      | key material, seed                 |
+| the computers are working on it      | aggregating, round 3 of 5          |
 
 - Sentence case, short verbs, and the same word for the same thing.
 - A technical term appears only one step deeper, with its explanation.
@@ -73,36 +73,36 @@ The button says "Approve and take part". The other one says "Do not take part". 
 
 The first column is the state in `guild-member`. Each state has one sentence and at most one next action.
 
-| State | Sentence | Next action |
-| --- | --- | --- |
-| Proposed | "Needs your decision until {date}" | Connect a file and approve |
-| Proposed, after the date | "The time to decide ended on {date}" | None |
-| Declined | "You do not take part" | Decide again, while there is time |
-| Approved | "You approved. {n} of {invited} organizations are ready" | None. For the administrator: "Start" when enough are ready |
-| Left out | "The study started without your organization" | None |
-| Elsewhere | "Your organization took part from another computer, or before this one came back from a copy. This computer has no record of it" | None |
-| Running | "The computers are working on it. Keep the app open" | Stop taking part |
-| Stopped | "Your organization stopped", with the reason of the next table | None |
-| Done | "Result with {n} organizations" | Open |
-| Failed | "There is no result", with the reason of the next table | None. For the administrator: propose it again |
-| Expired | "The result is not available any more. Your computer was off for too long" | None |
+| State                    | Sentence                                                                                                                         | Next action                                                |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Proposed                 | "Decide by {date} ({time left})"                                                                                                 | Connect a file and approve                                 |
+| Proposed, after the date | "The time to decide ended on {date}"                                                                                             | None                                                       |
+| Declined                 | "You do not take part"                                                                                                           | Decide again, while there is time                          |
+| Approved                 | "You approved. {n} of {invited} organizations are ready"                                                                         | None. For the administrator: "Start" when enough are ready |
+| Left out                 | "The study started without your organization"                                                                                    | None                                                       |
+| Elsewhere                | "Your organization took part from another computer, or before this one came back from a copy. This computer has no record of it" | None                                                       |
+| Running                  | "The computers are working on it. Keep the app open"                                                                             | Stop taking part                                           |
+| Stopped                  | "Your organization stopped", with the reason of the next table                                                                   | None                                                       |
+| Done                     | "Result with {n} organizations"                                                                                                  | Open                                                       |
+| Failed                   | "There is no result", with the reason of the next table                                                                          | None. For the administrator: propose it again              |
+| Expired                  | "The result is not available any more. Your computer was off for too long"                                                       | None                                                       |
 
-| Reason | Sentence |
-| --- | --- |
-| Stopped: person | "You stopped it." |
-| Stopped: few members differ | "The group is almost the same as in an earlier study. The difference between both results could show the numbers of a few organizations." |
-| Stopped: combination | "Together with earlier results, this one could show the numbers of a few organizations." |
-| Stopped: other division | "An earlier study has the same data with other categories or periods. Both together could show a part that was hidden." |
-| Stopped: other numbers | "An earlier study used another column or another unit for the same data." |
-| Stopped: missing record | "Your organization took part in a study about the same months, and this computer has no record of it. So it cannot check if both results together show your numbers." |
-| Stopped: contradiction | "The numbers of the group contradict each other, so your computer did not continue." |
-| Failed: withdrawn | "The administrator withdrew it." |
-| Failed: not started | "The administrator did not start it in time." |
-| Failed: too few approvals | "Too few organizations approved it." |
-| Failed: too few members | "Too many computers were off." |
-| Failed: refused | "Too many organizations stopped, for example because of an earlier study." |
-| Failed: nothing visible | "No part of the result has enough organizations." |
-| Failed: damaged | "An organization sent something that damaged the total." |
+| Reason                      | Sentence                                                                                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stopped: person             | "You stopped it."                                                                                                                                                     |
+| Stopped: few members differ | "The group is almost the same as in an earlier study. The difference between both results could show the numbers of a few organizations."                             |
+| Stopped: combination        | "Together with earlier results, this one could show the numbers of a few organizations."                                                                              |
+| Stopped: other division     | "An earlier study has the same data with other categories or periods. Both together could show a part that was hidden."                                               |
+| Stopped: other numbers      | "An earlier study used another column or another unit for the same data."                                                                                             |
+| Stopped: missing record     | "Your organization took part in a study about the same months, and this computer has no record of it. So it cannot check if both results together show your numbers." |
+| Stopped: contradiction      | "The numbers of the group contradict each other, so your computer did not continue."                                                                                  |
+| Failed: withdrawn           | "The administrator withdrew it."                                                                                                                                      |
+| Failed: not started         | "The administrator did not start it in time."                                                                                                                         |
+| Failed: too few approvals   | "Too few organizations approved it."                                                                                                                                  |
+| Failed: too few members     | "Too many computers were off."                                                                                                                                        |
+| Failed: refused             | "Too many organizations stopped, for example because of an earlier study."                                                                                            |
+| Failed: nothing visible     | "No part of the result has enough organizations."                                                                                                                     |
+| Failed: damaged             | "An organization sent something that damaged the total."                                                                                                              |
 
 ## Errors
 
@@ -110,19 +110,22 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 
 - An error says what happened, what still works and what to do.
 - An error of a field stands under the field. An error of an action stands beside its button. A problem that continues, such as a server without an answer, stands in one line at the top of the page.
-- To be without a connection is normal. The app says when it had the last answer, and tries again alone.
+- To be without a connection is normal. The app keeps trying, and says when each server gave its last answer.
+- The same problem has two sentences: one for an action of the person, who can try again, and one for the work that the app does alone. A problem that ends without the person has a neutral mark, not a warning.
 
-| Problem | Sentence |
-| --- | --- |
-| Server without an answer | "The server does not answer. The app tries again alone." |
-| Certificate that is not trusted | "The app cannot confirm that this is the right server. Do not continue, and tell the administrator." |
-| Damaged invitation | "The invitation is not complete. Copy the whole text again." |
-| Used invitation, or a group that does not exist | "The server does not know this invitation. Ask for a new one." |
-| File that is not a copy | "This file is not a copy of Federated Guild, or it is damaged." |
-| Copy that cannot be read or written | "The app could not read or write this file. Look if the disk is full and if the file is still there." |
-| Group with fewer than 20 organizations | "With {n} organizations, many parts of the result can stay hidden." This is a note, and never stops anybody. |
-| Commercial numbers that are too recent | "Prices, sales and costs need to be at least 3 months old, because recent numbers between competitors can break the law." |
-| Too few organizations to start | "{found} organizations are ready, and the study needs {required}." |
+| Problem                                             | Sentence                                                                                                                                              |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server without an answer, after an action           | "The server does not answer. Look at your internet connection and try again."                                                                         |
+| Server without an answer, while the app works alone | "The server does not answer. The app keeps trying."                                                                                                   |
+| Data without its key                                | "Your data is on this computer, but its key is not in the keyring of the system. The app changed nothing. If you have a copy, you can go on from it." |
+| Certificate that is not trusted                     | "The app cannot confirm that this is the right server. Do not continue, and tell the administrator."                                                  |
+| Damaged invitation                                  | "The invitation is not complete. Copy the whole text again."                                                                                          |
+| Used or withdrawn invitation                        | "The server does not know this invitation. Ask for a new one."                                                                                        |
+| File that is not a copy                             | "This file is not a copy of Federated Guild, or it is damaged."                                                                                       |
+| Copy that cannot be read or written                 | "The app could not read or write this file. Look if the disk is full and if the file is still there."                                                 |
+| Group with fewer than 20 organizations              | "With {n} organizations, many parts of the result can stay hidden." This is a note, and never stops anybody.                                          |
+| Commercial numbers that are too recent              | "Prices, sales and costs need to be at least 3 months old, because recent numbers between competitors can break the law."                             |
+| Too few organizations to start                      | "{found} organizations are ready, and the study needs {required}."                                                                                    |
 
 ## Results
 
@@ -138,19 +141,19 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 
 Components use the names and never a value. The values are in `apps/client/src/lib/styles/tokens.css`. A test checks their contrast.
 
-| Token | Use |
-| --- | --- |
-| `frame` | Navigation and the area around the page |
-| `surface` | The page |
-| `raised` | Menus, dialogs and fields |
-| `hover` | The row or control under the pointer, never a selected state |
-| `scrim` | Over the page, behind a dialog |
-| `rule`, `rule-strong` | Thin lines, and the borders of controls |
-| `text`, `text-2`, `text-3` | Main text, labels, notes |
-| `accent`, `on-accent` | Main button, links, focus, the current place |
-| `own`, `own-soft` | Only the numbers of this organization |
-| `group`, `group-soft` | The group in a chart: average and spread |
-| `problem` | The mark of an error, never a whole sentence |
+| Token                      | Use                                                          |
+| -------------------------- | ------------------------------------------------------------ |
+| `frame`                    | Navigation and the area around the page                      |
+| `surface`                  | The page                                                     |
+| `raised`                   | Menus, dialogs and fields                                    |
+| `hover`                    | The row or control under the pointer, never a selected state |
+| `scrim`                    | Over the page, behind a dialog                               |
+| `rule`, `rule-strong`      | Thin lines, and the borders of controls                      |
+| `text`, `text-2`, `text-3` | Main text, labels, notes                                     |
+| `accent`, `on-accent`      | Main button, links, focus, the current place                 |
+| `own`, `own-soft`          | Only the numbers of this organization                        |
+| `group`, `group-soft`      | The group in a chart: average and spread                     |
+| `problem`                  | The mark of an error, never a whole sentence                 |
 
 Text has a contrast of at least 4.5 with every background that it can have. Borders of controls, marks and lines of charts have at least 3. A color is never the only difference: the numbers of the person also have the name "You", and their mark in a chart has another shape.
 
@@ -160,13 +163,13 @@ There is a light and a dark theme. The app follows the system until the person c
 
 One family, Source Sans 3, is part of the app. Weight and space make the hierarchy. All sizes use `rem`, so the text size of the system works.
 
-| Role | Size and line in px | Weight |
-| --- | --- | --- |
-| Question of a study | 24 / 31 | 600 |
-| Title of a page | 20 / 26 | 600 |
-| Section | 16 / 22 | 600 |
-| Body, table, field, button | 15 / 22 | 400 |
-| Note, unit, axis | 13 / 18 | 400 |
+| Role                       | Size and line in px | Weight |
+| -------------------------- | ------------------- | ------ |
+| Question of a study        | 24 / 31             | 600    |
+| Title of a page            | 20 / 26             | 600    |
+| Section                    | 16 / 22             | 600    |
+| Body, table, field, button | 15 / 22             | 400    |
+| Note, unit, axis           | 13 / 18             | 400    |
 
 - The body is a little larger than in a tool for professionals, because people read sentences here before they decide.
 - Prose is at most 68 characters wide.

@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use guild_member::{Folder, Lock, Network, Pace, Report, Runtime, system_clock};
+use guild_member::{Folder, Lock, Network, Pace, Report, Runtime, Trouble, system_clock};
 use tokio::sync::{Mutex as AsyncMutex, Notify, watch};
 
 use crate::preferences::PreferenceFile;
@@ -24,9 +24,10 @@ pub struct App {
 struct Desk {
     runtime: Runtime<Network>,
     overview: watch::Sender<Overview>,
-    /// What did not work in the last look.
-    report: Mutex<Report>,
-    checked: Mutex<Option<i64>>,
+    /// What did not work in the last look at the servers.
+    looked: Mutex<Result<Vec<Trouble>>>,
+    /// One reading at a time, so an older one never replaces a newer one.
+    publishing: AsyncMutex<()>,
     wake: Notify,
     _lock: Lock,
 }
@@ -71,14 +72,14 @@ impl App {
     ///
     /// # Errors
     ///
-    /// Fails when the data cannot be opened. A person can try it again.
+    /// Fails when the data cannot be opened or read. A person can try it again.
     pub async fn follow(&self) -> Result<watch::Receiver<Overview>> {
         let mut desk = self.desk.lock().await;
         if let Some(desk) = &*desk {
             return Ok(desk.overview.subscribe());
         }
         let opened = Arc::new(Desk::open(&self.options).await?);
-        opened.publish().await;
+        opened.overview.send_replace(opened.read().await?);
         let receiver = opened.overview.subscribe();
         tokio::spawn(work(Arc::clone(&opened)));
         *desk = Some(opened);
@@ -122,8 +123,8 @@ impl Desk {
         Ok(Self {
             runtime,
             overview: watch::Sender::default(),
-            report: Mutex::default(),
-            checked: Mutex::default(),
+            looked: Mutex::new(Ok(Vec::new())),
+            publishing: AsyncMutex::default(),
             wake: Notify::new(),
             _lock: lock,
         })
@@ -131,22 +132,11 @@ impl Desk {
 
     /// Does everything that is possible now, and returns the time until the next look.
     async fn poll(&self) -> Duration {
-        let pace = match self.runtime.poll().await {
-            Ok(report) => {
-                let pace = report.pace;
-                let is_complete = report
-                    .troubles
-                    .iter()
-                    .all(|trouble| trouble.study.is_some());
-                if is_complete {
-                    *self.checked.lock().unwrap_or_else(PoisonError::into_inner) =
-                        Some(system_clock()());
-                }
-                *self.report.lock().unwrap_or_else(PoisonError::into_inner) = report;
-                pace
-            }
-            Err(_) => Pace::Idle,
+        let (pace, looked) = match self.runtime.poll().await {
+            Ok(Report { pace, troubles }) => (pace, Ok(troubles)),
+            Err(error) => (Pace::Idle, Err(error.into())),
         };
+        *self.looked.lock().unwrap_or_else(PoisonError::into_inner) = looked;
         self.publish().await;
         match pace {
             Pace::Active => ACTIVE,
@@ -156,6 +146,7 @@ impl Desk {
 
     /// Tells the interface what is new.
     async fn publish(&self) {
+        let _turn = self.publishing.lock().await;
         let overview = self.read().await.unwrap_or_else(|fault| Overview {
             fault: Some(fault),
             ..self.overview.borrow().clone()
@@ -171,11 +162,13 @@ impl Desk {
         let groups = self.runtime.groups().await?;
         let studies = self.runtime.studies().await?;
         let now = system_clock()();
-        let checked = *self.checked.lock().unwrap_or_else(PoisonError::into_inner);
-        let report = self.report.lock().unwrap_or_else(PoisonError::into_inner);
+        let looked = self.looked.lock().unwrap_or_else(PoisonError::into_inner);
+        let (troubles, broken) = match &*looked {
+            Ok(troubles) => (troubles.as_slice(), None),
+            Err(fault) => (&[][..], Some(fault.clone())),
+        };
         let fault = |group, study| {
-            report
-                .troubles
+            troubles
                 .iter()
                 .find(|trouble| trouble.group == group && trouble.study == study)
                 .map(|trouble| Fault::from(&trouble.error))
@@ -192,8 +185,7 @@ impl Desk {
                 .iter()
                 .map(|study| StudyLine::new(study, now, fault(study.group, Some(study.id))))
                 .collect(),
-            checked,
-            fault: None,
+            fault: broken,
         })
     }
 }
@@ -206,22 +198,30 @@ mod tests {
     #[tokio::test]
     async fn the_app_opens_its_data_once_and_a_second_app_waits_outside() {
         let place = contract::Folder::new();
-        let app = || {
-            App::new(Options {
-                folder: place.0.join("data"),
-                key: KeyPlace::File,
-                certificate: None,
-            })
-        };
+        let app = || App::new(options(&place));
         let first = app();
-        let mut overview = first.follow().await.unwrap();
+        let overview = first.follow().await.unwrap();
         assert!(first.follow().await.is_ok());
         assert_eq!(app().follow().await.err(), Some(Fault::AlreadyOpen));
+        assert_eq!(*overview.borrow(), Overview::default());
+    }
 
-        // Without a group there is nothing to ask, so the first look ends at once.
-        let looked = overview.wait_for(|overview| overview.checked.is_some());
-        let overview = looked.await.unwrap().clone();
-        assert_eq!(overview.groups, []);
-        assert_eq!(overview.fault, None);
+    #[tokio::test]
+    async fn a_look_that_fails_on_this_computer_is_not_silent() {
+        let place = contract::Folder::new();
+        let desk = Desk::open(&options(&place)).await.unwrap();
+        *desk.looked.lock().unwrap() = Err(Fault::Storage);
+        desk.publish().await;
+        assert_eq!(desk.overview.borrow().fault, Some(Fault::Storage));
+        desk.poll().await;
+        assert_eq!(desk.overview.borrow().fault, None);
+    }
+
+    fn options(place: &contract::Folder) -> Options {
+        Options {
+            folder: place.0.join("data"),
+            key: KeyPlace::File,
+            certificate: None,
+        }
     }
 }

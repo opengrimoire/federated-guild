@@ -30,7 +30,7 @@ test("the areas open with the keyboard, and Alt and Left goes back", async ({ pa
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toHaveText("Studies");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Studies 1 without your decision" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Studies 1 to decide" })).toBeFocused();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(heading).toHaveText("Groups");
@@ -42,11 +42,26 @@ test("the areas open with the keyboard, and Alt and Left goes back", async ({ pa
   await expect(heading).toHaveText("Studies");
 });
 
+test("each area starts at its top, and going back returns to the same place", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 400 });
+  await page.goto("/");
+  const main = page.getByRole("main");
+  const scrolled = (): Promise<number> => main.evaluate((element) => element.scrollTop);
+  await page.getByRole("heading", { name: "Ended" }).waitFor();
+  await main.evaluate((element) => {
+    element.scrollTop = 200;
+  });
+  await openArea(page, /^Groups/u);
+  await expect.poll(scrolled).toBe(0);
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect.poll(scrolled).toBe(200);
+});
+
 test("a narrow window has the areas behind one button", async ({ page }) => {
   await page.setViewportSize(NARROW);
   await page.goto("/");
   await expect(page.getByRole("navigation")).toHaveCount(0);
-  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Menu, 1 to decide" }).click();
   await page.getByRole("navigation").getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
   await expect(page.getByRole("navigation")).toHaveCount(0);
@@ -65,13 +80,14 @@ test("a list that cannot open says why, and a second try opens it", async ({ pag
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: "Your decision" })).toBeVisible();
   await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("main")).toBeFocused();
 });
 
 test("a server that does not answer does not hide what is already here", async ({ page }) => {
   await page.goto("/?core=offline");
-  await expect(page.getByRole("status")).toHaveText(
-    "Comercios del centro histórico: The server does not answer. The app tries again alone.",
+  await expect(page.getByRole("status")).toContainText(
+    "Comercios del centro histórico: The server does not answer. The app keeps trying.",
   );
-  await expect(page.getByText("Last answer:")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Last answer:");
   await expect(page.getByText("Result with 21 organizations")).toBeVisible();
 });

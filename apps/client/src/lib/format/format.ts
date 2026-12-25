@@ -37,9 +37,10 @@ export class Format {
     return this.#day.format(seconds * 1000);
   }
 
-  /** The time from now until a moment, in its largest unit. It never says more time than there is. */
-  distance(seconds: number, now: number): string {
+  /** The time from now until a moment, in its largest unit. It never says more time than there is, and less than a minute has no words. */
+  distance(seconds: number, now: number): string | undefined {
     const left = seconds - now;
+    if (Math.abs(left) < MINUTE) return undefined;
     const [size, unit] =
       Math.abs(left) >= DAY
         ? ([DAY, "day"] as const)

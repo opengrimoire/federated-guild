@@ -22,8 +22,6 @@ pub struct Overview {
     pub groups: Vec<GroupView>,
     /// The studies of all groups, from the newest one in each group.
     pub studies: Vec<StudyLine>,
-    /// The last time that every server answered, in seconds since 1970.
-    pub checked: Option<i64>,
     /// The local data cannot be used.
     pub fault: Option<Fault>,
 }
@@ -45,6 +43,8 @@ pub struct GroupView {
     pub members: Vec<String>,
     /// The organizations that did not use their invitation yet. Only the administrator has them.
     pub invited: Vec<String>,
+    /// The last time that the server answered, in seconds since 1970.
+    pub answered: Option<i64>,
     /// What did not work in the last look at the server.
     pub fault: Option<Fault>,
 }
@@ -131,6 +131,7 @@ impl GroupView {
             membership: group.membership,
             members: group.members,
             invited: group.invitations.into_iter().map(invited).collect(),
+            answered: group.answered,
             fault,
         }
     }

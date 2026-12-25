@@ -19,9 +19,11 @@ export async function enlargeText(page: Page): Promise<void> {
   });
 }
 
+const MENU = /^Men[uú]/u;
+
 /** Opens an area, also when the navigation is behind the menu button. */
 export async function openArea(page: Page, name: RegExp): Promise<void> {
-  const menu = page.getByRole("button", { name: /^Men[uú]$/u });
+  const menu = page.getByRole("button", { name: MENU });
   if (await menu.isVisible()) await menu.click();
   await page.getByRole("navigation").getByRole("button", { name }).click();
 }
@@ -32,7 +34,7 @@ const SETTINGS = /^(Settings|Configuración)/u;
 export const SCREENS: readonly Screen[] = [
   { name: "studies" },
   { name: "studies-empty", core: "empty" },
-  { name: "studies-loading", core: "loading", open: (page) => page.getByRole("status").waitFor() },
+  { name: "studies-loading", core: "loading", open: (page) => page.getByRole("status").first().waitFor() },
   { name: "studies-offline", core: "offline" },
   { name: "studies-locked", core: "locked" },
   { name: "studies-large", isLarge: true },
@@ -43,7 +45,7 @@ export const SCREENS: readonly Screen[] = [
   {
     name: "menu",
     open: async (page: Page): Promise<void> => {
-      const menu = page.getByRole("button", { name: /^Men[uú]$/u });
+      const menu = page.getByRole("button", { name: MENU });
       if (await menu.isVisible()) await menu.click();
     },
   },

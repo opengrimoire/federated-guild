@@ -45,6 +45,7 @@ const groups: readonly Group[] = [
     membership: "member",
     members: SHOPS,
     invited: [],
+    answered: now - 20,
     fault: null,
   },
   {
@@ -55,6 +56,7 @@ const groups: readonly Group[] = [
     membership: "outside",
     members: SHOPS.slice(0, 6),
     invited: ["Hotel Aurora", "Posada San Pablo"],
+    answered: now - 20,
     fault: null,
   },
 ];
@@ -119,19 +121,17 @@ const studies: readonly StudyLine[] = [
   }),
 ];
 
-const usual: Overview = { groups, studies, checked: now - 20, fault: null };
+const usual: Overview = { groups, studies, fault: null };
 
 /** States of the core that a test or an image can ask for, with `?core=` in the address. */
 const STATES: Readonly<Record<string, () => Overview | Promise<Overview>>> = {
   usual: () => usual,
-  empty: () => ({ groups: [], studies: [], checked: null, fault: null }),
+  empty: () => ({ groups: [], studies: [], fault: null }),
   offline: () => ({
     ...usual,
-    checked: now - 5 * 60 * 60,
-    groups: groups.map((group, index) => ({
-      ...group,
-      fault: index === 0 ? { code: "unreachable" } : null,
-    })),
+    groups: groups.map((group, index) =>
+      index === 0 ? { ...group, answered: now - 5 * 60 * 60, fault: { code: "unreachable" } } : group,
+    ),
   }),
   loading: () => new Promise(() => undefined),
 };

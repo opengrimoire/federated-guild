@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import contract from "$lib/backend/contract.json" with { type: "json" };
 import { ANSWERS } from "$lib/backend/types";
 import { Words } from "./index.svelte";
-import { faultSentence, reasonSentence, situationSentence } from "./sentences";
+import { faultSentence, reasonSentence, situationSentence, troubleSentence } from "./sentences";
 
 /** A value that did not get into the text. */
 const HOLE = /undefined|null|NaN|\[object/u;
@@ -14,7 +14,7 @@ test("every fault and every state of the core has a sentence in both languages",
   for (const language of ["en", "es"] as const) {
     said.language = language;
     const sentences = [
-      ...faults.map((fault) => faultSentence(fault, said)),
+      ...faults.flatMap((fault) => [faultSentence(fault, said), troubleSentence(fault, said)]),
       ...overview.studies.map((study) => situationSentence(study, said, study.deadline - 5000)),
       ...overview.studies.flatMap((study) => reasonSentence(study, said) ?? []),
     ];

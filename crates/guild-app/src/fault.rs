@@ -27,12 +27,16 @@ pub enum Fault {
     Unreachable,
     /// The certificate of the server is not trusted.
     Untrusted,
+    /// The app cannot prepare secure connections, for example because of its own certificate file.
+    Setup,
     /// The server sent something that is not valid or does not fit.
     BadAnswer,
     /// The server does not accept this organization.
     Refused,
-    /// The server does not know it.
+    /// The server does not know this group or study.
     UnknownToServer,
+    /// The server does not know this invitation.
+    UnknownInvitation,
     /// Something changed in the meantime.
     Changed,
     /// The server has too much work now.
@@ -84,7 +88,8 @@ impl From<TransportError> for Fault {
     fn from(error: TransportError) -> Self {
         match error {
             TransportError::Unreachable => Self::Unreachable,
-            TransportError::Untrusted | TransportError::Setup => Self::Untrusted,
+            TransportError::Untrusted => Self::Untrusted,
+            TransportError::Setup => Self::Setup,
             TransportError::TooLarge => Self::BadAnswer,
         }
     }

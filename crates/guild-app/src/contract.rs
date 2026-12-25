@@ -60,7 +60,7 @@ fn failures() -> impl Iterator<Item = Failure> {
 
 fn faults() -> Vec<Fault> {
     let simple = every!(
-        Fault: AlreadyOpen, Folder, Keyring, KeyMissing, WrongKey, Storage, NotACopy, CopyFile, Unreachable, Untrusted, BadAnswer, Refused, UnknownToServer, Changed, Busy, ServerFull, ServerFault, DamagedInvitation, BadAddress, BadName, TooRecent, Future, UnfitStudy, UnfitData, Unknown, NotAdministrator, FullGroup;
+        Fault: AlreadyOpen, Folder, Keyring, KeyMissing, WrongKey, Storage, NotACopy, CopyFile, Unreachable, Untrusted, Setup, BadAnswer, Refused, UnknownToServer, UnknownInvitation, Changed, Busy, ServerFull, ServerFault, DamagedInvitation, BadAddress, BadName, TooRecent, Future, UnfitStudy, UnfitData, Unknown, NotAdministrator, FullGroup;
         Fault::TooFew { .. }, Fault::ChangedSources { .. }, Fault::UnsafeGroup { .. }
     );
     let too_few = Fault::TooFew {
@@ -116,11 +116,11 @@ fn overview() -> Overview {
                 membership,
                 members: vec!["Marisol Bakery".to_owned()],
                 invited: vec!["Hotel Aurora".to_owned()],
+                answered: (membership != Membership::Waiting).then_some(1_798_200_000),
                 fault: (membership == Membership::Waiting).then_some(Fault::Untrusted),
             })
             .into(),
         studies: situations().into_iter().enumerate().map(line).collect(),
-        checked: Some(1_798_200_000),
         fault: None,
     }
 }

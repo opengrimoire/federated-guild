@@ -16,9 +16,10 @@ test("a moment has the day and the hour of the computer", () => {
 });
 
 test("a distance uses the largest unit and never promises more time than there is", () => {
-  const distance = (seconds: number): string => english.distance(moment, moment - seconds);
+  const distance = (seconds: number) => english.distance(moment, moment - seconds);
   expect(distance(3 * 24 * 3600 + 5000)).toBe("in 3 days");
   expect(distance(2 * 3600 - 1)).toBe("in 1 hour");
   expect(distance(90)).toBe("in 1 minute");
+  expect(distance(59)).toBeUndefined();
   expect(spanish.distance(moment, moment - 26 * 3600)).toBe("dentro de 1 día");
 });

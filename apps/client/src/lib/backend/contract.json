@@ -43,6 +43,9 @@
       "code": "untrusted"
     },
     {
+      "code": "setup"
+    },
+    {
       "code": "bad_answer"
     },
     {
@@ -50,6 +53,9 @@
     },
     {
       "code": "unknown_to_server"
+    },
+    {
+      "code": "unknown_invitation"
     },
     {
       "code": "changed"
@@ -157,10 +163,10 @@
   ],
   "overview": [
     {
-      "checked": 1798200000,
       "fault": null,
       "groups": [
         {
+          "answered": 1798200000,
           "fault": null,
           "id": "0707070707070707070707070707070707070707070707070707070707070707",
           "invited": ["Hotel Aurora"],
@@ -171,6 +177,7 @@
           "server": "https://guild.example/"
         },
         {
+          "answered": null,
           "fault": {
             "code": "untrusted"
           },
@@ -183,6 +190,7 @@
           "server": "https://guild.example/"
         },
         {
+          "answered": 1798200000,
           "fault": null,
           "id": "0707070707070707070707070707070707070707070707070707070707070707",
           "invited": ["Hotel Aurora"],
@@ -663,7 +671,6 @@
       ]
     },
     {
-      "checked": null,
       "fault": {
         "code": "storage"
       },

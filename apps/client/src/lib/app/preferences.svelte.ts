@@ -11,8 +11,8 @@ import { systemLanguage, words } from "$lib/texts/index.svelte";
 /** The choices of the person. They have an effect at once, and the core keeps them. */
 class Preferences {
   theme = $state<Theme>("system");
-  /** The choices are still there the next time. */
-  kept = $state(true);
+  /** What the app could not do with the file of the choices. */
+  trouble = $state<"read" | "save">();
   #backend: Backend | undefined;
   #saved = Promise.resolve();
 
@@ -25,7 +25,7 @@ class Preferences {
     } catch (error) {
       faultOf(error);
     }
-    this.kept = stored !== undefined;
+    this.trouble = stored === undefined ? "read" : undefined;
     this.theme = stored?.theme ?? "system";
     words.language = stored?.language ?? systemLanguage();
     this.#show();
@@ -63,10 +63,10 @@ class Preferences {
   async #store(setting: Setting): Promise<void> {
     try {
       await this.#backend?.saveSetting(setting);
-      this.kept = true;
+      this.trouble = undefined;
     } catch (error) {
       // The choice works until the app closes, and the settings say so.
-      this.kept = false;
+      this.trouble = "save";
       faultOf(error);
     }
   }

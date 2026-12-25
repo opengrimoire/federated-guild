@@ -44,9 +44,11 @@ export const SIMPLE_FAULTS = [
   "copy_file",
   "unreachable",
   "untrusted",
+  "setup",
   "bad_answer",
   "refused",
   "unknown_to_server",
+  "unknown_invitation",
   "changed",
   "busy",
   "server_full",
@@ -106,6 +108,7 @@ const group = object({
   membership: oneOf("outside", "waiting", "member"),
   members: array(string),
   invited: array(string),
+  answered: nullable(integer),
   fault: nullable(fault),
 });
 export type Group = Infer<typeof group>;
@@ -131,7 +134,6 @@ export type StudyLine = Infer<typeof studyLine>;
 const overview = object({
   groups: array(group),
   studies: array(studyLine),
-  checked: nullable(integer),
   fault: nullable(fault),
 });
 /** Everything that the lists show. The core sends it again after each change. */

@@ -1,4 +1,5 @@
 import type { Fault, StudyLine } from "$lib/backend";
+import type { Texts } from "./en";
 import type { Words } from "./index.svelte";
 
 /** Says what happened, what still works and what to do. `other` is a fault of the interface itself. */
@@ -15,14 +16,28 @@ export function faultSentence(fault: Fault | "other", { t, format }: Words): str
   }
 }
 
+/** Says a problem that the app met while it works alone, where the person did not ask for anything. */
+export function troubleSentence(fault: Fault, words: Words): string {
+  return isPassing(fault) ? words.t.passing[fault.code] : faultSentence(fault, words);
+}
+
+/** Tells whether the problem ends without the person. */
+export function isPassing(fault: Fault): fault is Fault & { readonly code: keyof Texts["passing"] } {
+  return fault.code === "unreachable" || fault.code === "busy";
+}
+
 /** Says where a study is. The reason of an end is in {@link reasonSentence}. */
 export function situationSentence(study: StudyLine, { t, format }: Words, now: number): string {
   const { situation, deadline, approvals, participants } = study;
   const texts = t.studies;
   const invited = format.count(study.invited);
   switch (situation.state) {
-    case "proposed":
-      return texts.proposed(format.moment(deadline), format.distance(deadline, now));
+    case "proposed": {
+      const distance = format.distance(deadline, now);
+      return distance === undefined
+        ? texts.proposed(format.moment(deadline))
+        : texts.proposedIn(format.moment(deadline), distance);
+    }
     case "missed":
       return texts.missed(format.day(deadline));
     case "open":

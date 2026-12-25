@@ -10,11 +10,12 @@ export const en = {
     studies: "Studies",
     groups: "Groups",
     settings: "Settings",
-    undecided: (count: string): string => `${count} without your decision`,
+    undecided: (count: string): string => `${count} to decide`,
   },
   desk: {
     loading: "Opening your groups and studies",
-    checked: (moment: string): string => `Last answer: ${moment}`,
+    slow: "If the system asks for the password of the keyring, write it there.",
+    answered: (moment: string): string => `Last answer: ${moment}`,
     of: (group: string, problem: string): string => `${group}: ${problem}`,
   },
   studies: {
@@ -22,8 +23,8 @@ export const en = {
     decide: "Your decision",
     current: "In progress",
     ended: "Ended",
-    proposed: (moment: string, distance: string): string =>
-      `Needs your decision until ${moment}, ${distance}`,
+    proposed: (moment: string): string => `Decide by ${moment}`,
+    proposedIn: (moment: string, distance: string): string => `Decide by ${moment} (${distance})`,
     missed: (day: string): string => `The time to decide ended on ${day}`,
     declined: "You do not take part",
     open: (ready: string, invited: string): string => `${ready} of ${invited} organizations are ready`,
@@ -69,20 +70,23 @@ export const en = {
     keyring:
       "The app keeps the key of your data in the keyring of the system, and the keyring did not answer. Unlock it and try again.",
     key_missing:
-      "Your data is on this computer, but its key is not in the keyring of the system. The app changed nothing.",
-    wrong_key: "The key does not open the data on this computer. The app changed nothing.",
+      "Your data is on this computer, but its key is not in the keyring of the system. The app changed nothing. If you have a copy, you can go on from it.",
+    wrong_key:
+      "The key does not open the data on this computer. The app changed nothing. If you have a copy, you can go on from it.",
     storage: "The app could not read or write its data on this computer.",
     not_a_copy: "This file is not a copy of Federated Guild, or it is damaged.",
     copy_file:
       "The app could not read or write this file. Look if the disk is full and if the file is still there.",
-    unreachable: "The server does not answer. The app tries again alone.",
+    unreachable: "The server does not answer. Look at your internet connection and try again.",
     untrusted:
       "The app cannot confirm that this is the right server. Do not continue, and tell the administrator.",
+    setup: "The app could not prepare secure connections. If it uses its own certificate, look at that file.",
     bad_answer: "The server sent something that does not fit. The app did not use it.",
     refused: "The server does not accept your organization in this group. Ask the administrator.",
-    unknown_to_server: "The server does not know this invitation. Ask for a new one.",
+    unknown_to_server: "The server does not know this group or study any more. Ask the administrator.",
+    unknown_invitation: "The server does not know this invitation. Ask for a new one.",
     changed: "Something changed in the meantime. Look at it again.",
-    busy: "The server has too much work. The app tries again alone.",
+    busy: "The server has too much work now. Try again in a minute.",
     server_full: "The server has no place for more. Tell the person who operates it.",
     server_fault: "The server has a fault. Tell the person who operates it.",
     damaged_invitation: "The invitation is not complete. Copy the whole text again.",
@@ -97,6 +101,11 @@ export const en = {
     not_administrator: "Only the administrator of the group can do this.",
     full_group: "The group has no place for another organization.",
   } satisfies Record<SimpleFault, string>,
+  /** Problems that end without the person, while the app keeps trying. */
+  passing: {
+    unreachable: "The server does not answer. The app keeps trying.",
+    busy: "The server has too much work now. The app keeps trying.",
+  } satisfies Partial<Record<SimpleFault, string>>,
   tooFew: (found: string, required: string): string =>
     `${found} organizations are ready, and the study needs ${required}.`,
   otherFault: "The app has a fault. Close it and open it again.",
@@ -117,7 +126,10 @@ export const en = {
     key: "Key of the data",
     keys: { keyring: "In the keyring of the system", file: "In a file of the same folder" },
     version: "Version",
-    notKept: "The app could not save this choice. It works until you close the app.",
+    troubles: {
+      read: "The app could not read your choices, so it follows the system.",
+      save: "The app could not save this choice. It works until you close the app.",
+    },
   },
 };
 

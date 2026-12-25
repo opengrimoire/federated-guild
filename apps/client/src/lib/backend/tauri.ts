@@ -2,7 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Backend } from "./backend";
 import { readError } from "./errors";
 import { nothing, type Schema } from "./schema";
-import { ANSWERS } from "./types";
+import { ANSWERS, type Overview } from "./types";
 
 async function ask<T>(
   command: string,
@@ -24,9 +24,16 @@ export const tauriBackend: Backend = {
   saveSetting: (setting) => ask("save_setting", nothing, { setting }),
   about: () => ask("about", ANSWERS.about),
   showWindow: () => ask("show_window", nothing),
-  followOverview: (onchange) => {
-    const channel = new Channel<unknown>((overview) => {
-      onchange(ANSWERS.overview(overview, "overview"));
+  followOverview: (onchange, onerror) => {
+    const channel = new Channel<unknown>((answer) => {
+      let overview: Overview;
+      try {
+        overview = ANSWERS.overview(answer, "overview");
+      } catch (error) {
+        onerror(error);
+        return;
+      }
+      onchange(overview);
     });
     return ask("follow_overview", nothing, { channel });
   },

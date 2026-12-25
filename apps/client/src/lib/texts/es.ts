@@ -10,11 +10,12 @@ export const es: Texts = {
     studies: "Estudios",
     groups: "Grupos",
     settings: "Configuración",
-    undecided: (count) => `${count} sin tu decisión`,
+    undecided: (count) => `${count} por decidir`,
   },
   desk: {
     loading: "Abriendo tus grupos y estudios",
-    checked: (moment) => `Última respuesta: ${moment}`,
+    slow: "Si el sistema pide la contraseña del llavero, escríbela ahí.",
+    answered: (moment) => `Última respuesta: ${moment}`,
     of: (group, problem) => `${group}: ${problem}`,
   },
   studies: {
@@ -22,7 +23,8 @@ export const es: Texts = {
     decide: "Tu decisión",
     current: "En curso",
     ended: "Terminados",
-    proposed: (moment, distance) => `Necesita tu decisión hasta el ${moment}, ${distance}`,
+    proposed: (moment) => `Tienes hasta el ${moment} para decidir`,
+    proposedIn: (moment, distance) => `Tienes hasta el ${moment} para decidir (${distance})`,
     missed: (day) => `El tiempo para decidir terminó el ${day}`,
     declined: "No participas",
     open: (ready, invited) => `${ready} de ${invited} organizaciones están listas`,
@@ -70,20 +72,24 @@ export const es: Texts = {
     keyring:
       "La aplicación guarda la clave de tus datos en el llavero del sistema, y el llavero no respondió. Desbloquéalo e intenta de nuevo.",
     key_missing:
-      "Tus datos están en esta computadora, pero su clave no está en el llavero del sistema. La aplicación no cambió nada.",
-    wrong_key: "La clave no abre los datos de esta computadora. La aplicación no cambió nada.",
+      "Tus datos están en esta computadora, pero su clave no está en el llavero del sistema. La aplicación no cambió nada. Si tienes una copia, puedes continuar con ella.",
+    wrong_key:
+      "La clave no abre los datos de esta computadora. La aplicación no cambió nada. Si tienes una copia, puedes continuar con ella.",
     storage: "La aplicación no pudo leer o escribir sus datos en esta computadora.",
     not_a_copy: "Este archivo no es una copia de Federated Guild, o está dañado.",
     copy_file:
       "La aplicación no pudo leer o escribir este archivo. Revisa si el disco está lleno y si el archivo sigue ahí.",
-    unreachable: "El servidor no responde. La aplicación lo intenta de nuevo sola.",
+    unreachable: "El servidor no responde. Revisa tu conexión a internet e intenta de nuevo.",
     untrusted:
       "La aplicación no puede confirmar que este es el servidor correcto. No continúes y avisa a quien administra el grupo.",
+    setup:
+      "La aplicación no pudo preparar conexiones seguras. Si usa un certificado propio, revisa ese archivo.",
     bad_answer: "El servidor envió algo que no corresponde. La aplicación no lo usó.",
     refused: "El servidor no acepta a tu organización en este grupo. Pregunta a quien administra el grupo.",
-    unknown_to_server: "El servidor no conoce esta invitación. Pide una nueva.",
+    unknown_to_server: "El servidor ya no conoce este grupo o estudio. Pregunta a quien administra el grupo.",
+    unknown_invitation: "El servidor no conoce esta invitación. Pide una nueva.",
     changed: "Algo cambió mientras tanto. Revísalo de nuevo.",
-    busy: "El servidor tiene demasiado trabajo. La aplicación lo intenta de nuevo sola.",
+    busy: "El servidor tiene demasiado trabajo ahora. Intenta de nuevo en un minuto.",
     server_full: "El servidor no tiene lugar para más. Avisa a quien lo opera.",
     server_fault: "El servidor tiene una falla. Avisa a quien lo opera.",
     damaged_invitation: "La invitación no está completa. Copia todo el texto otra vez.",
@@ -97,6 +103,10 @@ export const es: Texts = {
     unknown: "Este grupo o estudio ya no está en esta computadora.",
     not_administrator: "Solo quien administra el grupo puede hacer esto.",
     full_group: "El grupo no tiene lugar para otra organización.",
+  },
+  passing: {
+    unreachable: "El servidor no responde. La aplicación lo sigue intentando.",
+    busy: "El servidor tiene demasiado trabajo ahora. La aplicación lo sigue intentando.",
   },
   tooFew: (found, required) => `${found} organizaciones están listas, y el estudio necesita ${required}.`,
   otherFault: "La aplicación tiene una falla. Ciérrala y ábrela de nuevo.",
@@ -117,6 +127,9 @@ export const es: Texts = {
     key: "Clave de los datos",
     keys: { keyring: "En el llavero del sistema", file: "En un archivo de la misma carpeta" },
     version: "Versión",
-    notKept: "La aplicación no pudo guardar esta elección. Funciona hasta que cierres la aplicación.",
+    troubles: {
+      read: "La aplicación no pudo leer tus preferencias, así que sigue las del sistema.",
+      save: "La aplicación no pudo guardar esta elección. Funciona hasta que cierres la aplicación.",
+    },
   },
 };

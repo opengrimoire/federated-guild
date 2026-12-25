@@ -11,6 +11,9 @@
 
   const { label, options, value, onselect, disabled = false }: Props = $props();
 
+  /** Room that each option needs, in `rem`. With less room the options stand one under the other. */
+  const OPTION = 9;
+
   let group = $state<HTMLElement>();
 
   function onkeydown(event: KeyboardEvent): void {
@@ -31,9 +34,10 @@
   aria-label={label}
   aria-disabled={disabled || undefined}
   class={[
-    "inline-flex max-w-full flex-wrap overflow-hidden rounded-control border",
+    "flex max-w-(--fits) flex-wrap gap-px overflow-hidden rounded-control border bg-rule",
     disabled ? "border-rule" : "border-rule-strong",
   ]}
+  style:--fits="{options.length * OPTION}rem"
   {onkeydown}
 >
   {#each options as option (option.value)}
@@ -44,8 +48,8 @@
       tabindex={option.value === value ? 0 : -1}
       {disabled}
       class={[
-        "min-h-[calc(var(--spacing-control)-2px)] border-b-2 px-3 pt-0.5 -outline-offset-2 not-first:border-l",
-        "border-l-rule enabled:hover:bg-hover disabled:text-text-3",
+        "min-h-[calc(var(--spacing-control)-2px)] grow basis-[calc((var(--fits)-100%-4px)*999)] border-b-2 px-3",
+        "bg-surface pt-0.5 -outline-offset-2 enabled:hover:bg-hover disabled:text-text-3",
         option.value === value ? "border-b-accent text-text" : "border-b-transparent text-text-2",
       ]}
       onclick={() => {
