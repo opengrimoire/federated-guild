@@ -33,9 +33,15 @@ impl VaultKey {
         Zeroizing::new(hex::encode(self.0.as_ref()))
     }
 
-    /// Reads the text of a key.
+    /// Reads the text of a key. A person can write it in groups, with spaces or hyphens between them.
     pub fn from_text(text: &str) -> Option<Self> {
-        hex::decode_array(text.trim()).map(|key| Self(Zeroizing::new(key)))
+        let text: Zeroizing<String> = Zeroizing::new(
+            text.chars()
+                .filter(|sign| !sign.is_whitespace() && *sign != '-')
+                .map(|sign| sign.to_ascii_lowercase())
+                .collect(),
+        );
+        hex::decode_array(&text).map(|key| Self(Zeroizing::new(key)))
     }
 
     /// Reads the key from a file, or makes the file when it does not exist. Only the user can read the new file.
@@ -161,6 +167,19 @@ mod tests {
         assert!(open(&vault, Place("key", &[b"study", b"1"])).is_err());
         let other = Vault::new(&VaultKey::random(rng));
         assert!(open(&other, Place("state", &[b"study", b"1"])).is_err());
+    }
+
+    #[test]
+    fn a_person_can_write_a_key_in_groups() {
+        let key = VaultKey::random(&mut system_random());
+        let text = key.to_text().to_uppercase();
+        let (first, last) = text.split_at(30);
+        let written = format!(" {first} - {last}\n");
+        assert_eq!(
+            VaultKey::from_text(&written).unwrap().to_text(),
+            key.to_text()
+        );
+        assert!(VaultKey::from_text(first).is_none());
     }
 
     #[test]

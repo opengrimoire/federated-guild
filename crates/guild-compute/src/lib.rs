@@ -19,7 +19,9 @@ pub use benchmark::{
     BenchmarkSelection, CellNumbers, CellResult, CellValues, HiddenCell, Spread, Sums, VisibleCell,
 };
 pub use check::{Check, Prediction, check, naive_predictions};
-pub use history::{FrozenStudy, Refusal, Release, group_refusal, refusal, sources_refusal};
+pub use history::{
+    FrozenStudy, Refusal, Release, group_refusal, missing_refusal, refusal, sources_refusal,
+};
 pub use model::{Coefficient, LocalModel, Model, own_model};
 pub use regression::{Column, RegressionSelection, training_periods};
 pub use sources::{Answers, FieldSource, SegmentSource, Sources};

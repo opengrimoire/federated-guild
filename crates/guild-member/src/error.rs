@@ -16,6 +16,12 @@ pub enum Error {
     /// The key does not open the local database.
     #[error("this key does not open the local database")]
     WrongKey,
+    /// The file is not a copy of an installation, or it is damaged.
+    #[error("the file is not a copy of an installation")]
+    NoCopy,
+    /// The file of a copy cannot be read or written.
+    #[error("the file of the copy cannot be used: {0}")]
+    CopyFile(std::io::ErrorKind),
     /// The server did not answer.
     #[error(transparent)]
     Transport(#[from] TransportError),

@@ -30,6 +30,8 @@ export const es: Texts = {
     approved: (ready, invited) => `Aprobaste. ${ready} de ${invited} organizaciones están listas`,
     approvedUnknown: "Aprobaste",
     left_out: "El estudio empezó sin tu organización",
+    elsewhere:
+      "Tu organización participó desde otra computadora, o antes de recuperar esta con una copia. Esta computadora no tiene el registro",
     running: "Las computadoras están trabajando en él. Deja la aplicación abierta",
     stopped: "Tu organización dejó de participar",
     done: (count) => `Resultado con ${count} organizaciones`,
@@ -47,6 +49,8 @@ export const es: Texts = {
     other_division:
       "Un estudio anterior tiene los mismos datos con otras categorías o periodos. Los dos juntos podrían mostrar una parte que estaba oculta.",
     other_numbers: "Un estudio anterior usó otra columna u otra unidad para los mismos datos.",
+    missing_record:
+      "Tu organización participó en un estudio sobre los mismos meses, y esta computadora no tiene el registro. Por eso no puede revisar si los dos resultados juntos muestran tus números.",
     contradiction: "Los números del grupo se contradicen, así que tu computadora no continuó.",
   },
   failures: {
@@ -69,6 +73,9 @@ export const es: Texts = {
       "Tus datos están en esta computadora, pero su clave no está en el llavero del sistema. La aplicación no cambió nada.",
     wrong_key: "La clave no abre los datos de esta computadora. La aplicación no cambió nada.",
     storage: "La aplicación no pudo leer o escribir sus datos en esta computadora.",
+    not_a_copy: "Este archivo no es una copia de Federated Guild, o está dañado.",
+    copy_file:
+      "La aplicación no pudo leer o escribir este archivo. Revisa si el disco está lleno y si el archivo sigue ahí.",
     unreachable: "El servidor no responde. La aplicación lo intenta de nuevo sola.",
     untrusted:
       "La aplicación no puede confirmar que este es el servidor correcto. No continúes y avisa a quien administra el grupo.",

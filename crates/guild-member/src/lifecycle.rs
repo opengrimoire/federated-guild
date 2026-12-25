@@ -20,6 +20,8 @@ pub enum Stop {
     OtherDivision,
     /// An earlier result used another column or another unit for the same question.
     OtherNumbers,
+    /// This organization took part in a study about the same months from another computer or before a copy, and its record is not here.
+    MissingRecord,
     /// The numbers of the group contradict themselves.
     Contradiction,
 }
@@ -31,6 +33,7 @@ impl From<Refusal> for Stop {
             Refusal::Combination => Self::Combination,
             Refusal::OtherDivision => Self::OtherDivision,
             Refusal::OtherNumbers => Self::OtherNumbers,
+            Refusal::MissingRecord => Self::MissingRecord,
             Refusal::Unreadable => Self::Contradiction,
         }
     }
@@ -48,6 +51,8 @@ pub enum StudyState {
     Approved,
     /// The study started without this member.
     LeftOut,
+    /// This organization approved it with the same key in another place, or before it came back from a copy. The record of what it sent is not here.
+    Elsewhere,
     /// The computers work on it.
     Running,
     /// This member does not help any more. The others can still finish.
@@ -71,7 +76,7 @@ impl StudyState {
     pub const fn is_over(self) -> bool {
         matches!(
             self,
-            Self::LeftOut | Self::Done | Self::Failed { .. } | Self::Expired
+            Self::LeftOut | Self::Elsewhere | Self::Done | Self::Failed { .. } | Self::Expired
         )
     }
 
@@ -89,16 +94,22 @@ impl StudyState {
                 Self::Declined
                     | Self::Approved
                     | Self::LeftOut
+                    | Self::Elsewhere
                     | Self::Failed { .. }
                     | Self::Expired
             ) | (
                 Self::Declined,
-                Self::Approved | Self::LeftOut | Self::Failed { .. } | Self::Expired
+                Self::Approved
+                    | Self::LeftOut
+                    | Self::Elsewhere
+                    | Self::Failed { .. }
+                    | Self::Expired
             ) | (
                 Self::Approved,
                 Self::Running
                     | Self::Stopped { .. }
                     | Self::LeftOut
+                    | Self::Elsewhere
                     | Self::Failed { .. }
                     | Self::Expired
             ) | (
@@ -106,7 +117,7 @@ impl StudyState {
                 Self::Stopped { .. } | Self::Done | Self::Failed { .. } | Self::Expired
             ) | (
                 Self::Stopped { .. },
-                Self::LeftOut | Self::Done | Self::Failed { .. } | Self::Expired
+                Self::LeftOut | Self::Elsewhere | Self::Done | Self::Failed { .. } | Self::Expired
             )
         )
     }
@@ -116,11 +127,12 @@ impl StudyState {
 mod tests {
     use super::*;
 
-    const ALL: [StudyState; 9] = [
+    const ALL: [StudyState; 10] = [
         StudyState::Proposed,
         StudyState::Declined,
         StudyState::Approved,
         StudyState::LeftOut,
+        StudyState::Elsewhere,
         StudyState::Running,
         StudyState::Stopped {
             reason: Stop::Person,

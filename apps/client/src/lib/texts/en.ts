@@ -32,6 +32,8 @@ export const en = {
       `You approved. ${ready} of ${invited} organizations are ready`,
     approvedUnknown: "You approved",
     left_out: "The study started without your organization",
+    elsewhere:
+      "Your organization took part from another computer, or before this one came back from a copy. This computer has no record of it",
     running: "The computers are working on it. Keep the app open",
     stopped: "Your organization stopped",
     done: (count: string): string => `Result with ${count} organizations`,
@@ -48,6 +50,8 @@ export const en = {
     other_division:
       "An earlier study has the same data with other categories or periods. Both together could show a part that was hidden.",
     other_numbers: "An earlier study used another column or another unit for the same data.",
+    missing_record:
+      "Your organization took part in a study about the same months, and this computer has no record of it. So it cannot check if both results together show your numbers.",
     contradiction: "The numbers of the group contradict each other, so your computer did not continue.",
   } satisfies Record<Stop, string>,
   failures: {
@@ -68,6 +72,9 @@ export const en = {
       "Your data is on this computer, but its key is not in the keyring of the system. The app changed nothing.",
     wrong_key: "The key does not open the data on this computer. The app changed nothing.",
     storage: "The app could not read or write its data on this computer.",
+    not_a_copy: "This file is not a copy of Federated Guild, or it is damaged.",
+    copy_file:
+      "The app could not read or write this file. Look if the disk is full and if the file is still there.",
     unreachable: "The server does not answer. The app tries again alone.",
     untrusted:
       "The app cannot confirm that this is the right server. Do not continue, and tell the administrator.",

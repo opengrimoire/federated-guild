@@ -19,6 +19,10 @@ pub enum Fault {
     WrongKey,
     /// The local database failed or is damaged.
     Storage,
+    /// The file is not a copy of an installation, or it is damaged.
+    NotACopy,
+    /// The file of a copy cannot be read or written.
+    CopyFile,
     /// The server did not answer.
     Unreachable,
     /// The certificate of the server is not trusted.
@@ -121,6 +125,8 @@ impl From<&Error> for Fault {
         match error {
             Error::Database(_) | Error::Broken(_) => Self::Storage,
             Error::WrongKey => Self::WrongKey,
+            Error::NoCopy => Self::NotACopy,
+            Error::CopyFile(_) => Self::CopyFile,
             Error::Transport(error) => (*error).into(),
             Error::Server(error) => (*error).into(),
             Error::Invitation(error) => (*error).into(),

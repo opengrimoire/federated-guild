@@ -15,6 +15,7 @@ export const STOPS = [
   "combination",
   "other_division",
   "other_numbers",
+  "missing_record",
   "contradiction",
 ] as const;
 export type Stop = (typeof STOPS)[number];
@@ -39,6 +40,8 @@ export const SIMPLE_FAULTS = [
   "key_missing",
   "wrong_key",
   "storage",
+  "not_a_copy",
+  "copy_file",
   "unreachable",
   "untrusted",
   "bad_answer",
@@ -81,6 +84,7 @@ const SIMPLE_SITUATIONS = [
   "declined",
   "approved",
   "left_out",
+  "elsewhere",
   "running",
   "done",
   "finished",

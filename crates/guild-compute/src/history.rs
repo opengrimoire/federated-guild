@@ -47,6 +47,9 @@ pub enum Refusal {
     /// The same question with another column, another unit or another reading of the file. The difference could show the change of this member alone.
     #[error("an earlier result used other numbers for the same field")]
     OtherNumbers,
+    /// This member took part in a study about the same months, and its record is not here.
+    #[error("the record of an earlier study about the same months is not here")]
+    MissingRecord,
     /// A release that contradicts itself.
     #[error("the record of a result contradicts itself")]
     Unreadable,
@@ -119,6 +122,27 @@ pub fn sources_refusal<'a>(
         }
         if !earlier.same_division(new) {
             return Err(Refusal::OtherDivision);
+        }
+    }
+    Ok(())
+}
+
+/// Checks a study against the ones that this member took part in without a record here, for example after it came back from an old copy.
+///
+/// Nobody here knows which columns and which members those studies had. So every study about the same months could have the same numbers.
+///
+/// # Errors
+///
+/// Fails when a month is in both studies.
+pub fn missing_refusal<'a>(
+    missing: impl IntoIterator<Item = &'a Study>,
+    study: &Study,
+) -> Result<(), Refusal> {
+    let new = released_months(study).ok_or(Refusal::Unreadable)?;
+    for study in missing {
+        let earlier = released_months(study).ok_or(Refusal::Unreadable)?;
+        if earlier.0 < new.1 && new.0 < earlier.1 {
+            return Err(Refusal::MissingRecord);
         }
     }
     Ok(())

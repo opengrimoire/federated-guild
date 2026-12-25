@@ -65,6 +65,8 @@ pub enum Situation {
     Approved,
     /// It started without this organization.
     LeftOut,
+    /// This organization took part from another computer or before a copy, so its record is not here.
+    Elsewhere,
     /// The computers work on it.
     Running,
     /// This organization does not help any more.
@@ -186,6 +188,7 @@ fn situation(study: &StudyView, now: i64) -> Situation {
         StudyState::Declined => Situation::Declined,
         StudyState::Approved => Situation::Approved,
         StudyState::LeftOut => Situation::LeftOut,
+        StudyState::Elsewhere => Situation::Elsewhere,
         StudyState::Running => Situation::Running,
         StudyState::Stopped { reason } => Situation::Stopped { reason },
         StudyState::Done => Situation::Done,

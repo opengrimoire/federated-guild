@@ -37,71 +37,54 @@ impl Drop for Folder {
     }
 }
 
-const STOPS: [Stop; 6] = [
-    Stop::Person,
-    Stop::FewMembersDiffer,
-    Stop::Combination,
-    Stop::OtherDivision,
-    Stop::OtherNumbers,
-    Stop::Contradiction,
-];
+/// Lists the variants without a value. A new variant does not compile until it is here, or until its pattern is after the semicolon.
+macro_rules! every {
+    ($type:ident: $($name:ident),+ $(; $($other:pat),+)?) => {{
+        const _: fn($type) = |value| match value {
+            $($type::$name => {})+
+            $($($other => {})+)?
+        };
+        [$($type::$name),+]
+    }};
+}
 
-const FAILURES: [Failure; 7] = [
-    Failure::Withdrawn,
-    Failure::NotStarted,
-    Failure::TooFewApprovals,
-    Failure::TooFewMembers,
-    Failure::Refused,
-    Failure::NothingVisible,
-    Failure::Damaged,
-];
+fn stops() -> impl Iterator<Item = Stop> {
+    every!(Stop: Person, FewMembersDiffer, Combination, OtherDivision, OtherNumbers, MissingRecord, Contradiction)
+        .into_iter()
+}
+
+fn failures() -> impl Iterator<Item = Failure> {
+    every!(Failure: Withdrawn, NotStarted, TooFewApprovals, TooFewMembers, Refused, NothingVisible, Damaged)
+        .into_iter()
+}
 
 fn faults() -> Vec<Fault> {
-    use Fault::*;
-    let mut faults = vec![
-        AlreadyOpen,
-        Folder,
-        Keyring,
-        KeyMissing,
-        WrongKey,
-        Storage,
-        Unreachable,
-        Untrusted,
-        BadAnswer,
-        Refused,
-        UnknownToServer,
-        Changed,
-        Busy,
-        ServerFull,
-        ServerFault,
-        DamagedInvitation,
-        BadAddress,
-        BadName,
-        TooRecent,
-        Future,
-        UnfitStudy,
-        UnfitData,
-        Unknown,
-        NotAdministrator,
-        FullGroup,
-        TooFew {
-            found: 14,
-            required: 20,
-        },
-    ];
-    faults.extend(STOPS.map(|reason| ChangedSources { reason }));
-    faults.extend(STOPS.map(|reason| UnsafeGroup { reason }));
-    faults
+    let simple = every!(
+        Fault: AlreadyOpen, Folder, Keyring, KeyMissing, WrongKey, Storage, NotACopy, CopyFile, Unreachable, Untrusted, BadAnswer, Refused, UnknownToServer, Changed, Busy, ServerFull, ServerFault, DamagedInvitation, BadAddress, BadName, TooRecent, Future, UnfitStudy, UnfitData, Unknown, NotAdministrator, FullGroup;
+        Fault::TooFew { .. }, Fault::ChangedSources { .. }, Fault::UnsafeGroup { .. }
+    );
+    let too_few = Fault::TooFew {
+        found: 14,
+        required: 20,
+    };
+    simple
+        .into_iter()
+        .chain([too_few])
+        .chain(stops().map(|reason| Fault::ChangedSources { reason }))
+        .chain(stops().map(|reason| Fault::UnsafeGroup { reason }))
+        .collect()
 }
 
 fn situations() -> Vec<Situation> {
-    use Situation::*;
-    let mut situations = vec![
-        Open, Proposed, Missed, Declined, Approved, LeftOut, Running, Done, Finished, Expired,
-    ];
-    situations.extend(STOPS.map(|reason| Stopped { reason }));
-    situations.extend(FAILURES.map(|reason| Failed { reason }));
-    situations
+    let simple = every!(
+        Situation: Open, Proposed, Missed, Declined, Approved, LeftOut, Elsewhere, Running, Done, Finished, Expired;
+        Situation::Stopped { .. }, Situation::Failed { .. }
+    );
+    simple
+        .into_iter()
+        .chain(stops().map(|reason| Situation::Stopped { reason }))
+        .chain(failures().map(|reason| Situation::Failed { reason }))
+        .collect()
 }
 
 fn overview() -> Overview {

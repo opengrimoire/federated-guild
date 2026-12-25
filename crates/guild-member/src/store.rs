@@ -7,7 +7,9 @@ use std::path::Path;
 use std::str::FromStr;
 use std::time::Duration;
 
-use guild_compute::{Outcome, Refusal, Release, Row, Sources, sources_refusal};
+use guild_compute::{
+    Outcome, Refusal, Release, Row, Selection, Sources, missing_refusal, sources_refusal,
+};
 use guild_protocol::{
     Approval, Charter, Document, Documents, GroupId, Invitation, InvitationId, MemberList, Message,
     Proposal, ProposalId, Roster, Sum, SumId, Verified,
@@ -27,7 +29,7 @@ use crate::vault::{Place, Vault, VaultKey};
 use crate::{Error, Result};
 
 /// The number of `schema.sql` and of the records in it. A change of either one raises it.
-const VERSION: i64 = 2;
+const VERSION: i64 = 3;
 const CONNECTIONS: u32 = 4;
 const BUSY: Duration = Duration::from_secs(10);
 
@@ -81,6 +83,8 @@ pub(crate) struct Group {
     pub join_request: Option<Vec<u8>>,
     pub join_sent: bool,
     pub list: Option<Verified<MemberList>>,
+    /// When the server last answered.
+    pub answered: Option<i64>,
 }
 
 /// What the server needs to create a group.
@@ -108,6 +112,8 @@ pub(crate) struct Study {
     pub list: Verified<MemberList>,
     pub state: StudyState,
     pub approval: Option<Vec<u8>>,
+    /// When this organization approved it.
+    pub approved: Option<i64>,
     pub approval_sent: bool,
     pub start: Option<Start>,
     pub finished: bool,
@@ -145,6 +151,23 @@ pub struct StudyResult {
 pub(crate) struct Origin {
     pub study: guild_study::Study,
     pub sources: Sources,
+}
+
+/// The numbers of one sum before their protection.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Numbers {
+    /// What the numbers of a second sum are. A first sum has none.
+    pub selection: Option<Selection>,
+    pub numbers: Vec<i128>,
+}
+
+/// The numbers of one sum as they left this computer.
+pub(crate) struct Sent {
+    pub sum: SumId,
+    pub moment: i64,
+    pub origin: Origin,
+    pub content: Numbers,
 }
 
 /// The state of a member inside one attempt.
@@ -204,6 +227,7 @@ type GroupRow = (
     Option<Vec<u8>>,
     bool,
     Option<Vec<u8>>,
+    Option<i64>,
 );
 
 type StudyRow = (
@@ -213,6 +237,7 @@ type StudyRow = (
     Vec<u8>,
     String,
     Option<Vec<u8>>,
+    Option<i64>,
     bool,
     Option<Vec<u8>>,
     Option<Vec<u8>>,
@@ -225,7 +250,7 @@ type AttemptRow = (i64, Vec<u8>, Option<Vec<u8>>, bool);
 macro_rules! select_groups {
     ($rest:literal) => {
         concat!(
-            "SELECT id, server, charter, administrator_key, creation, join_request, join_sent, list FROM groups ",
+            "SELECT id, server, charter, administrator_key, creation, join_request, join_sent, list, answered FROM groups ",
             $rest
         )
     };
@@ -267,6 +292,15 @@ impl Store {
 
     pub async fn close(&self) {
         self.pool.close().await;
+    }
+
+    pub fn vault(&self) -> &Vault {
+        &self.vault
+    }
+
+    /// A connection that nobody else uses again.
+    pub async fn detached(&self) -> Result<SqliteConnection> {
+        Ok(self.pool.acquire().await?.detach())
     }
 
     pub async fn read(&self) -> Result<Transaction<'static, Sqlite>> {
@@ -366,7 +400,7 @@ impl Store {
     }
 
     fn read_group(&self, row: GroupRow) -> Result<Group> {
-        let (group, server, charter, key, creation, join_request, join_sent, list) = row;
+        let (group, server, charter, key, creation, join_request, join_sent, list, answered) = row;
         let group: GroupId = id(group)?;
         let charter = Verified::<Charter>::open(&charter)
             .map_err(|_| Error::Broken("a signed document changed"))?;
@@ -389,6 +423,7 @@ impl Store {
             join_request,
             join_sent,
             list,
+            answered,
         })
     }
 
@@ -450,6 +485,62 @@ impl Store {
             .collect()
     }
 
+    // Connections of files.
+
+    /// Keeps how a person connected a file to these fields. A newer connection of the same fields replaces it.
+    pub async fn set_connection(
+        &self,
+        db: &mut SqliteConnection,
+        group: &GroupId,
+        fields: &BTreeSet<String>,
+        content: &[u8],
+    ) -> Result<()> {
+        let fields = write(fields)?;
+        let place: &[&[u8]] = &[&group.0, &fields];
+        let content = self.seal(Place("connection", place), content);
+        // The new number makes it the newest one.
+        query(
+            "INSERT OR REPLACE INTO connections (group_id, fields, content) VALUES (?, CAST(? AS TEXT), ?)",
+        )
+        .bind(&group.0[..])
+        .bind(&fields)
+        .bind(content)
+        .execute(db)
+        .await?;
+        Ok(())
+    }
+
+    /// The connection that shares most fields with a study, and the newest one of these.
+    pub async fn connection(
+        &self,
+        db: &mut SqliteConnection,
+        group: &GroupId,
+        fields: &BTreeSet<String>,
+    ) -> Result<Option<Zeroizing<Vec<u8>>>> {
+        let rows: Vec<(Vec<u8>, Vec<u8>)> = query_as(
+            "SELECT CAST(fields AS BLOB), content FROM connections
+             WHERE group_id = ? ORDER BY number",
+        )
+        .bind(&group.0[..])
+        .fetch_all(db)
+        .await?;
+        let mut best = (0, None);
+        for (known, content) in rows {
+            let shared = read::<BTreeSet<String>>(&known)?
+                .intersection(fields)
+                .count();
+            if shared > 0 && shared >= best.0 {
+                best = (shared, Some((known, content)));
+            }
+        }
+        best.1
+            .map(|(known, content)| {
+                let place: &[&[u8]] = &[&group.0, &known];
+                self.vault.open(Place("connection", place), &content)
+            })
+            .transpose()
+    }
+
     // Studies.
 
     /// Stores everything that an approval needs. It returns false when another approval exists.
@@ -460,13 +551,15 @@ impl Store {
         approval: &Verified<Approval>,
         snapshot: &Snapshot,
         states: &[(SumId, Zeroizing<Vec<u8>>)],
+        now: i64,
     ) -> Result<bool> {
         let content = Zeroizing::new(write(snapshot)?);
         let changed = query(
-            "UPDATE studies SET approval = ?, snapshot = ? WHERE id = ? AND approval IS NULL",
+            "UPDATE studies SET approval = ?, snapshot = ?, approved = ? WHERE id = ? AND approval IS NULL",
         )
         .bind(approval.bytes())
         .bind(self.seal(Place("snapshot", &[&study.0]), &content))
+        .bind(now)
         .bind(&study.0[..])
         .execute(&mut *db)
         .await?;
@@ -596,6 +689,9 @@ impl Store {
         content: &guild_study::Study,
         sources: &Sources,
     ) -> Result<std::result::Result<(), Refusal>> {
+        if let Err(refusal) = check_missing(db, study, content).await? {
+            return Ok(Err(refusal));
+        }
         let releases = self.releases(db).await?;
         let rows: Vec<(Vec<u8>, i64, Vec<u8>, String)> = query_as(
             "SELECT sent.study, sent.sum, sent.origin, studies.state
@@ -607,10 +703,7 @@ impl Store {
         .await?;
         let mut origins: Vec<Origin> = Vec::new();
         for (study, number, sealed, state) in rows {
-            let sum = usize::try_from(number)
-                .ok()
-                .and_then(|number| SumId::ALL.get(number).copied())
-                .ok_or(Error::Broken("sent numbers have an impossible sum"))?;
+            let sum = sum_at(number)?;
             if sum.sum == Sum::Counts && read::<StudyState>(state.as_bytes())?.is_over() {
                 continue;
             }
@@ -630,18 +723,41 @@ impl Store {
         db: &mut SqliteConnection,
         study: &ProposalId,
         sum: SumId,
+        moment: i64,
         origin: &Origin,
-        numbers: &[i128],
+        numbers: &Numbers,
     ) -> Result<()> {
         let place: &[&[u8]] = &[&study.0, &[sum.index() as u8]];
-        query("INSERT INTO sent (study, sum, origin, numbers) VALUES (?, ?, ?, ?)")
+        query("INSERT INTO sent (study, sum, moment, origin, numbers) VALUES (?, ?, ?, ?, ?)")
             .bind(&study.0[..])
             .bind(index(sum))
+            .bind(moment)
             .bind(self.seal(Place("origin", place), &write(origin)?))
-            .bind(self.seal(Place("numbers", place), &write(&numbers)?))
+            .bind(self.seal(Place("numbers", place), &write(numbers)?))
             .execute(db)
             .await?;
         Ok(())
+    }
+
+    /// The numbers that left this computer for a study, in the order of the sums.
+    pub async fn sent(&self, db: &mut SqliteConnection, study: &ProposalId) -> Result<Vec<Sent>> {
+        let rows: Vec<(i64, i64, Vec<u8>, Vec<u8>)> =
+            query_as("SELECT sum, moment, origin, numbers FROM sent WHERE study = ? ORDER BY sum")
+                .bind(&study.0[..])
+                .fetch_all(db)
+                .await?;
+        rows.into_iter()
+            .map(|(number, moment, origin, numbers)| {
+                let sum = sum_at(number)?;
+                let place: &[&[u8]] = &[&study.0, &[sum.index() as u8]];
+                Ok(Sent {
+                    sum,
+                    moment,
+                    origin: read(&self.vault.open(Place("origin", place), &origin)?)?,
+                    content: read(&self.vault.open(Place("numbers", place), &numbers)?)?,
+                })
+            })
+            .collect()
     }
 
     pub async fn releases(&self, db: &mut SqliteConnection) -> Result<Vec<Release>> {
@@ -676,6 +792,38 @@ impl Store {
     }
 }
 
+fn sum_at(number: i64) -> Result<SumId> {
+    usize::try_from(number)
+        .ok()
+        .and_then(|number| SumId::ALL.get(number).copied())
+        .ok_or(Error::Broken("sent numbers have an impossible sum"))
+}
+
+/// Checks a study against the ones that this organization took part in without a record here.
+pub(crate) async fn check_missing(
+    db: &mut SqliteConnection,
+    study: &ProposalId,
+    content: &guild_study::Study,
+) -> Result<std::result::Result<(), Refusal>> {
+    let rows: Vec<(Vec<u8>, Vec<u8>)> = query_as(
+        "SELECT studies.proposal, groups.charter
+         FROM studies JOIN groups ON groups.id = studies.group_id
+         WHERE studies.state = ? AND studies.id <> ?",
+    )
+    .bind(state_text(StudyState::Elsewhere)?)
+    .bind(&study.0[..])
+    .fetch_all(db)
+    .await?;
+    let mut missing = Vec::new();
+    for (proposal, charter) in rows {
+        let charter = Verified::<Charter>::open(&charter)
+            .map_err(|_| Error::Broken("a signed document changed"))?;
+        missing.push(document::<Proposal>(&proposal, &charter.administrator)?);
+    }
+    let missing = missing.iter().map(|proposal| &proposal.study);
+    Ok(missing_refusal(missing, content))
+}
+
 /// Makes a signing key.
 pub(crate) fn new_key() -> SigningKey {
     use rand_core::Rng;
@@ -703,6 +851,66 @@ pub(crate) async fn remove_group(db: &mut SqliteConnection, group: &GroupId) -> 
 
 pub(crate) async fn set_join_sent(db: &mut SqliteConnection, group: &GroupId) -> Result<()> {
     query("UPDATE groups SET join_sent = 1 WHERE id = ?")
+        .bind(&group.0[..])
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// Notes that a person has a new copy of this file.
+pub(crate) async fn set_copied(db: &mut SqliteConnection, now: i64) -> Result<()> {
+    query("UPDATE identity SET copied = ?")
+        .bind(now)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// When a person last made a copy, and how many studies got numbers of this organization after it.
+pub(crate) async fn copied(db: &mut SqliteConnection) -> Result<(Option<i64>, u32)> {
+    let copied: Option<i64> = query_scalar("SELECT copied FROM identity")
+        .fetch_one(&mut *db)
+        .await?;
+    let later: i64 =
+        query_scalar("SELECT count(DISTINCT study) FROM sent WHERE ?1 IS NULL OR moment >= ?1")
+            .bind(copied)
+            .fetch_one(db)
+            .await?;
+    Ok((copied, u32::try_from(later).unwrap_or(u32::MAX)))
+}
+
+/// Adds a study that the administrator proposed before this installation came back from a copy, or its roster.
+pub(crate) async fn restore_proposal(
+    db: &mut SqliteConnection,
+    proposal: &Verified<Proposal>,
+    size: u32,
+    roster: Option<&Verified<Roster>>,
+) -> Result<()> {
+    query(
+        "INSERT INTO proposals (id, group_id, document, size) VALUES (?, ?, ?, ?)
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(&proposal.id().0[..])
+    .bind(&proposal.group.0[..])
+    .bind(proposal.bytes())
+    .bind(i64::from(size))
+    .execute(&mut *db)
+    .await?;
+    mark_proposal(db, &proposal.id(), Mark::Sent).await?;
+    if let Some(roster) = roster {
+        sign_roster(db, &proposal.id(), roster).await?;
+    }
+    Ok(())
+}
+
+/// Notes that the server of a group answered.
+pub(crate) async fn set_answered(
+    db: &mut SqliteConnection,
+    group: &GroupId,
+    now: i64,
+) -> Result<()> {
+    query("UPDATE groups SET answered = ? WHERE id = ?")
+        .bind(now)
         .bind(&group.0[..])
         .execute(db)
         .await?;
@@ -877,8 +1085,19 @@ fn state_text(state: StudyState) -> Result<String> {
 }
 
 fn read_study(row: StudyRow, administrator: &Identity) -> Result<Study> {
-    let (study, group, proposal, list, state, approval, approval_sent, roster, approvals, finished) =
-        row;
+    let (
+        study,
+        group,
+        proposal,
+        list,
+        state,
+        approval,
+        approved,
+        approval_sent,
+        roster,
+        approvals,
+        finished,
+    ) = row;
     let start = roster
         .zip(approvals)
         .map(|(roster, approvals)| {
@@ -900,6 +1119,7 @@ fn read_study(row: StudyRow, administrator: &Identity) -> Result<Study> {
         list: document(&list, administrator)?,
         state: read(state.as_bytes())?,
         approval,
+        approved,
         approval_sent,
         start,
         finished,
@@ -909,7 +1129,7 @@ fn read_study(row: StudyRow, administrator: &Identity) -> Result<Study> {
 macro_rules! select_studies {
     ($rest:literal) => {
         concat!(
-            "SELECT id, group_id, proposal, list, state, approval, approval_sent, roster, approvals, finished FROM studies ",
+            "SELECT id, group_id, proposal, list, state, approval, approved, approval_sent, roster, approvals, finished FROM studies ",
             $rest
         )
     };

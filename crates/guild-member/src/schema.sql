@@ -1,7 +1,9 @@
 CREATE TABLE IF NOT EXISTS identity (
     number INTEGER PRIMARY KEY CHECK (number = 1),
     -- Encrypted.
-    key BLOB NOT NULL
+    key BLOB NOT NULL,
+    -- When a person last made a copy of this file, in seconds since 1970.
+    copied INTEGER
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS groups (
@@ -16,7 +18,9 @@ CREATE TABLE IF NOT EXISTS groups (
     join_request BLOB,
     join_sent INTEGER NOT NULL DEFAULT 0,
     -- The newest member list.
-    list BLOB
+    list BLOB,
+    -- When the server last answered, in seconds since 1970.
+    answered INTEGER
 ) STRICT;
 
 -- Invitations that wait for an answer, on the side of the administrator.
@@ -40,6 +44,17 @@ CREATE TABLE IF NOT EXISTS proposals (
     roster BLOB
 ) STRICT;
 
+-- How a person connected a file to the fields of a study, to begin with it the next time.
+CREATE TABLE IF NOT EXISTS connections (
+    number INTEGER PRIMARY KEY,
+    group_id BLOB NOT NULL REFERENCES groups (id),
+    -- The identifiers of the fields as JSON, in order.
+    fields TEXT NOT NULL,
+    -- Encrypted, because it has the names of local columns.
+    content BLOB NOT NULL,
+    UNIQUE (group_id, fields)
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS studies (
     number INTEGER PRIMARY KEY,
     id BLOB NOT NULL UNIQUE,
@@ -49,6 +64,8 @@ CREATE TABLE IF NOT EXISTS studies (
     -- A state of lifecycle.rs as JSON.
     state TEXT NOT NULL,
     approval BLOB,
+    -- When this organization approved it, in seconds since 1970.
+    approved INTEGER,
     approval_sent INTEGER NOT NULL DEFAULT 0,
     -- Encrypted. The rows and their sources, from the approval until the end.
     snapshot BLOB,
@@ -94,9 +111,11 @@ CREATE TABLE IF NOT EXISTS sent (
     number INTEGER PRIMARY KEY,
     study BLOB NOT NULL REFERENCES studies (id),
     sum INTEGER NOT NULL,
+    -- In seconds since 1970.
+    moment INTEGER NOT NULL,
     -- Encrypted. The content of the study, and the local columns that the numbers come from.
     origin BLOB NOT NULL,
-    -- Encrypted. The numbers before their protection.
+    -- Encrypted. The numbers before their protection, with the selection that says what each one is.
     numbers BLOB NOT NULL,
     UNIQUE (study, sum)
 ) STRICT;

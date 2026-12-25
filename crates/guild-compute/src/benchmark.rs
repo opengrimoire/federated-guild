@@ -75,7 +75,7 @@ pub struct CellResult {
 }
 
 /// A sum of numbers and the sum of their squares, as the integers that go into a shared sum.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Sums {
     /// The sum. One is the last decimal of the field divided by `2^fraction_bits`.
     pub sum: i128,
@@ -86,7 +86,7 @@ pub struct Sums {
 }
 
 /// The part of one organization in the second sum, for one cell and one measure.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct CellValues {
     /// Whether the organization has enough rows in the cell.
     pub has_data: bool,
@@ -99,7 +99,7 @@ pub struct CellValues {
 }
 
 /// Everything that one organization gives about one cell and one measure, before its protection.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct CellNumbers {
     /// The period.
     pub period: Period,

@@ -8,7 +8,9 @@ use std::process::ExitCode;
 use std::str::FromStr;
 use std::time::Duration;
 
-use guild_member::{Folder, Lock, Network, Pace, Runtime, Snapshot, VaultKey, system_clock};
+use guild_member::{
+    Folder, Lock, Network, Pace, Runtime, Snapshot, VaultKey, restore, system_clock,
+};
 use guild_protocol::{GroupId, ProposalId, hex};
 use guild_study::Study;
 use jiff::Timestamp;
@@ -40,6 +42,11 @@ Studies of a member:
   decline <study>               Do not take part
   stop <study>                  Stop the help in a study
   result <study>                Print the result
+  sent <study>                  Print every number that left this computer for a study
+
+Copy:
+  copy <file>                   Write an encrypted copy of the folder, and print its key. Keep the key in another place
+  restore <file> <key file>     Put a copy in a folder without groups. Do not use the old computer after it
 
 Work:
   status                        Print groups and studies
@@ -143,8 +150,10 @@ impl Command {
         let (values, allowed): (usize, &[&str]) = match command.name.as_str() {
             "create-group" => (2, &["code-file", "organization"]),
             "propose" => (2, &["approval-hours", "exchange-seconds"]),
-            "invite" | "approve" => (2, &[]),
-            "join" | "start" | "withdraw" | "decline" | "stop" | "result" => (1, &[]),
+            "invite" | "approve" | "restore" => (2, &[]),
+            "join" | "start" | "withdraw" | "decline" | "stop" | "result" | "sent" | "copy" => {
+                (1, &[])
+            }
             "status" | "poll" => (0, &[]),
             "run" => (0, &["idle-seconds", "active-seconds"]),
             _ => return None,
@@ -181,6 +190,12 @@ impl Command {
         let folder = Folder::open(&self.folder)?;
         let mut rng = guild_secagg::system_random();
         let key = VaultKey::from_file(&folder.key(), &mut rng)?;
+        if self.name == "restore" {
+            let _lock = lock(&folder)?;
+            let copy_key = VaultKey::from_text(&read_text(&self.values[1])?)
+                .ok_or("the file does not have the key of a copy")?;
+            return Ok(restore(&folder, Path::new(&self.values[0]), &copy_key, &key).await?);
+        }
         let certificate = self.option("certificate").map(read).transpose()?;
         let network = Network::new(certificate.as_deref())?;
         let member = Runtime::open(&folder.database(), &key, network, system_clock()).await?;
@@ -221,6 +236,14 @@ impl Command {
             "result" => {
                 let result = member.result(&self.study()?).await?;
                 print_json(&result.ok_or("this study has no result here")?)
+            }
+            "sent" => {
+                let sent = member.disclosure(&self.study()?).await?;
+                print_json(&sent.ok_or("no number left for this study")?)
+            }
+            "copy" => {
+                let key = member.copy(folder.path(), Path::new(&values[0])).await?;
+                print(&key.to_text())
             }
             "status" => print_status(member).await,
             "poll" => {

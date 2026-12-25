@@ -29,6 +29,8 @@ The [secure sum](secure-sum.md) follows a published protocol, but no external cr
 - **False data.** A member can send wrong numbers. The method protects values, not their truth.
 - **A very large member** can make almost the whole total, so the total describes that member.
 - **A computer with malicious software** protects nothing.
+- **A copy of an installation** has the key of the organization and its history. Who has the copy and its key can read both, and can act as this organization. The program encrypts the copy, but it cannot protect a key that is stored next to it.
+- **Studies after the last copy.** A restored computer has no record of what the old one sent after the copy. It asks the server for these studies, and refuses every question about their months. A server that hides them can get a second answer about the same months. Make a new copy after each study.
 - **A shared model is not anonymous.** Its numbers come from the data of the group.
 - **Competition law.** Members that compete with each other can break the law even with totals. Ask a lawyer first.
 
@@ -50,3 +52,7 @@ Each promise has the limits of the section above. `pnpm run check:rules` checks 
 | The protected numbers leave the server when every member of the study has the result, or when the retention time of the server ends | `a_study_gives_the_totals_and_forgets_the_contributions` |
 | The copy of the rows leaves the computer of a member when the study ends, or 60 days after the approval and the exchanges when the server does not answer | `rows_and_secrets_disappear_when_the_server_never_answers_again` |
 | The file of a member shows no rows and no keys without the key of the file | `the_file_of_a_member_shows_no_secret` |
+| Every number that leaves the computer was in the preview of the approval, and a person can read it later | `a_person_can_read_every_number_that_left_and_saw_it_before` |
+| A copy of an installation shows nothing without its key | `a_copy_shows_nothing_and_opens_only_with_its_key` |
+| A restored computer does not answer again about the months of a study without a record, when the server shows that study | `a_restored_computer_does_not_answer_again_about_months_without_a_record`, `a_restored_computer_finds_an_approval_that_it_does_not_know` |
+| A restored administrator checks a new group against the groups that it signed before | `a_restored_administrator_knows_its_members_and_studies` |

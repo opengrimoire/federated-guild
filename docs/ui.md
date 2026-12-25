@@ -80,6 +80,7 @@ The first column is the state in `guild-member`. Each state has one sentence and
 | Declined | "You do not take part" | Decide again, while there is time |
 | Approved | "You approved. {n} of {invited} organizations are ready" | None. For the administrator: "Start" when enough are ready |
 | Left out | "The study started without your organization" | None |
+| Elsewhere | "Your organization took part from another computer, or before this one came back from a copy. This computer has no record of it" | None |
 | Running | "The computers are working on it. Keep the app open" | Stop taking part |
 | Stopped | "Your organization stopped", with the reason of the next table | None |
 | Done | "Result with {n} organizations" | Open |
@@ -93,6 +94,7 @@ The first column is the state in `guild-member`. Each state has one sentence and
 | Stopped: combination | "Together with earlier results, this one could show the numbers of a few organizations." |
 | Stopped: other division | "An earlier study has the same data with other categories or periods. Both together could show a part that was hidden." |
 | Stopped: other numbers | "An earlier study used another column or another unit for the same data." |
+| Stopped: missing record | "Your organization took part in a study about the same months, and this computer has no record of it. So it cannot check if both results together show your numbers." |
 | Stopped: contradiction | "The numbers of the group contradict each other, so your computer did not continue." |
 | Failed: withdrawn | "The administrator withdrew it." |
 | Failed: not started | "The administrator did not start it in time." |
@@ -116,6 +118,8 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 | Certificate that is not trusted | "The app cannot confirm that this is the right server. Do not continue, and tell the administrator." |
 | Damaged invitation | "The invitation is not complete. Copy the whole text again." |
 | Used invitation, or a group that does not exist | "The server does not know this invitation. Ask for a new one." |
+| File that is not a copy | "This file is not a copy of Federated Guild, or it is damaged." |
+| Copy that cannot be read or written | "The app could not read or write this file. Look if the disk is full and if the file is still there." |
 | Group with fewer than 20 organizations | "With {n} organizations, many parts of the result can stay hidden." This is a note, and never stops anybody. |
 | Commercial numbers that are too recent | "Prices, sales and costs need to be at least 3 months old, because recent numbers between competitors can break the law." |
 | Too few organizations to start | "{found} organizations are ready, and the study needs {required}." |

@@ -1,6 +1,6 @@
 //! What the app and the program without a screen can ask for.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::future::poll_fn;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -8,9 +8,9 @@ use std::task::Poll;
 
 use guild_compute::{FrozenStudy, Table, check_size, group_refusal};
 use guild_protocol::{
-    Approval, Charter, GroupId, Invitation, InvitationError, JoinRequest, Member, MemberList,
-    Message, Phase, Proposal, ProposalId, Roster, ServerError, StudyStatus, SumId, Verified,
-    limits, server_address,
+    Approval, Charter, GroupId, Invitation, InvitationError, JoinRequest, ListId, Member,
+    MemberList, Message, Phase, Proposal, ProposalId, Roster, ServerError, StudyStatus, SumId,
+    Verified, limits, server_address,
 };
 use guild_secagg::{Identity, Prepared, SigningKey, system_random};
 use guild_study::{Problem, Study};
@@ -23,6 +23,8 @@ use url::Url;
 use zeroize::Zeroizing;
 
 use crate::client::{Client, Tokens};
+use crate::copy;
+use crate::disclosure::{Disclosure, disclosure};
 use crate::lifecycle::{Stop, StudyState};
 use crate::store::{self, Creation, Group, Mark, Proposed, Snapshot, Store, StudyResult, new_key};
 use crate::sum::{Worker, is_definite};
@@ -47,7 +49,18 @@ pub struct Runtime<T> {
     tokens: Tokens,
     /// What the server said about each study. It is only for people.
     phases: Mutex<HashMap<ProposalId, Phase>>,
+    /// Studies of the server that need no other look in this run.
+    looked: Mutex<HashSet<(Look, ProposalId)>>,
     polling: AsyncMutex<()>,
+}
+
+/// Why this run looked at a study of the server.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Look {
+    /// To find an approval of this organization that is not from here.
+    Member,
+    /// To find a study that this administrator signed before a copy.
+    Administrator,
 }
 
 /// How soon the next poll is useful.
@@ -101,6 +114,30 @@ pub struct InvitationView {
     pub text: String,
 }
 
+/// What an invitation says, before a person answers it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Invited {
+    /// The group.
+    pub group: GroupId,
+    /// The name of the group.
+    pub name: String,
+    /// The address of its server.
+    pub server: String,
+    /// The name that this organization gets in the group.
+    pub organization: String,
+    /// The place of this organization now.
+    pub membership: Membership,
+}
+
+/// The last copy that a person made of this installation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct LastCopy {
+    /// When, in seconds since 1970.
+    pub made: Option<i64>,
+    /// Studies that got numbers of this organization after it. The copy does not have their record.
+    pub studies_after: u32,
+}
+
 /// A group as a person sees it.
 #[derive(Clone, Serialize)]
 pub struct GroupView {
@@ -118,6 +155,8 @@ pub struct GroupView {
     pub members: Vec<String>,
     /// Open invitations. Only the administrator has them.
     pub invitations: Vec<InvitationView>,
+    /// When the server last answered, in seconds since 1970.
+    pub answered: Option<i64>,
 }
 
 /// A study as a person sees it.
@@ -133,6 +172,8 @@ pub struct StudyView {
     pub approval_end: i64,
     /// Organizations that were in the group when the administrator proposed it.
     pub invited: u32,
+    /// When this organization approved it, in seconds since 1970.
+    pub approved: Option<i64>,
     /// Its state for this organization. An administrator without an own organization has none.
     pub state: Option<StudyState>,
     /// Organizations that take part, after the start.
@@ -159,6 +200,7 @@ impl<T: Transport> Runtime<T> {
             key,
             tokens: Tokens::default(),
             phases: Mutex::default(),
+            looked: Mutex::default(),
             polling: AsyncMutex::default(),
         })
     }
@@ -246,6 +288,7 @@ impl<T: Transport> Runtime<T> {
             join_request: None,
             join_sent: false,
             list,
+            answered: None,
         };
         let mut db = self.store.write().await?;
         self.store.add_group(&mut db, &group).await?;
@@ -331,6 +374,26 @@ impl<T: Transport> Runtime<T> {
         Ok(())
     }
 
+    /// Reads an invitation without an answer to it. Nothing changes here or on the server.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the invitation is damaged, or when the server has another group.
+    pub async fn look(&self, invitation: &str) -> Result<Invited> {
+        let invitation: Invitation = invitation.trim().parse()?;
+        let group = match self.group(&invitation.group()).await {
+            Err(Error::Unknown) => self.invited_group(&invitation).await?,
+            known => known?,
+        };
+        Ok(Invited {
+            group: group.id,
+            name: group.charter.name.clone(),
+            server: group.server.to_string(),
+            organization: invitation.name().to_owned(),
+            membership: self.membership(&group),
+        })
+    }
+
     /// Answers an invitation.
     ///
     /// # Errors
@@ -396,6 +459,7 @@ impl<T: Transport> Runtime<T> {
             join_request: None,
             join_sent: false,
             list: None,
+            answered: None,
         })
     }
 
@@ -417,6 +481,16 @@ impl<T: Transport> Runtime<T> {
             .is_some_and(|list| list.member(&self.identity()).is_some())
     }
 
+    fn membership(&self, group: &Group) -> Membership {
+        if self.is_member(group) {
+            Membership::Member
+        } else if group.join_request.is_some() {
+            Membership::Waiting
+        } else {
+            Membership::Outside
+        }
+    }
+
     /// The groups of this installation.
     ///
     /// # Errors
@@ -427,20 +501,13 @@ impl<T: Transport> Runtime<T> {
         let mut views = Vec::new();
         for group in self.store.groups(&mut db).await? {
             let invitations = self.store.invitations(&mut db, &group.id).await?;
-            let membership = if self.is_member(&group) {
-                Membership::Member
-            } else if group.join_request.is_some() {
-                Membership::Waiting
-            } else {
-                Membership::Outside
-            };
             let members = group.list.iter().flat_map(|list| &list.members);
             views.push(GroupView {
                 id: group.id,
                 name: group.charter.name.clone(),
                 server: group.server.to_string(),
                 is_administrator: group.administrator.is_some(),
-                membership,
+                membership: self.membership(&group),
                 members: members.map(|member| member.name.clone()).collect(),
                 invitations: invitations
                     .iter()
@@ -449,6 +516,7 @@ impl<T: Transport> Runtime<T> {
                         text: invitation.to_text().to_string(),
                     })
                     .collect(),
+                answered: group.answered,
             });
         }
         Ok(views)
@@ -700,7 +768,7 @@ impl<T: Transport> Runtime<T> {
         let mut db = self.store.write().await?;
         let is_first = self
             .store
-            .approve(&mut db, proposal, &approval, snapshot, &states)
+            .approve(&mut db, proposal, &approval, snapshot, &states, self.now())
             .await?;
         if !is_first {
             return Err(Error::NotNow);
@@ -771,6 +839,7 @@ impl<T: Transport> Runtime<T> {
                     content: study.proposal.study.clone(),
                     approval_end: study.proposal.approval_end,
                     invited: u32::try_from(study.list.members.len()).unwrap_or(u32::MAX),
+                    approved: study.approved,
                     state: Some(study.state),
                     participants,
                     phase: self.phase(&study.id),
@@ -789,6 +858,7 @@ impl<T: Transport> Runtime<T> {
                     content: proposed.document.study.clone(),
                     approval_end: proposed.document.approval_end,
                     invited: proposed.size,
+                    approved: None,
                     state: None,
                     participants: None,
                     phase: self.phase(&id),
@@ -812,6 +882,80 @@ impl<T: Transport> Runtime<T> {
     pub async fn result(&self, proposal: &ProposalId) -> Result<Option<StudyResult>> {
         let mut db = self.store.read().await?;
         self.store.result(&mut db, proposal).await
+    }
+
+    /// Everything that left this computer for a study, or nothing when no number left.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the record cannot be read, or has no words yet, as for a model.
+    pub async fn disclosure(&self, proposal: &ProposalId) -> Result<Option<Disclosure>> {
+        let mut db = self.store.read().await?;
+        let sent = self.store.sent(&mut db, proposal).await?;
+        drop(db);
+        disclosure(sent)
+    }
+
+    // Files of the person.
+
+    /// Keeps how a person connected a file, to begin with it in the next study of the group.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the database cannot be used.
+    pub async fn keep_connection(
+        &self,
+        group: &GroupId,
+        fields: &BTreeSet<String>,
+        content: &[u8],
+    ) -> Result<()> {
+        let mut db = self.store.write().await?;
+        self.store
+            .set_connection(&mut db, group, fields, content)
+            .await?;
+        db.commit().await?;
+        Ok(())
+    }
+
+    /// The kept connection that shares most fields with a study.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the database cannot be read.
+    pub async fn connection(
+        &self,
+        group: &GroupId,
+        fields: &BTreeSet<String>,
+    ) -> Result<Option<Zeroizing<Vec<u8>>>> {
+        let mut db = self.store.read().await?;
+        self.store.connection(&mut db, group, fields).await
+    }
+
+    /// Writes an encrypted copy of this installation to a file, and returns the key that opens it. `folder` is a private place for a draft. The copy has no rows, and [`crate::restore`] reads it.
+    ///
+    /// # Errors
+    ///
+    /// Fails when a file cannot be written.
+    pub async fn copy(&self, folder: &Path, target: &Path) -> Result<VaultKey> {
+        let now = self.now();
+        let key = copy::make(&self.store, folder, target).await?;
+        let mut db = self.store.write().await?;
+        store::set_copied(&mut db, now).await?;
+        db.commit().await?;
+        Ok(key)
+    }
+
+    /// The last copy that a person made.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the database cannot be read.
+    pub async fn last_copy(&self) -> Result<LastCopy> {
+        let (made, studies_after) = store::copied(&mut *self.store.read().await?).await?;
+        Ok(LastCopy {
+            made,
+            studies_after,
+        })
     }
 
     // The work in the background.
@@ -893,11 +1037,13 @@ impl<T: Transport> Runtime<T> {
             key: &key,
         };
         let status = client.status().await?;
-        if let Some(list) = &group.list
-            && status.members != Some(list.id())
-        {
-            client.add_list(list.bytes()).await?;
+        self.answered(&group).await?;
+        if status.members != group.list.as_ref().map(Verified::id) {
+            self.agree_on_list(&client, &mut group, status.members)
+                .await?;
         }
+        self.find_proposals(&client, &group, &status.studies)
+            .await?;
         let mut db = self.store.read().await?;
         let invitations = self.store.invitations(&mut db, &id).await?;
         let proposals = store::proposals(&mut db, &group).await?;
@@ -927,6 +1073,108 @@ impl<T: Transport> Runtime<T> {
             }
         }
         Ok(())
+    }
+
+    async fn answered(&self, group: &Group) -> Result<()> {
+        let now = self.now();
+        if group
+            .answered
+            .is_none_or(|answered| now - answered >= MINUTE)
+        {
+            let mut db = self.store.write().await?;
+            store::set_answered(&mut db, &group.id, now).await?;
+            db.commit().await?;
+        }
+        Ok(())
+    }
+
+    /// Gives the server the newest member list, or takes a newer one that this administrator signed before it came back from a copy.
+    async fn agree_on_list(
+        &self,
+        client: &Client<'_, T>,
+        group: &mut Group,
+        known: Option<ListId>,
+    ) -> Result<()> {
+        if let Some(known) = known {
+            let list = self.fetch_list(client, group, &known).await?;
+            let version = group.list.as_ref().map(|list| list.version);
+            if version.is_none_or(|version| version < list.version) {
+                let is_member = list.member(&self.identity()).is_some();
+                let mut db = self.store.write().await?;
+                store::set_list(&mut db, &list, is_member).await?;
+                for (invitation, _) in self.store.invitations(&mut db, &group.id).await? {
+                    // Its organization answered after the copy.
+                    if list.members.iter().any(|one| one.name == invitation.name()) {
+                        store::remove_invitation(&mut db, &invitation.id()).await?;
+                    }
+                }
+                db.commit().await?;
+                group.list = Some(list);
+                return Ok(());
+            }
+        }
+        match &group.list {
+            Some(list) => client.add_list(list.bytes()).await,
+            None => Ok(()),
+        }
+    }
+
+    /// Finds the studies and rosters that this administrator signed before it came back from a copy. The rule about earlier groups needs them.
+    async fn find_proposals(
+        &self,
+        client: &Client<'_, T>,
+        group: &Group,
+        studies: &[StudyStatus],
+    ) -> Result<()> {
+        let mut db = self.store.read().await?;
+        let known: BTreeMap<ProposalId, bool> = store::proposals(&mut db, group)
+            .await?
+            .iter()
+            .map(|proposed| (proposed.document.id(), proposed.roster.is_some()))
+            .collect();
+        drop(db);
+        for status in studies {
+            let id = &status.proposal;
+            let is_open = matches!(status.state, Phase::Open { .. });
+            let is_known = match known.get(id) {
+                Some(has_roster) => *has_roster || is_open,
+                None => false,
+            };
+            if is_known || self.looked_at(Look::Administrator, id) {
+                continue;
+            }
+            let proposal = self.fetch_proposal(client, group, id).await?;
+            let roster = match client.roster(id).await {
+                Ok(roster) => Some(Verified::<Roster>::open_from(
+                    &roster,
+                    &group.charter.administrator,
+                )?),
+                Err(Error::Server(ServerError::NotFound)) => None,
+                Err(error) => return Err(error),
+            };
+            if roster.as_ref().is_some_and(|roster| &roster.proposal != id) {
+                return Err(Error::Contradiction("the start of another study"));
+            }
+            let list = self.fetch_list(client, group, &proposal.members).await?;
+            let size = u32::try_from(list.members.len()).unwrap_or(u32::MAX);
+            let mut db = self.store.write().await?;
+            store::restore_proposal(&mut db, &proposal, size, roster.as_ref()).await?;
+            db.commit().await?;
+            if !is_open {
+                self.set_looked(Look::Administrator, id);
+            }
+        }
+        Ok(())
+    }
+
+    fn looked_at(&self, look: Look, study: &ProposalId) -> bool {
+        let looked = self.looked.lock().unwrap_or_else(PoisonError::into_inner);
+        looked.contains(&(look, *study))
+    }
+
+    fn set_looked(&self, look: Look, study: &ProposalId) {
+        let mut looked = self.looked.lock().unwrap_or_else(PoisonError::into_inner);
+        looked.insert((look, *study));
     }
 
     /// Adds the organizations that answered their invitation to the member list.
@@ -1020,6 +1268,7 @@ impl<T: Transport> Runtime<T> {
             client,
             group,
             key: &self.key,
+            now: self.now(),
         }
     }
 
@@ -1048,6 +1297,7 @@ impl<T: Transport> Runtime<T> {
             }
             status => status?,
         };
+        self.answered(&group).await?;
         if let Some(newest) = status.members
             && group.administrator.is_none()
             && group.list.as_ref().map(Verified::id) != Some(newest)
@@ -1082,7 +1332,7 @@ impl<T: Transport> Runtime<T> {
         &self,
         client: &Client<'_, T>,
         group: &Group,
-        id: &guild_protocol::ListId,
+        id: &ListId,
     ) -> Result<Verified<MemberList>> {
         let list = client.list(id).await?;
         let list: Verified<MemberList> = Verified::open_from(&list, &group.charter.administrator)?;
@@ -1090,6 +1340,21 @@ impl<T: Transport> Runtime<T> {
             return Err(Error::Contradiction("another member list"));
         }
         Ok(list)
+    }
+
+    async fn fetch_proposal(
+        &self,
+        client: &Client<'_, T>,
+        group: &Group,
+        id: &ProposalId,
+    ) -> Result<Verified<Proposal>> {
+        let proposal = client.proposal(id).await?;
+        let proposal: Verified<Proposal> =
+            Verified::open_from(&proposal, &group.charter.administrator)?;
+        if &proposal.id() != id || proposal.group != group.id {
+            return Err(Error::Contradiction("another study"));
+        }
+        Ok(proposal)
     }
 
     /// Works on one study of the status.
@@ -1104,10 +1369,13 @@ impl<T: Transport> Runtime<T> {
         let known = store::study_state(&mut db, id).await?;
         drop(db);
         match known {
-            None if matches!(status.state, Phase::Done | Phase::Failed { .. }) => {
-                return Ok(Pace::Idle);
+            None => {
+                if self.looked_at(Look::Member, id) || !self.discover(client, group, status).await?
+                {
+                    self.set_looked(Look::Member, id);
+                    return Ok(Pace::Idle);
+                }
             }
-            None if !self.discover(client, group, id).await? => return Ok(Pace::Idle),
             Some((_, state, finished))
                 if state.is_over() && (finished || state != StudyState::Done) =>
             {
@@ -1121,7 +1389,22 @@ impl<T: Transport> Runtime<T> {
         let mut db = self.store.read().await?;
         let study = store::study(&mut db, id, &group.charter.administrator).await?;
         drop(db);
-        match self.worker(group, client).step(study, status).await {
+        let worker = self.worker(group, client);
+        let has_moved = !matches!(status.state, Phase::Open { .. });
+        if !study.approval_sent
+            && !study.state.is_over()
+            && (has_moved || !self.looked_at(Look::Member, id))
+        {
+            let own = study.approval.as_deref();
+            if worker.is_approved_elsewhere(id, own).await? {
+                let mut db = self.store.write().await?;
+                store::change_state(&mut db, id, StudyState::Elsewhere).await?;
+                db.commit().await?;
+                return Ok(Pace::Idle);
+            }
+            self.set_looked(Look::Member, id);
+        }
+        match worker.step(study, status).await {
             // The study moved on after the server gave its status. The next poll sees it.
             Err(Error::Server(ServerError::NotNow)) => return Ok(Pace::Active),
             result => result?,
@@ -1133,19 +1416,15 @@ impl<T: Transport> Runtime<T> {
         Ok(if is_running { Pace::Active } else { Pace::Idle })
     }
 
-    /// Gets a new study. It returns false when it is not for this organization.
+    /// Gets a new study. It returns false when this organization has no part in it.
     async fn discover(
         &self,
         client: &Client<'_, T>,
         group: &Group,
-        id: &ProposalId,
+        status: &StudyStatus,
     ) -> Result<bool> {
-        let proposal = client.proposal(id).await?;
-        let proposal: Verified<Proposal> =
-            Verified::open_from(&proposal, &group.charter.administrator)?;
-        if &proposal.id() != id || proposal.group != group.id {
-            return Err(Error::Contradiction("another study"));
-        }
+        let id = &status.proposal;
+        let proposal = self.fetch_proposal(client, group, id).await?;
         let list = match &group.list {
             Some(list) if list.id() == proposal.members => list.clone(),
             _ => self.fetch_list(client, group, &proposal.members).await?,
@@ -1153,8 +1432,17 @@ impl<T: Transport> Runtime<T> {
         if list.member(&self.identity()).is_none() {
             return Ok(false);
         }
+        let worker = self.worker(group, client);
+        let is_elsewhere = worker.is_approved_elsewhere(id, None).await?;
+        let is_past = matches!(status.state, Phase::Done | Phase::Failed { .. });
+        if is_past && !is_elsewhere {
+            return Ok(false);
+        }
         let mut db = self.store.write().await?;
         store::add_study(&mut db, &proposal, &list).await?;
+        if is_elsewhere {
+            store::change_state(&mut db, id, StudyState::Elsewhere).await?;
+        }
         db.commit().await?;
         Ok(true)
     }
@@ -1196,6 +1484,7 @@ fn check_group(
     group_refusal(&frozen, &new).map_err(Error::UnsafeGroup)
 }
 
+const MINUTE: i64 = 60;
 const DAY: i64 = 24 * 60 * 60;
 /// How long a member waits for a result after the end of the approval, without the time of the exchanges. A server with the usual settings deletes its part earlier.
 const WAIT_DAYS: i64 = 60;

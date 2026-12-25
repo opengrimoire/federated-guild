@@ -9,7 +9,7 @@ use guild_compute::{
 };
 use guild_protocol::{
     Approval, Attempt, Exchange, Failure, FrozenGroup, Message, Opened, Phase, Progress,
-    ServerError, StudyStatus, Sum, SumId, Verified, hex,
+    ProposalId, ServerError, StudyStatus, Sum, SumId, Verified, hex,
 };
 use guild_secagg::{
     CheckedTotal, Confirmations, Confirmed, Contributed, Contribution, Delivery, Identity, Members,
@@ -19,7 +19,7 @@ use guild_secagg::{
 use crate::client::Client;
 use crate::lifecycle::{Stop, StudyState};
 use crate::store::{
-    self, AttemptState, CountsTotal, Group, Origin, Snapshot, Stage, Start, Store, Study,
+    self, AttemptState, CountsTotal, Group, Numbers, Origin, Snapshot, Stage, Start, Store, Study,
     StudyResult,
 };
 use crate::transport::Transport;
@@ -31,6 +31,8 @@ pub(crate) struct Worker<'a, T> {
     pub client: &'a Client<'a, T>,
     pub group: &'a Group,
     pub key: &'a SigningKey,
+    /// The time in seconds since 1970.
+    pub now: i64,
 }
 
 /// Whether the server gave a final answer, so the same request would get it again.
@@ -220,10 +222,35 @@ impl<T: Transport> Worker<'_, T> {
         Ok(())
     }
 
+    /// Whether the server has an approval with the key of this organization that is not the one from here.
+    pub async fn is_approved_elsewhere(
+        &self,
+        study: &ProposalId,
+        own: Option<&[u8]>,
+    ) -> Result<bool> {
+        let me = Identity::from(self.key);
+        let approvals = self.client.approvals(study).await?;
+        Ok(approvals
+            .iter()
+            .filter(|approval| Some(approval.as_slice()) != own)
+            .filter_map(|approval| Verified::<Approval>::open(approval).ok())
+            .any(|approval| approval.member == me && &approval.proposal == study))
+    }
+
     /// Sends an approval that is on the disk.
     pub async fn send_approval(&self, study: &Study) -> Result<()> {
         let approval = study.approval.as_ref().ok_or(Error::NotNow)?;
-        self.client.approve(&study.id, approval).await?;
+        let sent = self.client.approve(&study.id, approval).await;
+        if matches!(sent, Err(Error::Server(ServerError::Conflict)))
+            && self
+                .is_approved_elsewhere(&study.id, Some(approval))
+                .await?
+        {
+            let mut db = self.store.write().await?;
+            store::change_state(&mut db, &study.id, StudyState::Elsewhere).await?;
+            db.commit().await?;
+        }
+        sent?;
         let mut db = self.store.write().await?;
         store::set_approval_sent(&mut db, &study.id).await?;
         db.commit().await?;
@@ -638,8 +665,15 @@ impl<T: Transport> Worker<'_, T> {
         if !self.write_move(&mut db, study, active, &next).await? {
             return Ok(false);
         }
+        let numbers = Numbers {
+            selection: active
+                .basis
+                .as_ref()
+                .map(|(_, selection)| selection.clone()),
+            numbers,
+        };
         self.store
-            .add_sent(&mut db, &study.id, active.sum, &origin, &numbers)
+            .add_sent(&mut db, &study.id, active.sum, self.now, &origin, &numbers)
             .await?;
         db.commit().await?;
         Ok(true)
@@ -723,6 +757,9 @@ impl<T: Transport> Worker<'_, T> {
         let release = active
             .release(study, &snapshot, members)
             .ok_or(Error::NotNow)?;
+        if let Err(reason) = store::check_missing(db, &study.id, &release.study).await? {
+            return Ok(Some(reason.into()));
+        }
         let earlier = self.store.releases(db).await?;
         if let Err(reason) = refusal(&earlier, &release) {
             return Ok(Some(reason.into()));
