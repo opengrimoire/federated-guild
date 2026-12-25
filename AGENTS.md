@@ -103,6 +103,7 @@ The old demo is only in the Git history. Commit `e54224c` is the last one that h
 | --- | --- |
 | [docs/architecture.md](docs/architecture.md) | Parts, limits between them, and the flow of a study |
 | [docs/privacy.md](docs/privacy.md) | The contract with the users: what each party sees, and what is not protected |
+| [docs/scenarios.md](docs/scenarios.md) | Synthetic organizations, planted effects, and how the usefulness is measured |
 | [docs/decisions/dependencies.md](docs/decisions/dependencies.md) | Why each dependency is here |
 
 ## Commands
