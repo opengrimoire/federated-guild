@@ -105,6 +105,7 @@ The old demo is only in the Git history. Commit `e54224c` is the last one that h
 | [docs/privacy.md](docs/privacy.md) | The contract with the users: what each party sees, and what is not protected |
 | [docs/secure-sum.md](docs/secure-sum.md) | The protocol that adds values, its limits and its differences from the paper |
 | [docs/scenarios.md](docs/scenarios.md) | Synthetic organizations, planted effects, and how the usefulness is measured |
+| [docs/ui.md](docs/ui.md) | The interface: screens, words, states, errors, colors and layout |
 | [docs/decisions/dependencies.md](docs/decisions/dependencies.md) | Why each dependency is here |
 
 ## Commands
