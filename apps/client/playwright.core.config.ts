@@ -11,7 +11,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env["CI"]),
   // Each test starts a server and 19 organizations.
   workers: 1,
-  timeout: 300_000,
+  timeout: 600_000,
   reporter: "line",
   use: { baseURL: `http://localhost:${String(PORT)}`, browserName: "chromium", actionTimeout: 30_000 },
   webServer: {

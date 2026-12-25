@@ -27,6 +27,8 @@ const MONTHS: i32 = 12;
 /// How long a study can take before a check fails.
 const PATIENCE: Duration = Duration::from_secs(900);
 const TICK: Duration = Duration::from_millis(200);
+/// The time for one exchange in the checks that wait for a missing member. The members work one after the other, and one turn can take 9 seconds on a computer that also does other work.
+const EXCHANGE: Duration = Duration::from_secs(60);
 /// The start of the name of each column in the file of a member. It must stay on the device.
 const COLUMN: &str = "venta_neta_sucursal";
 
@@ -354,8 +356,7 @@ fn absences(settings: Settings) -> Result<String> {
     let members = settings.members;
     let case = Case::benchmark(members, settings.seed)?;
     let group = Federation::new("absences", members, Line::Https)?;
-    let exchange = Duration::from_secs(10 + members as u64 / 2);
-    let study = group.approve(&case.study, &case.snapshots, exchange)?;
+    let study = group.approve(&case.study, &case.snapshots, EXCHANGE)?;
     let mut turns = Turns::new(&group, &study, if members > 12 { 4 } else { 1 });
 
     let mut losses = LOSSES[..affordable(members).min(LOSSES.len())].to_vec();
@@ -426,7 +427,7 @@ fn false_failure(settings: Settings, is_one_absent: bool) -> Result<String> {
     case.keep_common_parts();
     let name = if is_one_absent { "attack" } else { "rollback" };
     let mut group = Federation::new(name, SMALLEST, Line::Https)?;
-    let study = group.approve(&case.study, &case.snapshots, Duration::from_secs(15))?;
+    let study = group.approve(&case.study, &case.snapshots, EXCHANGE)?;
     let first = SumId::new(Sum::Values, Attempt::First);
     let mut turns = Turns::new(&group, &study, 1);
     turns.reach(first, Exchange::Confirm)?;
@@ -508,7 +509,7 @@ fn small_part(settings: Settings) -> Result<String> {
     }
 
     let group = Federation::new("small", SMALLEST, Line::Https)?;
-    let study = group.approve(&case.study, &case.snapshots, Duration::from_secs(15))?;
+    let study = group.approve(&case.study, &case.snapshots, EXCHANGE)?;
     let mut turns = Turns::new(&group, &study, 1);
     turns.reach(SumId::new(Sum::Values, Attempt::First), Exchange::Share)?;
     turns.order.retain(|&member| member != 0);

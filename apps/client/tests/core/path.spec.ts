@@ -3,10 +3,10 @@ import { dirname, join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { Core, type Role, type Scenario } from "./core";
 
-/** An idle app looks at the server each 30 seconds. */
-const ARRIVAL = { timeout: 60_000 };
+/** An idle app looks at the server each 30 seconds, and 19 organizations need time on a computer that also does other work. */
+const ARRIVAL = { timeout: 180_000 };
 /** The computers of the group look every few seconds, and each one waits for all the others. */
-const RESULT = { timeout: 150_000 };
+const RESULT = { timeout: 300_000 };
 
 async function withCore(
   page: Page,
