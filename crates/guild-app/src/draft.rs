@@ -280,7 +280,10 @@ impl StudyDraft {
                 label: String::new(),
                 levels: vec![String::new(); 2],
             }],
-            min_group: members.clamp(MIN_ORGANIZATIONS, USEFUL_GROUP),
+            // One organization that does not answer must not stop the study of the others.
+            min_group: members
+                .saturating_sub(members / 4)
+                .clamp(MIN_ORGANIZATIONS, USEFUL_GROUP),
             decision_days: 7,
             exchange_hours: 24,
         };

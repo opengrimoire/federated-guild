@@ -70,7 +70,10 @@ export function waitSentences(study: StudyLine, { t, format }: Words, now: numbe
   const { situation, deadline, work } = study;
   const texts = t.wait;
   if (situation.state === "open" || situation.state === "approved") {
-    return [now < deadline ? texts.start(format.moment(deadline), format.count(study.required)) : texts.late];
+    if (now >= deadline) return [texts.late];
+    const moment = format.moment(deadline);
+    const needsAll = study.required >= study.invited;
+    return [needsAll ? texts.startAll(moment) : texts.start(moment, format.count(study.required))];
   }
   if (situation.state !== "running") return [];
   const distance = work && work.end > now ? format.distance(work.end, now) : undefined;

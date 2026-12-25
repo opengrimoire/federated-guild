@@ -77,7 +77,7 @@
           {@render findings(file, study, "date")}
         </Asked>
         {#each study.fields as field (field.id)}
-          <Asked label={field.label} note={[field.meaning, field.unit].filter(Boolean).join(", ")}>
+          <Asked label={field.label} notes={[field.meaning, field.unit].filter(Boolean)}>
             <FieldSource {connection} {file} {field} />
             {@render findings(file, study, `field:${field.id}`)}
           </Asked>

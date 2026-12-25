@@ -4,11 +4,11 @@
   interface Props {
     /** What the study asks for. */
     label: string;
-    note?: string | undefined;
+    notes?: readonly string[];
     children: Snippet;
   }
 
-  const { label, note, children }: Props = $props();
+  const { label, notes = [], children }: Props = $props();
 </script>
 
 <div
@@ -18,7 +18,7 @@
 >
   <div class="min-w-0 wrap-break-word">
     <h3 class="font-semibold">{label}</h3>
-    {#if note}<p class="text-note text-text-2">{note}</p>{/if}
+    {#each notes as note, index (index)}<p class="text-note text-text-2">{note}</p>{/each}
   </div>
   <div class="grid min-w-0 gap-3">{@render children()}</div>
 </div>

@@ -54,6 +54,7 @@ export const es: Texts = {
   wait: {
     start: (moment, required) =>
       `Empieza cuando todas estén listas. Si no, empieza el ${moment} con las que estén listas, si son ${required} o más.`,
+    startAll: (moment) => `Empieza cuando todas estén listas. Si falta una el ${moment}, no hay resultado.`,
     late: "El plazo para aprobar terminó. El estudio empieza cuando la computadora de quien administra el grupo esté encendida.",
     counts: "Las computadoras cuentan cuántas organizaciones tienen datos en cada parte.",
     values: "Las computadoras suman los números protegidos.",

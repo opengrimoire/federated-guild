@@ -42,6 +42,8 @@ test("a person who waits knows what happens next", () => {
 
   const [start] = waitSentences(approved, texts, now);
   expect(start).toContain("20 or more");
+  const [all] = waitSentences({ ...approved, required: approved.invited }, texts, now);
+  expect(all).toContain("If one is missing");
   expect(waitSentences(approved, texts, approved.deadline)).toEqual([texts.t.wait.late]);
 
   expect(waitSentences(running, texts, now).join(" ")).toContain("in 11 hours");

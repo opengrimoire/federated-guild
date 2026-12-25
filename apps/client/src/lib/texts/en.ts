@@ -80,6 +80,8 @@ export const en = {
   wait: {
     start: (moment: string, required: string): string =>
       `It starts when all are ready. If not, it starts on ${moment} with the ones that are ready, if they are ${required} or more.`,
+    startAll: (moment: string): string =>
+      `It starts when all are ready. If one is missing on ${moment}, there is no result.`,
     late: "The time to approve has ended. The study starts when the computer of the administrator is on.",
     counts: "The computers are counting how many organizations have data in each part.",
     values: "The computers are adding the protected numbers.",

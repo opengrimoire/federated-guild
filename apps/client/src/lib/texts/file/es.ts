@@ -138,7 +138,8 @@ export const file: FileTexts = {
     maybe_totals: (rows) => `Filas que podrían ser totales: ${rows}. Un total contaría dos veces.`,
     cancelled: (column, rows) =>
       `Filas que “${column}” marca como canceladas: ${rows}. La aplicación las usa.`,
-    equal_rows: (rows) => `Filas iguales a una anterior: ${rows}. Pueden ser un error, o dos ventas iguales.`,
+    equal_rows: (rows) =>
+      `Filas iguales a una anterior: ${rows}. Pueden ser un error, o dos casos con los mismos datos.`,
     unknown_texts: "Elige qué es en el estudio cada texto de tu archivo.",
     unknown_filter_texts: "Elige qué filas usar.",
     too_many_texts: (column) =>

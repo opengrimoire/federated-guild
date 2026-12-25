@@ -154,7 +154,7 @@ export const file = {
     cancelled: (column: string, rows: string): string =>
       `Rows that “${column}” marks as cancelled: ${rows}. The app uses them.`,
     equal_rows: (rows: string): string =>
-      `Rows that are equal to an earlier one: ${rows}. They can be a mistake, or two equal sales.`,
+      `Rows that are equal to an earlier one: ${rows}. They can be a mistake, or two cases with the same data.`,
     unknown_texts: "Choose what each text of your file is in the study.",
     unknown_filter_texts: "Choose which rows to use.",
     too_many_texts: (column: string): string =>
