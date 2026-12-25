@@ -33,6 +33,9 @@
             {study}
             group={desk.groupOf(study)?.name}
             now={desk.now}
+            onopen={() => {
+              app.open({ area: "studies", page: "study", study: study.id });
+            }}
           />{/each}
       </ul>
     </section>

@@ -24,6 +24,8 @@ for (const { locale, colorScheme, width } of LOOKS) {
           [main, ...main.querySelectorAll("*")]
             .filter((element) => element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1)
             .filter((element) => !element.closest(".sr-only, [class*=sr-only]"))
+            // A wide table has its own scroll box, that the keyboard can reach.
+            .filter((element) => !element.closest("[role=region][tabindex='0']"))
             .map((element) => element.outerHTML.slice(0, 200)),
         );
         expect(hidden).toEqual([]);

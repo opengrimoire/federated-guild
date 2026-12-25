@@ -1,0 +1,60 @@
+import { expect, test } from "@playwright/test";
+import { APPROVED, openStudy, UNDECIDED } from "./screens";
+
+test("a person connects a file, answers its questions and approves the exact numbers", async ({ page }) => {
+  await page.goto("/");
+  await openStudy(page, UNDECIDED);
+  const approve = page.getByRole("button", { name: "Approve and take part" });
+  await expect(approve).toHaveCount(0);
+  await page.getByRole("button", { name: "Choose a file" }).click();
+  await expect(page.getByText("ventas 2025.csv")).toBeVisible();
+
+  // The button goes to the first question while one is open.
+  const next = page.getByRole("button", { name: "Go on to the decision" });
+  const open = page.locator("[data-open]");
+  await expect(page.getByText("3 answers are missing")).toBeVisible();
+  await next.click();
+  await expect(open.first()).toBeFocused();
+
+  await page.getByRole("button", { name: "No value" }).click();
+  await page.getByRole("combobox", { name: /^Bebidas/u }).click();
+  await page.getByRole("option", { name: "Leave out" }).click();
+  await page.getByRole("button", { name: "That is right" }).click();
+  await expect(open).toHaveCount(0);
+  await next.click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(UNDECIDED);
+  await expect(page.getByText("ventas 2025.csv")).toBeVisible();
+  await expect(page.getByRole("table").first()).toBeVisible();
+  await approve.click();
+  await expect(approve).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(UNDECIDED);
+
+  // One step back goes to the list and not to the file.
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Studies");
+});
+
+test("a person says no without a file", async ({ page }) => {
+  await page.goto("/");
+  await openStudy(page, UNDECIDED);
+  const decline = page.getByRole("button", { name: "Do not take part" });
+  await decline.click();
+  await expect(decline).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+});
+
+test("the app asks once before an organization leaves a study", async ({ page }) => {
+  await page.goto("/");
+  await openStudy(page, APPROVED);
+  const stop = page.getByRole("button", { name: "Stop taking part" });
+  await stop.click();
+  const dialog = page.getByRole("dialog", { name: "Stop taking part?" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(stop).toBeFocused();
+  await stop.click();
+  await dialog.getByRole("button", { name: "Stop taking part" }).click();
+  await expect(stop).toHaveCount(0);
+});

@@ -29,8 +29,7 @@ test("an administrator proposes a study from a template", async ({ page }) => {
   await expect(page.getByLabel("Options")).toHaveValue("Food\nCrafts");
 
   await page.getByRole("button", { name: "Propose to the group" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Studies");
-  await expect(page.getByText("How much does a customer spend?")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How much does a customer spend?");
 });
 
 test("a study says beside each field what is wrong", async ({ page }) => {

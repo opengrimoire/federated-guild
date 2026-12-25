@@ -10,6 +10,10 @@ export class Format {
   readonly #count: Intl.NumberFormat;
   readonly #sortable: Intl.DateTimeFormat;
   readonly #month: Intl.DateTimeFormat;
+  readonly #date: Intl.DateTimeFormat;
+  readonly #list: Intl.ListFormat;
+  readonly #locale: string;
+  readonly #numbers = new Map<number, Intl.NumberFormat>();
 
   constructor(locale: string, timeZone?: string) {
     const zone = timeZone === undefined ? {} : { timeZone };
@@ -26,6 +30,14 @@ export class Format {
     // Sweden writes a date as year, month and day.
     this.#sortable = new Intl.DateTimeFormat("sv-SE", zone);
     this.#month = new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "long", year: "numeric" });
+    this.#date = new Intl.DateTimeFormat(locale, {
+      timeZone: "UTC",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+    this.#list = new Intl.ListFormat(locale);
+    this.#locale = locale;
   }
 
   /** A month with its year. The months count from 0. */
@@ -35,6 +47,34 @@ export class Format {
 
   count(value: number): string {
     return this.#count.format(value);
+  }
+
+  /** A number with a fixed quantity of decimals, so that the numbers of a column line up. */
+  number(value: number, decimals: number): string {
+    const known = this.#numbers.get(decimals);
+    const format =
+      known ??
+      new Intl.NumberFormat(this.#locale, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      });
+    if (!known) this.#numbers.set(decimals, format);
+    return format.format(value);
+  }
+
+  /** A decimal number that the core sends as text, with all its decimals. */
+  decimal(text: string): string {
+    return this.number(Number(text), text.split(".")[1]?.length ?? 0);
+  }
+
+  /** A date of a file, such as `2025-01-31`. */
+  date(text: string): string {
+    return this.#date.format(Date.parse(text));
+  }
+
+  /** Several names in one sentence. */
+  list(names: readonly string[]): string {
+    return this.#list.format(names);
   }
 
   /** A day and an hour near today, in the time zone of the computer. */

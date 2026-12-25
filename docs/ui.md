@@ -52,6 +52,15 @@ This is the most important screen. It answers these questions in this order, on 
 
 The button says "Approve and take part". The other one says "Do not take part". The approval signs the exact definition. The page can show that definition as text, one step deeper, with its identifier.
 
+## Connecting a file
+
+- The app suggests the column of the date, of each field and of each category. The person sees each suggestion with examples from the file, and changes it with a list.
+- A question stands beside the thing that it is about, in one sentence with its possible answers. Questions about the whole file stand with the rows or with the way to read it.
+- "Go on to the decision" always works. While an answer is missing, it goes to the first open question, and the number of missing answers stands beside it.
+- The app never leaves out or changes a value without a sentence about it. The page also shows how it reads decimal marks, dashes and dates.
+- Each answer counts at once, so there is no "Save".
+- The button goes back to the study, which now shows the exact numbers. Only that page has "Approve and take part".
+
 ## Words
 
 | Say                                  | Do not say                         |

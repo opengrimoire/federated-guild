@@ -41,13 +41,15 @@ const TAURI_DEPENDENCY = /^(?:tauri|federated-guild)\b.*$/gmu;
 const LETTER = /\p{L}/u;
 
 /** The catalogs with the texts of the interface. */
-const CATALOGS = /^apps\/client\/src\/lib\/texts\/[a-z]{2}\.ts$/u;
+const CATALOGS = /^apps\/client\/src\/lib\/texts\/(?:[a-z]+\/)?[a-z]{2}\.ts$/u;
 /** Words that promise more than the project can prove, in both languages. "Security" alone promises nothing. */
 const PROMISE_WORD =
   /(?<!\p{L})(?:anonym\p{L}*|guarant\p{L}*|audited|secure(?:d|ly)?|safe(?:ly)?|anónim\p{L}*|garant[ií]\p{L}*|auditad\p{L}*|segur[oa]s?)(?!\p{L})/giu;
 
 /** The document whose promises need a test. */
 const PROMISES = "docs/privacy.md";
+/** First cells of the tables with tests. */
+const HEADERS: ReadonlySet<string> = new Set(["Promise", "Fact"]);
 
 /** Returns the 1-based line of a character position. */
 function lineAt(source: string, position: number): number {
@@ -167,7 +169,7 @@ export function checkPromises(file: string, source: string, sources: readonly st
     const line = lineAt(source, position);
     position += row.length + 1;
     const cells = row.split("|").slice(1, -1);
-    if (cells.length < 2 || /^[\s-]*$/u.test(cells[0] ?? "") || cells[0]?.trim() === "Promise") continue;
+    if (cells.length < 2 || /^[\s-]*$/u.test(cells[0] ?? "") || HEADERS.has(cells[0]?.trim() ?? "")) continue;
     const tests = [...(cells.at(-1) ?? "").matchAll(/`(\w+)`/gu)].map((match) => match[1] ?? "");
     if (tests.length === 0) problems.push({ file, line, message: "a promise without a test" });
     for (const test of tests) {

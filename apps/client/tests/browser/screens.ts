@@ -38,6 +38,38 @@ async function propose(page: Page, template: RegExp): Promise<void> {
   await page.getByRole("button", { name: template }).click();
   await page.getByRole("complementary").waitFor();
 }
+
+const NEXT = /^(Go on to the decision|Continuar a la decisión)/u;
+const CHOOSE = /^(Choose a file|Elegir un archivo)/u;
+const APPROVE = /^(Approve|Aprobar) /u;
+/** Questions of the studies in the example core. */
+export const UNDECIDED = /^¿Cuánto gasta en promedio/u;
+export const APPROVED = /^Rotación del personal/u;
+
+/** Opens a study from the list. */
+export async function openStudy(page: Page, title: RegExp): Promise<void> {
+  await page.getByRole("button", { name: title }).click();
+  await page.getByRole("heading", { level: 2 }).nth(2).waitFor();
+}
+
+/** Opens the file of the study that waits for a decision. */
+async function connect(page: Page): Promise<void> {
+  await openStudy(page, UNDECIDED);
+  await page.getByRole("button", { name: CHOOSE }).click();
+  await page.getByRole("button", { name: NEXT }).waitFor();
+}
+
+/** Answers the questions about the file. */
+async function ready(page: Page): Promise<void> {
+  await connect(page);
+  await page.getByRole("button", { name: /^(No value|Sin valor)/u }).click();
+  await page.getByRole("combobox", { name: /^Bebidas/u }).click();
+  await page.getByRole("option").last().click();
+  await page.getByRole("button", { name: /^(That is right|Es correcto)/u }).click();
+  await page.getByRole("button", { name: NEXT }).click();
+  await page.getByRole("button", { name: APPROVE }).waitFor();
+}
+
 const SETTINGS = /^(Settings|Configuración)/u;
 
 export const SCREENS: readonly Screen[] = [
@@ -106,6 +138,27 @@ export const SCREENS: readonly Screen[] = [
     isLarge: true,
     open: (page) => propose(page, /^(Average spend|Gasto promedio)/u),
   },
+  { name: "decide", open: (page) => openStudy(page, UNDECIDED) },
+  { name: "connect", open: connect },
+  {
+    name: "connect-end",
+    open: async (page: Page): Promise<void> => {
+      await connect(page);
+      await page.getByRole("button", { name: NEXT }).scrollIntoViewIfNeeded();
+    },
+  },
+  { name: "connect-large", isLarge: true, open: connect },
+  { name: "ready", open: ready },
+  {
+    name: "ready-end",
+    open: async (page: Page): Promise<void> => {
+      await ready(page);
+      await page.getByRole("button", { name: APPROVE }).scrollIntoViewIfNeeded();
+    },
+  },
+  { name: "ready-large", isLarge: true, open: ready },
+  { name: "study-running", open: (page) => openStudy(page, /^Ventas por hora/u) },
+  { name: "study-open", open: (page) => openStudy(page, /^Visitantes por origen/u) },
   { name: "groups", open: (page) => openArea(page, GROUPS) },
   { name: "groups-large", isLarge: true, open: (page) => openArea(page, GROUPS) },
   { name: "settings", open: (page) => openArea(page, SETTINGS) },

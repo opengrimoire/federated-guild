@@ -226,4 +226,14 @@ mod tests {
         assert!(!found.contains(&Exposure::LargeMember));
         assert_eq!(found.len(), 6);
     }
+
+    #[test]
+    fn the_privacy_document_has_every_fact_that_the_approval_page_says() {
+        let document = include_str!("../../../docs/privacy.md");
+        for exposure in exposures(&samples::study()) {
+            let name = serde_json::to_value(exposure).unwrap();
+            let cell = format!("| `{}` |", name.as_str().unwrap());
+            assert!(document.contains(&cell), "{cell}");
+        }
+    }
 }

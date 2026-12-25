@@ -1,4 +1,6 @@
 import type { Texts } from "./en";
+import { file } from "./file/es";
+import { study } from "./study/es";
 
 /** Spanish texts of the interface, for a reader in Mexico. */
 export const es: Texts = {
@@ -357,4 +359,6 @@ export const es: Texts = {
       save: "La aplicación no pudo guardar esta elección. Funciona hasta que cierres la aplicación.",
     },
   },
+  file,
+  study,
 };

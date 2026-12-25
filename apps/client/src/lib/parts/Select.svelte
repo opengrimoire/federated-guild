@@ -90,7 +90,7 @@
     }}
     {onkeydown}
   >
-    <span id="{id}-value" class="truncate">{options[chosen]?.label ?? ""}</span>
+    <span id="{id}-value" class="min-w-0 py-1 wrap-anywhere">{options[chosen]?.label ?? ""}</span>
     <ChevronDown size="0.875rem" class="shrink-0 text-text-2" />
   </button>
   {#if error !== undefined}<p id="{id}-help" class="text-note text-problem">{error}</p>{/if}

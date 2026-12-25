@@ -9,6 +9,7 @@
   import type { Shell } from "$lib/app/shell";
   import type { Backend } from "$lib/backend";
   import KeyDialog from "$lib/copies/KeyDialog.svelte";
+  import FilePage from "$lib/file/FilePage.svelte";
   import CreatePage from "$lib/groups/CreatePage.svelte";
   import GroupsPage from "$lib/groups/GroupsPage.svelte";
   import JoinPage from "$lib/groups/JoinPage.svelte";
@@ -17,6 +18,7 @@
   import Popover from "$lib/parts/Popover.svelte";
   import ProposePage from "$lib/propose/ProposePage.svelte";
   import StudiesPage from "$lib/studies/StudiesPage.svelte";
+  import StudyPage from "$lib/study/StudyPage.svelte";
   import { words } from "$lib/texts/index.svelte";
 
   interface Props {
@@ -125,9 +127,17 @@
   <Navigation view={route.view} undecided={desk.undecided} onopen={open} />
 {/snippet}
 
-{#snippet studies()}<StudiesPage {app} />{/snippet}
+{#snippet studies()}
+  {#if !("page" in route.view) || route.view.area !== "studies"}
+    <StudiesPage {app} />
+  {:else if route.view.page === "study"}
+    {#key route.view.study}<StudyPage {app} study={route.view.study} />{/key}
+  {:else}
+    <FilePage {app} study={route.view.study} />
+  {/if}
+{/snippet}
 {#snippet groups()}
-  {#if !("page" in route.view)}
+  {#if !("page" in route.view) || route.view.area !== "groups"}
     <GroupsPage {app} />
   {:else if route.view.page === "join"}
     <JoinPage {app} />

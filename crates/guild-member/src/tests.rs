@@ -22,6 +22,7 @@ use crate::{
 };
 
 mod copies;
+mod exposures;
 
 const START: i64 = 1_790_000_000;
 const HOUR: i64 = 60 * 60;
@@ -402,6 +403,10 @@ fn expected(shops: &[usize]) -> Outcome {
         .iter()
         .map(|&number| Table::new(&study, snapshot(number).rows).unwrap())
         .collect();
+    total(&study, &tables)
+}
+
+fn total(study: &Study, tables: &[Table]) -> Outcome {
     let add = |parts: Vec<Vec<i128>>| -> Vec<i128> {
         (0..parts[0].len())
             .map(|position| parts.iter().map(|part| part[position]).sum())
@@ -409,14 +414,14 @@ fn expected(shops: &[usize]) -> Outcome {
     };
     let total = add(tables
         .iter()
-        .map(|table| counts(&study, table).unwrap())
+        .map(|table| counts(study, table).unwrap())
         .collect());
-    let selection = select(&study, &total, 0).unwrap();
+    let selection = select(study, &total, 0).unwrap();
     let total = add(tables
         .iter()
-        .map(|table| values(&study, table, &selection).unwrap())
+        .map(|table| values(study, table, &selection).unwrap())
         .collect());
-    outcome(&study, &selection, &total).unwrap()
+    outcome(study, &selection, &total).unwrap()
 }
 
 fn done(state: Option<StudyState>) -> bool {

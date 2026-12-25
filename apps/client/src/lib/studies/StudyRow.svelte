@@ -9,21 +9,30 @@
     group: string | undefined;
     /** The time now, in seconds since 1970. */
     now: number;
+    onopen: () => void;
   }
 
-  const { study, group, now }: Props = $props();
+  const { study, group, now, onopen }: Props = $props();
 
   const reason = $derived(reasonSentence(study, words));
 </script>
 
-<li class="grid gap-x-8 border-b border-rule py-2.5 sm:grid-cols-2">
-  <div class="min-w-0">
-    <p class="wrap-break-word">{study.title}</p>
-    <p class="wrap-break-word text-note text-text-2">{group}</p>
-  </div>
-  <div class="max-sm:mt-1">
-    <p>{situationSentence(study, words, now)}</p>
-    {#if reason !== undefined}<p class="text-note text-text-2">{reason}</p>{/if}
-    {#if study.fault}<p class="text-note text-text-2">{troubleSentence(study.fault, words)}</p>{/if}
-  </div>
+<li class="border-b border-rule">
+  <button
+    type="button"
+    class="grid min-h-control w-full gap-x-8 px-2 py-2.5 text-left -outline-offset-2 hover:bg-hover sm:grid-cols-2"
+    onclick={onopen}
+  >
+    <span class="block min-w-0">
+      <span class="block wrap-break-word">{study.title}</span>
+      <span class="block wrap-break-word text-note text-text-2">{group}</span>
+    </span>
+    <span class="block max-sm:mt-1">
+      <span class="block">{situationSentence(study, words, now)}</span>
+      {#if reason !== undefined}<span class="block text-note text-text-2">{reason}</span>{/if}
+      {#if study.fault}
+        <span class="block text-note text-text-2">{troubleSentence(study.fault, words)}</span>
+      {/if}
+    </span>
+  </button>
 </li>

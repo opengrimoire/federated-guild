@@ -56,3 +56,17 @@ Each promise has the limits of the section above. `pnpm run check:rules` checks 
 | A copy of an installation shows nothing without its key | `a_copy_shows_nothing_and_opens_only_with_its_key` |
 | A restored computer does not answer again about the months of a study without a record, when the server shows that study | `a_restored_computer_does_not_answer_again_about_months_without_a_record`, `a_restored_computer_finds_an_approval_that_it_does_not_know` |
 | A restored administrator checks a new group against the groups that it signed before | `a_restored_administrator_knows_its_members_and_studies` |
+
+## What the app says before an approval
+
+The approval page has one sentence for each fact below that is true for the study. The tests show that the fact is real, so nobody reads a warning without a reason or misses one.
+
+| Fact | Name | Tests |
+| --- | --- | --- |
+| All the other organizations together can calculate the numbers of one | `others_together` | `all_the_others_together_can_calculate_the_numbers_of_one_member` |
+| Invented organizations can leave a real one alone in the group | `member_list` | `invented_organizations_can_leave_a_real_one_alone` |
+| The group sees how many organizations have data in each visible part, and this can show who has none | `counts` | `the_group_sees_who_takes_part_and_how_much_data_each_cell_has` |
+| The group sees the total number of rows of each visible part | `rows` | `the_group_sees_who_takes_part_and_how_much_data_each_cell_has` |
+| The average of all rows describes a very large organization. The page says it only when the study has this average | `large_member` | `the_average_of_all_rows_describes_a_very_large_member`, `a_large_member_is_only_exposed_by_an_average_of_all_rows` |
+| The server and the group know who takes part | `participation` | `the_group_sees_who_takes_part_and_how_much_data_each_cell_has` |
+| Organizations that help the server lower the protection when they are one third of the group or more | `helpers` | `helpers_of_one_third_or_more_can_open_two_lists`, `helpers_that_sign_two_lists_open_at_most_one` |

@@ -95,9 +95,11 @@
       fields?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
       return;
     }
-    if (!(await action.run(() => app.backend.propose(group, draft)))) return;
-    app.forms.delete(key);
-    app.finish({ area: "studies" });
+    await action.run(async () => {
+      const study = await app.backend.propose(group, draft);
+      app.forms.delete(key);
+      app.finish({ area: "studies", page: "study", study });
+    });
   }
 </script>
 

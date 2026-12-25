@@ -555,34 +555,49 @@ fn messages_with_a_wrong_length_or_a_stranger_are_refused() {
     );
 }
 
-#[test]
-fn helpers_that_sign_two_lists_open_at_most_one() {
-    // Members 5 and 6 help the server and sign both lists. The server says to some that member 4 left.
+/// How many lists the server can open when the last members help it and sign both, and it says to some of the others that `victim` left.
+fn lists_that_open(helpers: std::ops::Range<usize>, victim: usize) -> usize {
     let group = small_group(29)
         .share(everybody())
         .contribute(everybody(), &values());
-    let lists = [everybody(), [0, 1, 2, 3, 5, 6].into_iter().collect()];
-    // Member 4 is honest and signs no list without itself.
-    for choice in 0..1_u32 << 4 {
+    let without = (0..SIZE).filter(|&member| member != victim).collect();
+    let lists = [everybody(), without];
+    let honest: Vec<usize> = (0..helpers.start)
+        .filter(|&member| member != victim)
+        .collect();
+    let opened = (0..1_u32 << honest.len()).map(|choice| {
         let opened = lists.iter().enumerate().filter(|(index, list)| {
-            let signatures = (0..SIZE)
-                .filter(|member| match member {
-                    5 | 6 => true,
-                    4 => *index == 0,
-                    honest => (choice >> honest & 1) as usize == *index,
-                })
-                .map(|member| {
-                    let key = &group.keys[member];
-                    let signature = Confirmation::signed(key, &group.session, everybody(), **list);
-                    (member, signature)
-                });
+            let first = honest.iter().enumerate();
+            let signers = first
+                .filter(|(position, _)| (choice >> position & 1) as usize == *index)
+                .map(|(_, &member)| member)
+                // An honest member signs no list without itself.
+                .chain((*index == 0).then_some(victim))
+                .chain(helpers.clone());
+            let signatures = signers.map(|member| {
+                let key = &group.keys[member];
+                let signature = Confirmation::signed(key, &group.session, everybody(), **list);
+                (member, signature)
+            });
             Confirmations::new(signatures)
                 .unwrap()
                 .verify(&group.session, everybody(), **list)
                 .is_ok()
         });
-        assert!(opened.count() <= 1);
-    }
+        opened.count()
+    });
+    opened.max().unwrap()
+}
+
+#[test]
+fn helpers_that_sign_two_lists_open_at_most_one() {
+    assert_eq!(lists_that_open(5..SIZE, 4), 1);
+}
+
+#[test]
+fn helpers_of_one_third_or_more_can_open_two_lists() {
+    const { assert!(3 * 3 >= SIZE) };
+    assert_eq!(lists_that_open(4..SIZE, 3), 2);
 }
 
 #[test]

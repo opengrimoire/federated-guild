@@ -45,6 +45,7 @@ describe("catalogs", () => {
     expect(messages("apps/client/src/lib/texts/es.ts", '{ a: "Es seguro y está garantizado" }')).toHaveLength(
       2,
     );
+    expect(messages("apps/client/src/lib/texts/file/en.ts", '{ a: "A secure file" }')).toHaveLength(1);
     expect(messages(en, '{ a: "The computers calculate the total" }')).toEqual([]);
     expect(messages("apps/client/src/lib/texts/index.ts", "const secure = 1;")).toEqual([]);
   });

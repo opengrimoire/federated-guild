@@ -2,6 +2,8 @@ import type { Combine, RowUnit } from "$lib/backend/study";
 import type { Template } from "$lib/backend/draft";
 import type { Failure, ReadError, SimpleFault, Stop } from "$lib/backend/types";
 import type { PeriodUnit } from "$lib/format/period";
+import { file } from "./file/en";
+import { study } from "./study/en";
 
 /** A reason why a file cannot be read that needs no other value. */
 type SimpleReadError = Exclude<ReadError["kind"], "unsupported" | "open_quote">;
@@ -383,6 +385,8 @@ export const en = {
       save: "The app could not save this choice. It works until you close the app.",
     },
   },
+  file,
+  study,
 };
 
 /** The texts that each language has. */

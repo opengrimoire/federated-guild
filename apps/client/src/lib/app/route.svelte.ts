@@ -3,6 +3,7 @@ import type { Template } from "$lib/backend";
 /** What the page area shows. A view without a `page` is the first one of its area. */
 export type View =
   | { readonly area: "studies" | "groups" | "settings" }
+  | { readonly area: "studies"; readonly page: "study" | "file"; readonly study: string }
   | { readonly area: "groups"; readonly page: "join" | "create" }
   | {
       readonly area: "groups";

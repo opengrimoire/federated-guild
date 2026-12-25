@@ -24,3 +24,13 @@ test("a distance uses the largest unit and never promises more time than there i
   expect(distance(59)).toBeUndefined();
   expect(spanish.distance(moment, moment - 26 * 3600)).toBe("dentro de 1 día");
 });
+
+test("numbers and dates of a file keep their value in both languages", () => {
+  expect(english.number(1234.5, 2)).toBe("1,234.50");
+  expect(english.decimal("191.750")).toBe("191.750");
+  expect(english.decimal("41")).toBe("41");
+  // The time zone of the computer does not move the day.
+  expect(english.date("2025-01-01")).toBe("January 1, 2025");
+  expect(spanish.date("2025-12-31")).toBe("31 de diciembre de 2025");
+  expect(spanish.list(["enero", "marzo", "mayo"])).toBe("enero, marzo y mayo");
+});
