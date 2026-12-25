@@ -13,12 +13,14 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | `serde`, `serde_json`, `thiserror` | Formats and errors | Checked 2026-12-25. Standard choices, already part of Tauri |
 | `jiff` | Calendar dates without a time zone database | Checked 2026-12-25. Same author as `regex` |
 | `sha2` | Hash of a study | Checked 2026-12-25. RustCrypto |
+| `nalgebra` | Small matrix of a model | Checked 2026-12-25. Dimforge, used widely |
 
 ## Development only
 
 | Package | Use |
 | --- | --- |
 | `vite`, `vitest`, `jsdom`, `playwright`, `svelte-check`, `typescript`, `eslint`, `prettier` | Build and check the interface |
+| `proptest` | Random cases in the Rust tests |
 | `numpy`, `pandas`, `statsmodels`, `scikit-learn` | Independent results to compare with |
 | `mypy`, `ruff` | Check the Python tool |
 
