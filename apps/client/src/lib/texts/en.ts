@@ -3,6 +3,7 @@ import type { Template } from "$lib/backend/draft";
 import type { Failure, ReadError, SimpleFault, Stop } from "$lib/backend/types";
 import type { PeriodUnit } from "$lib/format/period";
 import { file } from "./file/en";
+import { result } from "./result/en";
 import { study } from "./study/en";
 
 /** A reason why a file cannot be read that needs no other value. */
@@ -398,6 +399,7 @@ export const en = {
     },
   },
   file,
+  result,
   study,
 };
 

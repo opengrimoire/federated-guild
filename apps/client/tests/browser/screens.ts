@@ -159,6 +159,17 @@ export const SCREENS: readonly Screen[] = [
   { name: "ready-large", isLarge: true, open: ready },
   { name: "study-running", open: (page) => openStudy(page, /^Ventas por hora/u) },
   { name: "study-approved", open: (page) => openStudy(page, APPROVED) },
+  { name: "study-done", open: (page) => openStudy(page, /^Ventas mensuales de 2025/u) },
+  {
+    name: "study-done-table",
+    open: async (page: Page): Promise<void> => {
+      await openStudy(page, /^Ventas mensuales de 2025/u);
+      await page
+        .getByText(/^(Table|Tabla)$/u)
+        .first()
+        .click();
+    },
+  },
   { name: "study-open", open: (page) => openStudy(page, /^Visitantes por origen/u) },
   { name: "groups", open: (page) => openArea(page, GROUPS) },
   { name: "groups-large", isLarge: true, open: (page) => openArea(page, GROUPS) },

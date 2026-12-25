@@ -85,6 +85,17 @@ pub struct GroupNumbers {
     pub all_rows: Option<Spread>,
     /// The average of the averages of the organizations.
     pub by_organization: Option<Spread>,
+    /// Where most organizations are.
+    pub most: Option<Most>,
+}
+
+/// One standard deviation of the averages of the organizations below their average, and one above it. It ends at the bounds of the field, because no average can be outside of them.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Most {
+    /// The lower end.
+    pub low: f64,
+    /// The higher end.
+    pub high: f64,
 }
 
 /// The numbers of this organization in one period. They never left.
@@ -116,11 +127,13 @@ pub struct ResultPart {
     pub lines: Vec<ResultLine>,
 }
 
-/// The lowest and the highest number of a field, so that all charts have the same axis.
+/// The lowest and the highest number of a field, so that the charts have the same axis. The parts with own numbers have another one than the rest, because a person compares those first and a large number of another part would make them flat.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Range {
     /// The field.
     pub field: String,
+    /// Whether it is for the parts where this organization has a number.
+    pub has_own: bool,
     /// The lowest number.
     pub low: f64,
     /// The highest number.
@@ -136,7 +149,7 @@ pub struct ResultPage {
     pub total: usize,
     /// Parts without any number, because too few organizations had data.
     pub hidden: Vec<Part>,
-    /// The axis of each field.
+    /// The axes of each field.
     pub ranges: Vec<Range>,
 }
 
@@ -255,6 +268,26 @@ pub(crate) struct Compared {
     pub(crate) line: ResultLine,
 }
 
+impl GroupNumbers {
+    fn new(cell: &CellResult, field: &Field) -> Self {
+        let bound = |bound: i64| rounded(i128::from(bound), 0, field.decimals, 1);
+        let most = cell.by_organization.and_then(|spread| {
+            let deviation = spread.deviation?;
+            Some(Most {
+                low: (spread.mean - deviation).max(bound(field.min)),
+                high: (spread.mean + deviation).min(bound(field.max)),
+            })
+        });
+        Self {
+            organizations: cell.organizations,
+            rows: cell.rows,
+            all_rows: cell.all_rows,
+            by_organization: cell.by_organization,
+            most,
+        }
+    }
+}
+
 /// Puts the group and this organization side by side, for every cell of the study, also the hidden ones. There is nothing for a model.
 pub(crate) fn compare(study: &Study, result: &StudyResult) -> Vec<Compared> {
     let cells = |outcome: Option<&Outcome>| -> BTreeMap<(Period, Vec<usize>, usize), CellResult> {
@@ -271,19 +304,14 @@ pub(crate) fn compare(study: &Study, result: &StudyResult) -> Vec<Compared> {
         keyed.collect()
     };
     let (group, own) = (cells(Some(&result.group)), cells(result.own.as_ref()));
-    let measures = fields(study).len();
+    let fields = fields(study);
     let mut compared = Vec::new();
     for (period, levels) in (0..study.cell_count()).filter_map(|cell| study.cell_at(cell)) {
-        for measure in 0..measures {
+        for (measure, field) in fields.iter().enumerate() {
             let place = (period, levels.clone(), measure);
             let line = ResultLine {
                 period,
-                group: group.get(&place).map(|cell| GroupNumbers {
-                    organizations: cell.organizations,
-                    rows: cell.rows,
-                    all_rows: cell.all_rows,
-                    by_organization: cell.by_organization,
-                }),
+                group: group.get(&place).map(|cell| GroupNumbers::new(cell, field)),
                 own: own.get(&place).and_then(|cell| {
                     Some(OwnNumbers {
                         rows: cell.rows,
@@ -303,33 +331,26 @@ pub(crate) fn compare(study: &Study, result: &StudyResult) -> Vec<Compared> {
 
 /// Every number that a chart of the line shows.
 fn shown(line: &ResultLine) -> impl Iterator<Item = f64> {
-    let spreads = line
-        .group
-        .into_iter()
-        .flat_map(|group| [group.all_rows, group.by_organization])
-        .flatten();
-    let ends = spreads.flat_map(|spread| {
-        let deviation = spread.deviation.unwrap_or(0.0);
-        [spread.mean - deviation, spread.mean + deviation]
+    let group = line.group.into_iter().flat_map(|group| {
+        let mean = group.by_organization.or(group.all_rows);
+        [
+            mean.map(|spread| spread.mean),
+            group.most.map(|most| most.low),
+            group.most.map(|most| most.high),
+        ]
     });
-    ends.chain(line.own.map(|own| own.average))
+    group.flatten().chain(line.own.map(|own| own.average))
+}
+
+impl ResultPart {
+    fn has_own(&self) -> bool {
+        self.lines.iter().any(|line| line.own.is_some())
+    }
 }
 
 impl ResultPage {
     pub(crate) fn new(study: &Study, result: &StudyResult, number: usize) -> Self {
         let cells = compare(study, result);
-        let mut ranges = Vec::new();
-        for (measure, field) in fields(study).into_iter().enumerate() {
-            let lines = cells.iter().filter(|cell| cell.measure == measure);
-            let numbers = || lines.clone().flat_map(|cell| shown(&cell.line));
-            if let Some(first) = numbers().next() {
-                ranges.push(Range {
-                    field: field.id.clone(),
-                    low: numbers().fold(first, f64::min),
-                    high: numbers().fold(first, f64::max),
-                });
-            }
-        }
         let found = by_part(study, &cells, |cell| (cell.measure, &cell.levels));
         let mut parts = Vec::new();
         let mut hidden = Vec::new();
@@ -347,10 +368,28 @@ impl ResultPage {
         }
         // The person looks for the own numbers first, and then for what the group shows.
         parts.sort_by_key(|part| {
-            let has_own = part.lines.iter().any(|line| line.own.is_some());
             let has_group = part.lines.iter().any(|line| line.group.is_some());
-            (!has_own, !has_group)
+            (!part.has_own(), !has_group)
         });
+        let mut ranges = Vec::new();
+        for field in fields(study) {
+            for has_own in [true, false] {
+                let numbers = || {
+                    let parts = parts
+                        .iter()
+                        .filter(|part| part.part.field == field.id && part.has_own() == has_own);
+                    parts.flat_map(|part| &part.lines).flat_map(shown)
+                };
+                if let Some(first) = numbers().next() {
+                    ranges.push(Range {
+                        field: field.id.clone(),
+                        has_own,
+                        low: numbers().fold(first, f64::min),
+                        high: numbers().fold(first, f64::max),
+                    });
+                }
+            }
+        }
         Self {
             total: parts.len(),
             parts: page(parts, number),
@@ -407,12 +446,35 @@ mod tests {
     }
 
     #[test]
+    fn most_organizations_are_never_outside_of_the_bounds_of_the_field() {
+        let study = samples::study();
+        let mut cells = match samples::result(&study).group {
+            Outcome::Benchmark(cells) => cells,
+            Outcome::Regression(_) => panic!("the sample compares"),
+        };
+        let field = fields(&study)[0];
+        let spread = |deviation| Spread {
+            mean: 1.0,
+            deviation: Some(deviation),
+        };
+        let cell = &mut cells[0];
+        cell.by_organization = Some(spread(0.25));
+        let most = GroupNumbers::new(cell, field).most.unwrap();
+        assert_eq!((most.low, most.high), (0.75, 1.25));
+        cell.by_organization = Some(spread(1e12));
+        let most = GroupNumbers::new(cell, field).most.unwrap();
+        assert_eq!(most.low, rounded(field.min.into(), 0, field.decimals, 1));
+        assert_eq!(most.high, rounded(field.max.into(), 0, field.decimals, 1));
+    }
+
+    #[test]
     fn one_axis_fits_every_number_that_a_chart_shows() {
         let study = samples::study();
         let page = ResultPage::new(&study, &samples::result(&study), 0);
         let [range] = page.ranges.as_slice() else {
             panic!("one field has one axis");
         };
+        assert!(range.has_own);
         let lines = || page.parts.iter().flat_map(|part| &part.lines);
         assert!(
             lines()
@@ -427,6 +489,27 @@ mod tests {
                     .filter_map(|line| line.own)
                     .fold(0.0, |high, own| high.max(own.average))
         );
+    }
+
+    #[test]
+    fn the_parts_without_own_numbers_do_not_change_the_axis_of_the_others() {
+        let study = samples::study();
+        let mut result = samples::result(&study);
+        let Some(Outcome::Benchmark(own)) = &mut result.own else {
+            panic!("the sample compares");
+        };
+        // Only the crafts keep an own number, and the numbers of food are higher.
+        own.retain(|cell| cell.levels == [1]);
+        let page = ResultPage::new(&study, &result, 0);
+        assert_eq!(
+            names(page.parts.iter().map(|part| &part.part)),
+            ["Crafts", "Food"]
+        );
+        let [own, others] = page.ranges.as_slice() else {
+            panic!("each group of parts has its axis");
+        };
+        assert!(own.has_own && !others.has_own);
+        assert!(own.high < others.high);
     }
 
     #[test]

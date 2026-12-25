@@ -22,6 +22,9 @@ const LEVELS = [
   { id: "clothes", label: "Ropa y accesorios" },
 ];
 
+/** Too few shops of this type are in the group, so no month shows a number. */
+const ALONE = { id: "jewels", label: "Joyería" };
+
 const FIELD = {
   id: "spend",
   label: "Gasto por cliente",
@@ -42,7 +45,7 @@ const content: Study = {
   first_period: "2025-01",
   last_period: "2025-12",
   fields: [FIELD],
-  segments: [{ id: "kind", label: "Tipo de tienda", levels: LEVELS }],
+  segments: [{ id: "kind", label: "Tipo de tienda", levels: [...LEVELS, ALONE] }],
   analysis: {
     kind: "benchmark",
     measures: [{ field: FIELD.id, statistics: [{ kind: "organizations" }, { kind: "rows" }] }],
@@ -118,6 +121,8 @@ export const numbersPage: NumbersPage = {
 };
 
 const TYPICAL = [214, 388, 455];
+/** How different the shops are, as a part of their average. */
+const SPREAD = 0.22;
 /** Only four shops of clothes had data at the start of the year. */
 const HIDDEN = [0, 1];
 
@@ -135,7 +140,8 @@ const resultParts: readonly ResultPart[] = LEVELS.map((level, index) => ({
             organizations: [9, 7, 5][index] ?? 0,
             rows: ([9, 7, 5][index] ?? 0) * 25 - month,
             all_rows: { mean: cents(typical * 1.03), deviation: cents(typical * 0.4) },
-            by_organization: { mean: cents(typical), deviation: cents(typical * 0.22) },
+            by_organization: { mean: cents(typical), deviation: cents(typical * SPREAD) },
+            most: { low: cents(typical * (1 - SPREAD)), high: cents(typical * (1 + SPREAD)) },
           },
       own:
         own?.has_data === true
@@ -148,6 +154,9 @@ const resultParts: readonly ResultPart[] = LEVELS.map((level, index) => ({
 export const resultPage: ResultPage = {
   parts: resultParts,
   total: resultParts.length,
-  hidden: [],
-  ranges: [{ field: FIELD.id, low: 120, high: 760 }],
+  hidden: [partOf(ALONE)],
+  ranges: [
+    { field: FIELD.id, has_own: true, low: 166, high: 340 },
+    { field: FIELD.id, has_own: false, low: 302, high: 725 },
+  ],
 };

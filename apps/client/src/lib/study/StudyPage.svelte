@@ -8,6 +8,7 @@
   import OwnFile from "$lib/file/OwnFile.svelte";
   import Button from "$lib/parts/Button.svelte";
   import TableShape from "$lib/parts/TableShape.svelte";
+  import Result from "$lib/result/Result.svelte";
   import { words } from "$lib/texts/index.svelte";
   import { reasonSentence, situationSentence, troubleSentence, waitSentences } from "$lib/texts/sentences";
   import Asked from "./Asked.svelte";
@@ -123,6 +124,9 @@
     <Management {app} {line} />
   {/if}
   {#if page.value}
+    {#if line?.situation.state === "done"}
+      <Section title={words.t.result.title}><Result {app} study={page.value.content} id={study} /></Section>
+    {/if}
     <Section title={t.asked}><Asked study={page.value.content} /></Section>
     <Section title={t.people}><People study={page.value} /></Section>
     {#if canDecide}{@render decision(page.value)}{/if}

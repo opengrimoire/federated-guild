@@ -2502,6 +2502,10 @@
                   "deviation": 18.708286933869704,
                   "mean": 126.0
                 },
+                "most": {
+                  "high": 144.70828693386972,
+                  "low": 107.2917130661303
+                },
                 "organizations": 6,
                 "rows": 6
               },
@@ -2520,6 +2524,10 @@
                 "by_organization": {
                   "deviation": 18.708286933869704,
                   "mean": 126.0
+                },
+                "most": {
+                  "high": 144.70828693386972,
+                  "low": 107.2917130661303
                 },
                 "organizations": 6,
                 "rows": 6
@@ -2574,6 +2582,7 @@
       "ranges": [
         {
           "field": "spend",
+          "has_own": true,
           "high": 144.70828693386972,
           "low": 51.5
         }

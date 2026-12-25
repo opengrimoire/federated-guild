@@ -74,13 +74,14 @@ pub async fn follow_overview(
 ) -> Result<()> {
     let mut overview = app.follow().await?;
     let task = spawn(async move {
-        let mut undecided = usize::MAX;
+        let mut last: Option<Overview> = None;
         loop {
             let current = overview.borrow_and_update().clone();
-            let before = std::mem::replace(&mut undecided, current.undecided());
-            if undecided > before {
+            // The first overview is what the person sees after a start, so it is no news.
+            if last.is_some_and(|last| current.has_news_since(&last)) {
                 let _ = window::call_attention(&handle);
             }
+            last = Some(current.clone());
             if channel.send(current).is_err() || overview.changed().await.is_err() {
                 return;
             }

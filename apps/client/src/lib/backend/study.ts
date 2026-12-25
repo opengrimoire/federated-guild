@@ -128,7 +128,13 @@ const spread = nullable(object({ mean: number, deviation: nullable(number) }));
 const resultLine = object({
   period,
   group: nullable(
-    object({ organizations: integer, rows: integer, all_rows: spread, by_organization: spread }),
+    object({
+      organizations: integer,
+      rows: integer,
+      all_rows: spread,
+      by_organization: spread,
+      most: nullable(object({ low: number, high: number })),
+    }),
   ),
   own: nullable(object({ rows: integer, average: number })),
 });
@@ -141,7 +147,7 @@ export const result = object({
   parts: array(resultPart),
   total: integer,
   hidden: array(part),
-  ranges: array(object({ field: string, low: number, high: number })),
+  ranges: array(object({ field: string, has_own: boolean, low: number, high: number })),
 });
 /** The numbers of the group beside the numbers of the person. */
 export type ResultPage = Infer<typeof result>;

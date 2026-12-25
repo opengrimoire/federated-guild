@@ -1,5 +1,6 @@
 import type { Texts } from "./en";
 import { file } from "./file/es";
+import { result } from "./result/es";
 import { study } from "./study/es";
 
 /** Spanish texts of the interface, for a reader in Mexico. */
@@ -371,5 +372,6 @@ export const es: Texts = {
     },
   },
   file,
+  result,
   study,
 };

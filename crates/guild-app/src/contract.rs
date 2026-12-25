@@ -114,6 +114,35 @@ fn situations() -> Vec<Situation> {
         .collect()
 }
 
+#[test]
+fn only_a_decision_or_a_result_is_news() {
+    let lines = overview().studies;
+    let with = |situation| Overview {
+        studies: lines
+            .iter()
+            .filter(|line| line.situation == situation)
+            .map(|line| StudyLine {
+                id: ProposalId([1; 32]),
+                ..line.clone()
+            })
+            .collect(),
+        ..Overview::default()
+    };
+    let [asked, waits, runs, done] = [
+        Situation::Proposed,
+        Situation::Approved,
+        Situation::Running,
+        Situation::Done,
+    ]
+    .map(with);
+    assert!(asked.has_news_since(&Overview::default()));
+    assert!(done.has_news_since(&runs));
+    assert!(!asked.has_news_since(&asked));
+    assert!(!done.has_news_since(&done));
+    assert!(!waits.has_news_since(&asked));
+    assert!(!runs.has_news_since(&waits));
+}
+
 fn overview() -> Overview {
     let group = GroupId([7; 32]);
     let line = |(index, situation): (usize, Situation)| StudyLine {

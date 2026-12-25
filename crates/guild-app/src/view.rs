@@ -29,9 +29,16 @@ pub struct Overview {
 }
 
 impl Overview {
-    /// How many studies wait for a decision of the person.
-    pub fn undecided(&self) -> usize {
-        self.studies.iter().filter(|study| study.can_decide).count()
+    /// Whether a study has something for the person that it did not have before: a decision or a result.
+    pub fn has_news_since(&self, before: &Self) -> bool {
+        let has_news = |study: &StudyLine| {
+            let old = before.studies.iter().find(|old| old.id == study.id);
+            let decides = study.can_decide && !old.is_some_and(|old| old.can_decide);
+            let is_done = study.situation == Situation::Done
+                && old.is_none_or(|old| old.situation != Situation::Done);
+            decides || is_done
+        };
+        self.studies.iter().any(has_news)
     }
 
     /// Whether a study needs that this computer keeps working.

@@ -10,10 +10,12 @@ export class Format {
   readonly #count: Intl.NumberFormat;
   readonly #sortable: Intl.DateTimeFormat;
   readonly #month: Intl.DateTimeFormat;
+  readonly #shortMonth: Intl.DateTimeFormat;
   readonly #date: Intl.DateTimeFormat;
   readonly #list: Intl.ListFormat;
   readonly #locale: string;
   readonly #numbers = new Map<number, Intl.NumberFormat>();
+  readonly #differences = new Map<number, Intl.NumberFormat>();
 
   constructor(locale: string, timeZone?: string) {
     const zone = timeZone === undefined ? {} : { timeZone };
@@ -30,6 +32,7 @@ export class Format {
     // Sweden writes a date as year, month and day.
     this.#sortable = new Intl.DateTimeFormat("sv-SE", zone);
     this.#month = new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "long", year: "numeric" });
+    this.#shortMonth = new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "short", year: "numeric" });
     this.#date = new Intl.DateTimeFormat(locale, {
       timeZone: "UTC",
       day: "numeric",
@@ -43,6 +46,11 @@ export class Format {
   /** A month with its year. The months count from 0. */
   month(year: number, month: number): string {
     return this.#month.format(Date.UTC(year, month));
+  }
+
+  /** A month with its year for a small place, such as the axis of a chart. */
+  shortMonth(year: number, month: number): string {
+    return this.#shortMonth.format(Date.UTC(year, month));
   }
 
   count(value: number): string {
@@ -59,6 +67,20 @@ export class Format {
         maximumFractionDigits: decimals,
       });
     if (!known) this.#numbers.set(decimals, format);
+    return format.format(value);
+  }
+
+  /** A difference with its sign. The sign is a plain character, so a spreadsheet reads the number. */
+  difference(value: number, decimals: number): string {
+    const known = this.#differences.get(decimals);
+    const format =
+      known ??
+      new Intl.NumberFormat(this.#locale, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+        signDisplay: "exceptZero",
+      });
+    if (!known) this.#differences.set(decimals, format);
     return format.format(value);
   }
 

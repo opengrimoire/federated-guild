@@ -145,10 +145,13 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 - Each number of the group stands beside the number of the person, in orange. The number of organizations is always visible.
 - The position of the organization is calculated on the device. The app shows the difference with the group, and does not show a rank, because the group does not know one.
 - A hidden cell says "Too few participants". It never shows how many there were.
-- A chart has one unit, one axis and at most two series: the group and the person. Several categories get several small charts with the same axis, not more colors.
-- The average of the group is a line or a mark. The spread is a soft band, and its name is "Most organizations". Its help says how it is calculated.
+- A chart has one unit, one axis and at most two series: the group and the person. Several categories get several charts with the same axis, not more colors. The parts with numbers of the person come first, and the rest have their own title and their own axis. If not, a large part of others would make the line of the person flat.
+- The average of the group is a line or a mark. The spread is a soft band, and its name is "Most organizations". Its help says how it is calculated: one standard deviation below and above the average. The band ends at the bounds of the field.
+- Above each chart are the average of the person, the average of the group and the difference, only for the periods where both have a number. A share such as "15% less" does not appear for a percentage or for a number that can be negative.
+- The pointer and the arrow keys show the numbers of one period.
 - Few points stay readable: each point has a mark, and a missing month is a gap. The app never joins its two sides.
-- Below each chart is a table with the same numbers. It can go to a CSV file, and copied cells work in a spreadsheet.
+- Below each chart is a table with the same numbers, closed at the start. Copied cells work in a spreadsheet. One CSV file has the complete result.
+- The parts without any visible period have no chart. One line says how many they are, and opens their names.
 
 ## Copy
 
@@ -210,7 +213,7 @@ One family, Source Sans 3, is part of the app. Weight and space make the hierarc
 - Loading shows nothing for 200 ms, and then the shape of the content. Each load ends: with content, with an empty state, or with an error and "Try again".
 - A pending button keeps its label and its width.
 - An action that cannot be undone asks once, in a dialog of the app that says what will happen. Its button has the verb, never "OK".
-- A notification of the system appears only when a person has something to do: a new study, a study that needs more time, a result.
+- The window asks for attention in the list of the system only when a person has something to do: a new study to decide, or a result. There are no other notifications.
 - Text and numbers can be selected.
 
 ## Looking at the result

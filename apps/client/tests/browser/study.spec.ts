@@ -58,3 +58,37 @@ test("the app asks once before an organization leaves a study", async ({ page })
   await dialog.getByRole("button", { name: "Stop taking part" }).click();
   await expect(stop).toHaveCount(0);
 });
+
+test("a person reads a result with the keyboard and saves it", async ({ page }) => {
+  await page.goto("/");
+  await openStudy(page, /^Ventas mensuales de 2025/u);
+  const chart = page.getByRole("slider", { name: /^Alimentos y bebidas/u });
+  await expect(chart).toHaveAttribute("aria-valuetext", /^December 2025\. You: 2\d\d\.\d\d\. Average/u);
+  await chart.focus();
+  for (let steps = 0; steps < 3; steps += 1) await page.keyboard.press("ArrowLeft");
+  await expect(chart).toHaveAttribute(
+    "aria-valuetext",
+    /^September 2025\. You have no number here\. .*9 organizations$/u,
+  );
+  const hidden = page.getByRole("slider", { name: /^Ropa/u });
+  await hidden.focus();
+  await page.keyboard.press("Home");
+  await expect(hidden).toHaveAttribute(
+    "aria-valuetext",
+    "January 2025. You have no number here. Too few participants",
+  );
+  await page.getByText("1 part has too few participants").click();
+  await expect(page.getByText("Joyería, Gasto por cliente")).toBeVisible();
+  await page.getByRole("button", { name: "Save as CSV" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+});
+
+test("the pointer shows the numbers of one period beside each other", async ({ page }) => {
+  await page.goto("/");
+  await openStudy(page, /^Ventas mensuales de 2025/u);
+  const chart = page.getByRole("slider", { name: /^Alimentos y bebidas/u });
+  await chart.hover({ position: { x: 20, y: 60 } });
+  for (const text of ["January 2025", "182.00", "214.00", "166.92 to 261.08"]) {
+    await expect(chart.getByText(text)).toBeVisible();
+  }
+});
