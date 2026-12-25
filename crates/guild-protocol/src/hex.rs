@@ -72,3 +72,26 @@ pub(crate) mod identity {
         super::deserialize(deserializer).map(Identity)
     }
 }
+
+/// A list of byte strings as a list of texts.
+pub(crate) mod list {
+    use serde::de::Error as _;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(crate) fn serialize<S: Serializer>(
+        items: &[Vec<u8>],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(items.iter().map(super::encode))
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Vec<Vec<u8>>, D::Error> {
+        Vec::<String>::deserialize(deserializer)?
+            .iter()
+            .map(|text| super::decode(text))
+            .collect::<Option<_>>()
+            .ok_or_else(|| D::Error::custom("a text is not hexadecimal"))
+    }
+}

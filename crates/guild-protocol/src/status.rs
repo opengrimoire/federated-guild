@@ -124,3 +124,65 @@ pub struct GroupStatus {
     /// The studies, from the newest one.
     pub studies: Vec<StudyStatus>,
 }
+
+/// Some signed documents of one kind.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Documents {
+    /// The bytes of each document.
+    #[serde(with = "hex::list")]
+    pub documents: Vec<Vec<u8>>,
+}
+
+/// The random number for a login.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Challenge {
+    /// The number that the login signs.
+    #[serde(with = "hex")]
+    pub nonce: [u8; crate::NONCE],
+}
+
+/// Why a server does not do what somebody asks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[serde(rename_all = "snake_case")]
+pub enum ServerError {
+    /// There is no login, or it is too old.
+    #[error("the server asks for a new login")]
+    Login,
+    /// This key cannot do it.
+    #[error("the server does not allow this")]
+    Forbidden,
+    /// It does not exist, or this key cannot know about it.
+    #[error("the server does not have this")]
+    NotFound,
+    /// Something else is already in this place.
+    #[error("the server already has another answer")]
+    Conflict,
+    /// The study is at another step.
+    #[error("the study is at another step")]
+    NotNow,
+    /// The content is wrong.
+    #[error("the server cannot accept this content")]
+    Invalid,
+    /// The content is larger than the limit.
+    #[error("the content is too large")]
+    TooLarge,
+    /// Too many requests in a short time.
+    #[error("there are too many requests")]
+    TooManyRequests,
+    /// The server or the group reached a limit.
+    #[error("the server has no more space for this")]
+    Full,
+    /// The server has a problem of its own.
+    #[error("the server has a problem")]
+    Internal,
+}
+
+/// The body of each answer that is not a success.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Problem {
+    /// The reason.
+    pub error: ServerError,
+}

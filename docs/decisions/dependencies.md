@@ -20,6 +20,11 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | `vsss-rs` | Pieces of a secret over GF(256) | Checked 2026-12-25. One author. The author says that it was audited, but no public report was found. Only two functions are used, and the test vectors were compared with an independent implementation |
 | `getrandom`, `rand_core` | Random numbers of the operating system | Checked 2026-12-25. RustCrypto and the Rust Random project |
 | `zeroize` | Erases secrets from memory | Checked 2026-12-25. RustCrypto |
+| `tokio` | Runtime for the network and the timers | Checked 2026-12-25. Standard choice, already part of Tauri |
+| `axum` | HTTP routes of the server | Checked 2026-12-25. Tokio project. Only HTTP/1 |
+| `rustls`, with `aws-lc-rs` | TLS of the server | Checked 2026-12-25. Used widely. The server connects it to `tokio` with its own small wrapper |
+| `sqlx` | SQLite file of the server | Checked 2026-12-25. Only the SQLite driver, with the library included |
+| `toml` | Settings of the server | Checked 2026-12-25. Same project as the parser of Cargo |
 
 ## Development only
 
@@ -39,3 +44,4 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | Complete libraries for secure sums | No maintained and audited one in Rust fits one server and members that leave |
 | `sharks` | It has an advisory without a fix |
 | `polars`, `duckdb`, `datafusion` | Too heavy for sums |
+| `rustls-acme` | It obtains certificates alone, but it needs one more package that ships. Certificate files or a proxy are enough for the prototype |

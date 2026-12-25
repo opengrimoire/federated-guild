@@ -118,3 +118,55 @@ fn terms(context: [u8; 32], study: &Study, basis: Option<Basis>, bounds: Vec<Bou
         minimum_contributors: count(study.rules.min_organizations),
     }
 }
+
+impl std::fmt::Display for SumId {
+    /// Writes the part of an address that names the attempt.
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let sum = match self.sum {
+            Sum::Counts => "counts",
+            Sum::Values => "values",
+        };
+        let attempt = match self.attempt {
+            Attempt::First => "first",
+            Attempt::Second => "second",
+        };
+        write!(formatter, "{sum}/{attempt}")
+    }
+}
+
+/// What a member sends in an attempt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Message {
+    /// Encrypted pieces.
+    Shares,
+    /// Protected numbers.
+    Contribution,
+    /// The signature of the list of contributors.
+    Confirmation,
+    /// Pieces that open the total.
+    Reveal,
+    /// The member does not continue. It has no content and no reason.
+    Refusal,
+}
+
+impl Message {
+    /// Every kind.
+    pub const ALL: [Self; 5] = [
+        Self::Shares,
+        Self::Contribution,
+        Self::Confirmation,
+        Self::Reveal,
+        Self::Refusal,
+    ];
+
+    /// The part of an address that names it.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Shares => "shares",
+            Self::Contribution => "contribution",
+            Self::Confirmation => "confirmation",
+            Self::Reveal => "reveal",
+            Self::Refusal => "refusal",
+        }
+    }
+}

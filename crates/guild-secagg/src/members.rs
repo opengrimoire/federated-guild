@@ -8,7 +8,7 @@ impl Members {
     pub(crate) const BYTES: usize = 16;
 
     /// The set of all members of a group with this size.
-    pub(crate) fn all(size: usize) -> Self {
+    pub fn all(size: usize) -> Self {
         (0..size).collect()
     }
 

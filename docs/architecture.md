@@ -41,3 +41,18 @@ A study is a small, versioned definition: the question, the fields with meaning,
 6. Each member calculates the result, and its own position, on its device.
 
 Each sum has the five exchanges of the secure sum. After the approval, the computers do everything alone.
+
+## The server
+
+The server is one program with one SQLite file. It takes one argument, the path of a TOML file with its settings. One server holds many separate groups.
+
+- **Documents.** The server stores the signed documents of a group and checks each signature. It cannot write one, because it has no key of a member or an administrator.
+- **States.** One worker owns every change of state. A request only stores a message and wakes the worker. After a restart, the worker continues from the database.
+- **Deadlines.** Each exchange has a time limit. A sum has two attempts. When both fail, the study fails with a reason, and nobody has to repair it.
+- **Deletion.** Protected messages and totals leave the file when every member of the roster has its result, or when the retention time ends.
+- **Limits.** The size of each message, the number of groups, studies and invitations, the rate of requests, and the number of connections have limits.
+- **Log.** The log has the start, the end and the kind of an internal error. It has no value, name or secret.
+
+The server uses TLS with certificate files, which it reads again each hour. It can also stay behind a proxy that has the certificate. Without TLS it only listens on the same computer, unless the settings say that a proxy is in front. It does not obtain certificates alone.
+
+A hostile member can use a part of the memory for messages in transit with slow downloads. The limit protects the server, but other members then wait.

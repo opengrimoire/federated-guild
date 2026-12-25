@@ -22,9 +22,10 @@ pub use invitation::{
 };
 pub use login::{Login, NONCE};
 pub use status::{
-    Exchange, Failure, GroupStatus, NewGroup, Opened, Phase, Progress, StudyStatus, Token,
+    Challenge, Documents, Exchange, Failure, GroupStatus, NewGroup, Opened, Phase, Problem,
+    Progress, ServerError, StudyStatus, Token,
 };
-pub use sum::{Attempt, Sum, SumId};
+pub use sum::{Attempt, Message, Sum, SumId};
 
 /// A text is not the hexadecimal form of 32 bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]

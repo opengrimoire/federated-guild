@@ -26,6 +26,7 @@ guild-secagg = { path = "crates/guild-secagg" }
 guild-server = { path = "crates/guild-server" }
 guild-study = { path = "crates/guild-study" }
 
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 chacha20 = { version = "0.10.2", default-features = false, features = ["cipher"] }
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc", "zeroize"] }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast", "zeroize"] }
@@ -35,10 +36,14 @@ jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 nalgebra = { version = "0.35.0", default-features = false, features = ["std"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 rand_core = "0.10.1"
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled"] }
 thiserror = "2.0.19"
+tokio = { version = "1.55.0", default-features = false, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 vsss-rs = { version = "6.0.1", default-features = false, features = ["alloc"] }
 url = { version = "2.5.9", default-features = false, features = ["std"] }
 x25519-dalek = { version = "3.0.0", default-features = false, features = ["precomputed-tables", "static_secrets", "zeroize"] }
