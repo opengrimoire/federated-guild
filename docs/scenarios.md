@@ -18,7 +18,7 @@ A range has a public source when one exists. The other ranges are a judgment of 
 - **Question:** how do my sales and my average ticket for each product category compare with the group? What does a promotion do to the sales of a week?
 - **Columns of a file:** date, branch, category, sales, tickets, price index, promotion days.
 - **Categories:** food, clothing, home and personal care. Each organization sells each one with a chance of 80% (judgment).
-- **Ranges:** 1 to 6 branches and an average ticket of 80 to 900 MXN (judgment). A review of 81 studies found an average price elasticity of -2.62 ([Bijmolt and others, 2005](https://repository.tilburguniversity.edu/items/813834f9-4626-45f8-ad0a-2920a545e089)). A study of packaged goods in 2025 found a much smaller average of -0.64 ([Journal of Marketing Research](https://journals.sagepub.com/doi/10.1177/00222429251412261)). The scenario uses -1.5, between both.
+- **Ranges:** 1 to 6 branches and an average ticket of 80 to 900 MXN (judgment). A review of 81 studies found an average price elasticity of -2.62 ([Bijmolt and others, 2005](https://repository.tilburguniversity.edu/items/813834f9-4626-45f8-ad0a-2920a545e089)). A more recent study of packaged goods in 34 countries found a much smaller average of -0.64 ([record at Tilburg University](https://research.tilburguniversity.edu/en/publications/an-investigation-into-the-evolution-of-marketing-mix-effectivenes/)). The scenario uses -1.5, between both.
 
 ## 3. Municipal offices that compare a public service
 
