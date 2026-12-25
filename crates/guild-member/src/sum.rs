@@ -5,7 +5,8 @@
 use std::collections::BTreeSet;
 
 use guild_compute::{
-    ComputeError, Release, Selection, Table, counts, outcome, own_outcome, refusal, select, values,
+    ComputeError, Refusal, Release, Selection, Table, counts, expected_refusal, outcome,
+    own_outcome, refusal, select, values,
 };
 use guild_protocol::{
     Approval, Attempt, Exchange, Failure, FrozenGroup, Message, Opened, Phase, Progress,
@@ -74,11 +75,26 @@ fn may_count(earlier: &[BTreeSet<String>], new: &BTreeSet<String>, minimum: u32)
 }
 
 fn names(session: &Session, members: Members) -> BTreeSet<String> {
-    session
-        .identities(members)
-        .iter()
-        .map(|identity| hex::encode(identity.0))
-        .collect()
+    members_of(session.identities(members))
+}
+
+/// The names of members in the history.
+fn members_of(identities: impl IntoIterator<Item = Identity>) -> BTreeSet<String> {
+    let identities = identities.into_iter();
+    identities.map(|identity| hex::encode(identity.0)).collect()
+}
+
+/// Whether the history of this member allows a study with this group. The answer is about a group that stays complete.
+pub(crate) async fn expected_stop(
+    store: &Store,
+    db: &mut sqlx::SqliteConnection,
+    study: &Study,
+    members: BTreeSet<Identity>,
+) -> Result<Option<Refusal>> {
+    let sources = store.snapshot(db, &study.id).await?.sources;
+    let earlier = store.releases(db).await?;
+    let content = &study.proposal.study;
+    Ok(expected_refusal(&earlier, content, &sources, &members_of(members)).err())
 }
 
 /// A sum with its session, and with what the second sum continues.
@@ -257,7 +273,7 @@ impl<T: Transport> Worker<'_, T> {
         Ok(())
     }
 
-    /// Accepts the first roster that arrives. It returns false when this member is not in it.
+    /// Accepts the first roster that arrives. It returns false when this member is not in it. When the group is too similar to an earlier one, this member stops before any number leaves, and the next step sends the refusal.
     async fn start(&self, study: &mut Study) -> Result<bool> {
         let administrator = &self.group.charter.administrator;
         let roster = Verified::open_from(&self.client.roster(&study.id).await?, administrator)?;
@@ -272,8 +288,13 @@ impl<T: Transport> Worker<'_, T> {
             return Err(Error::NotNow);
         }
         if study.state == StudyState::Approved {
-            store::change_state(&mut db, &study.id, StudyState::Running).await?;
-            study.state = StudyState::Running;
+            let members = start.roster.identities();
+            let refused = expected_stop(self.store, &mut db, study, members).await?;
+            let next = refused.map_or(StudyState::Running, |refusal| StudyState::Stopped {
+                reason: refusal.into(),
+            });
+            store::change_state(&mut db, &study.id, next).await?;
+            study.state = next;
         }
         db.commit().await?;
         study.start = Some(start);

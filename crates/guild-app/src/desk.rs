@@ -1,3 +1,4 @@
+use std::sync::atomic::AtomicU32;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -20,8 +21,12 @@ pub struct App {
     pub(crate) options: Options,
     preferences: PreferenceFile,
     pub(crate) desk: AsyncMutex<Option<Open>>,
+    /// What the interface shows. The window can read it while another task holds the desk.
+    shown: Mutex<Option<watch::Receiver<Overview>>>,
     /// The file that a person connects now.
     pub(crate) file: AsyncMutex<Option<FileDraft>>,
+    /// The last revision of any file. A number never comes back for another file.
+    pub(crate) revision: AtomicU32,
 }
 
 /// The open data and the task that works with the servers.
@@ -60,7 +65,9 @@ impl App {
             options,
             preferences,
             desk: AsyncMutex::default(),
+            shown: Mutex::default(),
             file: AsyncMutex::default(),
+            revision: AtomicU32::default(),
         }
     }
 
@@ -109,6 +116,7 @@ impl App {
         }
         let desk = Arc::new(Desk::open(&self.options).await?);
         desk.overview.send_replace(desk.read().await?);
+        self.show(Some(desk.overview.subscribe()));
         let task = tokio::spawn(work(Arc::clone(&desk)));
         *place = Some(Open {
             desk: Arc::clone(&desk),
@@ -117,21 +125,29 @@ impl App {
         Ok(desk)
     }
 
-    /// Whether a study needs that the app stays open. While the data opens, the answer is no.
+    fn show(&self, overview: Option<watch::Receiver<Overview>>) {
+        *self.shown.lock().unwrap_or_else(PoisonError::into_inner) = overview;
+    }
+
+    /// Whether a study needs that the app stays open. It never waits. Before the data is open for the first time, the answer is no.
     pub fn needs_computer(&self) -> bool {
-        let open = self.desk.try_lock();
-        open.is_ok_and(|open| {
-            open.as_ref()
-                .is_some_and(|open| open.desk.overview.borrow().needs_computer())
-        })
+        let shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
+        shown
+            .as_ref()
+            .is_some_and(|overview| overview.borrow().needs_computer())
+    }
+
+    /// Closes the open data, when there is any.
+    pub(crate) async fn shut(&self, place: &mut Option<Open>) {
+        if let Some(open) = place.take() {
+            self.show(None);
+            open.close().await;
+        }
     }
 
     /// Stops the work and closes the data, so that another program can open it.
     pub async fn close(&self) {
-        let open = self.desk.lock().await.take();
-        if let Some(open) = open {
-            open.close().await;
-        }
+        self.shut(&mut *self.desk.lock().await).await;
     }
 
     /// Looks at the servers now.
@@ -262,6 +278,19 @@ mod tests {
         assert_eq!(*overview.borrow(), Overview::default());
         first.close().await;
         assert!(app().follow().await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn the_window_never_waits_for_the_data() {
+        let place = contract::Folder::new();
+        let app = App::new(options(&place));
+        assert!(!app.needs_computer());
+        let desk = app.desk().await.unwrap();
+        let mut running = Overview::default();
+        running.studies.push(contract::running_line());
+        desk.overview.send_replace(running);
+        let _held = app.desk.lock().await;
+        assert!(app.needs_computer());
     }
 
     #[tokio::test]

@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
 
-use guild_compute::{FrozenStudy, Table, check_size, group_refusal};
+use guild_compute::{FrozenStudy, Table, check_size, group_refusal, preview};
 use guild_protocol::{
     Approval, Charter, GroupId, Invitation, InvitationError, JoinRequest, ListId, Member,
     MemberList, Message, Phase, Proposal, ProposalId, Roster, ServerError, StudyStatus, SumId,
@@ -27,7 +27,7 @@ use crate::copy;
 use crate::disclosure::{Disclosure, disclosure};
 use crate::lifecycle::{Stop, StudyState};
 use crate::store::{self, Creation, Group, Mark, Proposed, Snapshot, Store, StudyResult, new_key};
-use crate::sum::{Worker, is_definite};
+use crate::sum::{Worker, expected_stop, is_definite};
 use crate::transport::Transport;
 use crate::vault::VaultKey;
 use crate::{Error, Result};
@@ -738,6 +738,8 @@ impl<T: Transport> Runtime<T> {
                     &proposed.document.study,
                     roster.identities(),
                 )?;
+                self.check_own_history(&mut db, group, &id, roster.identities())
+                    .await?;
                 let roster = Verified::sign(roster, key)?;
                 // There is only one roster for a proposal, whatever happens to this program.
                 let roster = store::sign_roster(&mut db, &id, &roster).await?;
@@ -746,6 +748,27 @@ impl<T: Transport> Runtime<T> {
             }
         };
         client.start(&id, &roster).await
+    }
+
+    /// Checks the group of a study against the results of the own organization, when it takes part. The other members would refuse the same group after the start.
+    async fn check_own_history(
+        &self,
+        db: &mut sqlx::SqliteConnection,
+        group: &Group,
+        id: &ProposalId,
+        members: BTreeSet<Identity>,
+    ) -> Result<()> {
+        let is_approved = store::study_state(db, id)
+            .await?
+            .is_some_and(|(_, state, _)| state == StudyState::Approved);
+        if !is_approved || !members.contains(&self.identity()) {
+            return Ok(());
+        }
+        let study = store::study(db, id, &group.charter.administrator).await?;
+        match expected_stop(&self.store, db, &study, members).await? {
+            Some(refusal) => Err(Error::UnsafeGroup(refusal)),
+            None => Ok(()),
+        }
     }
 
     /// Withdraws a study that has not started.
@@ -812,7 +835,8 @@ impl<T: Transport> Runtime<T> {
                 .await?
                 .map_err(Error::ChangedSources)?;
         }
-        Table::new(content, snapshot.rows.clone())?;
+        // A person can only approve numbers that the program can show, so a model ends here.
+        preview(content, &Table::new(content, snapshot.rows.clone())?)?;
 
         let mut states = Vec::new();
         let mut keys = Vec::new();
@@ -842,11 +866,9 @@ impl<T: Transport> Runtime<T> {
         study.state = StudyState::Approved;
         study.approval = Some(approval.bytes().to_vec());
         let client = self.client(&group, &self.key);
-        match self.worker(&group, &client).send_approval(&study).await {
-            Err(error) if is_definite(&error) => Err(error),
-            // The next poll sends it again.
-            _ => Ok(()),
-        }
+        // The decision is on the disk, so an error here is not an error of the approval. The next poll sends it again and reports what the server says.
+        let _ = self.worker(&group, &client).send_approval(&study).await;
+        Ok(())
     }
 
     /// Says no to a study. The server does not learn it, and the person can still approve it later.
@@ -1011,10 +1033,16 @@ impl<T: Transport> Runtime<T> {
     pub async fn copy(&self, folder: &Path, target: &Path) -> Result<VaultKey> {
         let now = self.now();
         let key = copy::make(&self.store, folder, target).await?;
+        // Without its key, a complete copy is worth nothing. So the key comes back also when this note fails.
+        let _ = self.note_copy(now).await;
+        Ok(key)
+    }
+
+    async fn note_copy(&self, now: i64) -> Result<()> {
         let mut db = self.store.write().await?;
         store::set_copied(&mut db, now).await?;
         db.commit().await?;
-        Ok(key)
+        Ok(())
     }
 
     /// The last copy that a person made.

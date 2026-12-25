@@ -83,11 +83,15 @@ impl App {
     pub async fn restore(&self, copy: &Path, text: &str) -> Result<()> {
         let copy_key = VaultKey::from_text(text).ok_or(Fault::WrongCopyKey)?;
         let mut place = self.desk.lock().await;
-        match self.opened(&mut place).await {
-            Ok(desk) if desk.runtime.groups().await?.is_empty() => {}
+        let groups = match self.opened(&mut place).await {
+            Ok(desk) => desk.runtime.groups().await.map_err(Fault::from),
+            Err(fault) => Err(fault),
+        };
+        match groups {
+            Ok(groups) if groups.is_empty() => {}
             Ok(_) => return Err(Fault::HasGroups),
-            // Nobody can read this data now.
-            Err(Fault::KeyMissing | Fault::WrongKey | Fault::Storage) => {}
+            // Nobody can read this data any more. After another failure, it can still be good.
+            Err(Fault::KeyMissing | Fault::WrongKey | Fault::DamagedData) => {}
             Err(fault) => return Err(fault),
         }
         let folder = Folder::open(&self.options.folder).map_err(|_| Fault::Folder)?;
@@ -107,9 +111,7 @@ impl App {
                 fault => fault,
             })?;
 
-        if let Some(open) = place.take() {
-            open.close().await;
-        }
+        self.shut(&mut place).await;
         let lock = folder.lock().map_err(|_| Fault::Folder)?;
         let _lock = lock.ok_or(Fault::AlreadyOpen)?;
         replace(&folder.database(), &draft.0.database()).map_err(|_| Fault::Folder)
@@ -148,6 +150,30 @@ mod tests {
         assert_eq!(text, Err(Fault::NotACopy));
         second.restore(&target, &key).await.unwrap();
         assert!(second.follow().await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_copy_takes_the_place_of_damaged_data_only() {
+        let place = contract::Folder::new();
+        let target = place.0.join("copy");
+        let key = app(&place, "first").make_copy(&target).await.unwrap();
+        let second = app(&place, "second");
+        assert!(second.follow().await.is_ok());
+        second.close().await;
+        let folder = Folder::open(place.0.join("second")).unwrap();
+        for part in &PARTS[1..] {
+            let _ = std::fs::remove_file(with_end(&folder.database(), part));
+        }
+        std::fs::write(folder.database(), "not a database ".repeat(1000)).unwrap();
+        assert_eq!(second.follow().await.err(), Some(Fault::DamagedData));
+        second.restore(&target, &key).await.unwrap();
+        assert!(second.follow().await.is_ok());
+        second.close().await;
+
+        // A folder in the place of the database is not damaged data.
+        let third = app(&place, "third");
+        std::fs::create_dir_all(Folder::open(place.0.join("third")).unwrap().database()).unwrap();
+        assert_eq!(third.restore(&target, &key).await, Err(Fault::Storage));
     }
 
     #[tokio::test]

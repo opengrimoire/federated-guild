@@ -450,6 +450,33 @@ fn next_month_needs_only_the_differences() {
 }
 
 #[test]
+fn a_category_that_a_new_study_does_not_have_is_an_open_question() {
+    let (_, _, prepared) = result(NORMAL, &study(), |_| {});
+    let saved = prepared.expect("no question").saved;
+    let mut fewer = study();
+    let removed = fewer.segments[0].levels.remove(0);
+    let segment = fewer.segments[0].id.clone();
+    let file = open(NORMAL);
+    let next = suggest(&file, &fewer, Some(&saved)).mapping;
+    let Some(SegmentLink::Column { texts, .. }) = next.segments.get(&segment) else {
+        panic!("the column stays: {next:?}");
+    };
+    assert!(texts.values().flatten().all(|level| *level != removed.id));
+    let findings = connect(&file, &fewer, &next, None).findings().to_vec();
+    let [Finding::UnknownTexts { texts: unknown, .. }, ..] = &findings[..] else {
+        panic!("{findings:?}");
+    };
+    // Each text is in one place only, because the interface shows both lists together.
+    assert!(!unknown.is_empty());
+    assert!(unknown.iter().all(|(text, _)| !texts.contains_key(text)));
+
+    let mut other = study();
+    other.segments[0].id = "another".to_owned();
+    let next = suggest(&file, &other, Some(&saved)).mapping;
+    assert!(!next.segments.contains_key(&segment));
+}
+
+#[test]
 fn another_export_of_the_same_table_can_follow() {
     let other = NORMAL.replace(';', "\t").replace("1.200,50", "1200,50");
     let sources = |text: &str| {

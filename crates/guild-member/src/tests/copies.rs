@@ -353,13 +353,11 @@ async fn a_restored_computer_finds_an_approval_that_it_does_not_know() {
         world.shops[1].state(&proposal).await,
         Some(StudyState::Proposed)
     );
-    // Even when the person is faster than the first poll, the server refuses the second approval.
+    // Even when the person is faster than the first poll, the server refuses the second approval, and the study stays with the old computer.
     let mut rows = snapshot(1);
     rows.rows[0].values[0] = Some(5);
-    assert!(matches!(
-        world.shops[1].runtime.approve(&proposal, &rows).await,
-        Err(Error::Server(ServerError::Conflict))
-    ));
+    let runtime = &world.shops[1].runtime;
+    runtime.approve(&proposal, &rows).await.unwrap();
     assert_eq!(
         world.shops[1].state(&proposal).await,
         Some(StudyState::Elsewhere)

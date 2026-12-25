@@ -82,7 +82,7 @@ fn read_errors() -> Vec<ReadError> {
 
 fn faults() -> Vec<Fault> {
     let simple = every!(
-        Fault: AlreadyOpen, Folder, Keyring, KeyMissing, WrongKey, Storage, NotACopy, WrongCopyKey, HasGroups, FileAccess, UnknownAnalysis, Unreachable, Untrusted, Setup, BadAnswer, Refused, UnknownToServer, UnknownInvitation, Changed, Busy, ServerFull, ServerFault, DamagedInvitation, BadAddress, BadName, TooRecent, Future, UnfitStudy, UnfitData, Unknown, NotAdministrator, FullGroup;
+        Fault: AlreadyOpen, Folder, Keyring, KeyMissing, WrongKey, Storage, DamagedData, OtherVersion, NotACopy, WrongCopyKey, HasGroups, FileAccess, UnknownAnalysis, Unreachable, Untrusted, Setup, BadAnswer, Refused, UnknownToServer, UnknownInvitation, Changed, Busy, ServerFull, ServerFault, DamagedInvitation, BadAddress, BadName, TooRecent, Future, UnfitStudy, UnfitData, Unknown, NotAdministrator, FullGroup;
         Fault::File { .. }, Fault::TooFew { .. }, Fault::ChangedSources { .. }, Fault::UnsafeGroup { .. }
     );
     let too_few = Fault::TooFew {
@@ -143,12 +143,21 @@ fn only_a_decision_or_a_result_is_news() {
     assert!(!runs.has_news_since(&waits));
 }
 
+/// A study that runs now.
+pub(crate) fn running_line() -> StudyLine {
+    let lines = overview().studies.into_iter();
+    let mut running = lines.filter(|line| line.situation == Situation::Running);
+    running.next().unwrap()
+}
+
 fn overview() -> Overview {
     let group = GroupId([7; 32]);
     let line = |(index, situation): (usize, Situation)| StudyLine {
         id: ProposalId([u8::try_from(index).unwrap(); 32]),
         group,
         title: "Average spend per visit".to_owned(),
+        first_period: "2025-01".parse().unwrap(),
+        last_period: "2025-03".parse().unwrap(),
         situation,
         deadline: 1_798_675_200,
         invited: 24,
@@ -533,7 +542,7 @@ fn questions() -> Value {
         "result_words": read_by::<ResultWords>(json!([{
             "period": "Period", "measure": "Number", "unit": "Unit", "organizations": "Organizations", "rows": "Rows",
             "all_rows": "Average of all rows", "by_organization": "Average of organizations", "deviation": "Deviation",
-            "own": "Yours", "own_rows": "Your rows",
+            "own": "Yours", "difference": "Your difference", "own_rows": "Your rows",
         }])),
         "numbers_words": read_by::<NumbersWords>(json!([{
             "study": "Study", "title": "Title", "group": "Group", "server": "Server", "first_sent": "First sent",

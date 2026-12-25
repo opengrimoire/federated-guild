@@ -8,21 +8,19 @@ The [secure sum](secure-sum.md) follows a published protocol, but no external cr
 
 | Party | Sees | Does not see |
 | --- | --- | --- |
-| Server | Names of members, times, network addresses, study definitions, counts for each cell, totals | Rows, file names, column names, the values of one member |
-| Member | The result of the group, who took part, its own data | The values of another member |
-| Administrator | The same as a member, and the management of the group | The values of another member |
+| Server | Names of groups and members, their public keys, who approves, who takes part and who stops, times, network addresses, study definitions, counts for each cell, totals | Rows, file names, column names, the values of one member |
+| Member | Study definitions, how many members approved, who takes part, the result of the group, its own data | The values of another member |
+| Administrator | The same as a member, and who approved before the start. The app shows only how many, but the program signs their list | The values of another member |
 
 ## What is not protected
 
 - **Totals are visible.** If all members except one join their data, they can calculate the values of the last one. No sum can prevent it.
 - **An administrator who invents members** can isolate a real one, together with the server. The defense is the signed list of members, which each person sees before an approval.
 - **Members that help the server** lower the protection of the others, because they can subtract their own values from the total. One such member can also send a false count, so that a cell with too few organizations opens. The minimum of organizations for each cell protects against the server alone. The protection of the sum itself needs that fewer than one third of the group help the server. If they are more than two thirds of the group, they can open the numbers of the others, also without the server.
-- **Counts of different groups.** When the group changes between two studies, the counts can show whether one organization has data in a cell. The same happens when a study stops after its counts, and one organization connects its file in another way for the next study.
+- **Counts of different groups.** When the group changes between two studies, the counts can show whether one organization has data in a cell. Each member stops before its counts leave when the new group is too similar to an earlier one that it knows, so this needs groups that differ by at least the minimum number of organizations. The same happens when a study stops after its counts, and one organization connects its file in another way for the next study.
 - **A corrected file.** If one organization changes its data between two equal studies, the difference between both totals shows its change. The program refuses the second study when the organization changed a column, a factor, a filter, the categories or an answer about the file, such as what a dash means. A study with another unit or another meaning for the same field is no exception, because the other organizations can give the same numbers again. It cannot see that the content of the file changed.
 - **Combinations of several studies.** Each member refuses a result that would isolate a few organizations together with the earlier results that it knows. It does not know the results of groups that it was not in. The program of the administrator checks the groups that approved each study, because it signs all of them. It does not check who disappeared during a study. So a server that breaks the connection of chosen members in three studies about the same data can get a combination that no program sees. Groups of different administrators have the same limit.
 - **Margins.** A study by month and one by month and sector can show a hidden cell through a subtraction. A member refuses the second study when it was in the first one. Otherwise the limit above applies.
-- **A fixed set of questions.** After a model, a member refuses another model with other fields about the same data. Choose all the fields at the start.
-- **Precision of a model.** The standard errors treat the periods of one organization as independent. Consecutive weeks or months are not, so the real precision is usually lower.
 - **Future computers.** The key exchange is not safe against a large quantum computer. Somebody who stores the messages today could open them if one exists later.
 - **One organization in several groups.** An installation uses the same public key in all its groups. Servers that work together can see that it is the same organization.
 - **Several identities of one organization** look like several organizations. The software cannot detect it.
@@ -31,7 +29,7 @@ The [secure sum](secure-sum.md) follows a published protocol, but no external cr
 - **A computer with malicious software** protects nothing.
 - **A copy of an installation** has the key of the organization and its history. Who has the copy and its key can read both, and can act as this organization. The program encrypts the copy, but it cannot protect a key that is stored next to it.
 - **Studies after the last copy.** A restored computer has no record of what the old one sent after the copy. It asks the server for these studies, and refuses every question about their months. A server that hides them can get a second answer about the same months. Make a new copy after each study.
-- **A shared model is not anonymous.** Its numbers come from the data of the group.
+- **A proxy that opens HTTPS traffic.** The app trusts the authorities of the system. Some organizations have a proxy with its own authority there. This proxy sees the same as the server.
 - **Competition law.** Members that compete with each other can break the law even with totals. Ask a lawyer first.
 
 ## Promises
@@ -46,13 +44,14 @@ Each promise has the limits of the section above. `pnpm run check:rules` checks 
 | The server cannot say that a cell has more organizations than it has | `the_server_cannot_say_that_a_cell_has_more_organizations` |
 | A cell with fewer organizations than the minimum is hidden, also when a member leaves between both sums | `attack_a_cell_with_one_organization`, `attack_a_member_that_leaves_between_both_sums`, `small_part` |
 | A member refuses a total that isolates a few organizations together with an earlier result that it knows | `attack_two_totals_that_differ_by_one_member`, `attack_a_combination_of_four_totals`, `a_second_study_cannot_isolate_the_member_that_is_missing` |
+| When the new group is too similar to the one of an earlier result, a member that knows this result stops before any number leaves | `a_second_study_cannot_isolate_the_member_that_is_missing` |
 | A member that connected its file in another way cannot answer the same question again, also when two studies run at the same time | `attack_the_same_question_after_a_member_changed_its_answer`, `attack_the_same_file_with_another_answer`, `two_studies_at_the_same_time_cannot_get_two_answers` |
 | A server that lies about a failure cannot get a second total with a few organizations fewer | `false_failure`, `a_second_total_of_counts_cannot_isolate_a_few_members` |
 | The server cannot use hidden approvals to get separate groups that isolate a member together | `attack_separate_groups_and_then_all_of_them`, `a_server_that_hides_approvals_cannot_isolate_a_member` |
 | The protected numbers leave the server when every member of the study has the result, or when the retention time of the server ends | `a_study_gives_the_totals_and_forgets_the_contributions` |
 | The copy of the rows leaves the computer of a member when the study ends, or 60 days after the approval and the exchanges when the server does not answer | `rows_and_secrets_disappear_when_the_server_never_answers_again` |
 | The file of a member shows no rows and no keys without the key of the file | `the_file_of_a_member_shows_no_secret` |
-| Every number that leaves the computer was in the preview of the approval, and a person can read it later | `a_person_can_read_every_number_that_left_and_saw_it_before` |
+| Every number that leaves the computer was in the preview of the approval, and a person can read it later | `a_person_can_read_every_number_that_left_and_saw_it_before`, `nobody_approves_numbers_that_the_program_cannot_show` |
 | A copy of an installation shows nothing without its key | `a_copy_shows_nothing_and_opens_only_with_its_key` |
 | A restored computer does not answer again about the months of a study without a record, when the server shows that study | `a_restored_computer_does_not_answer_again_about_months_without_a_record`, `a_restored_computer_finds_an_approval_that_it_does_not_know` |
 | A restored administrator checks a new group against the groups that it signed before | `a_restored_administrator_knows_its_members_and_studies` |

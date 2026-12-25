@@ -3,7 +3,9 @@
 //! The core keeps the file and every choice. The interface sends one answer at a time with the revision that it saw, so an old window never approves something else than the person looked at.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
+use std::sync::atomic::Ordering;
 
 use guild_compute::{CellNumbers, Table, preview};
 use guild_data::{
@@ -112,7 +114,7 @@ pub struct FindingView {
 pub struct FileView {
     /// The study.
     pub study: ProposalId,
-    /// It changes with each answer.
+    /// It changes with each answer and each file, and it never comes back.
     pub revision: u32,
     /// The name of the file.
     pub name: String,
@@ -212,6 +214,7 @@ impl FileDraft {
         known: Option<Saved>,
         name: String,
         bytes: Vec<u8>,
+        revision: u32,
     ) -> Result<Self> {
         let choices = known.as_ref().map(|known| known.mapping.choices.clone());
         let choices = choices.unwrap_or_default();
@@ -237,12 +240,22 @@ impl FileDraft {
             dates: suggestion.dates,
             confirmed: Vec::new(),
             reading,
-            revision: 1,
+            revision,
         })
     }
 
-    /// Applies one answer. After an error, everything is as before.
-    pub(crate) fn answer(&mut self, answer: Answer) -> Result<()> {
+    pub(crate) fn is_for(&self, study: &ProposalId) -> bool {
+        self.id == *study
+    }
+
+    /// Applies one answer and takes the new revision. After an error, everything is as before.
+    pub(crate) fn answer(&mut self, answer: Answer, revision: u32) -> Result<()> {
+        self.apply(answer)?;
+        self.revision = revision;
+        Ok(())
+    }
+
+    fn apply(&mut self, answer: Answer) -> Result<()> {
         let mut mapping = self.reading.mapping.clone();
         let mut confirmed = self.confirmed.clone();
         match answer {
@@ -292,7 +305,6 @@ impl FileDraft {
             &confirmed,
         )?;
         self.confirmed = confirmed;
-        self.revision += 1;
         Ok(())
     }
 
@@ -319,7 +331,6 @@ impl FileDraft {
         self.file = file;
         self.suggested = suggestion.columns;
         self.dates = suggestion.dates;
-        self.revision += 1;
         Ok(())
     }
 
@@ -400,6 +411,10 @@ async fn heavy<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'sta
 }
 
 impl App {
+    fn next_revision(&self) -> u32 {
+        self.revision.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
     /// Opens a file for a study and suggests a connection. It takes the place of the file before.
     ///
     /// # Errors
@@ -426,9 +441,9 @@ impl App {
         let known = kept.and_then(|kept| Saved::from_json(std::str::from_utf8(&kept).ok()?).ok());
         let name = path.file_name().unwrap_or_default();
         let name = name.to_string_lossy().into_owned();
-        let (id, path) = (*study, path.to_owned());
+        let (id, path, revision) = (*study, path.to_owned(), self.next_revision());
         let (draft, view) = heavy(move || {
-            let draft = FileDraft::open(id, content, known, name, read_file(&path)?)?;
+            let draft = FileDraft::open(id, content, known, name, read_file(&path)?, revision)?;
             let view = draft.view();
             Ok((draft, view))
         })
@@ -458,8 +473,11 @@ impl App {
         let mut place = self.file.lock().await;
         let is_same = |draft: &mut FileDraft| draft.id == *study && draft.revision == revision;
         let mut draft = place.take_if(is_same).ok_or(Fault::Changed)?;
+        let next = self.next_revision();
         let (draft, view) = heavy(move || {
-            let answered = draft.answer(answer);
+            // An answer changes the draft only at its end. So the draft is still good after a fault in a file that nobody expected, and the person keeps it.
+            let work = AssertUnwindSafe(|| draft.answer(answer, next));
+            let answered = catch_unwind(work).unwrap_or(Err(Fault::UnfitData));
             let view = draft.view();
             Ok((draft, answered.map(|()| view)))
         })
@@ -556,6 +574,7 @@ mod tests {
 
     #[test]
     fn an_answer_changes_the_revision_and_can_finish_the_connection() {
+        const NEXT: u32 = 7;
         let mut draft = samples::draft(UNKNOWN);
         let view = draft.view();
         assert!(!view.is_ready);
@@ -570,9 +589,9 @@ mod tests {
             segment: "department".to_owned(),
             source: Some(SegmentLink::Column { column, texts }),
         };
-        draft.answer(answer).unwrap();
+        draft.answer(answer, NEXT).unwrap();
         let view = draft.view();
-        assert_eq!(view.revision, 2);
+        assert_eq!(view.revision, NEXT);
         assert!(view.is_ready, "{:?}", view.findings);
     }
 
@@ -584,11 +603,11 @@ mod tests {
             field: "price".to_owned(),
             source: None,
         };
-        assert_eq!(draft.answer(unknown), Err(Fault::Unknown));
+        assert_eq!(draft.answer(unknown, 2), Err(Fault::Unknown));
         let other = Answer::Confirm {
             finding: Finding::NoDate,
         };
-        assert_eq!(draft.answer(other), Err(Fault::Changed));
+        assert_eq!(draft.answer(other, 2), Err(Fault::Changed));
         assert_eq!(draft.view(), before);
     }
 
@@ -598,13 +617,13 @@ mod tests {
         let view = draft.view();
         let open = view.findings.iter().find(|open| open.need == Need::Confirm);
         let finding = open.unwrap().finding.clone();
-        draft.answer(Answer::Confirm { finding }).unwrap();
+        draft.answer(Answer::Confirm { finding }, 2).unwrap();
         assert!(draft.view().is_ready);
         let choices = Choices {
             header: Some(Header::Line { line: 1 }),
             ..Choices::default()
         };
-        draft.answer(Answer::Read { choices }).unwrap();
+        draft.answer(Answer::Read { choices }, 3).unwrap();
         let view = draft.view();
         assert!(!view.is_ready && view.findings.iter().all(|open| !open.is_confirmed));
     }

@@ -19,8 +19,12 @@ pub enum Fault {
     KeyMissing,
     /// The key does not open the data.
     WrongKey,
-    /// The local database failed or is damaged.
+    /// The local database failed, for example because the disk is full.
     Storage,
+    /// The local database is damaged.
+    DamagedData,
+    /// Another version of the app made the local database.
+    OtherVersion,
     /// The file is not a copy of an installation, or it is damaged.
     NotACopy,
     /// The key does not open the copy.
@@ -147,7 +151,9 @@ impl From<Error> for Fault {
 impl From<&Error> for Fault {
     fn from(error: &Error) -> Self {
         match error {
+            Error::Database(_) | Error::Broken(_) if error.is_damage() => Self::DamagedData,
             Error::Database(_) | Error::Broken(_) => Self::Storage,
+            Error::OtherVersion => Self::OtherVersion,
             Error::WrongKey => Self::WrongKey,
             Error::NoCopy => Self::NotACopy,
             Error::CopyFile(_) => Self::FileAccess,

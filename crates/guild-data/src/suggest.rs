@@ -96,7 +96,7 @@ pub fn suggest(file: &DataFile, study: &Study, known: Option<&Saved>) -> Suggest
         .collect();
     let mut suggestion = Suggestion {
         mapping: known
-            .map(|known| still_there(file, known))
+            .map(|known| still_there(file, study, known))
             .unwrap_or_default(),
         ..Suggestion::default()
     };
@@ -131,8 +131,13 @@ pub fn same_names(
 }
 
 /// The parts of a saved connection that are safe for another file.
-fn still_there(file: &DataFile, known: &Saved) -> Mapping {
+fn still_there(file: &DataFile, study: &Study, known: &Saved) -> Mapping {
     let has = |column: &ColumnRef| known.shape.has_same(file, column);
+    // Another study can have fewer categories.
+    let has_level = |segment: &str, level: &str| {
+        let segment = study.segment(segment);
+        segment.is_some_and(|segment| segment.levels.iter().any(|known| known.id == level))
+    };
     let mut mapping = known.mapping.clone();
     // These answers are about the rows of one file.
     (mapping.totals, mapping.equal_rows) = (None, None);
@@ -150,9 +155,12 @@ fn still_there(file: &DataFile, known: &Saved) -> Mapping {
         }
         NumberSource::Rows => true,
     });
-    mapping.segments.retain(|_, link| match link {
-        SegmentLink::Column { column, .. } => has(column),
-        SegmentLink::Constant { .. } => true,
+    mapping.segments.retain(|id, link| match link {
+        SegmentLink::Column { column, texts } => {
+            texts.retain(|_, level| level.as_ref().is_none_or(|level| has_level(id, level)));
+            has(column) && study.segment(id).is_some()
+        }
+        SegmentLink::Constant { level } => has_level(id, level),
     });
     // A filter stays even without its column: the rows that it left out would come back silently.
     mapping

@@ -1,6 +1,6 @@
 //! Files that a person can open in another program or keep as a record.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use guild_compute::Sums;
 use guild_study::{Field, Study};
@@ -38,6 +38,8 @@ pub struct ResultWords {
     pub deviation: String,
     /// The own average.
     pub own: String,
+    /// The own average minus the one of the organizations.
+    pub difference: String,
     /// The own rows.
     pub own_rows: String,
 }
@@ -126,6 +128,39 @@ fn both(sums: Option<&Sums>, field: &Field) -> [String; 2] {
     }
 }
 
+/// More decimals than the field has. An average needs a few of them, and the other ones of the machine say nothing.
+const MORE_DECIMALS: usize = 2;
+
+/// A number of a result, to calculate with it in a spreadsheet.
+#[derive(Clone, Copy)]
+struct Rounded {
+    value: f64,
+    decimals: usize,
+}
+
+impl Rounded {
+    fn new(value: f64, field: &Field) -> Self {
+        let decimals = usize::from(field.decimals) + MORE_DECIMALS;
+        // The text is the only exact way to round to decimals.
+        let value = format!("{value:.decimals$}").parse().unwrap_or(value);
+        Self { value, decimals }
+    }
+
+    /// The difference of the two numbers that the person sees in the table.
+    fn minus(self, other: Self) -> Self {
+        Self {
+            value: self.value - other.value,
+            ..self
+        }
+    }
+
+    fn text(self) -> String {
+        let text = format!("{:.*}", self.decimals, self.value);
+        let text = text.trim_end_matches('0').trim_end_matches('.');
+        if text == "-0" { "0" } else { text }.to_owned()
+    }
+}
+
 /// A moment in seconds since 1970 as the text of ISO 8601, in universal time.
 fn moment(seconds: i64) -> String {
     Timestamp::from_second(seconds)
@@ -152,7 +187,20 @@ fn write(path: &Path, rows: impl Iterator<Item = Vec<String>>) -> Result<()> {
         table.push_str(&cells.join(","));
         table.push_str("\r\n");
     }
-    std::fs::write(path, table).map_err(|_| Fault::FileAccess)
+    replace(path, table.as_bytes()).map_err(|_| Fault::FileAccess)
+}
+
+/// Writes a complete file under another name first, so an error never damages the file that the person chose to replace.
+fn replace(path: &Path, content: &[u8]) -> std::io::Result<()> {
+    let mut name = path.to_owned().into_os_string();
+    name.push(format!(".{}.part", std::process::id()));
+    let draft = PathBuf::from(name);
+    let done = std::fs::write(&draft, content).and_then(|()| std::fs::rename(&draft, path));
+    if done.is_err() {
+        // The first error is the one to report.
+        let _ = std::fs::remove_file(&draft);
+    }
+    done
 }
 
 fn segment_names(study: &Study) -> impl Iterator<Item = String> {
@@ -180,36 +228,48 @@ impl App {
         words: ResultWords,
     ) -> Result<()> {
         let (content, result) = self.found_result(study).await?;
+        let known = fields(&content);
+        let compared = compare(&content, &result);
+        let has_all_rows = compared.iter().any(|cell| {
+            let group = cell.line.group;
+            group.is_some_and(|group| group.all_rows.is_some())
+        });
         let head = std::iter::once(words.period)
             .chain(segment_names(&content))
+            .chain([words.measure, words.unit, words.organizations, words.rows])
+            .chain(has_all_rows.then_some(words.all_rows))
             .chain([
-                words.measure,
-                words.unit,
-                words.organizations,
-                words.rows,
-                words.all_rows,
                 words.by_organization,
                 words.deviation,
                 words.own,
+                words.difference,
                 words.own_rows,
             ])
             .collect();
-        let known = fields(&content);
-        let text = |number: Option<f64>| number.map(|number| number.to_string());
-        let compared = compare(&content, &result);
         let rows = compared.iter().filter_map(|cell| {
             let field = known.get(cell.measure)?;
             let (group, own) = (cell.line.group, cell.line.own);
             let averages = group.and_then(|group| group.by_organization);
+            let rounded = |number: Option<f64>| number.map(|number| Rounded::new(number, field));
+            let all_rows = rounded(group.and_then(|group| Some(group.all_rows?.mean)));
+            let average = rounded(averages.map(|spread| spread.mean));
+            let own_average = rounded(own.map(|own| own.average));
+            let difference = own_average
+                .zip(average)
+                .map(|(own, group)| own.minus(group));
             let numbers = [
                 group.map(|group| group.organizations.to_string()),
                 group.map(|group| group.rows.to_string()),
-                text(group.and_then(|group| Some(group.all_rows?.mean))),
-                text(averages.map(|spread| spread.mean)),
-                text(averages.and_then(|spread| spread.deviation)),
-                text(own.map(|own| own.average)),
+            ]
+            .into_iter()
+            .chain(has_all_rows.then(|| all_rows.map(Rounded::text)))
+            .chain([
+                average.map(Rounded::text),
+                rounded(averages.and_then(|spread| spread.deviation)).map(Rounded::text),
+                own_average.map(Rounded::text),
+                difference.map(Rounded::text),
                 own.map(|own| own.rows.to_string()),
-            ];
+            ]);
             let row = std::iter::once(cell.line.period.to_string())
                 .chain(safe_part(&content, &cell.levels, field))
                 .chain(numbers.map(Option::unwrap_or_default));
@@ -313,6 +373,33 @@ mod tests {
         let largest = 1_000_000_000_000_000_i128 << 40;
         assert_eq!(exact(largest, 40, 0), "1000000000000000");
         assert_eq!(exact((1 << 80) + 1, 80, 0).len(), 82);
+    }
+
+    #[test]
+    fn a_result_has_only_useful_decimals_and_its_difference_adds_up() {
+        let mut field = crate::samples::study().fields.remove(0);
+        let number = |value, field: &Field| Rounded::new(value, field);
+        assert_eq!(number(101.123_456, &field).text(), "101.1235");
+        assert_eq!(number(-0.000_01, &field).text(), "0");
+        assert_eq!(number(1200.0, &field).text(), "1200");
+        field.decimals = 0;
+        let (own, group) = (number(6.504, &field), number(6.996, &field));
+        assert_eq!((own.text(), group.text()), ("6.5".into(), "7".into()));
+        assert_eq!(own.minus(group).text(), "-0.5");
+    }
+
+    #[test]
+    fn a_table_replaces_a_file_only_when_it_is_complete() {
+        let place = crate::contract::Folder::new();
+        let path = place.0.join("table.csv");
+        replace(&path, b"first").unwrap();
+        replace(&path, b"second").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"second");
+        // A folder with this name cannot be replaced, and no part of the table stays.
+        let folder = place.0.join("folder");
+        std::fs::create_dir_all(folder.join("inside")).unwrap();
+        assert!(replace(&folder, b"third").is_err());
+        assert_eq!(std::fs::read_dir(&place.0).unwrap().count(), 2);
     }
 
     #[test]

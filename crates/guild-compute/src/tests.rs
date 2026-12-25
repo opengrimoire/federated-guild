@@ -1157,6 +1157,37 @@ proptest! {
     }
 }
 
+#[test]
+fn a_group_that_is_almost_the_same_is_refused_before_any_number_leaves() {
+    let mut study = benchmark();
+    study.rules.min_organizations = 5;
+    let earlier = [release(&study, 0..12, &[0])];
+    let check = |earlier: &[Release], study: &Study, members: std::ops::Range<usize>| {
+        let members = members.map(|member| format!("member {member}")).collect();
+        expected_refusal(earlier, study, &sources(study), &members)
+    };
+    assert_eq!(check(&earlier, &study, 0..12), Ok(()));
+    for close in [0..11, 0..13, 1..13, 4..12] {
+        let refused = Err(Refusal::FewMembersDiffer);
+        assert_eq!(check(&earlier, &study, close), refused);
+    }
+    assert_eq!(check(&earlier, &study, 0..17), Ok(()));
+    assert_eq!(check(&earlier, &study, 0..7), Ok(()));
+
+    let both = [release(&study, 0..12, &[0]), release(&study, 6..18, &[0])];
+    let together = check(&both, &study, 0..23);
+    assert_eq!(together, Err(Refusal::Combination));
+    assert_eq!(check(&both, &study, 6..18), Ok(()));
+    let apart = check(&both, &study, 3..15);
+    assert_eq!(apart, Err(Refusal::FewMembersDiffer));
+
+    let mut later = study.clone();
+    let length = i32::try_from(later.period_count()).unwrap();
+    later.first_period = later.first_period.plus(length);
+    later.last_period = later.last_period.plus(length);
+    assert_eq!(check(&earlier, &later, 0..11), Ok(()));
+}
+
 /// Two groups without a common member, and then both with one member more. No member sees the three totals, but the administrator signs the three groups.
 #[test]
 fn attack_separate_groups_and_then_all_of_them() {

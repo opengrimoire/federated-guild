@@ -274,7 +274,7 @@ impl Store {
             .await?;
         let version: i64 = query_scalar("PRAGMA user_version").fetch_one(&pool).await?;
         if version != 0 && version != VERSION {
-            return Err(Error::Broken("another version of the program made it"));
+            return Err(Error::OtherVersion);
         }
         sqlx::raw_sql(include_str!("schema.sql"))
             .execute(&pool)

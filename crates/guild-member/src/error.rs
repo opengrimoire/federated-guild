@@ -13,6 +13,9 @@ pub enum Error {
     /// The local database has a content that this program did not write.
     #[error("the local database is not valid: {0}")]
     Broken(&'static str),
+    /// Another version of the program made the local database.
+    #[error("another version of the program made the local database")]
+    OtherVersion,
     /// The key does not open the local database.
     #[error("this key does not open the local database")]
     WrongKey,
@@ -82,6 +85,24 @@ pub enum Error {
         required: u32,
     },
 }
+
+impl Error {
+    /// Whether the content of the local database is damaged. Any other failure, such as a full disk, can end by itself.
+    pub fn is_damage(&self) -> bool {
+        match self {
+            Self::Broken(_) => true,
+            Self::Database(sqlx::Error::Database(error)) => error
+                .code()
+                .and_then(|code| code.parse::<i32>().ok())
+                // The lowest byte is the main code, and the others say more about it.
+                .is_some_and(|code| DAMAGED.contains(&(code & 0xff))),
+            _ => false,
+        }
+    }
+}
+
+/// The codes of SQLite for a damaged file and for a file that is not a database.
+const DAMAGED: [i32; 2] = [11, 26];
 
 /// A result of the runtime.
 pub type Result<T, E = Error> = std::result::Result<T, E>;

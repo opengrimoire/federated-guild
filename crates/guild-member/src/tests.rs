@@ -5,7 +5,8 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use guild_compute::{
-    Answers, FieldSource, Outcome, Refusal, Row, Sources, Table, counts, outcome, select, values,
+    Answers, ComputeError, FieldSource, Outcome, Refusal, Row, Sources, Table, counts, outcome,
+    select, values,
 };
 use guild_protocol::{
     Approval, Documents, Failure, GroupId, ProposalId, ServerError, Verified, hex, limits,
@@ -14,7 +15,7 @@ use guild_secagg::system_random;
 use guild_server::config::{Config, Creation, Limits};
 use guild_server::listener::{Listener, Peer};
 use guild_server::{Service, http};
-use guild_study::Study;
+use guild_study::{Analysis, Feature, Penalty, Regression, Study, Term, Transform};
 
 use crate::{
     Clock, Error, Membership, Method, Network, Pace, Report, Request, Response, Runtime, Snapshot,
@@ -491,7 +492,16 @@ async fn a_second_study_cannot_isolate_the_member_that_is_missing() {
         Err(Error::ChangedSources(Refusal::OtherNumbers))
     ));
 
-    // The same rows with one member fewer: the difference of both totals would be the rows of that member.
+    // An administrator that takes part has the same history, so it does not start a group with one member fewer.
+    let mut unsafe_start = study();
+    unsafe_start.title = "A fourth title".to_owned();
+    let unsafe_start = world.approved(unsafe_start, &everybody[..7]).await;
+    assert!(matches!(
+        world.shops[0].runtime.start(&unsafe_start).await,
+        Err(Error::UnsafeGroup(Refusal::FewMembersDiffer))
+    ));
+
+    // The same rows without the administrator: the difference of both totals would be its rows, and only the others can see it.
     let mut again = study();
     again.title = "Another title".to_owned();
     let second = world.approved(again, &everybody[1..]).await;
@@ -521,9 +531,25 @@ async fn a_second_study_cannot_isolate_the_member_that_is_missing() {
     assert!(stopped);
     for number in 1..8 {
         assert!(refused(world.shops[number].state(&second).await));
-        let result = world.shops[number].runtime.result(&second).await.unwrap();
-        assert!(result.is_none());
+        let runtime = &world.shops[number].runtime;
+        assert!(runtime.result(&second).await.unwrap().is_none());
+        // The members stopped at the start, so not even a count left.
+        assert!(runtime.disclosure(&second).await.unwrap().is_none());
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_server_says_that_it_works_and_nothing_else() {
+    let world = World::new(1, false).await;
+    let request = Request {
+        method: Method::Get,
+        url: format!("{}/v1/health", world.address).parse().unwrap(),
+        token: None,
+        body: Vec::new(),
+        limit: 0,
+    };
+    let answer = Network::new(None).unwrap().send(request).await.unwrap();
+    assert_eq!((answer.status, answer.body.len()), (204, 0));
 }
 
 /// Both approvals happen before the first result, so the approval cannot see the difference. A refusal at the signature is also too late, because the others can open the total.
@@ -703,6 +729,31 @@ async fn an_approval_needs_rows_that_fit_and_different_sources() {
     world
         .until(&[0, 1, 2, 3, 4], &proposal, |state| state == withdrawn)
         .await;
+}
+
+#[tokio::test]
+async fn nobody_approves_numbers_that_the_program_cannot_show() {
+    let mut model = study();
+    model.last_period = model.first_period.plus(12);
+    model.analysis = Analysis::Regression(Regression {
+        target: Term {
+            field: "income".to_owned(),
+            transform: Transform::None,
+        },
+        features: vec![Feature::Season],
+        organization_effects: false,
+        penalty: Penalty::None,
+        test_periods: 1,
+    });
+    let mut world = World::new(5, false).await;
+    let proposal = world.approved(model, &[]).await;
+    let shop = &world.shops[1];
+    let refused = shop.runtime.approve(&proposal, &snapshot(1)).await;
+    assert!(matches!(
+        refused,
+        Err(Error::Compute(ComputeError::NotShown))
+    ));
+    assert_eq!(shop.state(&proposal).await, Some(StudyState::Proposed));
 }
 
 /// The server hides approvals, so that two separate groups and then everybody answer the same question. The difference of the three totals would be the rows of one member.

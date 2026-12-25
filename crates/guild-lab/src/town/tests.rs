@@ -71,6 +71,7 @@ fn result_words() -> ResultWords {
         by_organization: word("Average of the organizations"),
         deviation: word("Standard deviation"),
         own: word("My average"),
+        difference: word("My difference"),
         own_rows: word("My rows"),
     }
 }
@@ -99,7 +100,11 @@ fn numbers_words() -> NumbersWords {
 
 /// Connects a file, accepts what the app found, looks at the numbers and approves.
 async fn take_part(app: &App, study: &ProposalId, path: &Path) {
+    let first = app.open_file(study, path).await.unwrap();
     let mut view = app.open_file(study, path).await.unwrap();
+    // The window of the first file cannot approve the second one, even when the person did nothing in between.
+    let other = app.approve(study, first.revision).await;
+    assert_eq!(other, Err(Fault::Changed));
     for _ in 0..20 {
         let open = view
             .findings
@@ -258,7 +263,9 @@ async fn a_group_goes_from_the_first_invitation_to_an_exported_result() {
             break;
         }
     }
+    people[2].open_file(&study, &files[2]).await.unwrap();
     people[2].decline(&study).await.unwrap();
+    assert!(people[2].file(&study).await.is_none());
     for (person, path) in people.iter().zip(&files) {
         let page = person.study(&study).await.unwrap();
         assert_eq!(

@@ -112,5 +112,5 @@ pub(crate) fn result(study: &Study) -> StudyResult {
 pub(crate) fn draft(text: &str) -> FileDraft {
     let id = ProposalId([1; 32]);
     let name = "sales.csv".to_owned();
-    FileDraft::open(id, study(), None, name, text.as_bytes().to_vec()).unwrap()
+    FileDraft::open(id, study(), None, name, text.as_bytes().to_vec(), 1).unwrap()
 }

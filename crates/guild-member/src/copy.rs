@@ -57,8 +57,8 @@ fn read_limited(path: &Path) -> Result<Vec<u8>> {
     Ok(content)
 }
 
-/// Writes a complete file under another name first, so an interruption never damages an earlier copy.
-fn write_whole(path: &Path, content: &[u8]) -> Result<()> {
+/// Writes a complete file under another name first and checks it there, so neither an interruption nor a bad disk damages an earlier copy.
+fn write_whole(path: &Path, content: &[u8], check: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
     let mut name = path
         .file_name()
         .ok_or(Error::CopyFile(ErrorKind::InvalidInput))?
@@ -71,14 +71,16 @@ fn write_whole(path: &Path, content: &[u8]) -> Result<()> {
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let written = options.open(&draft).and_then(|mut file| {
         file.write_all(content)?;
-        file.sync_all()?;
-        drop(file);
-        std::fs::rename(&draft, path)
+        file.sync_all()
     });
-    written.map_err(|error| {
+    let done = written
+        .map_err(file_error)
+        .and_then(|()| check(&draft))
+        .and_then(|()| std::fs::rename(&draft, path).map_err(file_error));
+    if done.is_err() {
         let _ = std::fs::remove_file(&draft);
-        file_error(error)
-    })
+    }
+    done
 }
 
 /// Writes a copy of the store, and returns its key. `folder` is a private place for a draft.
@@ -90,11 +92,14 @@ pub(crate) async fn make(store: &Store, folder: &Path, target: &Path) -> Result<
     drop(draft);
     let mut bytes = MARK.to_vec();
     bytes.extend(Vault::new(&key).seal(CONTENT, &content, &mut system_random()));
-    write_whole(target, &bytes)?;
-    // A copy that cannot be read is worse than none.
-    if open(target, &key)? != content {
-        return Err(Error::NoCopy);
-    }
+    write_whole(target, &bytes, |written| {
+        // A copy that cannot be read is worse than none.
+        if open(written, &key)? == content {
+            Ok(())
+        } else {
+            Err(Error::NoCopy)
+        }
+    })?;
     Ok(key)
 }
 
@@ -113,7 +118,7 @@ fn open(copy: &Path, key: &VaultKey) -> Result<Vec<u8>> {
 pub async fn restore(folder: &Folder, copy: &Path, key: &VaultKey, local: &VaultKey) -> Result<()> {
     let content = open(copy, key)?;
     let source = Draft::new(folder.path());
-    write_whole(&source.0, &content)?;
+    write_whole(&source.0, &content, |_| Ok(()))?;
     let target = Draft::new(folder.path());
     let store = Store::open(&source.0, key).await?;
     let copied = copy_to(&store, &target.0, local).await;

@@ -1,5 +1,6 @@
 use guild_member::{InvitationView, LastCopy, Membership, Stop, StudyState, StudyView};
 use guild_protocol::{Attempt, Exchange, Failure, GroupId, Phase, ProposalId, Sum};
+use guild_study::Period;
 use serde::Serialize;
 
 use crate::{Fault, KeyPlace};
@@ -162,6 +163,10 @@ pub struct StudyLine {
     pub group: GroupId,
     /// Its title.
     pub title: String,
+    /// Its first period. Two studies of a group often differ only in their time.
+    pub first_period: Period,
+    /// Its last period.
+    pub last_period: Period,
     /// Where it is.
     pub situation: Situation,
     /// The end of the time to decide, in seconds since 1970.
@@ -223,6 +228,8 @@ impl StudyLine {
             id: study.id,
             group: study.group,
             title: study.content.title.clone(),
+            first_period: study.content.first_period,
+            last_period: study.content.last_period,
             situation,
             deadline: study.approval_end,
             invited: study.invited,

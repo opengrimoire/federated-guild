@@ -141,6 +141,10 @@ impl App {
     pub async fn decline(&self, id: &ProposalId) -> Result<()> {
         let desk = self.desk().await?;
         let done = desk.runtime.decline(id).await;
+        if done.is_ok() {
+            let mut place = self.file.lock().await;
+            place.take_if(|draft| draft.is_for(id));
+        }
         desk.changed().await;
         Ok(done?)
     }

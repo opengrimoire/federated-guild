@@ -185,6 +185,40 @@ pub fn refusal(earlier: &[Release], new: &Release) -> Result<(), Refusal> {
     allowed_together(groups)
 }
 
+/// Checks the group of a study at its start against the earlier totals of this member, before any number leaves.
+///
+/// It expects that every member of the group stays until the end. When a member disappears later, [`refusal`] still checks the real total. A group that would only be safe after somebody disappears is refused here too.
+///
+/// # Errors
+///
+/// Returns the first reason why the total would stay closed.
+pub fn expected_refusal(
+    earlier: &[Release],
+    study: &Study,
+    sources: &Sources,
+    members: &BTreeSet<String>,
+) -> Result<(), Refusal> {
+    let new = Connected { study, sources };
+    let mut groups = BTreeSet::from([members]);
+    let mut minimum = study.rules.min_organizations;
+    for release in earlier {
+        if overlap(release.connected(), new)? {
+            groups.insert(&release.contributors);
+            minimum = minimum.max(release.study.rules.min_organizations);
+        }
+    }
+    let minimum = usize::try_from(minimum).unwrap_or(usize::MAX);
+    for group in &groups {
+        // The counts of two groups never differ by more than the larger of these numbers.
+        let left = group.difference(members).count();
+        let joined = members.difference(group).count();
+        if *group != members && left.max(joined) < minimum {
+            return Err(Refusal::FewMembersDiffer);
+        }
+    }
+    allowed_together(groups)
+}
+
 /// A study with a signed group, or one that is about to get it.
 #[derive(Clone, Debug)]
 pub struct FrozenStudy<'a, T> {
