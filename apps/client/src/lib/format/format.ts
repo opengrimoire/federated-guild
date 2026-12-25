@@ -1,0 +1,51 @@
+const MINUTE = 60;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** Writes numbers and times in the way of one language. The times of the core are seconds since 1970. */
+export class Format {
+  readonly #moment: Intl.DateTimeFormat;
+  readonly #day: Intl.DateTimeFormat;
+  readonly #distance: Intl.RelativeTimeFormat;
+  readonly #count: Intl.NumberFormat;
+
+  constructor(locale: string, timeZone?: string) {
+    const zone = timeZone === undefined ? {} : { timeZone };
+    this.#moment = new Intl.DateTimeFormat(locale, {
+      ...zone,
+      day: "numeric",
+      month: "long",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    this.#day = new Intl.DateTimeFormat(locale, { ...zone, day: "numeric", month: "long", year: "numeric" });
+    this.#distance = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
+    this.#count = new Intl.NumberFormat(locale);
+  }
+
+  count(value: number): string {
+    return this.#count.format(value);
+  }
+
+  /** A day and an hour near today, in the time zone of the computer. */
+  moment(seconds: number): string {
+    return this.#moment.format(seconds * 1000);
+  }
+
+  /** A day with its year. */
+  day(seconds: number): string {
+    return this.#day.format(seconds * 1000);
+  }
+
+  /** The time from now until a moment, in its largest unit. It never says more time than there is. */
+  distance(seconds: number, now: number): string {
+    const left = seconds - now;
+    const [size, unit] =
+      Math.abs(left) >= DAY
+        ? ([DAY, "day"] as const)
+        : Math.abs(left) >= HOUR
+          ? ([HOUR, "hour"] as const)
+          : ([MINUTE, "minute"] as const);
+    return this.#distance.format(Math.trunc(left / size), unit);
+  }
+}

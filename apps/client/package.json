@@ -10,14 +10,21 @@
     "tauri": "tauri",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
-    "test:browser": "playwright test --project checks"
+    "test:browser": "playwright test --project checks",
+    "shots": "playwright test --project shots",
+    "shots:app": "scripts/shot-app.sh"
   },
   "devDependencies": {
+    "@floating-ui/dom": "^1.8.1",
+    "@fontsource-variable/source-sans-3": "^5.3.2",
+    "@lucide/svelte": "^1.95.0",
     "@playwright/test": "1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/api": "~2.12.5",
     "@tauri-apps/cli": "~2.12.6",
     "@types/node": "^24.19.5",
+    "axe-core": "4.14.1",
     "jsdom": "^31.3.0",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.1",

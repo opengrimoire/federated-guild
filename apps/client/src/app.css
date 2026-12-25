@@ -1,1 +1,57 @@
 @import "tailwindcss";
+@import "./lib/styles/fonts.css";
+@import "./lib/styles/tokens.css";
+
+@layer base {
+  html {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: var(--text-body--line-height);
+  }
+
+  body {
+    font-size: var(--text-body);
+  }
+
+  /* The keyboard shows where it is. The pointer does not need it. A text field shows its own border. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* The only surfaces with a shadow: menus, notes and dialogs. */
+@utility floating {
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-float);
+  background-color: var(--color-raised);
+  color: var(--color-text);
+  box-shadow: var(--shadow-float);
+}
+
+@layer base {
+  /* The dialog itself darkens the page, because the backdrop of an old engine cannot read the tokens. */
+  dialog::backdrop {
+    background-color: transparent;
+  }
+
+  /* Escape empties a search field. The button of the engine has its own look and color. */
+  input[type="search"]::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  kbd {
+    font-family: inherit;
+  }
+}

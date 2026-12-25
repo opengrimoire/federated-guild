@@ -1,4 +1,118 @@
+import type { Failure, SimpleFault, Stop } from "$lib/backend/types";
+
 /** English texts of the interface. */
 export const en = {
   name: "Federated Guild",
-} as const;
+  tryAgain: "Try again",
+  areas: {
+    label: "Areas",
+    menu: "Menu",
+    studies: "Studies",
+    groups: "Groups",
+    settings: "Settings",
+    undecided: (count: string): string => `${count} without your decision`,
+  },
+  desk: {
+    loading: "Opening your groups and studies",
+    checked: (moment: string): string => `Last answer: ${moment}`,
+    of: (group: string, problem: string): string => `${group}: ${problem}`,
+  },
+  studies: {
+    none: "There are no studies yet.",
+    decide: "Your decision",
+    current: "In progress",
+    ended: "Ended",
+    proposed: (moment: string, distance: string): string =>
+      `Needs your decision until ${moment}, ${distance}`,
+    missed: (day: string): string => `The time to decide ended on ${day}`,
+    declined: "You do not take part",
+    open: (ready: string, invited: string): string => `${ready} of ${invited} organizations are ready`,
+    openUnknown: "Waits for the organizations",
+    approved: (ready: string, invited: string): string =>
+      `You approved. ${ready} of ${invited} organizations are ready`,
+    approvedUnknown: "You approved",
+    left_out: "The study started without your organization",
+    running: "The computers are working on it. Keep the app open",
+    stopped: "Your organization stopped",
+    done: (count: string): string => `Result with ${count} organizations`,
+    doneUnknown: "The result is here",
+    finished: "The organizations have the result",
+    failed: "There is no result",
+    expired: "The result is not available any more. Your computer was off for too long",
+  },
+  stops: {
+    person: "You stopped it.",
+    few_members_differ:
+      "The group is almost the same as in an earlier study. The difference between both results could show the numbers of a few organizations.",
+    combination: "Together with earlier results, this one could show the numbers of a few organizations.",
+    other_division:
+      "An earlier study has the same data with other categories or periods. Both together could show a part that was hidden.",
+    other_numbers: "An earlier study used another column or another unit for the same data.",
+    contradiction: "The numbers of the group contradict each other, so your computer did not continue.",
+  } satisfies Record<Stop, string>,
+  failures: {
+    withdrawn: "The administrator withdrew it.",
+    not_started: "The administrator did not start it in time.",
+    too_few_approvals: "Too few organizations approved it.",
+    too_few_members: "Too many computers were off.",
+    refused: "Too many organizations stopped, for example because of an earlier study.",
+    nothing_visible: "No part of the result has enough organizations.",
+    damaged: "An organization sent something that damaged the total.",
+  } satisfies Record<Failure, string>,
+  faults: {
+    already_open: "The app is already open, or another program uses its folder. Close it and try again.",
+    folder: "The app cannot use its folder. Look if the disk is full and if your account can write there.",
+    keyring:
+      "The app keeps the key of your data in the keyring of the system, and the keyring did not answer. Unlock it and try again.",
+    key_missing:
+      "Your data is on this computer, but its key is not in the keyring of the system. The app changed nothing.",
+    wrong_key: "The key does not open the data on this computer. The app changed nothing.",
+    storage: "The app could not read or write its data on this computer.",
+    unreachable: "The server does not answer. The app tries again alone.",
+    untrusted:
+      "The app cannot confirm that this is the right server. Do not continue, and tell the administrator.",
+    bad_answer: "The server sent something that does not fit. The app did not use it.",
+    refused: "The server does not accept your organization in this group. Ask the administrator.",
+    unknown_to_server: "The server does not know this invitation. Ask for a new one.",
+    changed: "Something changed in the meantime. Look at it again.",
+    busy: "The server has too much work. The app tries again alone.",
+    server_full: "The server has no place for more. Tell the person who operates it.",
+    server_fault: "The server has a fault. Tell the person who operates it.",
+    damaged_invitation: "The invitation is not complete. Copy the whole text again.",
+    bad_address: "This is not the address of a server. An example is https://guild.example.",
+    bad_name: "Write a name of at most 120 characters.",
+    too_recent:
+      "Prices, sales and costs need to be at least 3 months old, because recent numbers between competitors can break the law.",
+    future: "The study has a period that has not ended.",
+    unfit_study: "The study is not complete or is too large.",
+    unfit_data: "The numbers of the file do not fit the study.",
+    unknown: "This group or study is not on this computer any more.",
+    not_administrator: "Only the administrator of the group can do this.",
+    full_group: "The group has no place for another organization.",
+  } satisfies Record<SimpleFault, string>,
+  tooFew: (found: string, required: string): string =>
+    `${found} organizations are ready, and the study needs ${required}.`,
+  otherFault: "The app has a fault. Close it and open it again.",
+  groups: {
+    none: "This computer is in no group yet.",
+    administers: "You administer it",
+    waiting: "The administrator has not added your organization yet",
+    organizations: "Organizations",
+    invited: "Invited",
+    server: "Server",
+  },
+  settings: {
+    theme: "Theme",
+    themes: { system: "As the system", light: "Light", dark: "Dark" },
+    language: "Language",
+    languages: { en: "English", es: "Español" },
+    data: "Data",
+    key: "Key of the data",
+    keys: { keyring: "In the keyring of the system", file: "In a file of the same folder" },
+    version: "Version",
+    notKept: "The app could not save this choice. It works until you close the app.",
+  },
+};
+
+/** The texts that each language has. */
+export type Texts = typeof en;

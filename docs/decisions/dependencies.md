@@ -26,6 +26,11 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | `sqlx` | SQLite files of the server and of a member | Checked 2026-12-25. Only the SQLite driver, with the library included |
 | `toml` | Settings of the server | Checked 2026-12-25. Same project as the parser of Cargo |
 | `reqwest` | Requests of a member | Checked 2026-12-25. Used widely. Only `rustls`, without cookies, compression or redirects |
+| `keyring` | Keeps the key of the local data in the keyring of the system | Checked 2026-12-25. Used widely. On Linux it asks the desktop through D-Bus, and a computer without a keyring gives an error that the app shows |
+| `@tauri-apps/api` | Calls from the interface to the core | Checked 2026-12-25. Tauri project. Only `core` is used |
+| `@floating-ui/dom` | Places of the lists, menus and explanations | Checked 2026-12-25. Used widely, without dependencies outside its project |
+| `@lucide/svelte` | Icons | Checked 2026-12-25. Used widely. Each icon is one file, so only the used ones ship |
+| `@fontsource-variable/source-sans-3` | Font of the interface | Checked 2026-12-25. Adobe, under the OFL 1.1. The app never loads a font from the network |
 | `calamine` | Reads Excel files, `.xlsx` and `.xls` | Checked 2026-12-25. Used widely. Older versions had two advisories about memory (RUSTSEC-2026-0436 and RUSTSEC-2026-0628), so 0.39 is the minimum. The program checks the sizes in the file before, and a fault inside the library only refuses the file |
 
 ## Development only
@@ -33,6 +38,7 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | Package | Use |
 | --- | --- |
 | `vite`, `vitest`, `jsdom`, `playwright`, `svelte-check`, `typescript`, `eslint`, `prettier` | Build and check the interface |
+| `axe-core` | Finds accessibility problems in the tests of the interface. Checked 2026-12-25. Deque |
 | `proptest` | Random cases in the Rust tests |
 | `rcgen` | Certificates for the test groups of `guild-lab`. Checked 2026-12-25. Part of the rustls project |
 | `numpy`, `pandas`, `statsmodels`, `scikit-learn` | Independent results to compare with |

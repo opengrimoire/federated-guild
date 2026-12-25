@@ -1,0 +1,195 @@
+use guild_member::{InvitationView, Membership, Stop, StudyState, StudyView};
+use guild_protocol::{Failure, GroupId, Phase, ProposalId};
+use serde::Serialize;
+
+use crate::{Fault, KeyPlace};
+
+/// What this installation is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct About {
+    /// The version of the app.
+    pub version: String,
+    /// The folder with the data.
+    pub folder: String,
+    /// Where the key of the data is.
+    pub key: KeyPlace,
+}
+
+/// Everything that the first screen shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Overview {
+    /// The groups.
+    pub groups: Vec<GroupView>,
+    /// The studies of all groups, from the newest one in each group.
+    pub studies: Vec<StudyLine>,
+    /// The last time that every server answered, in seconds since 1970.
+    pub checked: Option<i64>,
+    /// The local data cannot be used.
+    pub fault: Option<Fault>,
+}
+
+/// A group.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct GroupView {
+    /// Its identifier.
+    pub id: GroupId,
+    /// Its name.
+    pub name: String,
+    /// The address of its server.
+    pub server: String,
+    /// Whether this installation administers it.
+    pub is_administrator: bool,
+    /// The place of this organization.
+    pub membership: Membership,
+    /// The names of the organizations.
+    pub members: Vec<String>,
+    /// The organizations that did not use their invitation yet. Only the administrator has them.
+    pub invited: Vec<String>,
+    /// What did not work in the last look at the server.
+    pub fault: Option<Fault>,
+}
+
+/// Where a study is for the person in front of the app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum Situation {
+    /// Only for an administrator without an own organization in the group: the others decide.
+    Open,
+    /// It needs a decision.
+    Proposed,
+    /// The time to decide ended without a decision.
+    Missed,
+    /// The person said no.
+    Declined,
+    /// The person said yes, and it has not started.
+    Approved,
+    /// It started without this organization.
+    LeftOut,
+    /// The computers work on it.
+    Running,
+    /// This organization does not help any more.
+    Stopped {
+        /// Why.
+        reason: Stop,
+    },
+    /// The result is here.
+    Done,
+    /// Only for an administrator without an own organization in the group: the members have the result.
+    Finished,
+    /// There is no result for anybody.
+    Failed {
+        /// Why.
+        reason: Failure,
+    },
+    /// The time for a result ended.
+    Expired,
+}
+
+/// A study in a list.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct StudyLine {
+    /// Its identifier.
+    pub id: ProposalId,
+    /// Its group.
+    pub group: GroupId,
+    /// Its title.
+    pub title: String,
+    /// Where it is.
+    pub situation: Situation,
+    /// The end of the time to decide, in seconds since 1970.
+    pub deadline: i64,
+    /// Organizations that were asked.
+    pub invited: u32,
+    /// Organizations that the study needs to start.
+    pub required: u32,
+    /// Organizations that approved, when the server said it.
+    pub approvals: Option<u32>,
+    /// Organizations that take part, after the start.
+    pub participants: Option<u32>,
+    /// Whether the person can say yes or no now.
+    pub can_decide: bool,
+    /// Whether the person can stop the help of this organization.
+    pub can_stop: bool,
+    /// Whether the person can start it now.
+    pub can_start: bool,
+    /// Whether the person can withdraw it.
+    pub can_withdraw: bool,
+    /// What did not work in the last look at the server.
+    pub fault: Option<Fault>,
+}
+
+impl GroupView {
+    pub(crate) fn new(group: guild_member::GroupView, fault: Option<Fault>) -> Self {
+        let invited = |invitation: InvitationView| invitation.name;
+        Self {
+            id: group.id,
+            name: group.name,
+            server: group.server,
+            is_administrator: group.is_administrator,
+            membership: group.membership,
+            members: group.members,
+            invited: group.invitations.into_iter().map(invited).collect(),
+            fault,
+        }
+    }
+}
+
+impl StudyLine {
+    pub(crate) fn new(study: &StudyView, now: i64, fault: Option<Fault>) -> Self {
+        let situation = situation(study, now);
+        let approvals = match study.phase {
+            Some(Phase::Open { approvals }) => Some(approvals),
+            _ => None,
+        };
+        let is_open = matches!(study.phase, None | Some(Phase::Open { .. })) && {
+            use Situation::{Approved, Declined, Missed, Open, Proposed};
+            matches!(situation, Open | Proposed | Missed | Declined | Approved)
+        };
+        let required = study.content.rules.min_group;
+        Self {
+            id: study.id,
+            group: study.group,
+            title: study.content.title.clone(),
+            situation,
+            deadline: study.approval_end,
+            invited: study.invited,
+            required,
+            approvals,
+            participants: study
+                .participants
+                .as_ref()
+                .map(|names| u32::try_from(names.len()).unwrap_or(u32::MAX)),
+            can_decide: now < study.approval_end
+                && matches!(situation, Situation::Proposed | Situation::Declined),
+            can_stop: matches!(situation, Situation::Approved | Situation::Running),
+            can_start: study.is_administrator
+                && is_open
+                && approvals.is_some_and(|approvals| approvals >= required),
+            can_withdraw: study.is_administrator && is_open,
+            fault,
+        }
+    }
+}
+
+fn situation(study: &StudyView, now: i64) -> Situation {
+    let Some(state) = study.state else {
+        return match study.phase {
+            None | Some(Phase::Open { .. }) => Situation::Open,
+            Some(Phase::Frozen(_)) => Situation::Running,
+            Some(Phase::Done) => Situation::Finished,
+            Some(Phase::Failed { reason }) => Situation::Failed { reason },
+        };
+    };
+    match state {
+        StudyState::Proposed if now >= study.approval_end => Situation::Missed,
+        StudyState::Proposed => Situation::Proposed,
+        StudyState::Declined => Situation::Declined,
+        StudyState::Approved => Situation::Approved,
+        StudyState::LeftOut => Situation::LeftOut,
+        StudyState::Running => Situation::Running,
+        StudyState::Stopped { reason } => Situation::Stopped { reason },
+        StudyState::Done => Situation::Done,
+        StudyState::Failed { reason } => Situation::Failed { reason },
+        StudyState::Expired => Situation::Expired,
+    }
+}

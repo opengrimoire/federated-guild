@@ -116,8 +116,9 @@ You need Node, Rust, `uv`, `cargo-audit` and the [system libraries of Tauri](htt
 | --- | --- |
 | `pnpm run validate` | Runs every check: format, repository rules, builds, lint, types, tests, licenses and audits |
 | `pnpm run app` | Starts the app for development |
+| `pnpm run shots` | Saves an image of each screen by width, theme and language. `shots:app` saves one of the real app |
 | `pnpm run format` | Formats Rust, TypeScript, Svelte and Python |
 | `pnpm run test` | Runs all tests. `test:rust`, `test:federation`, `test:oracle`, `test:web` and `test:browser` run one part |
-| `pnpm run check:rules` | Finds colors outside the token file, texts outside the catalogs, native controls, crates that depend on Tauri, privacy promises without a test, and wrong commit messages |
+| `pnpm run check:rules` | Finds colors outside the token file, texts outside the catalogs, words that promise too much, native controls, crates that depend on Tauri, privacy promises without a test, and wrong commit messages |
 
 Put an exception to an audit in `.cargo/audit.toml` with its date and reason. An advisory with a fix that can be installed is never ignored.

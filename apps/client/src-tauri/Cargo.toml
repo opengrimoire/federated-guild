@@ -15,6 +15,7 @@ name = "federated_guild_lib"
 tauri-build.workspace = true
 
 [dependencies]
+guild-app.workspace = true
 tauri.workspace = true
 
 [lints]

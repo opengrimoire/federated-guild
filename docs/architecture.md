@@ -22,7 +22,8 @@ A group has few organizations (5 to 30), one server, desktop computers that are 
 | `crates/guild-member` | Runtime of a member and its program without a screen | Listen on a port |
 | `crates/guild-server` | The server program with one SQLite file | Learn the values of one member |
 | `crates/guild-lab` | Synthetic data, simulations, many members on one machine | Ship to users |
-| `apps/client` | Desktop app with Tauri v2 and Svelte 5, a thin layer over `guild-member` | Hold domain rules |
+| `crates/guild-app` | What the app does without a window: the key of the data, the look at the servers, and the answers for the interface as codes and values | Hold sentences of the interface |
+| `apps/client` | Desktop app with Tauri v2 and Svelte 5, a thin layer over `guild-app` | Hold domain rules |
 | `tools/oracle` | Python for development: compares results with `statsmodels` and `scikit-learn` | Ship to users |
 
 No crate under `crates/` depends on Tauri. `pnpm run check:rules` checks it.

@@ -4,6 +4,7 @@
 
 mod client;
 mod error;
+mod folder;
 mod lifecycle;
 mod runtime;
 mod store;
@@ -12,6 +13,7 @@ mod transport;
 mod vault;
 
 pub use error::{Error, Result};
+pub use folder::{Folder, Lock};
 pub use lifecycle::{Stop, StudyState};
 pub use runtime::{
     Clock, GroupView, InvitationView, Membership, Pace, Report, Runtime, StudyView, Trouble,

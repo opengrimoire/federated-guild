@@ -1,14 +1,14 @@
 //! The program of a member without a screen. A folder holds its database and its key.
 
 use std::collections::BTreeMap;
-use std::fs::{File, TryLockError};
+use std::fs::File;
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 use std::str::FromStr;
 use std::time::Duration;
 
-use guild_member::{Network, Pace, Runtime, Snapshot, VaultKey, system_clock};
+use guild_member::{Folder, Lock, Network, Pace, Runtime, Snapshot, VaultKey, system_clock};
 use guild_protocol::{GroupId, ProposalId, hex};
 use guild_study::Study;
 use jiff::Timestamp;
@@ -48,9 +48,6 @@ Work:
       --idle-seconds <n>        Time between two looks when nothing runs (60)
       --active-seconds <n>      Time between two looks when a study runs (3)
 ";
-const DATABASE: &str = "member.db";
-const KEY: &str = "member.key";
-const LOCK: &str = "run.lock";
 /// The largest file that a command reads.
 const FILE: u64 = 64 * 1024 * 1024;
 const HOUR: i64 = 60 * 60;
@@ -115,7 +112,7 @@ fn log(text: impl std::fmt::Display) {
 }
 
 struct Command {
-    folder: PathBuf,
+    folder: String,
     name: String,
     values: Vec<String>,
     options: BTreeMap<String, String>,
@@ -138,7 +135,7 @@ impl Command {
         }
         let mut words = words.into_iter();
         let command = Self {
-            folder: words.next()?.into(),
+            folder: words.next()?,
             name: words.next()?,
             values: words.collect(),
             options,
@@ -181,19 +178,18 @@ impl Command {
     }
 
     async fn execute(self) -> Result<()> {
-        std::fs::create_dir_all(&self.folder)?;
+        let folder = Folder::open(&self.folder)?;
         let mut rng = guild_secagg::system_random();
-        let key = VaultKey::from_file(&self.folder.join(KEY), &mut rng)?;
+        let key = VaultKey::from_file(&folder.key(), &mut rng)?;
         let certificate = self.option("certificate").map(read).transpose()?;
         let network = Network::new(certificate.as_deref())?;
-        let database = self.folder.join(DATABASE);
-        let member = Runtime::open(&database, &key, network, system_clock()).await?;
-        let result = self.work(&member).await;
+        let member = Runtime::open(&folder.database(), &key, network, system_clock()).await?;
+        let result = self.work(&member, &folder).await;
         member.close().await;
         result
     }
 
-    async fn work(&self, member: &Runtime<Network>) -> Result<()> {
+    async fn work(&self, member: &Runtime<Network>, folder: &Folder) -> Result<()> {
         let values = &self.values;
         match self.name.as_str() {
             "create-group" => {
@@ -228,28 +224,18 @@ impl Command {
             }
             "status" => print_status(member).await,
             "poll" => {
-                let _lock = self.lock()?;
+                let _lock = lock(folder)?;
                 poll(member).await?;
                 print_status(member).await
             }
-            _ => self.run(member).await,
+            _ => self.run(member, folder).await,
         }
     }
 
-    /// Makes sure that only one program does the work of a folder. The system removes the lock when the program ends.
-    fn lock(&self) -> Result<File> {
-        let lock = File::create(self.folder.join(LOCK))?;
-        match lock.try_lock() {
-            Ok(()) => Ok(lock),
-            Err(TryLockError::WouldBlock) => Err("this folder already runs".into()),
-            Err(TryLockError::Error(error)) => Err(error.into()),
-        }
-    }
-
-    async fn run(&self, member: &Runtime<Network>) -> Result<()> {
+    async fn run(&self, member: &Runtime<Network>, folder: &Folder) -> Result<()> {
         let idle = Duration::from_secs(self.number("idle-seconds", 60)?);
         let active = Duration::from_secs(self.number("active-seconds", 3)?);
-        let _lock = self.lock()?;
+        let _lock = lock(folder)?;
         log("runs");
         let work = async {
             loop {
@@ -268,6 +254,13 @@ impl Command {
             }
         }
     }
+}
+
+/// Makes sure that only one program does the work of a folder.
+fn lock(folder: &Folder) -> Result<Lock> {
+    folder
+        .lock()?
+        .ok_or_else(|| "this folder already runs".into())
 }
 
 async fn print_status(member: &Runtime<Network>) -> Result<()> {

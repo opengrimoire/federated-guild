@@ -11,6 +11,8 @@
   "scripts": {
     "dev": "pnpm --dir apps/client dev",
     "app": "pnpm --dir apps/client tauri dev",
+    "shots": "pnpm --dir apps/client shots",
+    "shots:app": "pnpm --dir apps/client shots:app",
     "setup": "git config core.hooksPath scripts/hooks && uv sync --locked --project tools/oracle && pnpm --dir apps/client exec playwright install --only-shell chromium",
     "format": "cargo fmt && prettier --write . && uv run --locked --project tools/oracle ruff format tools/oracle",
     "check:format": "cargo fmt --check && prettier --check . && uv run --locked --project tools/oracle ruff format --check tools/oracle",

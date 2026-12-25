@@ -1,0 +1,633 @@
+{
+  "about": [
+    {
+      "folder": "/home/ana/.local/share/guild",
+      "key": "keyring",
+      "version": "0.1.0"
+    },
+    {
+      "folder": "/home/ana/.local/share/guild",
+      "key": "file",
+      "version": "0.1.0"
+    }
+  ],
+  "fault": [
+    {
+      "code": "already_open"
+    },
+    {
+      "code": "folder"
+    },
+    {
+      "code": "keyring"
+    },
+    {
+      "code": "key_missing"
+    },
+    {
+      "code": "wrong_key"
+    },
+    {
+      "code": "storage"
+    },
+    {
+      "code": "unreachable"
+    },
+    {
+      "code": "untrusted"
+    },
+    {
+      "code": "bad_answer"
+    },
+    {
+      "code": "refused"
+    },
+    {
+      "code": "unknown_to_server"
+    },
+    {
+      "code": "changed"
+    },
+    {
+      "code": "busy"
+    },
+    {
+      "code": "server_full"
+    },
+    {
+      "code": "server_fault"
+    },
+    {
+      "code": "damaged_invitation"
+    },
+    {
+      "code": "bad_address"
+    },
+    {
+      "code": "bad_name"
+    },
+    {
+      "code": "too_recent"
+    },
+    {
+      "code": "future"
+    },
+    {
+      "code": "unfit_study"
+    },
+    {
+      "code": "unfit_data"
+    },
+    {
+      "code": "unknown"
+    },
+    {
+      "code": "not_administrator"
+    },
+    {
+      "code": "full_group"
+    },
+    {
+      "code": "too_few",
+      "found": 14,
+      "required": 20
+    },
+    {
+      "code": "changed_sources",
+      "reason": "person"
+    },
+    {
+      "code": "changed_sources",
+      "reason": "few_members_differ"
+    },
+    {
+      "code": "changed_sources",
+      "reason": "combination"
+    },
+    {
+      "code": "changed_sources",
+      "reason": "other_division"
+    },
+    {
+      "code": "changed_sources",
+      "reason": "other_numbers"
+    },
+    {
+      "code": "changed_sources",
+      "reason": "contradiction"
+    },
+    {
+      "code": "unsafe_group",
+      "reason": "person"
+    },
+    {
+      "code": "unsafe_group",
+      "reason": "few_members_differ"
+    },
+    {
+      "code": "unsafe_group",
+      "reason": "combination"
+    },
+    {
+      "code": "unsafe_group",
+      "reason": "other_division"
+    },
+    {
+      "code": "unsafe_group",
+      "reason": "other_numbers"
+    },
+    {
+      "code": "unsafe_group",
+      "reason": "contradiction"
+    }
+  ],
+  "overview": [
+    {
+      "checked": 1798200000,
+      "fault": null,
+      "groups": [
+        {
+          "fault": null,
+          "id": "0707070707070707070707070707070707070707070707070707070707070707",
+          "invited": ["Hotel Aurora"],
+          "is_administrator": true,
+          "members": ["Marisol Bakery"],
+          "membership": "outside",
+          "name": "Shops of the old town",
+          "server": "https://guild.example/"
+        },
+        {
+          "fault": {
+            "code": "untrusted"
+          },
+          "id": "0707070707070707070707070707070707070707070707070707070707070707",
+          "invited": ["Hotel Aurora"],
+          "is_administrator": false,
+          "members": ["Marisol Bakery"],
+          "membership": "waiting",
+          "name": "Shops of the old town",
+          "server": "https://guild.example/"
+        },
+        {
+          "fault": null,
+          "id": "0707070707070707070707070707070707070707070707070707070707070707",
+          "invited": ["Hotel Aurora"],
+          "is_administrator": false,
+          "members": ["Marisol Bakery"],
+          "membership": "member",
+          "name": "Shops of the old town",
+          "server": "https://guild.example/"
+        }
+      ],
+      "studies": [
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0000000000000000000000000000000000000000000000000000000000000000",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "state": "open"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": 17,
+          "can_decide": true,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0101010101010101010101010101010101010101010101010101010101010101",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "state": "proposed"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0202020202020202020202020202020202020202020202020202020202020202",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "state": "missed"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0303030303030303030303030303030303030303030303030303030303030303",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "state": "declined"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0404040404040404040404040404040404040404040404040404040404040404",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "state": "approved"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0505050505050505050505050505050505050505050505050505050505050505",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "state": "left_out"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": true,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": {
+            "code": "unreachable"
+          },
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0606060606060606060606060606060606060606060606060606060606060606",
+          "invited": 24,
+          "participants": 22,
+          "required": 20,
+          "situation": {
+            "state": "running"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0707070707070707070707070707070707070707070707070707070707070707",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "state": "done"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0808080808080808080808080808080808080808080808080808080808080808",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "state": "finished"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0909090909090909090909090909090909090909090909090909090909090909",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "state": "expired"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "person",
+            "state": "stopped"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "few_members_differ",
+            "state": "stopped"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "combination",
+            "state": "stopped"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "other_division",
+            "state": "stopped"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "other_numbers",
+            "state": "stopped"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "contradiction",
+            "state": "stopped"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "1010101010101010101010101010101010101010101010101010101010101010",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "withdrawn",
+            "state": "failed"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "1111111111111111111111111111111111111111111111111111111111111111",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "not_started",
+            "state": "failed"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "1212121212121212121212121212121212121212121212121212121212121212",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "too_few_approvals",
+            "state": "failed"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "1313131313131313131313131313131313131313131313131313131313131313",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "too_few_members",
+            "state": "failed"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "1414141414141414141414141414141414141414141414141414141414141414",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "refused",
+            "state": "failed"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "1515151515151515151515151515151515151515151515151515151515151515",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "nothing_visible",
+            "state": "failed"
+          },
+          "title": "Average spend per visit"
+        },
+        {
+          "approvals": null,
+          "can_decide": false,
+          "can_start": false,
+          "can_stop": false,
+          "can_withdraw": false,
+          "deadline": 1798675200,
+          "fault": null,
+          "group": "0707070707070707070707070707070707070707070707070707070707070707",
+          "id": "1616161616161616161616161616161616161616161616161616161616161616",
+          "invited": 24,
+          "participants": null,
+          "required": 20,
+          "situation": {
+            "reason": "damaged",
+            "state": "failed"
+          },
+          "title": "Average spend per visit"
+        }
+      ]
+    },
+    {
+      "checked": null,
+      "fault": {
+        "code": "storage"
+      },
+      "groups": [],
+      "studies": []
+    }
+  ],
+  "preferences": [
+    {
+      "language": null,
+      "theme": "system"
+    },
+    {
+      "language": "es",
+      "theme": "dark"
+    }
+  ]
+}

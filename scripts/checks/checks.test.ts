@@ -38,6 +38,18 @@ describe("repository rules", () => {
   });
 });
 
+describe("catalogs", () => {
+  it("finds a word that promises more than the project can prove", () => {
+    const en = "apps/client/src/lib/texts/en.ts";
+    expect(messages(en, '{ a: "Your data is anonymous", b: "A secure server" }')).toHaveLength(2);
+    expect(messages("apps/client/src/lib/texts/es.ts", '{ a: "Es seguro y está garantizado" }')).toHaveLength(
+      2,
+    );
+    expect(messages(en, '{ a: "The computers calculate the total" }')).toEqual([]);
+    expect(messages("apps/client/src/lib/texts/index.ts", "const secure = 1;")).toEqual([]);
+  });
+});
+
 describe("crates", () => {
   it("finds a crate that depends on Tauri", () => {
     expect(messages("crates/a/Cargo.toml", "[dependencies]\ntauri.workspace = true\n")).toHaveLength(1);

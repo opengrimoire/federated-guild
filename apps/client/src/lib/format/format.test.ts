@@ -1,0 +1,24 @@
+import { expect, test } from "vitest";
+import { Format } from "./format";
+
+const english = new Format("en-US", "America/Mexico_City");
+const spanish = new Format("es-MX", "America/Mexico_City");
+/** 31 December 2026, 17:00 in Mexico City. */
+const moment = Date.UTC(2026, 11, 31, 23) / 1000;
+/** Some engines write a narrow space before the hour. */
+const plain = (text: string): string => text.replace(/\s/gu, " ");
+
+test("a moment has the day and the hour of the computer", () => {
+  expect(plain(english.moment(moment))).toBe("December 31 at 5:00 PM");
+  expect(plain(spanish.moment(moment))).toBe("31 de diciembre a las 5:00 p.m.");
+  expect(english.day(moment)).toBe("December 31, 2026");
+  expect(spanish.day(moment)).toBe("31 de diciembre de 2026");
+});
+
+test("a distance uses the largest unit and never promises more time than there is", () => {
+  const distance = (seconds: number): string => english.distance(moment, moment - seconds);
+  expect(distance(3 * 24 * 3600 + 5000)).toBe("in 3 days");
+  expect(distance(2 * 3600 - 1)).toBe("in 1 hour");
+  expect(distance(90)).toBe("in 1 minute");
+  expect(spanish.distance(moment, moment - 26 * 3600)).toBe("dentro de 1 día");
+});

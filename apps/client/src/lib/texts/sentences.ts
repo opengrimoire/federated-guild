@@ -1,0 +1,44 @@
+import type { Fault, StudyLine } from "$lib/backend";
+import type { Words } from "./index.svelte";
+
+/** Says what happened, what still works and what to do. `other` is a fault of the interface itself. */
+export function faultSentence(fault: Fault | "other", { t, format }: Words): string {
+  if (fault === "other") return t.otherFault;
+  switch (fault.code) {
+    case "changed_sources":
+    case "unsafe_group":
+      return t.stops[fault.reason];
+    case "too_few":
+      return t.tooFew(format.count(fault.found), format.count(fault.required));
+    default:
+      return t.faults[fault.code];
+  }
+}
+
+/** Says where a study is. The reason of an end is in {@link reasonSentence}. */
+export function situationSentence(study: StudyLine, { t, format }: Words, now: number): string {
+  const { situation, deadline, approvals, participants } = study;
+  const texts = t.studies;
+  const invited = format.count(study.invited);
+  switch (situation.state) {
+    case "proposed":
+      return texts.proposed(format.moment(deadline), format.distance(deadline, now));
+    case "missed":
+      return texts.missed(format.day(deadline));
+    case "open":
+      return approvals === null ? texts.openUnknown : texts.open(format.count(approvals), invited);
+    case "approved":
+      return approvals === null ? texts.approvedUnknown : texts.approved(format.count(approvals), invited);
+    case "done":
+      return participants === null ? texts.doneUnknown : texts.done(format.count(participants));
+    default:
+      return texts[situation.state];
+  }
+}
+
+/** Says why a study ended without a result for this organization. */
+export function reasonSentence({ situation }: StudyLine, { t }: Words): string | undefined {
+  if (situation.state === "stopped") return t.stops[situation.reason];
+  if (situation.state === "failed") return t.failures[situation.reason];
+  return undefined;
+}

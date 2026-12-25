@@ -13,6 +13,8 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
+        "visible": false,
         "title": "Federated Guild",
         "width": 1200,
         "height": 800,

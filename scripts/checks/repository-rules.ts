@@ -40,6 +40,12 @@ const CRATE_MANIFEST = /^crates\/[^/]+\/Cargo\.toml$/u;
 const TAURI_DEPENDENCY = /^(?:tauri|federated-guild)\b.*$/gmu;
 const LETTER = /\p{L}/u;
 
+/** The catalogs with the texts of the interface. */
+const CATALOGS = /^apps\/client\/src\/lib\/texts\/[a-z]{2}\.ts$/u;
+/** Words that promise more than the project can prove, in both languages. "Security" alone promises nothing. */
+const PROMISE_WORD =
+  /(?<!\p{L})(?:anonym\p{L}*|guarant\p{L}*|audited|secure(?:d|ly)?|safe(?:ly)?|anónim\p{L}*|garant[ií]\p{L}*|auditad\p{L}*|segur[oa]s?)(?!\p{L})/giu;
+
 /** The document whose promises need a test. */
 const PROMISES = "docs/privacy.md";
 
@@ -141,6 +147,7 @@ export function checkFile(file: string, source: string): Problem[] {
     }
   }
   if (/\.(?:svelte|ts)$/u.test(file)) problems.push(...matches(file, source, NATIVE_DIALOG, "native dialog"));
+  if (CATALOGS.test(file)) problems.push(...matches(file, source, PROMISE_WORD, "promise without a proof"));
   if (CRATE_MANIFEST.test(file)) {
     problems.push(...matches(file, source, TAURI_DEPENDENCY, "a crate that depends on Tauri"));
   }
