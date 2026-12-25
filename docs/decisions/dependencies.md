@@ -33,6 +33,7 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | --- | --- |
 | `vite`, `vitest`, `jsdom`, `playwright`, `svelte-check`, `typescript`, `eslint`, `prettier` | Build and check the interface |
 | `proptest` | Random cases in the Rust tests |
+| `rcgen` | Certificates for the test groups of `guild-lab`. Checked 2026-12-25. Part of the rustls project |
 | `numpy`, `pandas`, `statsmodels`, `scikit-learn` | Independent results to compare with |
 | `mypy`, `ruff` | Check the Python tool |
 

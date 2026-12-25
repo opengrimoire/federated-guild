@@ -67,3 +67,19 @@ The server is one program with one SQLite file. It takes one argument, the path 
 The server uses TLS with certificate files, which it reads again each hour. It can also stay behind a proxy that has the certificate. Without TLS it only listens on the same computer, unless the settings say that a proxy is in front. It does not obtain certificates alone.
 
 A hostile member can use a part of the memory for messages in transit with slow downloads. The limit protects the server, but other members then wait.
+
+## Complete runs
+
+`pnpm run test:federation` starts one real server and six real members, each one as its own program. It checks each result against the plain calculation with all rows together. The checks are:
+
+| Check | What happens |
+| --- | --- |
+| `crashes` | Members are killed again and again, and the server is killed when a new step starts  |
+| `absences` | Members disappear at different steps and come back after the end |
+| `late-signature` | One signer disappears, and a late member finishes the sum |
+| `rollback` | The server goes back to an old copy and tries again with the same members |
+| `false-failure` | The same, but without one member, which would show its values. The members refuse |
+| `small-part` | One part of the result falls below the minimum between both sums |
+| `leaks` | A search for private values in the traffic, the databases and the logs |
+
+`cargo run --release -p guild-lab -- federation --members 30` runs a larger group, after a release build of `guild-server` and `guild-member`. `--only` runs one check, and `GUILD_LAB_KEEP=1` keeps the files.

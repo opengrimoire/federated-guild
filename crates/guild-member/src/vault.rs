@@ -44,27 +44,45 @@ impl VaultKey {
     ///
     /// Fails when the file cannot be used or does not contain a key.
     pub fn from_file(path: &Path, rng: &mut impl CryptoRng) -> std::io::Result<Self> {
+        if !path.try_exists()? {
+            Self::create_file(path, rng)?;
+        }
+        let mut text = Zeroizing::new(String::with_capacity(4 * KEY));
+        std::fs::File::open(path)?
+            .take(4 * KEY as u64)
+            .read_to_string(&mut text)?;
+        Self::from_text(&text)
+            .ok_or_else(|| std::io::Error::new(ErrorKind::InvalidData, "it is not a key"))
+    }
+
+    /// Writes a complete file under another name first, so a crash never leaves a part of a key at `path`.
+    fn create_file(path: &Path, rng: &mut impl CryptoRng) -> std::io::Result<()> {
+        let mut number = [0; 8];
+        rng.fill_bytes(&mut number);
+        let draft = path.with_extension(format!("{:016x}", u64::from_le_bytes(number)));
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        match options.open(path) {
-            Ok(mut file) => {
-                let key = Self::random(rng);
-                file.write_all(key.to_text().as_bytes())?;
-                file.sync_all()?;
-                Ok(key)
-            }
-            Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                let mut text = Zeroizing::new(String::with_capacity(4 * KEY));
-                std::fs::File::open(path)?
-                    .take(4 * KEY as u64)
-                    .read_to_string(&mut text)?;
-                Self::from_text(&text)
-                    .ok_or_else(|| std::io::Error::new(ErrorKind::InvalidData, "it is not a key"))
-            }
-            Err(error) => Err(error),
+        let mut file = options.open(&draft)?;
+        file.write_all(Self::random(rng).to_text().as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        // A link never replaces the key that another process wrote at the same time.
+        let linked = match std::fs::hard_link(&draft, path) {
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
+            other => other,
+        };
+        std::fs::remove_file(&draft)?;
+        linked?;
+        #[cfg(unix)]
+        if let Some(folder) = path
+            .parent()
+            .filter(|folder| !folder.as_os_str().is_empty())
+        {
+            std::fs::File::open(folder)?.sync_all()?;
         }
+        Ok(())
     }
 }
 

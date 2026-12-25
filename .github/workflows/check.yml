@@ -105,4 +105,5 @@ jobs:
       - name: Test
         run: |
           pnpm run test:rust
+          pnpm run test:federation
           pnpm run test:web

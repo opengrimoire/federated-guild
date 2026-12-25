@@ -40,6 +40,9 @@ const CRATE_MANIFEST = /^crates\/[^/]+\/Cargo\.toml$/u;
 const TAURI_DEPENDENCY = /^(?:tauri|federated-guild)\b.*$/gmu;
 const LETTER = /\p{L}/u;
 
+/** The document whose promises need a test. */
+const PROMISES = "docs/privacy.md";
+
 /** Returns the 1-based line of a character position. */
 function lineAt(source: string, position: number): number {
   return source.slice(0, position).split("\n").length;
@@ -147,23 +150,54 @@ export function checkFile(file: string, source: string): Problem[] {
   return problems;
 }
 
-function trackedFiles(): string[] {
+/** Finds a promise without a test, and a test in the table of promises that no crate has. */
+export function checkPromises(file: string, source: string, sources: readonly string[]): Problem[] {
+  const start = source.indexOf("\n## Promises\n");
+  if (start < 0) return [{ file, line: 1, message: "no section with the promises" }];
+  const problems: Problem[] = [];
+  let position = start;
+  for (const row of source.slice(start).split("\n")) {
+    const line = lineAt(source, position);
+    position += row.length + 1;
+    const cells = row.split("|").slice(1, -1);
+    if (cells.length < 2 || /^[\s-]*$/u.test(cells[0] ?? "") || cells[0]?.trim() === "Promise") continue;
+    const tests = [...(cells.at(-1) ?? "").matchAll(/`(\w+)`/gu)].map((match) => match[1] ?? "");
+    if (tests.length === 0) problems.push({ file, line, message: "a promise without a test" });
+    for (const test of tests) {
+      const definition = new RegExp(`\\bfn ${test}\\(`, "u");
+      if (!sources.some((code) => definition.test(code))) {
+        problems.push({ file, line, message: `a promise with a test that does not exist: ${test}` });
+      }
+    }
+  }
+  return problems;
+}
+
+function repositoryFiles(): string[] {
   const output = execFileSync(
     "git",
     ["ls-files", "--cached", "--others", "--exclude-standard", "apps/client/src", "crates"],
     { encoding: "utf8" },
   );
-  return output
-    .split("\n")
-    .filter(
-      (file) =>
-        (/\.(?:svelte|ts|css|rs)$/u.test(file) || CRATE_MANIFEST.test(file)) &&
-        !/(?:^|\/)(?:fixtures|tests?)\//u.test(file),
-    );
+  return output.split("\n");
+}
+
+/** Tells whether the rules for colors, texts and dependencies apply to a file. */
+function hasRules(file: string): boolean {
+  return (
+    (/\.(?:svelte|ts|css|rs)$/u.test(file) || CRATE_MANIFEST.test(file)) &&
+    !/(?:^|\/)(?:fixtures|tests?)\//u.test(file)
+  );
 }
 
 if (import.meta.main) {
-  const problems = trackedFiles().flatMap((file) => checkFile(file, readFileSync(file, "utf8")));
+  const read = (file: string): string => readFileSync(file, "utf8");
+  const files = repositoryFiles();
+  const crates = files.filter((file) => file.endsWith(".rs")).map(read);
+  const problems = [
+    ...files.filter(hasRules).flatMap((file) => checkFile(file, read(file))),
+    ...checkPromises(PROMISES, read(PROMISES), crates),
+  ];
   for (const { file, line, message } of problems) console.error(`${file}:${String(line)} ${message}`);
   if (problems.length > 0) process.exitCode = 1;
   else console.log("Repository rules: no problem");

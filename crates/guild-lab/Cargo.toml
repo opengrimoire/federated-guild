@@ -12,8 +12,11 @@ publish.workspace = true
 chacha20.workspace = true
 guild-compute.workspace = true
 guild-data.workspace = true
+guild-member.workspace = true
+guild-protocol.workspace = true
 guild-study.workspace = true
 jiff.workspace = true
+rcgen.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

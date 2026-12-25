@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkMessage } from "./commit-messages.ts";
 import { isAllowed, pythonLicense } from "./licenses.ts";
-import { checkFile } from "./repository-rules.ts";
+import { checkFile, checkPromises } from "./repository-rules.ts";
 
 const messages = (file: string, source: string): string[] =>
   checkFile(file, source).map(({ message }) => message);
@@ -78,5 +78,19 @@ describe("licenses", () => {
     expect(pythonLicense("Name: b\nClassifier: License :: OSI Approved :: BSD License\n").license).toBe(
       "BSD-3-Clause",
     );
+  });
+});
+
+describe("promises", () => {
+  const check = (row: string): string[] =>
+    checkPromises("a.md", `# A\n\n## Promises\n\n| Promise | Tests |\n| --- | --- |\n${row}\n`, [
+      "fn stops_it() {}",
+    ]).map(({ line, message }) => `${String(line)} ${message}`);
+
+  it("needs a test that exists for each promise", () => {
+    expect(check("| It is safe | `stops_it` |")).toEqual([]);
+    expect(check("| It is safe | Trust us |")).toEqual(["7 a promise without a test"]);
+    expect(check("| It is safe | `stops` |")).toEqual(["7 a promise with a test that does not exist: stops"]);
+    expect(checkPromises("a.md", "# A\n", [])).toHaveLength(1);
   });
 });

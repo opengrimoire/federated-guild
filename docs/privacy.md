@@ -34,4 +34,16 @@ The [secure sum](secure-sum.md) follows a published protocol, but no external cr
 
 ## Promises
 
-No promise is made yet, because the parts that would prove them do not exist.
+Each promise has the limits of the section above. `pnpm run check:rules` checks that every test in this table exists.
+
+| Promise | Tests |
+| --- | --- |
+| The server receives, stores and logs no value of one member, no column name and no name of a data file | `leaks`, `finds_each_form_of_a_secret` |
+| The server alone cannot open the numbers of one member | `nobody_reveals_both_secrets_of_one_member`, `pieces_under_the_threshold_fit_every_secret` |
+| The server cannot shrink a group, add an organization to it or change a key | `the_server_cannot_shrink_the_group`, `the_server_cannot_add_an_organization_that_the_administrator_did_not_sign`, `the_server_cannot_swap_a_public_key`, `attack_a_request_with_the_key_of_the_server` |
+| The server cannot say that a cell has more organizations than it has | `the_server_cannot_say_that_a_cell_has_more_organizations` |
+| A cell with fewer organizations than the minimum is hidden, also when a member leaves between both sums | `attack_a_cell_with_one_organization`, `attack_a_member_that_leaves_between_both_sums`, `small_part` |
+| A member refuses a total that isolates a few organizations together with an earlier result that it knows | `attack_two_totals_that_differ_by_one_member`, `attack_a_combination_of_four_totals`, `a_second_study_cannot_isolate_the_member_that_is_missing` |
+| A server that lies about a failure cannot get a second total with a few organizations fewer | `false_failure`, `a_second_total_of_counts_cannot_isolate_a_few_members` |
+| The protected numbers leave the server when the study ends | `a_study_gives_the_totals_and_forgets_the_contributions` |
+| The file of a member shows no rows and no keys without the key of the file | `the_file_of_a_member_shows_no_secret` |

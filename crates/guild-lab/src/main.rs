@@ -2,6 +2,7 @@
 
 use std::process::ExitCode;
 
+use guild_lab::checks;
 use guild_lab::measure::{self, Settings};
 use guild_lab::oracle;
 
@@ -9,6 +10,8 @@ const HELP: &str = "Usage: guild-lab COMMAND
 
 Commands:
   measure [--seeds NUMBER] [--threads NUMBER]  Measures when a federation helps
+  federation [--members NUMBER] [--seed NUMBER] [--only NAME]
+                                               Runs complete studies with real programs
   oracle                                       Prints cases for tools/oracle as JSON";
 
 /// Reads options such as `--seeds 200`. Every option has a number.
@@ -37,6 +40,16 @@ fn measure(options: &[String]) -> Result<(), String> {
         .map_err(|error| format!("{error:?}"))
 }
 
+fn federation(options: &[String]) -> Result<(), String> {
+    let settings = checks::Settings {
+        members: usize::try_from(number(options, "--members", 30)?).map_err(|it| it.to_string())?,
+        seed: number(options, "--seed", 1)?,
+    };
+    let only = options.iter().position(|option| option == "--only");
+    let only = only.and_then(|position| options.get(position + 1));
+    checks::run(settings, only.map(String::as_str)).map_err(|error| error.to_string())
+}
+
 fn print_cases() -> Result<(), String> {
     let cases = oracle::cases().map_err(|error| format!("{error:?}"))?;
     serde_json::to_writer(std::io::stdout().lock(), &cases).map_err(|error| error.to_string())
@@ -46,6 +59,7 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let result = match arguments.split_first() {
         Some((command, options)) if command == "measure" => measure(options),
+        Some((command, options)) if command == "federation" => federation(options),
         Some((command, [])) if command == "oracle" => print_cases(),
         _ => Err(HELP.to_owned()),
     };

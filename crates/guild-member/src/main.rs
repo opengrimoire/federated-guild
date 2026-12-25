@@ -43,7 +43,7 @@ Studies of a member:
 
 Work:
   status                        Print groups and studies
-  poll                          Do once everything that is possible now
+  poll                          Do once everything that is possible now, and print the status
   run                           Do it until the program is stopped
       --idle-seconds <n>        Time between two looks when nothing runs (60)
       --active-seconds <n>      Time between two looks when a study runs (3)
@@ -226,25 +226,30 @@ impl Command {
                 let result = member.result(&self.study()?).await?;
                 print_json(&result.ok_or("this study has no result here")?)
             }
-            "status" => print_json(&serde_json::json!({
-                "identity": hex::encode(member.identity().0),
-                "groups": member.groups().await?,
-                "studies": member.studies().await?,
-            })),
-            "poll" => poll(member).await.map(|_| ()),
+            "status" => print_status(member).await,
+            "poll" => {
+                let _lock = self.lock()?;
+                poll(member).await?;
+                print_status(member).await
+            }
             _ => self.run(member).await,
+        }
+    }
+
+    /// Makes sure that only one program does the work of a folder. The system removes the lock when the program ends.
+    fn lock(&self) -> Result<File> {
+        let lock = File::create(self.folder.join(LOCK))?;
+        match lock.try_lock() {
+            Ok(()) => Ok(lock),
+            Err(TryLockError::WouldBlock) => Err("this folder already runs".into()),
+            Err(TryLockError::Error(error)) => Err(error.into()),
         }
     }
 
     async fn run(&self, member: &Runtime<Network>) -> Result<()> {
         let idle = Duration::from_secs(self.number("idle-seconds", 60)?);
         let active = Duration::from_secs(self.number("active-seconds", 3)?);
-        let lock = File::create(self.folder.join(LOCK))?;
-        match lock.try_lock() {
-            Ok(()) => {}
-            Err(TryLockError::WouldBlock) => return Err("this folder already runs".into()),
-            Err(TryLockError::Error(error)) => return Err(error.into()),
-        }
+        let _lock = self.lock()?;
         log("runs");
         let work = async {
             loop {
@@ -263,6 +268,14 @@ impl Command {
             }
         }
     }
+}
+
+async fn print_status(member: &Runtime<Network>) -> Result<()> {
+    print_json(&serde_json::json!({
+        "identity": hex::encode(member.identity().0),
+        "groups": member.groups().await?,
+        "studies": member.studies().await?,
+    }))
 }
 
 async fn poll(member: &Runtime<Network>) -> Result<Pace> {
