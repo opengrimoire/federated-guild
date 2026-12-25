@@ -1,13 +1,16 @@
 //! What the app and the program without a screen can ask for.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::future::poll_fn;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::task::Poll;
 
-use guild_compute::{Table, check_size};
+use guild_compute::{FrozenStudy, Table, check_size, group_refusal};
 use guild_protocol::{
     Approval, Charter, GroupId, Invitation, InvitationError, JoinRequest, Member, MemberList,
-    Phase, Proposal, ProposalId, Roster, ServerError, StudyStatus, SumId, Verified, server_address,
+    Message, Phase, Proposal, ProposalId, Roster, ServerError, StudyStatus, SumId, Verified,
+    limits, server_address,
 };
 use guild_secagg::{Identity, Prepared, SigningKey, system_random};
 use guild_study::{Problem, Study};
@@ -16,6 +19,7 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::Serialize;
 use tokio::sync::Mutex as AsyncMutex;
+use url::Url;
 use zeroize::Zeroizing;
 
 use crate::client::{Client, Tokens};
@@ -47,9 +51,10 @@ pub struct Runtime<T> {
 }
 
 /// How soon the next poll is useful.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Pace {
     /// Nothing runs.
+    #[default]
     Idle,
     /// A study runs, and the others wait for this member.
     Active,
@@ -67,7 +72,7 @@ pub struct Trouble {
 }
 
 /// The result of a poll.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Report {
     /// How soon the next poll is useful.
     pub pace: Pace,
@@ -271,7 +276,7 @@ impl<T: Transport> Runtime<T> {
     ///
     /// # Errors
     ///
-    /// Fails when the name is not valid or already used in the group.
+    /// Fails when the name is not valid or already used in the group, or when the group has no place for another organization.
     pub async fn invite(&self, group: &GroupId, name: &str) -> Result<Zeroizing<String>> {
         let group = self.group(group).await?;
         let key = group
@@ -287,6 +292,10 @@ impl<T: Transport> Runtime<T> {
         let mut db = self.store.write().await?;
         let waiting = self.store.invitations(&mut db, &group.id).await?;
         let members = group.list.iter().flat_map(|list| &list.members);
+        let used = waiting.len() + group.list.as_ref().map_or(0, |list| list.members.len());
+        if used >= limits::MEMBERS {
+            return Err(Error::FullGroup);
+        }
         let is_used = waiting
             .iter()
             .map(|(invitation, _)| invitation.name())
@@ -594,9 +603,12 @@ impl<T: Transport> Runtime<T> {
                 if found < required {
                     return Err(Error::TooFew { found, required });
                 }
-                let roster = Verified::sign(Roster::new(id, &approvals), key)?;
-                // There is only one roster for a proposal, whatever happens to this program.
+                let roster = Roster::new(id, &approvals);
                 let mut db = self.store.write().await?;
+                let earlier = store::proposals(&mut db, group).await?;
+                check_group(group, &earlier, &proposed.document, &roster)?;
+                let roster = Verified::sign(roster, key)?;
+                // There is only one roster for a proposal, whatever happens to this program.
                 let roster = store::sign_roster(&mut db, &id, &roster).await?;
                 db.commit().await?;
                 roster
@@ -795,7 +807,7 @@ impl<T: Transport> Runtime<T> {
 
     // The work in the background.
 
-    /// Asks each server for news, and does everything that is possible now. A problem in one study does not stop the others.
+    /// Asks each server for news, and does everything that is possible now. A problem in one study does not stop the others, and a slow server does not stop the work with another one.
     ///
     /// # Errors
     ///
@@ -805,12 +817,26 @@ impl<T: Transport> Runtime<T> {
         let mut db = self.store.read().await?;
         let groups = self.store.groups(&mut db).await?;
         drop(db);
-        let mut report = Report {
-            pace: Pace::Idle,
-            troubles: Vec::new(),
-        };
+        let mut servers: BTreeMap<Url, Vec<Group>> = BTreeMap::new();
+        for group in groups {
+            servers.entry(group.server.clone()).or_default().push(group);
+        }
+        let work = servers.into_values().map(|groups| self.poll_server(groups));
+        let mut report = Report::default();
+        for part in together(work).await {
+            let part = part?;
+            report.pace = report.pace.max(part.pace);
+            report.troubles.extend(part.troubles);
+        }
+        self.store.forget_deleted().await?;
+        Ok(report)
+    }
+
+    async fn poll_server(&self, groups: Vec<Group>) -> Result<Report> {
+        let mut report = Report::default();
         for group in groups {
             let id = group.id;
+            self.expire(&group).await?;
             if let Err(error) = self.administer(group, &mut report).await {
                 report.trouble(id, None, error);
             }
@@ -820,8 +846,26 @@ impl<T: Transport> Runtime<T> {
                 report.trouble(id, None, error);
             }
         }
-        self.store.forget_deleted().await?;
         Ok(report)
+    }
+
+    /// Ends the studies whose time is over, also when their server never answers again. The end deletes the rows and the secrets.
+    async fn expire(&self, group: &Group) -> Result<()> {
+        let mut db = self.store.read().await?;
+        let mut late = Vec::new();
+        for id in store::open_studies(&mut db, &group.id).await? {
+            let study = store::study(&mut db, &id, &group.charter.administrator).await?;
+            if self.now() >= last_moment(&study.proposal) {
+                late.push(id);
+            }
+        }
+        drop(db);
+        for id in late {
+            let mut db = self.store.write().await?;
+            store::change_state(&mut db, &id, StudyState::Expired).await?;
+            db.commit().await?;
+        }
+        Ok(())
     }
 
     /// The part of the administrator.
@@ -849,11 +893,17 @@ impl<T: Transport> Runtime<T> {
         let invitations = self.store.invitations(&mut db, &id).await?;
         let proposals = store::proposals(&mut db, &group).await?;
         drop(db);
+        // An invitation or an answer that fails does not stop the studies.
         for (invitation, _) in invitations.iter().filter(|(_, sent)| !sent) {
-            self.send_invitation(&group, &key, invitation).await?;
+            if let Err(error) = self.send_invitation(&group, &key, invitation).await {
+                report.trouble(id, None, error);
+                break;
+            }
         }
-        if status.waiting > 0 {
-            self.admit(&client, &mut group, &key, &invitations).await?;
+        if status.waiting > 0
+            && let Err(error) = self.admit(&client, &mut group, &key, &invitations).await
+        {
+            report.trouble(id, None, error);
         }
         for proposed in proposals {
             let study = proposed.document.id();
@@ -1123,4 +1173,68 @@ fn check_sources(study: &Study, snapshot: &Snapshot) -> Result<()> {
     } else {
         Err(Error::Sources)
     }
+}
+
+/// Checks the group of a study against every group that this administrator signed before. The server says who approved, so it must not get a set of groups that isolates a few members.
+fn check_group(
+    group: &Group,
+    earlier: &[Proposed],
+    proposal: &Proposal,
+    roster: &Roster,
+) -> Result<()> {
+    let mut frozen = Vec::new();
+    for proposed in earlier {
+        let Some(signed) = &proposed.roster else {
+            continue;
+        };
+        let signed: Verified<Roster> = Verified::open_from(signed, &group.charter.administrator)
+            .map_err(|_| Error::Broken("a roster"))?;
+        frozen.push(FrozenStudy {
+            study: &proposed.document.study,
+            members: signed.identities(),
+        });
+    }
+    let new = FrozenStudy {
+        study: &proposal.study,
+        members: roster.identities(),
+    };
+    group_refusal(&frozen, &new).map_err(Error::UnsafeGroup)
+}
+
+const DAY: i64 = 24 * 60 * 60;
+/// How long a member waits for a result after the end of the approval, without the time of the exchanges. A server with the usual settings deletes its part earlier.
+const WAIT_DAYS: i64 = 60;
+
+/// The moment when a member gives up a study.
+fn last_moment(proposal: &Proposal) -> i64 {
+    let exchanges = SumId::ALL.len() * Message::ALL.len();
+    let exchanges = i64::try_from(exchanges).unwrap_or(i64::MAX);
+    proposal
+        .approval_end
+        .saturating_add(WAIT_DAYS * DAY)
+        .saturating_add(exchanges.saturating_mul(i64::from(proposal.exchange_seconds)))
+}
+
+/// Runs some work at the same time, in one task.
+async fn together<F: Future>(work: impl IntoIterator<Item = F>) -> Vec<F::Output> {
+    let mut work: Vec<_> = work.into_iter().map(Box::pin).collect();
+    let mut results: Vec<Option<F::Output>> = work.iter().map(|_| None).collect();
+    poll_fn(|context| {
+        let mut is_ready = true;
+        for (work, result) in work.iter_mut().zip(&mut results) {
+            if result.is_none() {
+                match work.as_mut().poll(context) {
+                    Poll::Ready(value) => *result = Some(value),
+                    Poll::Pending => is_ready = false,
+                }
+            }
+        }
+        if is_ready {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    })
+    .await;
+    results.into_iter().flatten().collect()
 }

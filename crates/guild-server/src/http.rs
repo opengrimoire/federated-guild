@@ -35,12 +35,14 @@ const SMALL: usize = 4 * 1024;
 /// How long a large message waits for memory.
 const PATIENCE: Duration = Duration::from_secs(30);
 const KILOBYTE: usize = 1024;
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// What all requests share.
 struct App {
     service: Arc<Service>,
     strangers: RateLimiter<Source>,
     members: RateLimiter<(GroupId, Identity)>,
+    creations: RateLimiter<Source>,
     /// Kilobytes of messages in memory.
     transit: Arc<Semaphore>,
     transit_size: usize,
@@ -129,20 +131,25 @@ impl AsRef<[u8]> for Reserved {
 }
 
 impl App {
-    /// Counts a request of somebody without a login.
-    fn stranger(&self, peer: Peer, headers: &HeaderMap) -> Result<(), ServerError> {
+    /// Where a request comes from.
+    fn source(&self, peer: Peer, headers: &HeaderMap) -> Source {
         // The proxy adds the address that it sees at the end, and the client can write the ones before it.
         let forwarded = || {
             let last = headers.get_all("x-forwarded-for").iter().next_back()?;
             let last = last.to_str().ok()?.rsplit(',').next()?;
             last.trim().parse::<IpAddr>().ok()
         };
-        let address = self
-            .behind_proxy
+        self.behind_proxy
             .then(forwarded)
             .flatten()
-            .unwrap_or(peer.0.ip());
-        if self.strangers.allow(address.into(), Instant::now()) {
+            .unwrap_or(peer.0.ip())
+            .into()
+    }
+
+    /// Counts a request of somebody without a login.
+    fn stranger(&self, peer: Peer, headers: &HeaderMap) -> Result<(), ServerError> {
+        let source = self.source(peer, headers);
+        if self.strangers.allow(source, Instant::now()) {
             Ok(())
         } else {
             Err(ServerError::TooManyRequests)
@@ -221,10 +228,16 @@ impl App {
 pub fn router(service: Arc<Service>, config: &Config) -> Router {
     let limits = &config.limits;
     let transit_size = usize::try_from(limits.transit_megabytes.max(1)).unwrap_or(1) * KILOBYTE;
+    let per_second = f64::from(limits.requests_per_second.max(1));
     let app = App {
         service,
-        strangers: RateLimiter::new(limits.burst, limits.requests_per_second, KEYS),
-        members: RateLimiter::new(limits.burst, limits.requests_per_second, KEYS),
+        strangers: RateLimiter::new(limits.burst, per_second, KEYS),
+        members: RateLimiter::new(limits.burst, per_second, KEYS),
+        creations: RateLimiter::new(
+            limits.groups_per_address,
+            f64::from(limits.groups_per_address) / DAY.as_secs_f64(),
+            KEYS,
+        ),
         transit: Arc::new(Semaphore::new(transit_size)),
         transit_size,
         behind_proxy: config.behind_proxy,
@@ -271,6 +284,12 @@ async fn create_group(
     // The charter is hexadecimal text inside.
     let limit = 2 * Charter::LIMIT + SMALL;
     let new: NewGroup = app.read_json(&headers, body, limit).await?;
+    if !app
+        .creations
+        .allow(app.source(peer, &headers), Instant::now())
+    {
+        return Err(ServerError::TooManyRequests.into());
+    }
     app.service.create_group(&new).await?;
     Ok(done())
 }

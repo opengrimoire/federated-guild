@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 pub use benchmark::{BenchmarkSelection, CellResult, HiddenCell, Spread, VisibleCell};
 pub use check::{Check, Prediction, check, naive_predictions};
-pub use history::{Refusal, Release, refusal};
+pub use history::{FrozenStudy, Refusal, Release, group_refusal, refusal};
 pub use model::{Coefficient, LocalModel, Model, own_model};
 pub use regression::{Column, RegressionSelection, training_periods};
 pub use table::{Row, Table, TableError};

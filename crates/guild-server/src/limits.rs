@@ -49,11 +49,11 @@ pub struct RateLimiter<K> {
 
 impl<K: Eq + Hash> RateLimiter<K> {
     /// Makes a limiter.
-    pub fn new(burst: u32, per_second: u32, most_keys: usize) -> Self {
+    pub fn new(burst: u32, per_second: f64, most_keys: usize) -> Self {
         Self {
             buckets: Mutex::default(),
             burst: f64::from(burst.max(1)),
-            per_second: f64::from(per_second.max(1)),
+            per_second,
             most_keys,
         }
     }
@@ -153,7 +153,7 @@ mod tests {
 
     #[test]
     fn a_burst_ends_and_comes_back() {
-        let limiter = RateLimiter::new(3, 2, 10);
+        let limiter = RateLimiter::new(3, 2.0, 10);
         let start = Instant::now();
         assert!((0..3).all(|_| limiter.allow("one", start)));
         assert!(!limiter.allow("one", start));
@@ -166,7 +166,7 @@ mod tests {
 
     #[test]
     fn many_keys_do_not_fill_the_memory() {
-        let limiter = RateLimiter::new(2, 1, 5);
+        let limiter = RateLimiter::new(2, 1.0, 5);
         let start = Instant::now();
         assert!((0..5).all(|key| limiter.allow(key, start)));
         assert!(!limiter.allow(5, start));

@@ -144,6 +144,56 @@ pub fn refusal(earlier: &[Release], new: &Release) -> Result<(), Refusal> {
         .map(|release| &release.contributors)
         .chain([&new.contributors])
         .collect();
+    allowed_together(groups)
+}
+
+/// A study with a signed group, or one that is about to get it.
+#[derive(Clone, Debug)]
+pub struct FrozenStudy<'a, T> {
+    /// The study.
+    pub study: &'a Study,
+    /// Its group.
+    pub members: BTreeSet<T>,
+}
+
+impl<T: Ord> FrozenStudy<'_, T> {
+    /// Whether both studies can ask about the same numbers. Only the members know their columns, so an equal name or label of a field is enough.
+    fn overlaps(&self, other: &Self) -> Result<bool, Refusal> {
+        let (first, second) = (
+            released_months(self.study).ok_or(Refusal::Unreadable)?,
+            released_months(other.study).ok_or(Refusal::Unreadable)?,
+        );
+        let same_field = self.study.fields.iter().any(|field| {
+            other.study.fields.iter().any(|other| {
+                field.id == other.id || field.label.to_lowercase() == other.label.to_lowercase()
+            })
+        });
+        Ok(same_field && first.0 < second.1 && second.0 < first.1)
+    }
+}
+
+/// Checks the group of a new study against the earlier groups of the same administrator, before a signature freezes it.
+///
+/// A member cannot see the totals of a group that it was not in. The server says who approved, so it could hide approvals to get two separate groups, and then both of them together with one more member. The administrator signed every group, so its program sees all three.
+///
+/// # Errors
+///
+/// Fails when three or more groups about the same numbers do not contain each other.
+pub fn group_refusal<T: Ord>(
+    earlier: &[FrozenStudy<'_, T>],
+    new: &FrozenStudy<'_, T>,
+) -> Result<(), Refusal> {
+    let mut groups = BTreeSet::from([&new.members]);
+    for frozen in earlier {
+        if frozen.overlaps(new)? {
+            groups.insert(&frozen.members);
+        }
+    }
+    allowed_together(groups)
+}
+
+/// Two groups are the work of the comparison of pairs. More of them must only grow.
+fn allowed_together<T: Ord>(groups: BTreeSet<&BTreeSet<T>>) -> Result<(), Refusal> {
     if groups.len() < 3 || each_contains_the_smaller_ones(groups) {
         Ok(())
     } else {
@@ -154,7 +204,7 @@ pub fn refusal(earlier: &[Release], new: &Release) -> Result<(), Refusal> {
 /// Whether the groups only grow, from the smallest to the largest.
 ///
 /// Then every combination of their totals is a combination of the first group and of the members that each step adds. The comparison of pairs already requires that each step adds enough members in every cell. For other groups, the counts of the cells do not say how many members a combination isolates.
-fn each_contains_the_smaller_ones(groups: BTreeSet<&BTreeSet<String>>) -> bool {
+fn each_contains_the_smaller_ones<T: Ord>(groups: BTreeSet<&BTreeSet<T>>) -> bool {
     let mut groups: Vec<_> = groups.into_iter().collect();
     groups.sort_by_key(|group| group.len());
     groups.windows(2).all(|pair| pair[0].is_subset(pair[1]))

@@ -93,6 +93,10 @@ pub struct Limits {
     pub groups: u32,
     /// Invitations of a group that the administrator has not removed.
     pub invitations: u32,
+    /// Versions of the member list of a group.
+    pub lists: u32,
+    /// Groups that one address can create in a day.
+    pub groups_per_address: u32,
     /// Studies of a group, with the ones that are over.
     pub studies: u32,
     /// Studies of a group that are not over.
@@ -122,6 +126,8 @@ impl Default for Limits {
         Self {
             groups: 100,
             invitations: 200,
+            lists: 1000,
+            groups_per_address: 10,
             studies: 1000,
             open_studies: 20,
             approval_days: 90,

@@ -70,7 +70,9 @@ The server must not choose who is in the frozen group. If it could, it would fre
 - **One approval carries the keys of every attempt.** So a new attempt needs no new approval, and the server has no reason to change the group.
 - **Each sum has at most two attempts.** Then the study fails, and a new one is an act of the administrator. A total opens only with the signatures of more than two thirds of the roster. So more than one third of the roster signed the lists of both attempts, and this is more than the helpers that the claim allows. At least one honest member signed both. It wrote the first list into its history before it signed, so it signs the second list only when it has the same contributors, or when the two lists differ by at least the minimum of contributors.
 
-Studies with different rosters can still form a combination that no single member sees. [Privacy](privacy.md) lists it as a limit.
+The server also says who approved, so it can hide approvals. It could get a first study with one half of the members, a second one with the other half, and a third one with both halves and one more member. No member is in all three groups. But the administrator signs every roster, so its program knows all of them. Before it signs a new one, it looks at its earlier rosters for overlapping months with a field of the same name or label. When there are three or more different groups, each one must contain the smaller ones. If not, the program does not sign, and the study does not start. It counts every roster that it signed, also when the study failed later, because only the server says that a study failed.
+
+Inside a roster, the members that disappear can be different in each study. Three such lists of contributors can still form a combination that no single member sees. [Privacy](privacy.md) lists it as a limit.
 
 ## Encoding
 

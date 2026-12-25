@@ -4,8 +4,10 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use guild_compute::{Outcome, Row, Table, counts, outcome, select, values};
-use guild_protocol::{Failure, GroupId, ProposalId, ServerError, hex};
+use guild_compute::{Outcome, Refusal, Row, Table, counts, outcome, select, values};
+use guild_protocol::{
+    Approval, Documents, Failure, GroupId, ProposalId, ServerError, Verified, hex, limits,
+};
 use guild_secagg::system_random;
 use guild_server::config::{Config, Creation, Limits};
 use guild_server::listener::{Listener, Peer};
@@ -632,4 +634,126 @@ async fn an_approval_needs_rows_that_fit_and_different_sources() {
     world
         .until(&[0, 1, 2, 3, 4], &proposal, |state| state == withdrawn)
         .await;
+}
+
+/// The server hides approvals, so that two separate groups and then everybody answer the same question. The difference of the three totals would be the rows of one member.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_server_that_hides_approvals_cannot_isolate_a_member() {
+    let everybody: Vec<usize> = (0..11).collect();
+    let mut world = World::new(11, false).await;
+    let identities: Vec<_> = world
+        .shops
+        .iter()
+        .map(|shop| shop.runtime.identity())
+        .collect();
+    let show = |world: &World, shops: &[usize]| {
+        let shown: Vec<_> = shops.iter().map(|&number| identities[number]).collect();
+        *world.shops[0].faults.change.lock().unwrap() = Some(Box::new(move |request, response| {
+            if request.method == Method::Get && request.url.path().ends_with("/approvals") {
+                let mut all: Documents = serde_json::from_slice(&response.body).unwrap();
+                all.documents.retain(|approval| {
+                    let approval = Verified::<Approval>::open(approval).unwrap();
+                    shown.contains(&approval.member)
+                });
+                response.body = serde_json::to_vec(&all).unwrap();
+            }
+        }));
+    };
+    for (title, shops) in [("First", &everybody[..5]), ("Second", &everybody[5..10])] {
+        show(&world, shops);
+        let mut content = study();
+        content.title = title.to_owned();
+        let proposal = world.approved(content, &everybody).await;
+        world
+            .until(&everybody, &proposal, |state| {
+                state.is_some_and(StudyState::is_over)
+            })
+            .await;
+        for &number in shops {
+            let result = world.shops[number].runtime.result(&proposal).await.unwrap();
+            assert_eq!(result.unwrap().group, expected(shops));
+        }
+    }
+
+    show(&world, &everybody);
+    let mut content = study();
+    content.title = "Third".to_owned();
+    let proposal = world.approved(content, &everybody).await;
+    for _ in 0..5 {
+        for shop in &world.shops {
+            let report = shop.runtime.poll().await.unwrap();
+            for trouble in report.troubles {
+                assert!(matches!(
+                    trouble.error,
+                    Error::UnsafeGroup(Refusal::Combination)
+                ));
+            }
+        }
+    }
+    let start = world.shops[0].runtime.start(&proposal).await;
+    assert!(matches!(start, Err(Error::UnsafeGroup(_))));
+    for shop in &world.shops {
+        assert_eq!(shop.state(&proposal).await, Some(StudyState::Approved));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rows_and_secrets_disappear_when_the_server_never_answers_again() {
+    let everybody = [0, 1, 2, 3, 4];
+    let world = {
+        let mut world = World::new(5, false).await;
+        world.approved(study(), &everybody).await;
+        world
+    };
+    let shop = &world.shops[1];
+    *shop.faults.change.lock().unwrap() = Some(Box::new(|_, response| {
+        response.status = 500;
+        response.body.clear();
+    }));
+    let days = |days: i64| {
+        world.time.fetch_add(days * 24 * HOUR, Ordering::Relaxed);
+    };
+    let state = async || {
+        let _ = shop.runtime.poll().await.unwrap();
+        shop.runtime.studies().await.unwrap()[0].state
+    };
+    days(59);
+    assert_eq!(state().await, Some(StudyState::Approved));
+    days(2);
+    assert_eq!(state().await, Some(StudyState::Expired));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_group_has_no_more_invitations_than_places() {
+    let world = World::new(2, false).await;
+    let runtime = &world.shops[0].runtime;
+    for number in 2..limits::MEMBERS {
+        let name = format!("Guest {number}");
+        runtime.invite(&world.group, &name).await.unwrap();
+    }
+    let invited = runtime.invite(&world.group, "One more").await;
+    assert!(matches!(invited, Err(Error::FullGroup)));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_address_cannot_take_every_place_for_groups() {
+    let world = World::new(1, false).await;
+    let network = Network::new(None).unwrap();
+    let mut statuses = Vec::new();
+    for _ in 0..Limits::default().groups_per_address {
+        let answer = network
+            .send(Request {
+                method: Method::Post,
+                url: format!("{}/v1/groups", world.address).parse().unwrap(),
+                token: None,
+                body: br#"{"code":"wrong","charter":""}"#.to_vec(),
+                limit: 4096,
+            })
+            .await
+            .unwrap();
+        statuses.push(answer.status);
+    }
+    // The group of the test was the first one.
+    assert_eq!(statuses.pop(), Some(429));
+    assert!(statuses.iter().all(|status| *status == 403), "{statuses:?}");
 }

@@ -48,10 +48,11 @@ The app and the program without a screen use the same runtime. It has one SQLite
 
 - **Keys.** An installation has one key for its organization, and one more key for each group that it administers.
 - **Secrets.** Keys, rows, protocol states and results are encrypted in the file. The key of the file comes from outside: from the keyring of the system in the app, and from a key file in the program without a screen.
-- **Rows.** An approval keeps a copy of the rows that the study needs. A later change in the original file does not change them. The copy is deleted when the study ends.
+- **Rows.** An approval keeps a copy of the rows that the study needs. A later change in the original file does not change them. The copy is deleted when the study ends. If the server never answers again, the study ends alone 60 days after its approval and its exchanges.
+- **Servers.** The runtime works with several servers at the same time, so a slow one does not stop the others. A request has a total time limit of 5 minutes.
 - **Messages.** The runtime writes each message and the new state together, and sends the message after that. A crash or a lost answer only sends the same bytes again.
 - **History.** The runtime checks the list of contributors against the earlier results before it signs that list. A result that would isolate a few organizations stops the study for this member.
-- **Administrator.** The runtime of the administrator admits organizations that answered an invitation, and starts a study when everybody approved or when the approval ends.
+- **Administrator.** The runtime of the administrator admits organizations that answered an invitation, and starts a study when everybody approved or when the approval ends. It does not start a study when its group and the earlier groups together could isolate a member.
 
 ## The server
 
@@ -61,12 +62,14 @@ The server is one program with one SQLite file. It takes one argument, the path 
 - **States.** One worker owns every change of state. A request only stores a message and wakes the worker. After a restart, the worker continues from the database.
 - **Deadlines.** Each exchange has a time limit. A sum has two attempts. When both fail, the study fails with a reason, and nobody has to repair it.
 - **Deletion.** Protected messages and totals leave the file when every member of the roster has its result, or when the retention time ends.
-- **Limits.** The size of each message, the number of groups, studies and invitations, the rate of requests, and the number of connections have limits.
+- **Limits.** The size of each message, the number of groups, studies, invitations and member lists, the groups that one address creates in a day, the rate of requests, and the number of connections have limits.
 - **Log.** The log has the start, the end and the kind of an internal error. It has no value, name or secret.
 
 The server uses TLS with certificate files, which it reads again each hour. It can also stay behind a proxy that has the certificate. Without TLS it only listens on the same computer, unless the settings say that a proxy is in front. It does not obtain certificates alone.
 
-A hostile member can use a part of the memory for messages in transit with slow downloads. The limit protects the server, but other members then wait.
+A hostile member can use a part of the memory for messages in transit with slow downloads. The limit protects the server, but other members then wait. A few addresses can also hold every connection for some time. A public server needs a proxy with its own limits in front. After an operator restores an old copy of the database, the studies that were open must be proposed again.
+
+On Linux only the user of the program can read its files. On Windows the files have the rights of their folder, so keep them inside the profile of the user.
 
 ## Complete runs
 

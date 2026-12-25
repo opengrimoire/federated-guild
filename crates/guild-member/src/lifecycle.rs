@@ -59,7 +59,7 @@ pub enum StudyState {
         /// Why.
         reason: Failure,
     },
-    /// The group has a result, but this member came back too late to get it.
+    /// The time for a result ended. This member came back too late, or the server never answered again.
     Expired,
 }
 
@@ -83,13 +83,21 @@ impl StudyState {
             (self, next),
             (
                 Self::Proposed,
-                Self::Declined | Self::Approved | Self::LeftOut | Self::Failed { .. }
+                Self::Declined
+                    | Self::Approved
+                    | Self::LeftOut
+                    | Self::Failed { .. }
+                    | Self::Expired
             ) | (
                 Self::Declined,
-                Self::Approved | Self::LeftOut | Self::Failed { .. }
+                Self::Approved | Self::LeftOut | Self::Failed { .. } | Self::Expired
             ) | (
                 Self::Approved,
-                Self::Running | Self::Stopped { .. } | Self::LeftOut | Self::Failed { .. }
+                Self::Running
+                    | Self::Stopped { .. }
+                    | Self::LeftOut
+                    | Self::Failed { .. }
+                    | Self::Expired
             ) | (
                 Self::Running,
                 Self::Stopped { .. } | Self::Done | Self::Failed { .. } | Self::Expired

@@ -675,6 +675,26 @@ async fn only_the_administrator_manages() {
 }
 
 #[tokio::test]
+async fn a_group_cannot_fill_the_server_with_lists() {
+    let limits = Limits {
+        lists: 2,
+        ..Limits::default()
+    };
+    let server = Server::new(limits).await;
+    let group = server.group(6).await;
+    let mut list = group.list.clone().into_content();
+    for expected in [Ok(()), Err(ServerError::Full)] {
+        list.version += 1;
+        let signed = Verified::sign(list.clone(), &key(ADMINISTRATOR)).unwrap();
+        let added = server
+            .service
+            .add_list(&group.administrator(), signed.bytes())
+            .await;
+        assert_eq!(added.map_err(|error| error.answer()), expected);
+    }
+}
+
+#[tokio::test]
 async fn an_invitation_works_for_one_organization() {
     let server = Server::new(Limits {
         invitations: 1,

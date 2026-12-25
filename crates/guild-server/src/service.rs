@@ -284,7 +284,7 @@ impl Service {
     ///
     /// # Errors
     ///
-    /// Fails when the administrator did not sign it, or it is not the next version.
+    /// Fails when the administrator did not sign it, when it is not the next version, or when the group has too many versions.
     pub async fn add_list(&self, caller: &Caller, list: &[u8]) -> Result<()> {
         need(caller.administrator, ServerError::Forbidden)?;
         let list: Verified<MemberList> = open(list, Some(&caller.identity))?;
@@ -297,6 +297,7 @@ impl Service {
             .await?
             .map_or(1, |(_, version)| version.saturating_add(1));
         need(list.version == next, ServerError::Conflict)?;
+        need(next <= self.limits.lists, ServerError::Full)?;
         store::add_list(
             &mut db,
             &caller.group,

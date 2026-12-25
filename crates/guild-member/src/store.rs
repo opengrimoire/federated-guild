@@ -869,6 +869,24 @@ pub(crate) async fn studies(db: &mut SqliteConnection, group: &Group) -> Result<
         .collect()
 }
 
+/// The studies of a group that are not over.
+pub(crate) async fn open_studies(
+    db: &mut SqliteConnection,
+    group: &GroupId,
+) -> Result<Vec<ProposalId>> {
+    let rows: Vec<(Vec<u8>, String)> = query_as("SELECT id, state FROM studies WHERE group_id = ?")
+        .bind(&group.0[..])
+        .fetch_all(db)
+        .await?;
+    let mut open = Vec::new();
+    for (study, state) in rows {
+        if !read::<StudyState>(state.as_bytes())?.is_over() {
+            open.push(id(study)?);
+        }
+    }
+    Ok(open)
+}
+
 /// The group and the state of a study, and whether the server knows that this member finished it.
 pub(crate) async fn study_state(
     db: &mut SqliteConnection,

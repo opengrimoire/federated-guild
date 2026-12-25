@@ -1,4 +1,4 @@
-use guild_compute::{ComputeError, TableError};
+use guild_compute::{ComputeError, Refusal, TableError};
 use guild_protocol::{DocumentError, GroupError, InvitationError, ServerError};
 use guild_study::Problem;
 
@@ -58,6 +58,12 @@ pub enum Error {
     /// The study is at another step.
     #[error("the study is at another step")]
     NotNow,
+    /// The organizations that approved, together with the groups of earlier studies, could isolate a few of them.
+    #[error("this group cannot start after the groups of earlier studies: {0}")]
+    UnsafeGroup(Refusal),
+    /// The members and the open invitations of a group reached the limit.
+    #[error("the group has no place for another organization")]
+    FullGroup,
     /// The group is smaller than the study requires.
     #[error("{found} organizations are ready, and the study requires {required}")]
     TooFew {

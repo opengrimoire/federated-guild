@@ -941,3 +941,47 @@ proptest! {
         }
     }
 }
+
+/// Two groups without a common member, and then both with one member more. No member sees the three totals, but the administrator signs the three groups.
+#[test]
+fn attack_separate_groups_and_then_all_of_them() {
+    let study = benchmark();
+    let frozen = |members: std::ops::Range<u32>| FrozenStudy {
+        study: &study,
+        members: members.collect(),
+    };
+    let (first, second, all) = (frozen(0..6), frozen(6..12), frozen(0..13));
+    let earlier = [first, second];
+    assert_eq!(group_refusal(&earlier, &all), Err(Refusal::Combination));
+    assert_eq!(group_refusal(&earlier[..1], &all), Ok(()));
+    assert_eq!(group_refusal(&[frozen(0..6), all], &frozen(0..20)), Ok(()));
+
+    // Another name of the field does not help while its label is the same.
+    let all = frozen(0..13);
+    let mut other = benchmark();
+    other.fields[0].id = "sales".to_owned();
+    let renamed = FrozenStudy {
+        study: &other,
+        members: all.members.clone(),
+    };
+    assert_eq!(group_refusal(&earlier, &renamed), Err(Refusal::Combination));
+    let mut other = benchmark();
+    for field in &mut other.fields {
+        field.id = format!("other_{}", field.id);
+        field.label = format!("Other {}", field.label);
+    }
+    let different = FrozenStudy {
+        study: &other,
+        members: all.members.clone(),
+    };
+    assert_eq!(group_refusal(&earlier, &different), Ok(()));
+    let mut later = benchmark();
+    let length = i32::try_from(later.period_count()).unwrap();
+    later.first_period = later.first_period.plus(length);
+    later.last_period = later.last_period.plus(length);
+    let later = FrozenStudy {
+        study: &later,
+        members: all.members,
+    };
+    assert_eq!(group_refusal(&earlier, &later), Ok(()));
+}

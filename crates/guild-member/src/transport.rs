@@ -8,6 +8,8 @@ use url::Url;
 const CONNECT: Duration = Duration::from_secs(15);
 /// How long the server can be silent.
 const SILENCE: Duration = Duration::from_secs(60);
+/// How long a request can take with its answer. A server that sends one byte from time to time cannot stop the program.
+const TOTAL: Duration = Duration::from_secs(300);
 
 /// What a request does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -81,7 +83,8 @@ impl Network {
         let mut builder = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(CONNECT)
-            .read_timeout(SILENCE);
+            .read_timeout(SILENCE)
+            .timeout(TOTAL);
         if let Some(certificate) = certificate {
             let certificates = reqwest::Certificate::from_pem_bundle(certificate)
                 .map_err(|_| TransportError::Setup)?;
