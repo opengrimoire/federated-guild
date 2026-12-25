@@ -10,6 +10,9 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | --- | --- | --- |
 | `tauri`, `tauri-build` | Desktop app | Checked 2026-12-25. Maintained by the Tauri program |
 | `svelte`, `tailwindcss` | Interface | Checked 2026-12-25 |
+| `serde`, `serde_json`, `thiserror` | Formats and errors | Checked 2026-12-25. Standard choices, already part of Tauri |
+| `jiff` | Calendar dates without a time zone database | Checked 2026-12-25. Same author as `regex` |
+| `sha2` | Hash of a study | Checked 2026-12-25. RustCrypto |
 
 ## Development only
 
