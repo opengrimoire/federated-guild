@@ -1,6 +1,6 @@
 <script lang="ts">
   import X from "@lucide/svelte/icons/x";
-  import type { ColumnRef, FileView, Filter, Keep } from "$lib/backend/file";
+  import type { Answer, ColumnRef, FileView, Filter, Keep } from "$lib/backend/file";
   import IconButton from "$lib/parts/IconButton.svelte";
   import Select from "$lib/parts/Select.svelte";
   import { words } from "$lib/texts/index.svelte";
@@ -56,29 +56,27 @@
   }
 
   /** Changes the list of columns that leave out rows. */
-  const change = (next: (filters: readonly Filter[], file: FileView) => readonly Filter[]): Promise<void> =>
-    connection.choose((file) => ({ kind: "filters", filters: next(file.mapping.filters, file) }));
+  const change = (next: (filters: readonly Filter[]) => readonly Filter[]): Promise<void> =>
+    connection.choose((file) => ({ kind: "filters", filters: next(file.mapping.filters) }));
 
+  /** Says whether the rows with some texts count. */
   const answer = (
+    { mapping }: FileView,
     column: ColumnRef,
-    texts: (file: FileView) => Readonly<Record<string, Keep>>,
-  ): Promise<void> =>
-    change((filters, file) =>
-      filters.map((filter) =>
-        isSameColumn(filter.column, column)
-          ? { ...filter, texts: { ...filter.texts, ...texts(file) } }
-          : filter,
-      ),
-    );
+    texts: Readonly<Record<string, Keep>>,
+  ): Answer => ({
+    kind: "filters",
+    filters: mapping.filters.map((filter) =>
+      isSameColumn(filter.column, column) ? { ...filter, texts: { ...filter.texts, ...texts } } : filter,
+    ),
+  });
 
-  /** The core sends the texts in parts, so one answer can bring more of them. */
-  async function leaveOut(column: ColumnRef): Promise<void> {
-    while (unknownIn(file, column).length > 0 && connection.problem === undefined) {
-      await answer(column, (file) =>
-        Object.fromEntries(unknownIn(file, column).map(([text]) => [text, "leave_out" as const])),
-      );
-    }
-  }
+  const leaveOut = (column: ColumnRef): Promise<void> =>
+    connection.chooseForTexts(
+      (file) => unknownIn(file, column).map(([text]) => text),
+      (file, texts) =>
+        answer(file, column, Object.fromEntries(texts.map((text) => [text, "leave_out" as const]))),
+    );
 </script>
 
 {#snippet keepSelect(kind: "totals" | "equal_rows", value: Keep)}
@@ -107,7 +105,8 @@
       unknown={unknownIn(file, column)}
       {options}
       onselect={(text: string, keep: string) => {
-        void answer(column, () => ({ [text]: keep === "keep" ? "keep" : "leave_out" }));
+        const answered = { [text]: keep === "keep" ? "keep" : "leave_out" } as const;
+        void connection.choose((file) => answer(file, column, answered));
       }}
       onleave={() => void leaveOut(column)}
     />

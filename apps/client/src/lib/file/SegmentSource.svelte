@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { FileView } from "$lib/backend/file";
+  import type { Answer, FileView } from "$lib/backend/file";
   import type { Segment } from "$lib/backend/study";
   import Select from "$lib/parts/Select.svelte";
   import { words } from "$lib/texts/index.svelte";
@@ -34,7 +34,7 @@
     ...segment.levels.map(({ id, label }) => ({ value: LEVEL + id, label })),
     { value: LEAVE_OUT, label: t.texts.leaveOut },
   ]);
-  const unknown = $derived(unknownIn(file));
+  const unknown = $derived(unknownIn(file, segment.id));
   const known = $derived(
     source?.kind === "column"
       ? Object.fromEntries(
@@ -46,10 +46,10 @@
       : {},
   );
 
-  /** The texts of the column that the study does not know yet. */
-  function unknownIn({ findings }: FileView): readonly (readonly [string, number])[] {
+  /** The texts of a column that the study does not know yet. */
+  function unknownIn({ findings }: FileView, id: string): readonly (readonly [string, number])[] {
     return findings.flatMap(({ finding }) =>
-      finding.kind === "unknown_texts" && finding.segment === segment.id ? finding.texts : [],
+      finding.kind === "unknown_texts" && finding.segment === id ? finding.texts : [],
     );
   }
 
@@ -65,27 +65,23 @@
   }
 
   /** Says what some texts are in the study. */
-  function answer(texts: (file: FileView) => Readonly<Record<string, string | null>>): Promise<void> {
-    return connection.choose((file) => {
-      const now = file.mapping.segments[segment.id];
-      return now?.kind === "column"
-        ? {
-            kind: "segment",
-            segment: segment.id,
-            source: { ...now, texts: { ...now.texts, ...texts(file) } },
-          }
-        : undefined;
-    });
+  function answer(
+    { mapping }: FileView,
+    id: string,
+    texts: Readonly<Record<string, string | null>>,
+  ): Answer | undefined {
+    const now = mapping.segments[id];
+    return now?.kind === "column"
+      ? { kind: "segment", segment: id, source: { ...now, texts: { ...now.texts, ...texts } } }
+      : undefined;
   }
 
-  /** The core sends the texts in parts, so one answer can bring more of them. */
-  async function leaveOut(): Promise<void> {
-    let left = unknown.length;
-    while (left > 0) {
-      await answer((file) => Object.fromEntries(unknownIn(file).map(([text]) => [text, null])));
-      if (connection.problem !== undefined) return;
-      left = unknown.length;
-    }
+  function leaveOut(): Promise<void> {
+    const { id } = segment;
+    return connection.chooseForTexts(
+      (file) => unknownIn(file, id).map(([text]) => text),
+      (file, texts) => answer(file, id, Object.fromEntries(texts.map((text) => [text, null]))),
+    );
   }
 </script>
 
@@ -100,7 +96,8 @@
         {unknown}
         options={levels}
         onselect={(text, level) => {
-          void answer(() => ({ [text]: level === LEAVE_OUT ? null : level.slice(LEVEL.length) }));
+          const answered = { [text]: level === LEAVE_OUT ? null : level.slice(LEVEL.length) };
+          void connection.choose((file) => answer(file, segment.id, answered));
         }}
         onleave={() => void leaveOut()}
       />

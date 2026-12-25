@@ -36,6 +36,27 @@ export class Connection {
     return work;
   }
 
+  /**
+   * Gives an answer to every text that a finding names. The core sends the texts in parts, so one answer can bring more of them.
+   *
+   * It reads only the state of this object. The values of a page that is gone never change, so a loop over them would not end.
+   */
+  async chooseForTexts(
+    textsIn: (file: FileView) => readonly string[],
+    choice: (file: FileView, texts: readonly string[]) => Choice | undefined,
+  ): Promise<void> {
+    let last: string | undefined;
+    for (;;) {
+      const file = this.#file.value;
+      const first = file ? textsIn(file)[0] : undefined;
+      // The same text again means that the answer changed nothing.
+      if (first === undefined || first === last) return;
+      last = first;
+      await this.choose((newest) => choice(newest, textsIn(newest)));
+      if (this.#file.problem !== undefined) return;
+    }
+  }
+
   async #send(choice: (file: FileView) => Choice | undefined): Promise<void> {
     const file = this.#file.value;
     const answer = file && choice(file);
