@@ -123,7 +123,7 @@ async fn take_part(app: &App, study: &ProposalId, path: &Path) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_group_goes_from_the_first_invitation_to_an_exported_result() {
     let folder = Folder::new("path");
-    let town = Town::start(&folder.0).unwrap();
+    let town = Town::start(&folder.0).await.unwrap();
     let plan = Plan {
         scenario: Scenario::Shops,
         seed: 7,
@@ -158,15 +158,7 @@ async fn a_group_goes_from_the_first_invitation_to_an_exported_result() {
         code: Some("another".to_owned()),
         ..group.clone()
     };
-    // The server may still be starting.
-    let mut refused = people[0].create_group(wrong.clone()).await;
-    for _ in 0..ROUNDS {
-        if refused != Err(Fault::Unreachable) {
-            break;
-        }
-        tokio::time::sleep(PAUSE).await;
-        refused = people[0].create_group(wrong.clone()).await;
-    }
+    let refused = people[0].create_group(wrong).await;
     assert_eq!(refused, Err(Fault::Refused));
     let group = people[0].create_group(group).await.unwrap();
     for (number, person) in people.iter().enumerate().skip(1) {

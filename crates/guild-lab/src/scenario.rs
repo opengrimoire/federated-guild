@@ -347,7 +347,8 @@ impl Scenario {
         }
     }
 
-    fn field(self, id: &str) -> Option<Field> {
+    /// One number of a comparison.
+    pub(crate) fn field(self, id: &str) -> Option<Field> {
         let column = self.columns_with_meaning().iter().find(|it| it.id == id)?;
         let unit = 10_i64.pow(u32::from(column.decimals));
         Some(Field {
@@ -638,6 +639,12 @@ impl Plan {
             2 => Difficulty::Gaps,
             _ => Difficulty::None,
         }
+    }
+
+    /// Enough months for a plan that includes the month of a day.
+    pub fn months_until(day: Date) -> u32 {
+        let years = i32::from(day.year()) - i32::from(FIRST_YEAR);
+        u32::try_from(years * 12 + i32::from(day.month())).unwrap_or(1)
     }
 
     /// The first day, and the first day after the last month.

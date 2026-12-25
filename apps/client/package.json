@@ -11,8 +11,10 @@
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "test:browser": "playwright test --project checks",
+    "test:core": "playwright test --config playwright.core.config.ts",
     "shots": "playwright test --project shots",
-    "shots:app": "scripts/shot-app.sh"
+    "shots:app": "scripts/shot-app.sh",
+    "demo": "scripts/demo.sh"
   },
   "devDependencies": {
     "@floating-ui/dom": "^1.8.1",

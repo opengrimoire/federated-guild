@@ -1,16 +1,20 @@
 # Federated Guild
 
-Federated Guild lets a group of organizations compare themselves and train shared models without giving their raw data to anybody. Each organization calculates on its own computer. One server adds protected numbers and learns only totals.
+Federated Guild lets a group of organizations compare themselves without giving their raw data to anybody. Each organization calculates on its own computer. One server adds protected numbers and learns only totals.
 
 It is for administrators and analysts who have an Excel file, not a team of engineers: hotels of one region, shops with several branches, or public offices that offer the same service.
 
 ## How it works
 
 1. An administrator creates a group on a server and invites organizations.
-2. Each organization connects the columns of its own Excel or CSV file.
-3. The administrator proposes a study: the exact question, fields, periods and statistics.
+2. The administrator proposes a study: the exact question, fields, periods and categories.
+3. Each organization connects the columns of its own Excel or CSV file.
 4. Each organization sees what will leave its computer and approves it.
 5. The computers finish the study alone. Each organization sees its position against the group.
+
+## Try it
+
+`pnpm run demo` starts the app beside a local server and 19 simulated organizations, so that one person can see the complete path. [docs/try-it.md](docs/try-it.md) has the steps. Install the tools of [Development](#development) first.
 
 ## What it does not protect
 

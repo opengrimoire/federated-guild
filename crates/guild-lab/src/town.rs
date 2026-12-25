@@ -3,14 +3,16 @@
 //! The organizations use the same code as real ones: they join with an invitation, connect a file, approve, and take part in the sums. Only their files are synthetic, and nobody looks at their decisions.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use guild_compute::Table;
-use guild_data::{DataFile, Mapping, Need, connect, suggest};
+use guild_data::{DataFile, Keep, Mapping, Need, connect, suggest};
 use guild_member::{Network, Runtime, Snapshot, StudyState, VaultKey, system_clock};
 use guild_protocol::GroupId;
 use guild_server::config::{Config, Creation, Limits};
 use guild_study::Study;
 use jiff::civil::Date;
+use tokio::net::TcpStream;
 use tokio::task::JoinHandle;
 
 use crate::federation::{Result, free_address};
@@ -20,6 +22,7 @@ use crate::{Organization, Scenario};
 pub const CODE: &str = "demonstration";
 /// All organizations come from the same address.
 const REQUESTS: u32 = 1_000_000;
+const PAUSE: Duration = Duration::from_millis(50);
 
 /// The server.
 pub struct Town {
@@ -29,12 +32,12 @@ pub struct Town {
 }
 
 impl Town {
-    /// Starts a server that only this computer reaches.
+    /// Starts a server that only this computer reaches, and waits until it answers.
     ///
     /// # Errors
     ///
     /// Fails when there is no free port.
-    pub fn start(folder: &Path) -> Result<Self> {
+    pub async fn start(folder: &Path) -> Result<Self> {
         // The members sign the address, so it must be known before the server starts.
         let listen = free_address()?;
         let address = format!("http://{listen}/");
@@ -55,7 +58,14 @@ impl Town {
                 eprintln!("The server ended: {error}");
             }
         });
-        Ok(Self { address, server })
+        let town = Self { address, server };
+        while TcpStream::connect(listen).await.is_err() {
+            if town.server.is_finished() {
+                return Err("the server did not start".into());
+            }
+            tokio::time::sleep(PAUSE).await;
+        }
+        Ok(town)
     }
 }
 
@@ -95,6 +105,18 @@ impl Neighbor {
         Ok(self.runtime.join(invitation).await?)
     }
 
+    /// Whether its file did not fit a study.
+    ///
+    /// # Errors
+    ///
+    /// Fails when its folder cannot be read.
+    pub async fn has_declined(&self) -> Result<bool> {
+        let studies = self.runtime.studies().await?;
+        Ok(studies
+            .iter()
+            .any(|study| study.state == Some(StudyState::Declined)))
+    }
+
     /// Does everything that is possible now.
     ///
     /// # Errors
@@ -122,7 +144,9 @@ impl Neighbor {
 /// The rows of a file for a study, when the first suggestion needs no change.
 fn snapshot(file: &[u8], study: &Study) -> Option<Snapshot> {
     let file = DataFile::open(file, &Mapping::default().choices).ok()?;
-    let mapping = suggest(&file, study, None).mapping;
+    let mut mapping = suggest(&file, study, None).mapping;
+    // The generator writes no row two times.
+    mapping.equal_rows = Some(Keep::Keep);
     let connection = connect(&file, study, &mapping, None);
     let findings = connection.findings().to_vec();
     if findings

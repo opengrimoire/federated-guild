@@ -126,6 +126,14 @@ impl App {
         })
     }
 
+    /// Stops the work and closes the data, so that another program can open it.
+    pub async fn close(&self) {
+        let open = self.desk.lock().await.take();
+        if let Some(open) = open {
+            open.close().await;
+        }
+    }
+
     /// Looks at the servers now.
     pub async fn look(&self) {
         if let Some(open) = &*self.desk.lock().await {
@@ -252,6 +260,8 @@ mod tests {
         assert!(first.follow().await.is_ok());
         assert_eq!(app().follow().await.err(), Some(Fault::AlreadyOpen));
         assert_eq!(*overview.borrow(), Overview::default());
+        first.close().await;
+        assert!(app().follow().await.is_ok());
     }
 
     #[tokio::test]
