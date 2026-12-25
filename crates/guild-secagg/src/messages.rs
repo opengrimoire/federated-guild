@@ -4,7 +4,8 @@ use ed25519_dalek::SigningKey;
 use sha2::{Digest, Sha256};
 
 use crate::crypto::{
-    Identity, PIECES, Purpose, SEALED, SECRET, SIGNATURE, Secret, VALUE, is_weak, sign, verify,
+    Identity, PIECES, Purpose, SEALED, SECRET, SIGNATURE, Secret, VALUE, commit_own_mask, is_weak,
+    sign, verify,
 };
 use crate::{Error, Members, Session};
 use zeroize::Zeroizing;
@@ -183,15 +184,21 @@ impl Delivery {
     }
 }
 
-/// Exchange 3: the masked numbers of one member, signed.
+/// Exchange 3: the masked numbers of one member and its commitment to the seed of its own mask, signed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Contribution {
     signature: [u8; SIGNATURE],
+    commitment: [u8; 32],
     masked: Vec<u8>,
 }
 
 impl Contribution {
-    pub(crate) fn signed(key: &SigningKey, session: &Session, masked: &[u128]) -> Self {
+    pub(crate) fn signed(
+        key: &SigningKey,
+        session: &Session,
+        commitment: [u8; 32],
+        masked: &[u128],
+    ) -> Self {
         let masked: Vec<u8> = masked
             .iter()
             .flat_map(|value| value.to_le_bytes())
@@ -199,9 +206,13 @@ impl Contribution {
         let signature = sign(
             key,
             Purpose::ContributionSignature,
-            &[session.hash(), &Sha256::digest(&masked)],
+            &[session.hash(), &commitment, &Sha256::digest(&masked)],
         );
-        Self { signature, masked }
+        Self {
+            signature,
+            commitment,
+            masked,
+        }
     }
 
     /// Checks the signature of the member at a position.
@@ -213,9 +224,24 @@ impl Contribution {
         verify(
             &session.member(sender)?.identity,
             Purpose::ContributionSignature,
-            &[session.hash(), &Sha256::digest(&self.masked)],
+            &[
+                session.hash(),
+                &self.commitment,
+                &Sha256::digest(&self.masked),
+            ],
             &self.signature,
         )
+    }
+
+    /// Whether a seed is the one that the member at a position used for its own mask.
+    pub(crate) fn has_seed(
+        &self,
+        session: &Session,
+        sender: usize,
+        seed: &Secret,
+    ) -> Result<bool, Error> {
+        let member = session.member(sender)?;
+        Ok(commit_own_mask(session.hash(), seed, &member.identity) == self.commitment)
     }
 
     /// Adds the masked numbers to a total, modulo 2^128.
@@ -227,7 +253,7 @@ impl Contribution {
 
     /// Writes the message.
     pub fn to_bytes(&self) -> Vec<u8> {
-        [self.signature.as_slice(), &self.masked].concat()
+        [self.signature.as_slice(), &self.commitment, &self.masked].concat()
     }
 
     /// Reads the message. It does not check the signature.
@@ -238,31 +264,42 @@ impl Contribution {
     pub fn from_bytes(session: &Session, bytes: &[u8]) -> Result<Self, Error> {
         let mut reader = Reader(bytes);
         let signature = reader.array()?;
+        let commitment = reader.array()?;
         let masked = reader.rest();
         if masked.len() != session.length() * VALUE {
             return Err(Error::Malformed);
         }
         Ok(Self {
             signature,
+            commitment,
             masked: masked.to_vec(),
         })
     }
 }
 
-/// Exchange 4: the signature of one member under the list of contributors.
+/// Exchange 4: the signature of one member under the members that sent pieces and the list of contributors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Confirmation(pub(crate) [u8; SIGNATURE]);
 
 impl Confirmation {
-    pub(crate) fn signed(key: &SigningKey, session: &Session, contributors: Members) -> Self {
+    pub(crate) fn signed(
+        key: &SigningKey,
+        session: &Session,
+        present: Members,
+        contributors: Members,
+    ) -> Self {
         Self(sign(
             key,
             Purpose::ContributorsSignature,
-            &[session.hash(), &contributors.to_bytes()],
+            &[
+                session.hash(),
+                &present.to_bytes(),
+                &contributors.to_bytes(),
+            ],
         ))
     }
 
-    /// Checks the signature of the member at a position under a list.
+    /// Checks the signature of the member at a position under both sets.
     ///
     /// # Errors
     ///
@@ -271,12 +308,17 @@ impl Confirmation {
         &self,
         session: &Session,
         sender: usize,
+        present: Members,
         contributors: Members,
     ) -> Result<(), Error> {
         verify(
             &session.member(sender)?.identity,
             Purpose::ContributorsSignature,
-            &[session.hash(), &contributors.to_bytes()],
+            &[
+                session.hash(),
+                &present.to_bytes(),
+                &contributors.to_bytes(),
+            ],
             &self.0,
         )
     }
@@ -296,7 +338,7 @@ impl Confirmation {
     }
 }
 
-/// Answer to exchange 4: the signatures of the members that confirmed the same list.
+/// Answer to exchange 4: the signatures of the members that confirmed the same sets.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Confirmations {
     pub(crate) signers: Members,
@@ -322,8 +364,13 @@ impl Confirmations {
         Ok(all)
     }
 
-    /// Checks that enough different contributors signed this list.
-    pub(crate) fn verify(&self, session: &Session, contributors: Members) -> Result<(), Error> {
+    /// Checks that enough different contributors signed both sets.
+    pub(crate) fn verify(
+        &self,
+        session: &Session,
+        present: Members,
+        contributors: Members,
+    ) -> Result<(), Error> {
         if !self.signers.is_subset(contributors) {
             return Err(Error::Contributors);
         }
@@ -333,7 +380,9 @@ impl Confirmations {
         self.signers
             .iter()
             .zip(&self.signatures)
-            .try_for_each(|(position, signature)| signature.verify(session, position, contributors))
+            .try_for_each(|(position, signature)| {
+                signature.verify(session, position, present, contributors)
+            })
     }
 
     /// Writes the message.

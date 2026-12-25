@@ -34,15 +34,26 @@ fn frozen(group: &Group) -> Vec<Keys> {
 }
 
 fn freeze(group: &Group, members: Vec<Keys>) -> Result<Session, Error> {
-    Session::new(terms(SIZE, 2, 1000), &allowed(&group.keys), members)
+    Session::new(terms(SIZE, 2, 1000), &roster(&group.keys), members)
 }
 
 #[test]
 fn the_server_cannot_shrink_the_group() {
+    // The minimum of the study allows a smaller group, but the signed roster does not.
     let group = small_group(1);
-    let mut members = frozen(&group);
-    members.pop();
-    assert_eq!(refusal(freeze(&group, members)), Error::Group);
+    let smaller = |members| {
+        let terms = Terms {
+            minimum_group: MIN_CONTRIBUTORS,
+            ..terms(SIZE, 2, 1000)
+        };
+        Session::new(terms, &roster(&group.keys), members)
+    };
+    assert!(smaller(frozen(&group)).is_ok());
+    for size in MIN_CONTRIBUTORS..SIZE {
+        let mut members = frozen(&group);
+        members.truncate(size);
+        assert_eq!(refusal(smaller(members)), Error::Group);
+    }
 }
 
 #[test]
@@ -86,13 +97,43 @@ fn a_member_cannot_use_the_key_of_another_one() {
 #[test]
 fn a_member_cannot_use_a_weak_key() {
     let group = small_group(6);
-    let mut one = [0; 32];
-    one[0] = 1;
-    for weak in [[0; 32], one] {
+    let small = |first: u8| {
+        let mut key = [0; 32];
+        key[0] = first;
+        key
+    };
+    let near_the_prime = |first: u8| {
+        let mut key = [0xff; 32];
+        key[0] = first;
+        key[31] = 0x7f;
+        key
+    };
+    // A point of order 8.
+    let order_eight = [
+        0xe0, 0xeb, 0x7a, 0x7c, 0x3b, 0x41, 0xb8, 0xae, 0x16, 0x56, 0xe3, 0xfa, 0xf1, 0x9f, 0xc4,
+        0x6a, 0xda, 0x09, 0x8d, 0xeb, 0x9c, 0x32, 0xb1, 0xfd, 0x86, 0x62, 0x05, 0x16, 0x5f, 0x49,
+        0xb8, 0x00,
+    ];
+    let mut high_bit = small(9);
+    high_bit[31] = 0x80;
+    let weak = [
+        small(0),
+        small(1),
+        order_eight,
+        near_the_prime(0xec),
+        // Other names of the points 0 and 9.
+        near_the_prime(0xed),
+        near_the_prime(0xf6),
+        high_bit,
+    ];
+    for weak in weak {
         let mut members = frozen(&group);
         members[0] = Keys::signed(&group.keys[0], &CONTEXT, weak, members[0].mask);
         assert_eq!(refusal(freeze(&group, members)), Error::PublicKey);
     }
+    let mut members = frozen(&group);
+    members[0] = Keys::signed(&group.keys[0], &CONTEXT, small(9), members[0].mask);
+    assert!(freeze(&group, members).is_ok());
 }
 
 #[test]
@@ -141,7 +182,7 @@ fn terms_that_are_not_safe_are_refused() {
         },
     ];
     for terms in cases {
-        let session = Session::new(terms, &allowed(&group.keys), frozen(&group));
+        let session = Session::new(terms, &roster(&group.keys), frozen(&group));
         assert_eq!(refusal(session), Error::Terms);
     }
 }
@@ -284,7 +325,7 @@ fn a_repeated_signature_does_not_count_twice() {
     let mut moved = group.confirmations.clone();
     moved.signatures[1] = moved.signatures[0];
     assert_eq!(
-        moved.verify(&group.session, group.contributors),
+        moved.verify(&group.session, group.present, group.contributors),
         Err(Error::Signature)
     );
 }
@@ -384,10 +425,10 @@ fn the_server_cannot_say_that_a_cell_has_more_organizations() {
     let waiting = &finished.waiting[&1];
     let opening = finished.opening.as_ref().unwrap();
 
-    // It adds four organizations to the masked numbers of a member.
+    // It adds four organizations to the masked numbers of a member, after the signature and the commitment.
     let mut changed = finished.contributions.clone();
     let mut bytes = changed[&2].to_bytes();
-    bytes[64] = bytes[64].wrapping_add(4);
+    bytes[96] = bytes[96].wrapping_add(4);
     changed.insert(
         2,
         Contribution::from_bytes(&finished.session, &bytes).unwrap(),
@@ -436,12 +477,12 @@ fn members_with_different_counts_cannot_be_in_one_sum() {
     };
     let group = prepare(second(first.basis()), keys, rng);
     // The first sums have other groups, so the second one does not start.
-    let wrong = Session::new(second(other.basis()), &allowed(&group.keys), frozen(&group));
+    let wrong = Session::new(second(other.basis()), &roster(&group.keys), frozen(&group));
     assert_eq!(refusal(wrong), Error::Basis);
     // With the same group and another total, the sessions are different.
     let mut changed = first.basis();
     changed.hash[0] ^= 1;
-    let session = Session::new(second(changed), &allowed(&group.keys), frozen(&group)).unwrap();
+    let session = Session::new(second(changed), &roster(&group.keys), frozen(&group)).unwrap();
     assert_ne!(session.hash(), group.session.hash());
 }
 
@@ -512,4 +553,109 @@ fn messages_with_a_wrong_length_or_a_stranger_are_refused() {
         refusal(Reveal::from_bytes(session, &stranger)),
         Error::Malformed
     );
+}
+
+#[test]
+fn helpers_that_sign_two_lists_open_at_most_one() {
+    // Members 5 and 6 help the server and sign both lists. The server says to some that member 4 left.
+    let group = small_group(29)
+        .share(everybody())
+        .contribute(everybody(), &values());
+    let lists = [everybody(), [0, 1, 2, 3, 5, 6].into_iter().collect()];
+    // Member 4 is honest and signs no list without itself.
+    for choice in 0..1_u32 << 4 {
+        let opened = lists.iter().enumerate().filter(|(index, list)| {
+            let signatures = (0..SIZE)
+                .filter(|member| match member {
+                    5 | 6 => true,
+                    4 => *index == 0,
+                    honest => (choice >> honest & 1) as usize == *index,
+                })
+                .map(|member| {
+                    let key = &group.keys[member];
+                    let signature = Confirmation::signed(key, &group.session, everybody(), **list);
+                    (member, signature)
+                });
+            Confirmations::new(signatures)
+                .unwrap()
+                .verify(&group.session, everybody(), **list)
+                .is_ok()
+        });
+        assert!(opened.count() <= 1);
+    }
+}
+
+#[test]
+fn no_group_size_lets_helpers_open_two_lists() {
+    for size in MIN_CONTRIBUTORS..=MAX_GROUP {
+        let helpers = size.div_ceil(3) - 1;
+        let honest_signers = threshold(size) - helpers;
+        assert!(2 * honest_signers > size - helpers);
+        assert_eq!(threshold(size), 2 * size / 3 + 1);
+    }
+}
+
+#[test]
+fn the_server_cannot_change_a_total_with_wide_bounds() {
+    // Every number is possible with these bounds, so only the commitment finds another seed.
+    let widest = i128::MAX.cast_unsigned() / SIZE as u128;
+    let finished = group(terms(SIZE, 2, widest), 30)
+        .share(everybody())
+        .contribute(everybody(), &values())
+        .confirm(everybody())
+        .reveal(everybody());
+    assert_eq!(finished.total().unwrap().values(), [21, 679]);
+    let mut other = finished.opening.clone().unwrap();
+    other.seeds[2][0] ^= 1;
+    let mut result = finished.waiting[&1]
+        .check(&finished.session, &other)
+        .unwrap();
+    assert_eq!(result.add(0, &finished.contributions[&0]), Ok(()));
+    assert_eq!(
+        result.add(2, &finished.contributions[&2]),
+        Err(Error::Damaged)
+    );
+}
+
+#[test]
+fn the_server_cannot_invent_a_member_that_left() {
+    // Member 6 sent no pieces. It helps the server and gives its mask secret, to change the total.
+    let six: Members = (0..6).collect();
+    let group = small_group(31);
+    let helper = group.states[6].to_bytes();
+    let finished = group
+        .share(six)
+        .contribute(six, &values())
+        .confirm(six)
+        .reveal(six);
+    let mut other = finished.opening.clone().unwrap();
+    other.present = everybody();
+    // The state has the context, the share secret and the mask secret.
+    other.masks = vec![Zeroizing::new(helper[64..96].try_into().unwrap())];
+    for waiting in [
+        &finished.waiting[&0],
+        &Waiting::without_signature(&finished.session),
+    ] {
+        let result = check(waiting, &finished.session, &other, &finished.contributions);
+        assert_eq!(refusal(result), Error::Signature);
+    }
+}
+
+#[test]
+fn the_server_cannot_change_the_mask_secret_of_a_member_that_left() {
+    let six: Members = (0..6).collect();
+    let finished = small_group(32)
+        .share(everybody())
+        .contribute(six, &values())
+        .confirm(six)
+        .reveal(six);
+    let mut other = finished.opening.clone().unwrap();
+    other.masks[0][5] ^= 1;
+    let result = check(
+        &finished.waiting[&0],
+        &finished.session,
+        &other,
+        &finished.contributions,
+    );
+    assert_eq!(refusal(result), Error::Damaged);
 }

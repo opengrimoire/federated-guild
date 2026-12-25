@@ -8,7 +8,7 @@ use crate::{Error, Keys, Members};
 
 /// How many members can open a mask together: more than two thirds of the group. Fewer than one third can help the server.
 pub fn threshold(size: usize) -> usize {
-    2 * size / 3 + 1
+    size - size.div_ceil(3) + 1
 }
 
 /// The checked result of the first sum of a study, which fixes who can take part in the second one.
@@ -30,14 +30,14 @@ pub struct Session {
 impl Session {
     /// Checks a frozen group. Both the server and each member call it with the same messages.
     ///
-    /// `allowed` has the identities of the list that the administrator signed.
+    /// `roster` has the identities that the administrator signed for this study. The group must be exactly this roster. If the server could leave somebody out, a small group with its helpers could open the numbers of one member.
     ///
     /// # Errors
     ///
     /// Returns the reason why the group is not acceptable.
     pub fn new(
         terms: Terms,
-        allowed: &BTreeSet<Identity>,
+        roster: &BTreeSet<Identity>,
         mut members: Vec<Keys>,
     ) -> Result<Self, Error> {
         let size = members.len();
@@ -46,10 +46,7 @@ impl Session {
         }
         terms.validate(size)?;
         members.sort_by_key(Keys::identity);
-        let repeated = members
-            .windows(2)
-            .any(|pair| pair[0].identity == pair[1].identity);
-        if repeated || members.iter().any(|keys| !allowed.contains(&keys.identity)) {
+        if !members.iter().map(|keys| &keys.identity).eq(roster) {
             return Err(Error::Group);
         }
         let public: BTreeSet<_> = members

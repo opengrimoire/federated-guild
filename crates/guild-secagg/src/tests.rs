@@ -30,7 +30,7 @@ pub(super) fn identity_keys(size: usize, rng: &mut ChaCha20Rng) -> Vec<SigningKe
     keys
 }
 
-pub(super) fn allowed(keys: &[SigningKey]) -> BTreeSet<Identity> {
+pub(super) fn roster(keys: &[SigningKey]) -> BTreeSet<Identity> {
     keys.iter().map(Identity::from).collect()
 }
 
@@ -57,7 +57,7 @@ pub(super) fn prepare(terms: Terms, keys: Vec<SigningKey>, mut rng: ChaCha20Rng)
         .iter()
         .map(|key| Prepared::new(key, terms.context, &mut rng))
         .unzip();
-    let session = Session::new(terms, &allowed(&keys), messages).unwrap();
+    let session = Session::new(terms, &roster(&keys), messages).unwrap();
     Group {
         keys,
         session,

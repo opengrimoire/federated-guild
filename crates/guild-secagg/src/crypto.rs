@@ -54,6 +54,7 @@ pub(crate) enum Purpose {
     ContributorsSignature,
     Share,
     PairMask,
+    OwnMaskCommitment,
     OwnMask,
 }
 
@@ -69,6 +70,7 @@ impl Purpose {
             Self::Share => b"federated-guild secure-sum 1 share",
             Self::PairMask => b"federated-guild secure-sum 1 pair mask",
             Self::OwnMask => b"federated-guild secure-sum 1 own mask",
+            Self::OwnMaskCommitment => b"federated-guild secure-sum 1 own mask commitment",
         }
     }
 
@@ -118,11 +120,27 @@ pub(crate) fn public_key(secret: &Secret) -> [u8; 32] {
     PublicKey::from(&StaticSecret::from(**secret)).to_bytes()
 }
 
-/// Whether a public key gives the same agreement for every secret. All secrets are multiples of the cofactor, so one secret is enough to know.
+/// Whether a public key is unsafe. A key is safe when it has the only accepted form of its point, and when its agreement depends on the secret. All secrets are multiples of the cofactor, so one secret is enough to know.
 pub(crate) fn is_weak(public: &[u8; 32]) -> bool {
-    !StaticSecret::from([1; SECRET])
-        .diffie_hellman(&PublicKey::from(*public))
-        .was_contributory()
+    !is_canonical(public)
+        || !StaticSecret::from([1; SECRET])
+            .diffie_hellman(&PublicKey::from(*public))
+            .was_contributory()
+}
+
+/// Whether a public key is under `2^255 - 19`. X25519 accepts larger numbers as other names of the same points.
+fn is_canonical(public: &[u8; 32]) -> bool {
+    let [first, middle @ .., last] = public;
+    *last < 0x7f || (*last == 0x7f && (*first < 0xed || middle.iter().any(|byte| *byte != 0xff)))
+}
+
+/// The commitment of a member to the seed of its own mask. The seed has 256 random bits, so nobody can guess it from the commitment.
+pub(crate) fn commit_own_mask(session: &[u8; 32], seed: &Secret, member: &Identity) -> [u8; 32] {
+    let mut hasher = Purpose::OwnMaskCommitment.hasher();
+    hasher.update(session);
+    hasher.update(member.0);
+    hasher.update(seed.as_ref());
+    hasher.finalize().into()
 }
 
 /// Derives the key of one purpose between two members.

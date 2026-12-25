@@ -7,8 +7,8 @@ use rand_core::CryptoRng;
 use zeroize::Zeroizing;
 
 use crate::crypto::{
-    Identity, Secret, Sign, apply_mask, open, own_mask_key, pair_mask_key, public_key,
-    random_secret, seal, share_key, split,
+    Identity, Secret, Sign, apply_mask, commit_own_mask, open, own_mask_key, pair_mask_key,
+    public_key, random_secret, seal, share_key, split,
 };
 use crate::messages::{
     Confirmation, Confirmations, Contribution, Delivery, Keys, Reader, Reveal, Shares, join,
@@ -237,7 +237,11 @@ impl Shared {
             present,
             pieces,
         };
-        Ok((state, Contribution::signed(key, session, &masked)))
+        let commitment = commit_own_mask(session.hash(), &self.seed, &own.identity);
+        Ok((
+            state,
+            Contribution::signed(key, session, commitment, &masked),
+        ))
     }
 
     /// Writes the state. The bytes contain secrets.
@@ -332,9 +336,9 @@ pub struct Contributed {
 }
 
 impl Contributed {
-    /// Exchange 4: signs the list of contributors.
+    /// Exchange 4: signs the members that sent pieces and the list of contributors.
     ///
-    /// The caller applies the disclosure rules to the list and writes the total into its history before this step. A member signs one list for each session.
+    /// The caller applies the disclosure rules to the list and writes the list into its history before this step. A member signs one list for each session.
     ///
     /// # Errors
     ///
@@ -358,7 +362,8 @@ impl Contributed {
             contributors,
             pieces: self.pieces,
         };
-        Ok((state, Confirmation::signed(key, session, contributors)))
+        let confirmation = Confirmation::signed(key, session, self.present, contributors);
+        Ok((state, confirmation))
     }
 
     /// Writes the state. The bytes contain secrets.
@@ -407,7 +412,7 @@ impl Confirmed {
         if &self.session != session.hash() {
             return Err(Error::Session);
         }
-        confirmations.verify(session, self.contributors)?;
+        confirmations.verify(session, self.present, self.contributors)?;
         let pieces = self
             .present
             .iter()

@@ -49,7 +49,7 @@ pub fn recover(
     reveals: &BTreeMap<usize, Reveal>,
 ) -> Result<Opening, Error> {
     session.check_contributors(contributors, present)?;
-    confirmations.verify(session, contributors)?;
+    confirmations.verify(session, present, contributors)?;
     let usable: Vec<(usize, &Reveal)> = reveals
         .iter()
         .filter(|(sender, reveal)| {

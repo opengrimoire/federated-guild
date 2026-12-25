@@ -35,7 +35,7 @@ A study is a small, versioned definition: the question, the fields with meaning,
 
 1. The administrator proposes a study, and the server stores it.
 2. Each member checks it against its own rules and history. A person approves it.
-3. The approval period ends, and the group is frozen: the members that approved.
+3. The approval period ends, and the administrator signs the roster: the members that approved, with the hash of each approval. The app of the administrator does it alone. The group is frozen, and the server cannot change it.
 4. The first sum counts organizations for each cell. The disclosure rules hide the cells with too few of them.
 5. The second sum adds the values of the cells that are left.
 6. Each member calculates the result, and its own position, on its device.

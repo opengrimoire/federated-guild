@@ -86,7 +86,7 @@ impl<'a> OpeningCheck<'a> {
         session.check_contributors(opening.contributors, opening.present)?;
         opening
             .confirmations
-            .verify(session, opening.contributors)?;
+            .verify(session, opening.present, opening.contributors)?;
         if opening.seeds.len() != opening.contributors.len() || opening.masks.len() != left.len() {
             return Err(Error::Malformed);
         }
@@ -107,7 +107,7 @@ impl<'a> OpeningCheck<'a> {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Contributors`] when this member is not in the list or was added before, and [`Error::Signature`] when the member did not send this contribution.
+    /// Returns [`Error::Contributors`] when this member is not in the list or was added before, [`Error::Signature`] when the member did not send this contribution, and [`Error::Damaged`] when the opening has another seed for its own mask.
     pub fn add(&mut self, position: usize, contribution: &Contribution) -> Result<(), Error> {
         let rank = self
             .opening
@@ -115,6 +115,10 @@ impl<'a> OpeningCheck<'a> {
             .rank(position)
             .ok_or(Error::Contributors)?;
         contribution.verify(self.session, position)?;
+        let seed = &self.opening.seeds[rank];
+        if !contribution.has_seed(self.session, position, seed)? {
+            return Err(Error::Damaged);
+        }
         if !self.added.insert(position) {
             return Err(Error::Contributors);
         }
@@ -122,7 +126,7 @@ impl<'a> OpeningCheck<'a> {
 
         let hash = self.session.hash();
         let own = self.session.member(position)?;
-        let mask = own_mask_key(hash, &self.opening.seeds[rank], &own.identity);
+        let mask = own_mask_key(hash, seed, &own.identity);
         apply_mask(&mut self.total, &mask, Sign::Subtract);
         let left = self.opening.present.without(self.opening.contributors);
         for (other, secret) in left.iter().zip(&self.opening.masks) {
