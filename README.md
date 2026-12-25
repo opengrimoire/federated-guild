@@ -16,7 +16,7 @@ It is for administrators and analysts who have an Excel file, not a team of engi
 
 `pnpm run demo` starts the app beside a local server and 19 simulated organizations, so that one person can see the complete path. [docs/try-it.md](docs/try-it.md) has the steps. Install the tools of [Development](#development) first.
 
-[docs/install.md](docs/install.md) explains the packages for Windows and Linux.
+[docs/install.md](docs/install.md) explains the packages for Windows and Linux. [docs/run-a-server.md](docs/run-a-server.md) explains how to run a server.
 
 ## What it does not protect
 

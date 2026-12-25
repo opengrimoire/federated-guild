@@ -93,7 +93,7 @@ pub struct Limits {
     pub groups: u32,
     /// Invitations of a group that the administrator has not removed.
     pub invitations: u32,
-    /// Versions of the member list of a group.
+    /// The highest version of the member list of a group.
     pub lists: u32,
     /// Groups that one address can create in a day.
     pub groups_per_address: u32,

@@ -675,6 +675,24 @@ async fn only_the_administrator_manages() {
 }
 
 #[tokio::test]
+async fn a_server_that_came_back_from_an_old_copy_takes_the_newest_list() {
+    let server = Server::new(Limits::default()).await;
+    let group = server.group(6).await;
+    let administrator = group.administrator();
+    let add = async |version: u32, size: usize| {
+        let mut list = group.list.clone().into_content();
+        list.version = version;
+        list.members.truncate(size);
+        let signed = Verified::sign(list, &key(ADMINISTRATOR)).unwrap();
+        let added = server.service.add_list(&administrator, signed.bytes());
+        added.await.map_err(|error| error.answer())
+    };
+    assert_eq!(add(4, 6).await, Ok(()));
+    assert_eq!(add(3, 6).await, Err(ServerError::Conflict));
+    assert_eq!(add(4, 5).await, Err(ServerError::Conflict));
+}
+
+#[tokio::test]
 async fn a_group_cannot_fill_the_server_with_lists() {
     let limits = Limits {
         lists: 2,

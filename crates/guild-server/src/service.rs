@@ -280,11 +280,13 @@ impl Service {
             .ok_or(ServerError::NotFound)?)
     }
 
-    /// Adds the next version of the member list.
+    /// Adds a newer version of the member list.
+    ///
+    /// Some versions can be missing: a server that came back from an old copy gets only the newest one.
     ///
     /// # Errors
     ///
-    /// Fails when the administrator did not sign it, when it is not the next version, or when the group has too many versions.
+    /// Fails when the administrator did not sign it, when it is not newer than the last one, or when the group has too many versions.
     pub async fn add_list(&self, caller: &Caller, list: &[u8]) -> Result<()> {
         need(caller.administrator, ServerError::Forbidden)?;
         let list: Verified<MemberList> = open(list, Some(&caller.identity))?;
@@ -296,8 +298,8 @@ impl Service {
         let next = store::newest_list(&mut db, &caller.group)
             .await?
             .map_or(1, |(_, version)| version.saturating_add(1));
-        need(list.version == next, ServerError::Conflict)?;
-        need(next <= self.limits.lists, ServerError::Full)?;
+        need(list.version >= next, ServerError::Conflict)?;
+        need(list.version <= self.limits.lists, ServerError::Full)?;
         store::add_list(
             &mut db,
             &caller.group,

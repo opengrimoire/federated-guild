@@ -267,12 +267,18 @@ pub fn router(service: Arc<Service>, config: &Config) -> Router {
             get(contribution),
         );
     Router::new()
+        .route("/v1/health", get(health))
         .route("/v1/groups", post(create_group))
         .nest("/v1/groups/{group}", group)
         .with_state(Arc::new(app))
 }
 
 // Without a login.
+
+/// Tells an operator that the program answers.
+async fn health() -> StatusCode {
+    StatusCode::NO_CONTENT
+}
 
 async fn create_group(
     State(app): Shared,
