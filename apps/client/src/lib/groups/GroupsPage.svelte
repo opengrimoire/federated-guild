@@ -44,7 +44,7 @@
         {@render term(t.organizations)}
         <dd class="max-sm:mb-3">
           <ul class="columns-[14rem] gap-x-8">
-            {#each group.members as name, index (index)}
+            {#each words.format.sorted(group.members) as name, index (index)}
               <li class="break-inside-avoid wrap-break-word">{name}</li>
             {/each}
           </ul>

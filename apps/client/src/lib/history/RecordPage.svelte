@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { Answer } from "$lib/app/action.svelte";
   import Page from "$lib/app/Page.svelte";
   import Problem from "$lib/app/Problem.svelte";
@@ -28,7 +27,10 @@
   const line = $derived(app.desk.studies.find(({ id }) => id === study));
   const page = new Answer<StudyPage>();
 
-  onMount(() => void page.ask(() => app.backend.study(study)));
+  // More numbers can leave while the page is open.
+  $effect(() => {
+    if (app.desk.overview) void page.ask(() => app.backend.study(study));
+  });
 
   const save = (): Promise<boolean> =>
     app.backend.exportNumbers(
@@ -67,11 +69,13 @@
         <Sent sent={record.sent} />
         <p class="mt-4 max-w-prose">{t.protected}</p>
         <div class="mt-4"><SaveTable {save} /></div>
-        <Numbers
-          study={record.content}
-          none={t.noParts}
-          load={(number: number) => app.backend.sentNumbers(study, number)}
-        />
+        {#key record.sent.length}
+          <Numbers
+            study={record.content}
+            none={t.noParts}
+            load={(number: number) => app.backend.sentNumbers(study, number)}
+          />
+        {/key}
       {:else}
         <p>{t.none}</p>
       {/if}

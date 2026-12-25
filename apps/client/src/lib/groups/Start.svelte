@@ -20,6 +20,7 @@
 
 <section class="mt-6">
   {@render heading(t.join.title)}
+  <p class="mb-3 max-w-prose">{t.join.why}</p>
   <JoinForm {app} />
 </section>
 <section class="mt-8">

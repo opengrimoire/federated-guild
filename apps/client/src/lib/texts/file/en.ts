@@ -43,6 +43,7 @@ export const file = {
   countRows: "Each row counts as one",
   allRows: (option: string): string => `All rows: ${option}`,
   factor: "Multiply by",
+  factorNote: "For a column in another unit. Thousands need 1000.",
   factorError: "Write a positive number, with a point for the decimals.",
   orders: {
     day_first: "Day, month, year",

@@ -28,7 +28,8 @@ export const es: Texts = {
     of: (group, problem) => `${group}: ${problem}`,
   },
   studies: {
-    none: "Todavía no hay estudios.",
+    none: "Todavía no hay estudios. Cuando quien administra tu grupo proponga uno, aparece aquí.",
+    noneProposed: "Todavía no hay estudios. Puedes proponer uno a tu grupo.",
     decide: "Tu decisión",
     current: "En curso",
     ended: "Terminados",
@@ -55,12 +56,14 @@ export const es: Texts = {
     start: (moment, required) =>
       `Empieza cuando todas estén listas. Si no, empieza el ${moment} con las que estén listas, si son ${required} o más.`,
     startAll: (moment) => `Empieza cuando todas estén listas. Si falta una el ${moment}, no hay resultado.`,
+    all: "Todas están listas, así que empieza solo en cuanto la computadora de quien administra el grupo esté encendida.",
     late: "El plazo para aprobar terminó. El estudio empieza cuando la computadora de quien administra el grupo esté encendida.",
     counts: "Las computadoras cuentan cuántas organizaciones tienen datos en cada parte.",
     values: "Las computadoras suman los números protegidos.",
     again: "La primera vez no funcionó, así que lo hacen de nuevo.",
     end: (moment, distance) =>
       `Las computadoras apagadas tienen hasta el ${moment} para volver (${distance}).`,
+    usual: "Si todas las computadoras están encendidas, por lo común termina en unos minutos.",
     background: "Puedes minimizar la ventana y usar la computadora para otras cosas.",
   },
   stops: {
@@ -81,7 +84,8 @@ export const es: Texts = {
     not_started: "Quien administra el grupo no lo inició a tiempo.",
     too_few_approvals: "Muy pocas organizaciones lo aprobaron.",
     too_few_members: "Demasiadas computadoras estaban apagadas.",
-    refused: "Demasiadas organizaciones dejaron de participar, por ejemplo por un estudio anterior.",
+    refused:
+      "Demasiadas organizaciones dejaron de participar, por ejemplo porque un estudio anterior pidió los mismos datos. Otro estudio puede pedir otros meses u otros números.",
     nothing_visible: "Ninguna parte del resultado tiene suficientes organizaciones.",
     damaged: "Una organización envió algo que dañó el total.",
   },
@@ -97,6 +101,10 @@ export const es: Texts = {
     wrong_key:
       "La clave no abre los datos de esta computadora. La aplicación no cambió nada. Si tienes una copia, puedes continuar con ella.",
     storage: "La aplicación no pudo leer o escribir sus datos en esta computadora.",
+    damaged_data:
+      "Los datos de la aplicación en esta computadora están dañados. Si tienes una copia, puedes continuar con ella.",
+    other_version:
+      "Una versión más nueva de la aplicación escribió los datos de esta computadora. Instala otra vez esa versión.",
     not_a_copy: "Este archivo no es una copia de Federated Guild, o está dañado.",
     wrong_copy_key: "Esta clave no abre la copia. Revisa que esté completa y que sea la de este archivo.",
     has_groups: "Esta computadora ya tiene un grupo, así que no puede continuar desde una copia.",
@@ -166,6 +174,7 @@ export const es: Texts = {
     note: "Pega todo el texto que te envió quien administra el grupo.",
     group: "Grupo",
     organization: "Tu organización",
+    why: "Compara tus números con los de otras organizaciones. Tu archivo se queda en esta computadora y solo salen números protegidos.",
     join: "Unirse",
     already: "Esta computadora ya está en este grupo.",
   },
@@ -242,7 +251,8 @@ export const es: Texts = {
     decimals: "Decimales",
     min: "Mínimo aceptado",
     max: "Máximo aceptado",
-    boundsNote: "Un archivo con un número fuera de estos límites no puede participar.",
+    boundsNote:
+      "Los números fuera de estos límites se dejan fuera, después de que la organización lo confirma.",
     commercial: "¿Es un precio, una venta o un costo?",
     yes: "Sí",
     no: "No",
@@ -317,7 +327,8 @@ export const es: Texts = {
           `Esto para cada año, opción y número: ${count === 1 ? "1 parte" : `${parts} partes`}.`,
       },
       hidden: (min) => `Una parte con menos de ${min} organizaciones queda oculta.`,
-      small: (group) => `Con ${group} organizaciones, muchas partes del resultado pueden quedar ocultas.`,
+      small: (group) =>
+        `Con ${group} organizaciones, muchas partes del resultado pueden quedar ocultas. Un grupo más grande muestra más.`,
     },
   },
   invite: {
@@ -327,7 +338,7 @@ export const es: Texts = {
     show: "Mostrar",
     title: (organization) => `Invitación para ${organization}`,
     note: (organization) =>
-      `Envía este texto solo a ${organization}. Cualquiera que lo tenga puede unirse con este nombre.`,
+      `Envía este texto solo a ${organization}, que lo pega en su propia aplicación. Cualquiera que lo tenga puede unirse con este nombre.`,
   },
   copies: {
     title: "Copia",
@@ -343,6 +354,7 @@ export const es: Texts = {
     keyTitle: "Clave de la copia",
     keyNote:
       "Nadie puede abrir la copia sin esta clave, y la aplicación no la muestra otra vez. Guárdala aparte del archivo.",
+    notCopied: "No copiaste la clave. Sin ella, nadie puede abrir esta copia.",
     keep: "Ya tengo la clave",
     back: "Continuar desde una copia",
     use: "Elegir el archivo de la copia",
@@ -352,7 +364,7 @@ export const es: Texts = {
   copyField: {
     copy: "Copiar",
     copied: "Copiado",
-    selected: "Presiona Ctrl y C para copiarlo",
+    selected: "La aplicación no pudo copiarlo. El texto está seleccionado, así que presiona Ctrl y C.",
   },
   closing: {
     title: "Un estudio necesita esta computadora",

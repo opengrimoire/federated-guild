@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { StudyLine } from "$lib/backend";
   import { words } from "$lib/texts/index.svelte";
+  import { periodName } from "$lib/texts/periods";
   import { reasonSentence, situationSentence, troubleSentence } from "$lib/texts/sentences";
 
   interface Props {
@@ -15,6 +16,11 @@
   const { study, group, now, onopen }: Props = $props();
 
   const reason = $derived(reasonSentence(study, words));
+  const time = $derived(
+    study.first_period === study.last_period
+      ? periodName(study.first_period, words)
+      : words.t.result.range(periodName(study.first_period, words), periodName(study.last_period, words)),
+  );
 </script>
 
 <li class="border-b border-rule">
@@ -25,6 +31,7 @@
   >
     <span class="block min-w-0">
       <span class="block wrap-break-word">{study.title}</span>
+      <span class="block wrap-break-word text-note text-text-2">{time}</span>
       <span class="block wrap-break-word text-note text-text-2">{group}</span>
     </span>
     <span class="block max-sm:mt-1">

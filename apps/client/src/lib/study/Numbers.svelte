@@ -68,6 +68,7 @@
     </div>
   </div>
 {/each}
+{#if tables.length > 0}<p class="mt-3 max-w-prose text-note text-text-2">{t.squaresNote}</p>{/if}
 {#if first && parts.length < first.with_data}
   <div class="mt-4"><Button onclick={() => void more()}>{t.moreParts}</Button></div>
 {/if}

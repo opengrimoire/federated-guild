@@ -3,6 +3,7 @@
   import type { Shell } from "$lib/app/shell";
   import CopyOffer from "$lib/copies/CopyOffer.svelte";
   import Start from "$lib/groups/Start.svelte";
+  import Button from "$lib/parts/Button.svelte";
   import { words } from "$lib/texts/index.svelte";
   import { partOf, PARTS } from "./parts";
   import StudyRow from "./StudyRow.svelte";
@@ -15,6 +16,9 @@
 
   const desk = $derived(app.desk);
   const t = $derived(words.t.studies);
+  /** A group where the person can propose a study. */
+  const own = $derived(desk.groups.find((group) => group.is_administrator && group.members.length > 0));
+  const isWaiting = $derived(desk.groups.every(({ membership }) => membership === "waiting"));
   const parts = $derived(
     PARTS.map((part) => ({
       part,
@@ -40,6 +44,21 @@
       </ul>
     </section>
   {:else}
-    {#if desk.groups.length === 0}<Start {app} />{:else}<p class="mt-6">{t.none}</p>{/if}
+    {#if desk.groups.length === 0}
+      <Start {app} />
+    {:else if own}
+      <p class="mt-6 max-w-prose">{t.noneProposed}</p>
+      <div class="mt-3">
+        <Button
+          onclick={() => {
+            app.open({ area: "groups", page: "propose", group: own.id });
+          }}
+        >
+          {words.t.propose.title}
+        </Button>
+      </div>
+    {:else}
+      <p class="mt-6 max-w-prose">{isWaiting ? words.t.groups.waiting : t.none}</p>
+    {/if}
   {/each}
 </Page>

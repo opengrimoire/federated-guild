@@ -1,4 +1,4 @@
-import type { Exposure, NumbersWords, RowUnit } from "$lib/backend/study";
+import type { Combine, Exposure, NumbersWords, RowUnit } from "$lib/backend/study";
 import type { PeriodUnit } from "$lib/format/period";
 
 /** English texts of the page of one study. */
@@ -10,6 +10,18 @@ export const study = {
     week: "One number for each week",
     month: "One number for each month",
   } satisfies Record<RowUnit, string>,
+  /** How several rows of one unit become one number. */
+  combines: {
+    day: { sum: "Several rows of the same day are added", mean: "Several rows of the same day are averaged" },
+    week: {
+      sum: "Several rows of the same week are added",
+      mean: "Several rows of the same week are averaged",
+    },
+    month: {
+      sum: "Several rows of the same month are added",
+      mean: "Several rows of the same month are averaged",
+    },
+  } satisfies Record<Exclude<RowUnit, "record">, Record<Combine, string>>,
   accepted: (low: string, high: string): string => `Accepts from ${low} to ${high}`,
   time: "Time",
   times: {
@@ -39,14 +51,15 @@ export const study = {
   noFile: "To decide, connect the file that has these numbers. You see what would leave before you approve.",
   change: "Look at the connection",
   leaves: "Leaves this computer",
-  most: "At most these numbers, and protected. A part leaves only when enough organizations have data in it.",
+  most: "At most these numbers. A part leaves only when enough organizations have data in it. Each number leaves hidden with random numbers, so the server can only read the total of the group.",
   otherParts: (count: number, text: string): string =>
     count === 1
-      ? "For 1 other part, only that you have no data."
-      : `For ${text} other parts, only that you have no data.`,
+      ? "For 1 other part, the only thing that leaves is that you have no data."
+      : `For ${text} other parts, the only thing that leaves is that you have no data.`,
   noParts: "Only that you have no data in any part. The study would get no number of yours.",
   noData: "No data",
   onlyCounted: "Only that you have enough data",
+  squaresNote: "The squares serve to calculate how different the organizations are.",
   moreParts: "Show more parts",
   units: { record: "Rows", day: "Days", week: "Weeks", month: "Months" } satisfies Record<RowUnit, string>,
   columns: {
@@ -76,7 +89,7 @@ export const study = {
     membersSee:
       "Who takes part, and the result: the averages, how different the organizations are, and how many there are. Not your numbers.",
     administrator: "Administrator",
-    administratorSees: "The same as the organizations, and who approved.",
+    administratorSees: "The same as the organizations, and how many approved.",
   },
   exposed: "What the others can still find out",
   unitWords: {
@@ -88,7 +101,7 @@ export const study = {
   exposure: {
     others_together: () => "If all the other organizations join their numbers, they can calculate yours.",
     member_list: () =>
-      "Invented organizations could leave yours alone in the group. Look if you know the names above.",
+      "Somebody could add invented organizations and leave yours as the only real one. Look if you know the names of the organizations that take part.",
     counts: () =>
       "The group sees how many organizations have data in each part. Together with what they know, this can show if yours has data there.",
     rows: (unit) => `The group sees how many ${unit} each visible part has in total.`,
@@ -96,19 +109,23 @@ export const study = {
       `If most of the ${unit} of a part are yours, its average of all ${unit} describes mostly your organization.`,
     participation: () => "The server and the group know that you take part.",
     helpers: () =>
-      "Organizations that help the server can lower your protection. It needs that they are fewer than one third of the group.",
+      "If the server and one third of the organizations or more secretly work together, they could read your numbers. Look at who runs the server and who is in the group.",
   } satisfies Record<Exposure, (unit: string) => string>,
   approve: "Approve and take part",
   decline: "Do not take part",
   definition: "The exact text that you approve",
+  definitionNote:
+    "The computers compare this text, so every organization approves the same study. Its numbers have no decimal point, so 2000000 can mean 20,000.00.",
   identifier: "Identifier",
   stop: "Stop taking part",
   stopTitle: "Stop taking part?",
-  stopNote: "Your organization leaves this study and does not get its result. It cannot come back to it.",
+  stopNote:
+    "Your organization leaves this study and does not get its result. It cannot come back to it. Numbers that already left can still count in the result of the group.",
   start: "Start now",
   startTitle: "Start with the organizations that are ready?",
   startNote: (ready: string, invited: string): string =>
     `${ready} of ${invited} organizations are ready. The others stay out of this study.`,
+  startWithoutOwn: "Yours is not ready either, because you have not approved. It stays out too.",
   withdraw: "Withdraw the study",
   withdrawTitle: "Withdraw the study?",
   withdrawNote: "It ends for the whole group. You can propose it again.",

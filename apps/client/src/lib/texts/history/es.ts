@@ -14,7 +14,7 @@ export const history: HistoryTexts = {
   again: (what) => `${what}, por segunda vez`,
   numbers: (count, text) => (count === 1 ? "1 número" : `${text} números`),
   protected:
-    "Estos son tus números antes de protegerlos. Cada uno salió oculto con números al azar, así que el servidor solo puede leer el total del grupo.",
+    "Estos son tus números antes de protegerlos. Cada uno salió oculto con números al azar, así que el servidor solo puede leer el total del grupo. Las cantidades son mayores que las tablas, porque las partes sin datos tuyos salen como ceros, y un número más por cada parte dice si tienes datos en ella.",
   noParts: "Solo que no tienes datos en ninguna parte.",
   fileName: (title) => `Lo que salió, ${title}`,
 };

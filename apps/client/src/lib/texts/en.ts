@@ -52,7 +52,8 @@ export const en = {
     of: (group: string, problem: string): string => `${group}: ${problem}`,
   },
   studies: {
-    none: "There are no studies yet.",
+    none: "There are no studies yet. When the administrator of your group proposes one, it appears here.",
+    noneProposed: "There are no studies yet. You can propose one to your group.",
     decide: "Your decision",
     current: "In progress",
     ended: "Ended",
@@ -82,12 +83,14 @@ export const en = {
       `It starts when all are ready. If not, it starts on ${moment} with the ones that are ready, if they are ${required} or more.`,
     startAll: (moment: string): string =>
       `It starts when all are ready. If one is missing on ${moment}, there is no result.`,
+    all: "All are ready, so it starts by itself as soon as the computer of the administrator is on.",
     late: "The time to approve has ended. The study starts when the computer of the administrator is on.",
     counts: "The computers are counting how many organizations have data in each part.",
     values: "The computers are adding the protected numbers.",
     again: "The first time did not work, so they do it again.",
     end: (moment: string, distance: string): string =>
       `Computers that are off have until ${moment} to come back (${distance}).`,
+    usual: "If all the computers are on, it usually ends in a few minutes.",
     background: "You can make the window small and use the computer for other things.",
   },
   stops: {
@@ -107,7 +110,8 @@ export const en = {
     not_started: "The administrator did not start it in time.",
     too_few_approvals: "Too few organizations approved it.",
     too_few_members: "Too many computers were off.",
-    refused: "Too many organizations stopped, for example because of an earlier study.",
+    refused:
+      "Too many organizations stopped, for example because an earlier study asked for the same data. Another study can ask for other months or other numbers.",
     nothing_visible: "No part of the result has enough organizations.",
     damaged: "An organization sent something that damaged the total.",
   } satisfies Record<Failure, string>,
@@ -121,6 +125,9 @@ export const en = {
     wrong_key:
       "The key does not open the data on this computer. The app changed nothing. If you have a copy, you can go on from it.",
     storage: "The app could not read or write its data on this computer.",
+    damaged_data:
+      "The data of the app on this computer is damaged. If you have a copy, you can go on from it.",
+    other_version: "A newer version of the app wrote the data on this computer. Install that version again.",
     not_a_copy: "This file is not a copy of Federated Guild, or it is damaged.",
     wrong_copy_key: "This key does not open the copy. Look if it is complete and if it belongs to this file.",
     has_groups: "This computer already has a group, so it cannot go on from a copy.",
@@ -192,6 +199,7 @@ export const en = {
     note: "Paste the whole text that the administrator sent you.",
     group: "Group",
     organization: "Your organization",
+    why: "Compare your numbers with other organizations. Your file stays on this computer, and only protected numbers leave it.",
     join: "Join",
     already: "This computer is already in this group.",
   },
@@ -267,7 +275,7 @@ export const en = {
     decimals: "Decimals",
     min: "Lowest accepted",
     max: "Highest accepted",
-    boundsNote: "A file with a number outside these limits cannot take part.",
+    boundsNote: "Numbers outside these limits are left out, after the organization confirms it.",
     commercial: "Is it a price, a sale or a cost?",
     yes: "Yes",
     no: "No",
@@ -345,7 +353,7 @@ export const en = {
       } satisfies Record<PeriodUnit, unknown>,
       hidden: (min: string): string => `A part with fewer than ${min} organizations stays hidden.`,
       small: (group: string): string =>
-        `With ${group} organizations, many parts of the result can stay hidden.`,
+        `With ${group} organizations, many parts of the result can stay hidden. A larger group shows more of them.`,
     },
   },
   invite: {
@@ -355,7 +363,7 @@ export const en = {
     show: "Show",
     title: (organization: string): string => `Invitation for ${organization}`,
     note: (organization: string): string =>
-      `Send this text only to ${organization}. Whoever has it can join with this name.`,
+      `Send this text only to ${organization}, which pastes it in its own app. Whoever has it can join with this name.`,
   },
   copies: {
     title: "Copy",
@@ -371,6 +379,7 @@ export const en = {
     keyTitle: "Key of the copy",
     keyNote:
       "Nobody can open the copy without this key, and the app does not show it again. Keep it apart from the file.",
+    notCopied: "You did not copy the key. Without it, nobody can open this copy.",
     keep: "I have the key",
     back: "Go on from a copy",
     use: "Choose the file of the copy",
@@ -380,7 +389,7 @@ export const en = {
   copyField: {
     copy: "Copy",
     copied: "Copied",
-    selected: "Press Ctrl and C to copy it",
+    selected: "The app could not copy it. The text is selected, so press Ctrl and C.",
   },
   closing: {
     title: "A study needs this computer",

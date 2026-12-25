@@ -9,6 +9,14 @@ export const study: StudyPageTexts = {
     week: "Un número para cada semana",
     month: "Un número para cada mes",
   },
+  combines: {
+    day: { sum: "Varias filas del mismo día se suman", mean: "Varias filas del mismo día se promedian" },
+    week: {
+      sum: "Varias filas de la misma semana se suman",
+      mean: "Varias filas de la misma semana se promedian",
+    },
+    month: { sum: "Varias filas del mismo mes se suman", mean: "Varias filas del mismo mes se promedian" },
+  },
   accepted: (low, high) => `Acepta de ${low} a ${high}`,
   time: "Tiempo",
   times: {
@@ -39,14 +47,15 @@ export const study: StudyPageTexts = {
     "Para decidir, conecta el archivo que tiene estos números. Antes de aprobar ves lo que saldría de aquí.",
   change: "Revisar la conexión",
   leaves: "Sale de esta computadora",
-  most: "Como máximo estos números, y protegidos. Una parte sale solo cuando suficientes organizaciones tienen datos en ella.",
+  most: "Como máximo estos números. Una parte sale solo cuando suficientes organizaciones tienen datos en ella. Cada número sale oculto con números al azar, así que el servidor solo puede leer el total del grupo.",
   otherParts: (count, text) =>
     count === 1
-      ? "De otra parte, solo que no tienes datos."
-      : `De otras ${text} partes, solo que no tienes datos.`,
+      ? "De la otra parte solo sale que no tienes datos."
+      : `De las otras ${text} partes solo sale que no tienes datos.`,
   noParts: "Solo que no tienes datos en ninguna parte. El estudio no recibiría ningún número tuyo.",
   noData: "Sin datos",
   onlyCounted: "Solo que tienes suficientes datos",
+  squaresNote: "Los cuadrados sirven para calcular qué tan distintas son las organizaciones.",
   moreParts: "Mostrar más partes",
   units: { record: "Filas", day: "Días", week: "Semanas", month: "Meses" },
   columns: {
@@ -76,14 +85,14 @@ export const study: StudyPageTexts = {
     membersSee:
       "Quién participa, y el resultado: los promedios, qué tan distintas son las organizaciones y cuántas hay. No ven tus números.",
     administrator: "Quien administra",
-    administratorSees: "Lo mismo que las organizaciones, y quién aprobó.",
+    administratorSees: "Lo mismo que las organizaciones, y cuántas aprobaron.",
   },
   exposed: "Lo que otros todavía pueden averiguar",
   unitWords: { record: "filas", day: "días", week: "semanas", month: "meses" },
   exposure: {
     others_together: () => "Si todas las demás organizaciones juntan sus números, pueden calcular los tuyos.",
     member_list: () =>
-      "Unas organizaciones inventadas podrían dejar sola a la tuya en el grupo. Revisa si conoces los nombres de arriba.",
+      "Alguien podría agregar organizaciones inventadas y dejar a la tuya como la única real. Revisa si conoces los nombres de las que participan.",
     counts: () =>
       "El grupo ve cuántas organizaciones tienen datos en cada parte. Junto con lo que ya saben, eso puede mostrar si la tuya tiene datos ahí.",
     rows: (unit) => `El grupo ve el total de ${unit} de cada parte visible.`,
@@ -91,19 +100,23 @@ export const study: StudyPageTexts = {
       `Si la mayoría de las cifras de una parte son de tu organización, el promedio que junta todo (${unit}) describe sobre todo a la tuya.`,
     participation: () => "El servidor y el grupo saben que participas.",
     helpers: () =>
-      "Las organizaciones que ayuden al servidor pueden debilitar tu protección. Esta necesita que sean menos de un tercio del grupo.",
+      "Si el servidor y un tercio o más de las organizaciones se ponen de acuerdo en secreto, podrían leer tus números. Revisa quién opera el servidor y quién está en el grupo.",
   },
   approve: "Aprobar y participar",
   decline: "No participar",
   definition: "El texto exacto que apruebas",
+  definitionNote:
+    "Las computadoras comparan este texto, así que todas las organizaciones aprueban el mismo estudio. Sus números no llevan punto decimal, así que 2000000 puede ser 20,000.00.",
   identifier: "Identificador",
   stop: "Dejar de participar",
   stopTitle: "¿Dejar de participar?",
-  stopNote: "Tu organización sale de este estudio y no recibe su resultado. No puede regresar a él.",
+  stopNote:
+    "Tu organización sale de este estudio y no recibe su resultado. No puede regresar a él. Los números que ya salieron todavía pueden contar en el resultado del grupo.",
   start: "Iniciar ahora",
   startTitle: "¿Iniciar con las organizaciones que están listas?",
   startNote: (ready, invited) =>
     `${ready} de ${invited} organizaciones están listas. Las demás quedan fuera de este estudio.`,
+  startWithoutOwn: "La tuya tampoco está lista, porque no has aprobado. También queda fuera.",
   withdraw: "Retirar el estudio",
   withdrawTitle: "¿Retirar el estudio?",
   withdrawNote: "Termina para todo el grupo. Puedes proponerlo otra vez.",

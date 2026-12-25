@@ -13,6 +13,9 @@ export function limitsOf(field: Field, { format }: Words): readonly [low: string
   return [show(field.min), show(field.max)];
 }
 
+/** Decimals of an average. An average of whole numbers, such as rooms, also needs one. */
+export const averageDecimals = (field: Field | undefined): number => Math.max(1, field?.decimals ?? 0);
+
 export function fieldOf(study: Study, id: string): Field | undefined {
   return study.fields.find((field) => field.id === id);
 }

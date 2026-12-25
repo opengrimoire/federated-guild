@@ -32,7 +32,10 @@
   );
   const titles = $derived({ start: t.startTitle, stop: t.stopTitle, withdraw: t.withdrawTitle });
   const notes = $derived({
-    start: t.startNote(words.format.count(line.approvals ?? 0), words.format.count(line.invited)),
+    start: [
+      t.startNote(words.format.count(line.approvals ?? 0), words.format.count(line.invited)),
+      ...(line.can_decide ? [t.startWithoutOwn] : []),
+    ].join(" "),
     stop: t.stopNote,
     withdraw: t.withdrawNote,
   });

@@ -26,6 +26,9 @@ test("a person connects a file, answers its questions and approves the exact num
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(UNDECIDED);
   await expect(page.getByText("ventas 2025.csv")).toBeVisible();
   await expect(page.getByRole("table").first()).toBeVisible();
+  // The person comes back to what leaves and not to the start of the page.
+  await expect(page.getByRole("heading", { name: "Leaves this computer" })).toBeInViewport();
+  await expect(page.getByRole("heading", { level: 1 })).not.toBeInViewport();
   await approve.click();
   await expect(approve).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(UNDECIDED);

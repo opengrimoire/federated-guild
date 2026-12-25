@@ -1,6 +1,8 @@
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+/** A distance below this has hours, because "1 day" can be almost two. */
+const HOURS_UNTIL = 2 * DAY;
 
 /** Writes numbers and times in the way of one language. The times of the core are seconds since 1970. */
 export class Format {
@@ -14,6 +16,7 @@ export class Format {
   readonly #shortMonth: Intl.DateTimeFormat;
   readonly #date: Intl.DateTimeFormat;
   readonly #list: Intl.ListFormat;
+  readonly #order: Intl.Collator;
   readonly #locale: string;
   readonly #numbers = new Map<number, Intl.NumberFormat>();
   readonly #differences = new Map<number, Intl.NumberFormat>();
@@ -37,6 +40,7 @@ export class Format {
       year: "numeric",
     });
     this.#list = new Intl.ListFormat(locale);
+    this.#order = new Intl.Collator(locale, { numeric: true });
     this.#locale = locale;
   }
 
@@ -91,6 +95,11 @@ export class Format {
     return this.#date.format(Date.parse(text));
   }
 
+  /** Names in the order of a dictionary. */
+  sorted(names: readonly string[]): readonly string[] {
+    return names.toSorted(this.#order.compare);
+  }
+
   /** Several names in one sentence. */
   list(names: readonly string[]): string {
     return this.#list.format(names);
@@ -116,12 +125,12 @@ export class Format {
     return this.#day.format(seconds * 1000);
   }
 
-  /** The time from now until a moment, in its largest unit. It never says more time than there is, and less than a minute has no words. */
+  /** The time from now until a moment, in days, hours or minutes. It never says more time than there is, and less than a minute has no words. */
   distance(seconds: number, now: number): string | undefined {
     const left = seconds - now;
     if (Math.abs(left) < MINUTE) return undefined;
     const [size, unit] =
-      Math.abs(left) >= DAY
+      Math.abs(left) >= HOURS_UNTIL
         ? ([DAY, "day"] as const)
         : Math.abs(left) >= HOUR
           ? ([HOUR, "hour"] as const)

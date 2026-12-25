@@ -42,10 +42,12 @@
 
   const lines = $derived.by(() => {
     counts = { ...counts, ...Object.fromEntries(unknown) };
-    const now = [...unknown.map(([text]) => text), ...Object.keys(known)];
+    // One text has one line, also when the core says it twice.
+    const now = [...new Set([...unknown.map(([text]) => text), ...Object.keys(known)])];
     order = [...order.filter((text) => now.includes(text)), ...now.filter((text) => !order.includes(text))];
     return order.map((text) => ({ text, value: own(known, text) ?? UNANSWERED, rows: own(counts, text) }));
   });
+  const hasRows = $derived(lines.some(({ rows }) => rows !== undefined));
   const open = $derived([{ value: UNANSWERED, label: t.choose }, ...options]);
 </script>
 
@@ -53,7 +55,7 @@
   <thead class="text-left text-note text-text-2">
     <tr class="border-b border-rule-strong">
       <th scope="col" class="py-1 pr-4 font-normal">{t.inFile}</th>
-      <th scope="col" class="py-1 pr-4 text-right font-normal">{t.rows}</th>
+      {#if hasRows}<th scope="col" class="py-1 pr-4 text-right font-normal">{t.rows}</th>{/if}
       <th scope="col" class="w-1/2 py-1 font-normal">{t.use}</th>
     </tr>
   </thead>
@@ -61,9 +63,11 @@
     {#each lines.slice(0, shown) as { text, value, rows } (text)}
       <tr class="border-b border-rule">
         <th scope="row" class="py-1 pr-4 text-left font-normal wrap-anywhere">{text || t.empty}</th>
-        <td class="py-1 pr-4 text-right tabular-nums">
-          {rows === undefined ? "" : words.format.count(rows)}
-        </td>
+        {#if hasRows}
+          <td class="py-1 pr-4 text-right tabular-nums">
+            {rows === undefined ? "" : words.format.count(rows)}
+          </td>
+        {/if}
         <td class="py-1">
           <Select
             label={text || t.empty}

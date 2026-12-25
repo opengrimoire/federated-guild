@@ -35,6 +35,7 @@ export const file: FileTexts = {
   countRows: "Cada fila cuenta como uno",
   allRows: (option) => `Todas las filas: ${option}`,
   factor: "Multiplicar por",
+  factorNote: "Para una columna en otra unidad. Los miles necesitan 1000.",
   factorError: "Escribe un número positivo, con punto para los decimales.",
   orders: {
     day_first: "Día, mes, año",

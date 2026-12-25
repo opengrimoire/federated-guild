@@ -1,7 +1,7 @@
 //! The main window: its theme and the moment when it appears.
 
-use std::sync::{Mutex, PoisonError};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use guild_app::{App, Theme};
 use tauri::ipc::Channel;
@@ -14,20 +14,42 @@ const MAIN: &str = "main";
 /// The interface shows the window when its first colors and texts are right. If it never does, the window appears after this time, so that an error is visible.
 const LONGEST_WAIT: Duration = Duration::from_secs(3);
 
+/// How long a page has to react to a closed window. A page that does nothing for this time cannot keep the window open.
+const LONGEST_ANSWER: Duration = Duration::from_secs(3);
+
 /// Asks the interface before the window closes.
 #[derive(Default)]
-pub struct Guard(Mutex<Option<Channel<()>>>);
+pub struct Guard {
+    page: Mutex<Option<Channel<()>>>,
+    /// The first question without a sign of life of the page.
+    unanswered: Arc<Mutex<Option<Instant>>>,
+}
 
 impl Guard {
     /// Asks this page from now on. A page that loads again takes the place of the last one.
     pub fn follow(&self, page: Channel<()>) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(page);
+        *self.page.lock().unwrap_or_else(PoisonError::into_inner) = Some(page);
+        *self.unanswered() = None;
+    }
+
+    fn unanswered(&self) -> MutexGuard<'_, Option<Instant>> {
+        let unanswered = self.unanswered.lock();
+        unanswered.unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Tells whether somebody can answer.
-    fn ask(&self) -> bool {
-        let page = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        page.as_ref().is_some_and(|page| page.send(()).is_ok())
+    fn ask(&self, window: &WebviewWindow) -> bool {
+        let first = *self.unanswered().get_or_insert_with(Instant::now);
+        if first.elapsed() > LONGEST_ANSWER {
+            return false;
+        }
+        let unanswered = Arc::clone(&self.unanswered);
+        // Only a page that still works runs this and calls back.
+        let checked = window.eval_with_callback("true", move |_| {
+            *unanswered.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        });
+        let page = self.page.lock().unwrap_or_else(PoisonError::into_inner);
+        checked.is_ok() && page.as_ref().is_some_and(|page| page.send(()).is_ok())
     }
 }
 
@@ -47,7 +69,7 @@ pub fn create(app: &AppHandle, theme: Theme) -> tauri::Result<()> {
             move |event| {
                 if let WindowEvent::CloseRequested { api, .. } = event
                     && app.state::<App>().needs_computer()
-                    && app.state::<Guard>().ask()
+                    && main(&app).is_ok_and(|window| app.state::<Guard>().ask(&window))
                 {
                     api.prevent_close();
                 }

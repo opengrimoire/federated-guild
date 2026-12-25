@@ -56,6 +56,7 @@
   <div class="grid items-start gap-4 @md:grid-cols-3">
     <TextField
       label={t.factor}
+      note={t.factorNote}
       inputmode="decimal"
       error={isWrong ? t.factorError : undefined}
       bind:value={factor}

@@ -59,7 +59,8 @@ The button says "Approve and take part". The other one says "Do not take part". 
 - "Go on to the decision" always works. While an answer is missing, it goes to the first open question, and the number of missing answers stands beside it.
 - The app never leaves out or changes a value without a sentence about it. The page also shows how it reads decimal marks, dashes and dates.
 - Each answer counts at once, so there is no "Save".
-- The button goes back to the study, which now shows the exact numbers. Only that page has "Approve and take part".
+- A list that joins the texts of the file with the categories of the study shows each text once, with the number of rows only when the app counted them.
+- The button goes back to the study, at the place with the exact numbers. Only that page has "Approve and take part".
 
 ## Words
 
@@ -96,7 +97,7 @@ The first column is the state in `guild-member`. Each state has one sentence and
 | Failed                   | "There is no result", with the reason of the next table                                                                          | None. For the administrator: propose it again              |
 | Expired                  | "The result is not available any more. Your computer was off for too long"                                                       | None                                                       |
 
-While a person can only wait, the page also says what happens next: when the study starts and with how many organizations, what the computers do now, and how long the computers that are off have to come back. It says how many organizations are ready and not which ones are missing, so that the page puts no pressure on anybody to take part.
+While a person can only wait, the page also says what happens next: when the study starts and with how many organizations, what the computers do now, and how long the computers that are off have to come back. A study that every organization approved starts by itself, and the page says so. It says how many organizations are ready and not which ones are missing, so that the page puts no pressure on anybody to take part.
 
 | Reason                      | Sentence                                                                                                                                                              |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -111,7 +112,7 @@ While a person can only wait, the page also says what happens next: when the stu
 | Failed: not started         | "The administrator did not start it in time."                                                                                                                         |
 | Failed: too few approvals   | "Too few organizations approved it."                                                                                                                                  |
 | Failed: too few members     | "Too many computers were off."                                                                                                                                        |
-| Failed: refused             | "Too many organizations stopped, for example because of an earlier study."                                                                                            |
+| Failed: refused             | "Too many organizations stopped, for example because an earlier study asked for the same data. Another study can ask for other months or other numbers." |
 | Failed: nothing visible     | "No part of the result has enough organizations."                                                                                                                     |
 | Failed: damaged             | "An organization sent something that damaged the total."                                                                                                              |
 
@@ -130,13 +131,15 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 | Server without an answer, while the app works alone                  | "The server does not answer. The app keeps trying."                                                                                                   |
 | Data without its key                                                 | "Your data is on this computer, but its key is not in the keyring of the system. The app changed nothing. If you have a copy, you can go on from it." |
 | Certificate that is not trusted                                      | "The app cannot confirm that this is the right server. Do not continue, and tell the administrator."                                                  |
+| Damaged data                                                         | "The data of the app on this computer is damaged. If you have a copy, you can go on from it."                                                         |
+| Data of a newer version                                              | "A newer version of the app wrote the data on this computer. Install that version again."                                                            |
 | Damaged invitation                                                   | "The invitation is not complete. Copy the whole text again."                                                                                          |
 | Used or withdrawn invitation                                         | "The server does not know this invitation. Ask for a new one."                                                                                        |
 | File that is not a copy                                              | "This file is not a copy of Federated Guild, or it is damaged."                                                                                       |
 | File that cannot be read or written                                  | "The app could not read or write this file. Look if the file is still there, if the disk is full and if another program uses it."                     |
 | Wrong key of a copy                                                  | "This key does not open the copy. Look if it is complete and if it belongs to this file."                                                             |
 | File that is not a table, or has a format that the app does not read | What the file is, and how to save it so that the app can read it                                                                                      |
-| Group with fewer than 20 organizations                               | "With {n} organizations, many parts of the result can stay hidden." This is a note, and never stops anybody.                                          |
+| Group with fewer than 20 organizations                               | "With {n} organizations, many parts of the result can stay hidden. A larger group shows more of them." This is a note, and never stops anybody.                                          |
 | Commercial numbers that are too recent                               | "Prices, sales and costs need to be at least 3 months old, because recent numbers between competitors can break the law."                             |
 | Too few organizations to start                                       | "{found} organizations are ready, and the study needs {required}."                                                                                    |
 
@@ -155,7 +158,8 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 - A hidden cell says "Too few participants". It never shows how many there were.
 - A chart has one unit, one axis and at most two series: the group and the person. Several categories get several charts with the same axis, not more colors. The parts with numbers of the person come first, and the rest have their own title and their own axis. If not, a large part of others would make the line of the person flat.
 - The average of the group is a line or a mark. The spread is a soft band, and its name is "Most organizations". Its help says how it is calculated: one standard deviation below and above the average. The band ends at the bounds of the field.
-- Above each chart are the average of the person, the average of the group and the difference, only for the periods where both have a number. A share such as "15% less" does not appear for a percentage or for a number that can be negative.
+- Above each chart are the average of the person, the average of the group and the difference, only for the periods where both have a number. The difference comes from the numbers as the page shows them, so a person can check it. A share such as "15% less" does not appear for a percentage or for a number that can be negative. Next to them stands in how many periods the person is higher or lower.
+- When the average of the person is more than three times the one of the group, or less than a third, the page asks to check that the column means the same as in the study.
 - The pointer and the arrow keys show the numbers of one period.
 - Few points stay readable: each point has a mark, and a missing month is a gap. The app never joins its two sides.
 - Below each chart is a table with the same numbers, closed at the start. Copied cells work in a spreadsheet. One CSV file has the complete result.
@@ -164,9 +168,10 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 ## Copy
 
 - The app offers a copy at once after the first group, and again when a study ended after the last copy. The offer is one sentence and one button, and it never stops the person.
-- The key of the copy is shown once. Its window belongs to the app and not to a page, so nothing behind it can close it. Escape does not close it.
+- The key of the copy is shown once. Its window belongs to the app and not to a page, so nothing behind it can close it. Escape does not close it. A person who closes it without a copy of the key gets one warning, and can then close it, because the key can also be on paper.
 - The app can go on from a copy at the start, and also when its data has no key any more.
-- The app writes text to the clipboard. Without permission for the clipboard it selects the text, and says which keys copy it.
+- The app writes text to the clipboard. Without permission for the clipboard it tries the older command of the page. If that fails too, it selects the text, and says which keys copy it.
+- The app can go on from a copy only when the data has no key, has another key or is damaged. It never replaces data that a newer version wrote.
 
 ## Closing the window
 

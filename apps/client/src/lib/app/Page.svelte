@@ -34,7 +34,8 @@
   );
   /** A copy can take the place of data that nobody can open. */
   const canRestore = $derived(
-    typeof desk.problem === "object" && ["key_missing", "wrong_key", "storage"].includes(desk.problem.code),
+    typeof desk.problem === "object" &&
+      ["key_missing", "wrong_key", "damaged_data"].includes(desk.problem.code),
   );
 
   /** Milliseconds until a person asks what the app waits for. */

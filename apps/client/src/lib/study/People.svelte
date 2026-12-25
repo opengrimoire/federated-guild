@@ -9,8 +9,9 @@
   const { study }: Props = $props();
 
   const t = $derived(words.t.study);
+  const known = $derived(study.participants ?? study.asked);
   /** The organizations that take part, or the ones that were asked when nobody knows yet. */
-  const names = $derived(study.participants ?? study.asked);
+  const names = $derived(known && words.format.sorted(known));
   const count = $derived(names && words.format.count(names.length));
 </script>
 

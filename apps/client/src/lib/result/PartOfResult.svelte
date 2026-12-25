@@ -53,7 +53,10 @@
       {@render total(view.groupName, totals.group, "group")}
       {@render total(t.difference, totals.difference, undefined, totals.share)}
     </dl>
-    <p class="mt-1 text-note text-text-2">{totals.over}</p>
+    <p class="mt-1 text-note text-text-2">
+      {totals.over}. {totals.side}
+    </p>
+    {#if totals.isFar}<p class="mt-1 max-w-prose">{t.far}</p>{/if}
   {/if}
   <p class="mt-3 mb-1 text-note text-text-2" aria-hidden="true">{view.unit}</p>
   <Chart label={view.name} columns={view.columns} {range} groupName={view.groupName} show={view.show} />

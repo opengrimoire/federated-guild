@@ -40,7 +40,41 @@ describe("the position of the organization", () => {
       group: "100.00 MXN",
       difference: "-40.00 MXN",
       share: "40% less",
+      side: "You are lower in all of them.",
+      isFar: false,
     });
+  });
+
+  it("says in how many periods the difference has the same direction", () => {
+    const totals = (...lines: ResultLine[]) => partView(withLines(...lines), study, words).totals;
+    expect(totals(lineWith(50, 100), lineWith(60, 100), lineWith(110, 100))?.side).toBe(
+      "You are lower in 2 of them.",
+    );
+    expect(totals(lineWith(50, 100))?.side).toBeUndefined();
+    expect(totals(lineWith(100.001, 100), lineWith(100, 100))?.side).toBeUndefined();
+  });
+
+  it("subtracts the numbers that the person reads", () => {
+    const { totals, lines } = partView(withLines(lineWith(10.004, 8.006)), study, words);
+    expect(totals).toMatchObject({ own: "10.00 MXN", group: "8.01 MXN", difference: "+1.99 MXN" });
+    expect(lines[0]?.group?.difference).toBe("+1.99");
+  });
+
+  it("asks to check the column when the numbers are very far from each other", () => {
+    const isFar = (own: number, group: number, change = {}) =>
+      partView(withLines(lineWith(own, group)), withField(change), words).totals?.isFar;
+    expect([isFar(300, 100), isFar(299, 100), isFar(33, 100), isFar(34, 100)]).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+    expect(isFar(90, 10, { unit: "%" })).toBe(false);
+  });
+
+  it("shows one decimal in the average of whole numbers", () => {
+    const { totals } = partView(withLines(lineWith(12.34, 10)), withField({ decimals: 0 }), words);
+    expect(totals).toMatchObject({ own: "12.3 MXN", group: "10.0 MXN", difference: "+2.3 MXN" });
   });
 
   it("has no total without a period in common", () => {

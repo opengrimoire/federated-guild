@@ -9,13 +9,9 @@ import {
   oneOf,
   type Schema,
   string,
-  text,
   variant,
 } from "./schema";
-import { attempt, studyLine, sum } from "./types";
-
-/** A month, a quarter or a year. */
-export const period = text(/^\d{4}(?:-(?:0[1-9]|1[0-2]|Q[1-4]))?$/u, "a period");
+import { attempt, period, studyLine, sum } from "./types";
 
 export const COMBINES = ["sum", "mean"] as const;
 /** How several rows of the same day, week or month become one. */
@@ -105,6 +101,8 @@ const part = object({ categories: array(string), field: string });
 export type Part = Infer<typeof part>;
 
 const sums = nullable(object({ sum: number, squares: number }));
+/** Two numbers of one kind that leave together, when the study asks for them. */
+export type Sums = Infer<typeof sums>;
 
 const numbersPart = object({
   part,
@@ -163,6 +161,7 @@ export interface ResultWords {
   readonly by_organization: string;
   readonly deviation: string;
   readonly own: string;
+  readonly difference: string;
   readonly own_rows: string;
 }
 

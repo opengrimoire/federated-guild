@@ -1,7 +1,7 @@
 import type { ChartColumn, Most } from "$lib/chart/chart";
 import type { Field, Part, ResultLine, ResultPart, Study } from "$lib/backend/study";
 import { readPeriod } from "$lib/format/period";
-import { fieldOf, withUnit } from "$lib/study/fields";
+import { averageDecimals, fieldOf, withUnit } from "$lib/study/fields";
 import type { Words } from "$lib/texts/index.svelte";
 import { periodName, shortPeriodName } from "$lib/texts/periods";
 
@@ -14,6 +14,10 @@ export interface Totals {
   readonly difference: string;
   /** The difference as a part of the average of the group, when it means something. */
   readonly share: string | undefined;
+  /** In how many periods the difference has the same direction. */
+  readonly side: string | undefined;
+  /** The numbers are so far from each other that the column could mean something else. */
+  readonly isFar: boolean;
 }
 
 /** One line of the table below a chart. */
@@ -48,6 +52,8 @@ export interface PartView {
 }
 
 const PERCENT = "%";
+/** How many times larger or smaller than the group a number is when its column is in doubt. */
+const FAR = 3;
 
 /** The name of a part, for example "Food, spend per customer". */
 export const partName = ({ categories, field }: Part, study: Study): string =>
@@ -59,6 +65,12 @@ const averageOf = ({ group }: ResultLine): number | undefined =>
 
 const mean = (values: readonly number[]): number =>
   values.reduce((sum, value) => sum + value, 0) / values.length;
+
+/** The difference of two numbers as the person reads them, so a subtraction by hand gives the same. */
+function differenceOf(own: number, group: number, decimals: number): number {
+  const shown = (value: number): number => Number(value.toFixed(decimals));
+  return shown(own) - shown(group);
+}
 
 function totalsOf(
   lines: readonly ResultLine[],
@@ -73,8 +85,12 @@ function totalsOf(
   if (!first || pairs.length === 0) return undefined;
   const [own, group] = [mean(pairs.map((pair) => pair.own)), mean(pairs.map((pair) => pair.group))];
   const unit = field?.unit ?? "";
-  const decimals = field?.decimals ?? 0;
-  const difference = own - group;
+  const decimals = averageDecimals(field);
+  const difference = differenceOf(own, group, decimals);
+  const sign = Math.sign(difference);
+  const same = pairs.filter(
+    (pair) => Math.sign(differenceOf(pair.own, pair.group, decimals)) === sign,
+  ).length;
   // A share needs a scale that starts at zero, and a share of a percentage confuses.
   const hasShare = unit !== PERCENT && field !== undefined && field.min >= 0 && group > 0;
   const share = Math.round((Math.abs(difference) / group) * 100);
@@ -84,9 +100,12 @@ function totalsOf(
     own: withUnit(format.number(own, decimals), unit),
     group: withUnit(format.number(group, decimals), unit),
     difference: unit === PERCENT ? t.result.points(text) : withUnit(text, unit),
-    share: hasShare
-      ? t.result.share(format.count(share), share === 0 ? 0 : Math.sign(difference))
-      : undefined,
+    share: hasShare ? t.result.share(format.count(share), share === 0 ? 0 : sign) : undefined,
+    side:
+      pairs.length > 1 && sign !== 0 && same > 0
+        ? t.result.side(sign, same === pairs.length ? undefined : format.count(same))
+        : undefined,
+    isFar: hasShare && (own >= group * FAR || own * FAR <= group),
   };
 }
 
@@ -104,13 +123,13 @@ function organizationsOf(lines: readonly ResultLine[], { t, format }: Words): st
 export function partView({ part, lines }: ResultPart, study: Study, words: Words): PartView {
   const { t, format } = words;
   const field = fieldOf(study, part.field);
-  const decimals = field?.decimals ?? 0;
+  const decimals = averageDecimals(field);
   const show = (value: number): string => format.number(value, decimals);
   const isByOrganization = lines.some(({ group }) => group?.by_organization);
   return {
     name: partName(part, study),
     unit: field?.unit ?? "",
-    groupName: isByOrganization ? t.result.group : t.result.rows,
+    groupName: isByOrganization ? t.result.group : t.result.all[study.row],
     organizations: organizationsOf(lines, words),
     totals: totalsOf(lines, field, words),
     columns: lines.map((line) => ({
@@ -135,7 +154,8 @@ export function partView({ part, lines }: ResultPart, study: Study, words: Words
                 average: show(average),
                 low: most ? show(most.low) : "",
                 high: most ? show(most.high) : "",
-                difference: own === undefined ? "" : format.difference(own - average, decimals),
+                difference:
+                  own === undefined ? "" : format.difference(differenceOf(own, average, decimals), decimals),
                 organizations: format.count(line.group.organizations),
               }
             : undefined,

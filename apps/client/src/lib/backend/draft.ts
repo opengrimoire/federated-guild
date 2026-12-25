@@ -1,6 +1,6 @@
 import { array, boolean, type Infer, integer, object, oneOf, string, tagged, variant } from "./schema";
-import { combine, period, rowUnit } from "./study";
-import { reason } from "./types";
+import { combine, rowUnit } from "./study";
+import { period, reason } from "./types";
 
 export const TEMPLATES = ["income", "spend", "occupancy", "days", "own"] as const;
 /** Where a new study starts from. */

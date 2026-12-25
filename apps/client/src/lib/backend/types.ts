@@ -40,6 +40,8 @@ export const SIMPLE_FAULTS = [
   "key_missing",
   "wrong_key",
   "storage",
+  "damaged_data",
+  "other_version",
   "not_a_copy",
   "wrong_copy_key",
   "has_groups",
@@ -143,10 +145,15 @@ const work = object({
 /** How far the computers are, and when the step ends without the ones that are off. */
 export type Work = Infer<typeof work>;
 
+/** A month, a quarter or a year. */
+export const period = text(/^\d{4}(?:-(?:0[1-9]|1[0-2]|Q[1-4]))?$/u, "a period");
+
 export const studyLine = object({
   id: identifier,
   group: identifier,
   title: string,
+  first_period: period,
+  last_period: period,
   situation,
   deadline: integer,
   invited: integer,

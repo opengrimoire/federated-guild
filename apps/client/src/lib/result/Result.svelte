@@ -47,7 +47,11 @@
     });
 
   const save = (): Promise<boolean> =>
-    app.backend.exportResult(id, tableName(study.title, t.fileName), t.file);
+    app.backend.exportResult(id, tableName(study.title, t.fileName), {
+      ...t.file,
+      ...t.fileRows[study.row],
+      all_rows: t.all[study.row],
+    });
 
   onMount(() => void more());
 </script>

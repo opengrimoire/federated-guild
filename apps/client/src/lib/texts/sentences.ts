@@ -71,6 +71,7 @@ export function waitSentences(study: StudyLine, { t, format }: Words, now: numbe
   const texts = t.wait;
   if (situation.state === "open" || situation.state === "approved") {
     if (now >= deadline) return [texts.late];
+    if (study.approvals !== null && study.approvals >= study.invited) return [texts.all];
     const moment = format.moment(deadline);
     const needsAll = study.required >= study.invited;
     return [needsAll ? texts.startAll(moment) : texts.start(moment, format.count(study.required))];
@@ -81,6 +82,7 @@ export function waitSentences(study: StudyLine, { t, format }: Words, now: numbe
     ...(work ? [texts[work.sum]] : []),
     ...(work?.attempt === "second" ? [texts.again] : []),
     ...(work && distance !== undefined ? [texts.end(format.moment(work.end), distance)] : []),
+    ...(work ? [texts.usual] : []),
     ...(study.can_stop ? [texts.background] : []),
   ];
 }

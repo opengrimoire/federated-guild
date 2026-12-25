@@ -12,7 +12,7 @@ export const history = {
   again: (what: string): string => `${what}, for the second time`,
   numbers: (count: number, text: string): string => (count === 1 ? "1 number" : `${text} numbers`),
   protected:
-    "These are your numbers before their protection. Each one left hidden with random numbers, so the server can only read the total of the group.",
+    "These are your numbers before their protection. Each one left hidden with random numbers, so the server can only read the total of the group. The quantities are larger than the tables, because parts without your data leave as zeros, and one more number for each part says if you have data in it.",
   noParts: "Only that you have no data in any part.",
   fileName: (title: string): string => `What left, ${title}`,
 };

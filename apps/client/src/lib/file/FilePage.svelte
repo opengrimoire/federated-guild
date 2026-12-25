@@ -55,7 +55,7 @@
   function next(): void {
     if (connection.waiting > 0) return;
     if (file?.is_ready) {
-      app.finish({ area: "studies", page: "study", study });
+      app.finish({ area: "studies", page: "study", study }, "leaving");
       return;
     }
     const first = content?.querySelector<HTMLElement>("[data-open]");

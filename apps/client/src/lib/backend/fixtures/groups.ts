@@ -61,6 +61,8 @@ function study(index: number, line: Partial<StudyLine> & Pick<StudyLine, "title"
   return {
     id: identifier(100 + index),
     group: identifier(1),
+    first_period: "2025-01",
+    last_period: "2025-12",
     deadline: now + 3 * DAY + 60,
     invited: SHOPS.length,
     required: 20,

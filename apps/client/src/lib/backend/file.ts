@@ -12,8 +12,8 @@ import {
   tagged,
   variant,
 } from "./schema";
-import { combine, period } from "./study";
-import { identifier } from "./types";
+import { combine } from "./study";
+import { identifier, period } from "./types";
 
 const column = object({ name: nullable(string), number: integer });
 /** A column of the file. Several columns can have the same name, so it also has a number. */

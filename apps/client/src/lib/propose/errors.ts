@@ -117,6 +117,10 @@ export function errorsOf(form: StudyForm, check: DraftCheck | undefined, words: 
     return kinds.includes("duplicate") ? texts.duplicate : undefined;
   };
 
+  // Without options there are no parts, so the number of parts is wrong only because of them.
+  const hasBadOptions = (check?.problems ?? []).some(
+    ({ place, flaw }) => place === "segment" && flaw.kind === "count",
+  );
   const group = flawAt("group");
   const groupError =
     group?.kind === "range" && group.max < group.min
@@ -135,6 +139,10 @@ export function errorsOf(form: StudyForm, check: DraftCheck | undefined, words: 
       label: segmentLabelError(label, index),
       levels: levelsError(levels, index),
     })),
-    study: problems.flatMap((it) => (it.place === "study" ? [flawSentence(it.flaw, words)] : [])),
+    study: problems.flatMap((it) =>
+      it.place === "study" && !(it.flaw.kind === "count" && hasBadOptions)
+        ? [flawSentence(it.flaw, words)]
+        : [],
+    ),
   };
 }

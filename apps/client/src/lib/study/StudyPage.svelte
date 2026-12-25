@@ -22,9 +22,11 @@
     app: Shell;
     /** Identifier of the study. */
     study: string;
+    /** The person comes from the file, so the page opens at what leaves. */
+    isFromFile: boolean;
   }
 
-  const { app, study }: Props = $props();
+  const { app, study, isFromFile }: Props = $props();
 
   const t = $derived(words.t.study);
   const line = $derived(app.desk.studies.find(({ id }) => id === study));
@@ -61,6 +63,19 @@
     app.finish({ area: "studies", page: "study", study });
   };
 
+  /** The buttons wait while another file opens, because the answer would be about the earlier one. */
+  const isDecisionBusy = $derived(choosing.isRunning);
+  let isPlaced = false;
+
+  /** Shows what leaves, once, after the app put the page at its start. */
+  function place(leaving: HTMLElement): void {
+    if (!isFromFile || isPlaced) return;
+    isPlaced = true;
+    requestAnimationFrame(() => {
+      leaving.scrollIntoView();
+    });
+  }
+
   async function approve(): Promise<void> {
     if (!ready) return;
     const { revision } = ready;
@@ -78,6 +93,7 @@
 {#snippet definition({ line, definition }: StudyPage)}
   <details class="mt-8">
     <summary class="w-fit cursor-pointer text-text-2">{t.definition}</summary>
+    <p class="mt-3 max-w-prose text-text-2">{t.definitionNote}</p>
     <p class="mt-3 text-note text-text-2">{t.identifier}</p>
     <p class="break-all">{line.id}</p>
     <p class="mt-3 break-all whitespace-pre-wrap">{definition}</p>
@@ -85,16 +101,18 @@
 {/snippet}
 
 {#snippet leaving(study: StudyPage, revision: number)}
-  <Section title={t.leaves} isBorder>
-    <p class="max-w-prose">{t.most}</p>
-    {#key revision}
-      <Numbers
-        study={study.content}
-        none={t.noParts}
-        load={(number: number) => app.backend.plannedNumbers(study.line.id, revision, number)}
-      />
-    {/key}
-  </Section>
+  <div {@attach place}>
+    <Section title={t.leaves} isBorder>
+      <p class="max-w-prose">{t.most}</p>
+      {#key revision}
+        <Numbers
+          study={study.content}
+          none={t.noParts}
+          load={(number: number) => app.backend.plannedNumbers(study.line.id, revision, number)}
+        />
+      {/key}
+    </Section>
+  </div>
 {/snippet}
 
 {#snippet decision(study: StudyPage)}
@@ -152,12 +170,19 @@
       <div class="mt-8 grid gap-3">
         <div class="flex flex-wrap gap-2">
           {#if ready}
-            <Button kind="main" pending={action.isRunning} onclick={() => void approve()}>
+            <Button
+              kind="main"
+              pending={action.isRunning}
+              disabled={isDecisionBusy}
+              onclick={() => void approve()}
+            >
               {t.approve}
             </Button>
           {/if}
           {#if line?.situation.state === "proposed"}
-            <Button pending={action.isRunning} onclick={() => void decline()}>{t.decline}</Button>
+            <Button pending={action.isRunning} disabled={isDecisionBusy} onclick={() => void decline()}>
+              {t.decline}
+            </Button>
           {/if}
         </div>
         <Problem fault={action.problem} />

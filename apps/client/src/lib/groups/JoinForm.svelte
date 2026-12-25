@@ -18,7 +18,8 @@
   const PAUSE = 250;
 
   const t = $derived(words.t.join);
-  const invited = new Answer<Invited>();
+  /** An answer with the text that it belongs to. */
+  const invited = new Answer<{ readonly text: string; readonly content: Invited }>();
   const action = new Action();
   let text = $state("");
 
@@ -28,7 +29,11 @@
       invited.set(undefined);
       return;
     }
-    const timer = setTimeout(() => void invited.ask(() => app.backend.readInvitation(written)), PAUSE);
+    const read = async (): Promise<{ text: string; content: Invited }> => ({
+      text: written,
+      content: await app.backend.readInvitation(written),
+    });
+    const timer = setTimeout(() => void invited.ask(read), PAUSE);
     return () => {
       clearTimeout(timer);
     };
@@ -36,10 +41,15 @@
 
   /** The text can change after the answer, and then the answer belongs to another invitation. */
   const problem = $derived(invited.problem === undefined ? undefined : faultSentence(invited.problem, words));
-  const found = $derived(invited.problem === undefined ? invited.value : undefined);
+  const answer = $derived(
+    invited.problem === undefined && invited.value?.text === text.trim() ? invited.value : undefined,
+  );
+  const found = $derived(answer?.content);
 
   async function join(): Promise<void> {
-    if (await action.run(() => app.backend.join(text.trim()))) app.finish({ area: "groups" });
+    if (!answer) return;
+    const { text: read } = answer;
+    if (await action.run(() => app.backend.join(read))) app.finish({ area: "groups" });
   }
 </script>
 

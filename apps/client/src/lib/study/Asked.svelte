@@ -24,21 +24,26 @@
       words.format.count(study.rules.min_rows),
     ),
   );
-  /** Each number with the limits that it accepts. */
+  /** Each number with the limits that it accepts, and what its rows are. */
   const fields = $derived(
     study.fields.map((field) => {
       const [low, high] = limitsOf(field, words);
-      return { ...field, limits: t.accepted(low, withUnit(high, field.unit)) };
+      const rules = [
+        t.accepted(low, withUnit(high, field.unit)),
+        t.rows[study.row],
+        ...(study.row === "record" ? [] : [t.combines[study.row][field.combine]]),
+      ];
+      return { ...field, rules: rules.map((rule) => `${rule}.`).join(" ") };
     }),
   );
 </script>
 
 <dl class="grid gap-x-8 sm:grid-cols-[10rem_1fr] sm:gap-y-3">
-  {#each fields as { id, label, meaning, limits } (id)}
+  {#each fields as { id, label, meaning, rules } (id)}
     <dt class="wrap-break-word text-text-2">{label}</dt>
     <dd class="min-w-0 wrap-break-word max-sm:mb-3">
       {#if meaning}<p>{meaning}</p>{/if}
-      <p class="text-note text-text-2">{limits}. {t.rows[study.row]}.</p>
+      <p class="text-note text-text-2">{rules}</p>
     </dd>
   {/each}
   {#each study.segments as { id, label, levels } (id)}

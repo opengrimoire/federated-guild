@@ -24,8 +24,12 @@
 
   const restore = (): Promise<boolean> =>
     action.run(async () => {
-      await app.backend.restore(key.trim());
-      await app.desk.open();
+      try {
+        await app.backend.restore(key.trim());
+      } finally {
+        // A copy can be in its place although a later step failed.
+        await app.desk.open();
+      }
     });
 </script>
 

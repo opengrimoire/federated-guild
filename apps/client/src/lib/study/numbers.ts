@@ -1,7 +1,7 @@
-import type { NumbersPart, Study } from "$lib/backend/study";
+import type { NumbersPart, Study, Sums } from "$lib/backend/study";
 import type { Words } from "$lib/texts/index.svelte";
 import { periodName } from "$lib/texts/periods";
-import { fieldOf } from "./fields";
+import { averageDecimals, fieldOf } from "./fields";
 
 /** The numbers of one part as a table that a person can read. */
 export interface NumbersTable {
@@ -22,7 +22,8 @@ export function numbersTable({ part, lines }: NumbersPart, study: Study, words: 
   const { t, format } = words;
   const names = t.study.columns;
   const field = fieldOf(study, part.field);
-  const show = (value: number): string => format.number(value, field?.decimals ?? 0);
+  const cells = (pair: Sums, decimals: number): readonly string[] =>
+    pair ? [format.number(pair.sum, decimals), format.number(pair.squares, decimals)] : [];
   const values = lines.map((line) => (line.has_data ? line.values : null));
   const hasRows = values.some((line) => line?.all_rows);
   const hasAverage = values.some((line) => line?.by_organization);
@@ -38,14 +39,14 @@ export function numbersTable({ part, lines }: NumbersPart, study: Study, words: 
       const line = values[index];
       // The first sum says that there is data. The numbers go only with enough organizations.
       const note = has_data ? t.study.onlyCounted : t.study.noData;
-      const pairs = [hasRows && line?.all_rows, hasAverage && line?.by_organization];
       return {
         period: periodName(period, words),
         note,
         cells: line
           ? [
               format.count(line.rows),
-              ...pairs.flatMap((pair) => (pair ? [show(pair.sum), show(pair.squares)] : [])),
+              ...cells(line.all_rows, field?.decimals ?? 0),
+              ...cells(line.by_organization, averageDecimals(field)),
             ]
           : undefined,
       };

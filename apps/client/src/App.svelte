@@ -17,6 +17,7 @@
   import RecordPage from "$lib/history/RecordPage.svelte";
   import IconButton from "$lib/parts/IconButton.svelte";
   import { returnFocus } from "$lib/parts/layers";
+  import Notice from "$lib/parts/Notice.svelte";
   import Popover from "$lib/parts/Popover.svelte";
   import ProposePage from "$lib/propose/ProposePage.svelte";
   import StudiesPage from "$lib/studies/StudiesPage.svelte";
@@ -46,6 +47,10 @@
   let menuButton = $state<HTMLElement>();
   let isMenuOpen = $state(false);
   let copyKey = $state<string>();
+  /** Whether the page of a study opens at what leaves this computer. */
+  let isFromFile = $state(false);
+  /** Draws the page again after a fault. */
+  let redraw = $state.raw<() => void>();
 
   /** Larger text needs more room, so the layout changes earlier. */
   const zoom = $derived(
@@ -69,6 +74,8 @@
 
   /** Finishes a change of the view. All views share one scrolling area. */
   async function settle(scroll: number): Promise<void> {
+    redraw?.();
+    redraw = undefined;
     await tick();
     if (!main) return;
     main.scrollTop = scroll;
@@ -78,16 +85,19 @@
 
   function open(view: View): void {
     isMenuOpen = false;
+    isFromFile = false;
     if (route.open(view, main?.scrollTop)) void settle(0);
   }
 
   function back(): void {
     isMenuOpen = false;
+    isFromFile = false;
     const scroll = route.back();
     if (scroll !== undefined) void settle(scroll);
   }
 
-  function finish(view: View): void {
+  function finish(view: View, place?: "leaving"): void {
+    isFromFile = place === "leaving";
     route.finish(view);
     void settle(0);
   }
@@ -133,7 +143,7 @@
   {#if !("page" in route.view) || route.view.area !== "studies"}
     <StudiesPage {app} />
   {:else if route.view.page === "study"}
-    {#key route.view.study}<StudyPage {app} study={route.view.study} />{/key}
+    {#key route.view.study}<StudyPage {app} study={route.view.study} {isFromFile} />{/key}
   {:else}
     <FilePage {app} study={route.view.study} />
   {/if}
@@ -194,7 +204,10 @@
       tabindex="0"
       class="min-h-0 flex-1 overflow-auto bg-surface px-6 py-4 -outline-offset-2"
     >
-      {@render pages[route.view.area]()}
+      <svelte:boundary onerror={(_, reset) => (redraw = reset)}>
+        {@render pages[route.view.area]()}
+        {#snippet failed()}<Notice>{words.t.otherFault}</Notice>{/snippet}
+      </svelte:boundary>
     </main>
   </div>
 </div>
