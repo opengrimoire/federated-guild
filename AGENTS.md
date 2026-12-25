@@ -46,7 +46,7 @@ The typical user is an administrator or analyst with an Excel file, not an engin
 
 These rules are **Proposed**, but treat them as binding until the maintainer changes them. A false claim of privacy is the worst fault that this project can have.
 
-- The server is not trusted with the values of any member. It receives protected numbers and learns only the total of a group.
+- The server is not trusted with the values of any member. It receives protected numbers and calculates only totals and counts of a group. It also sees who takes part, when, from which network address, and the definition of each study.
 - Say exactly who is protected from whom, and what is not protected. Never write "anonymous", "guaranteed" or "audited" without proof.
 - Every privacy claim in the documentation or the interface has a test behind it.
 - A protected sum does not make its result harmless. Rules for the minimum number of organizations and for repeated or overlapping questions are part of the product.
