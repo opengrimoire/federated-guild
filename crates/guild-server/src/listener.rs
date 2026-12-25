@@ -296,9 +296,21 @@ impl Listener {
         config: &Config,
         report: impl Fn(&CertificateError) + Send + 'static,
     ) -> Result<Self, ListenError> {
+        Self::start(TcpListener::bind(config.listen).await?, config, report)
+    }
+
+    /// Starts to accept the connections of a socket that is already open. The socket replaces the listen address of the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the certificate cannot be used.
+    pub fn start(
+        listener: TcpListener,
+        config: &Config,
+        report: impl Fn(&CertificateError) + Send + 'static,
+    ) -> Result<Self, ListenError> {
         let mut tls = config.tls.as_ref().map(read_certificate).transpose()?;
         let files = config.tls.clone();
-        let listener = TcpListener::bind(config.listen).await?;
         let address = listener.local_addr()?;
         let limits = config.limits;
         // Every connection has the address of the proxy when there is one.

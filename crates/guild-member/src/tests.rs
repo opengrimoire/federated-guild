@@ -209,10 +209,9 @@ impl World {
             let time = Arc::clone(&time);
             Arc::new(move || time.load(Ordering::Relaxed))
         };
-        // The members sign the address, so it must be known before the server starts.
-        let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let listen: SocketAddr = free.local_addr().unwrap();
-        drop(free);
+        // The members sign the address, so it must be known before the server starts. The socket stays open, because another test could take its port.
+        let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let listen: SocketAddr = socket.local_addr().unwrap();
         let address = format!("http://{listen}");
         let config = Config {
             listen,
@@ -227,9 +226,7 @@ impl World {
             },
         };
         let service = Arc::new(Service::new(&config, Arc::clone(&clock)).await.unwrap());
-        let listener = Listener::bind(&config, |error| panic!("{error}"))
-            .await
-            .unwrap();
+        let listener = Listener::start(socket, &config, |error| panic!("{error}")).unwrap();
         let app = http::router(Arc::clone(&service), &config)
             .into_make_service_with_connect_info::<Peer>();
         tokio::spawn(async move { axum::serve(listener, app).await });
