@@ -843,6 +843,104 @@ async fn rows_and_secrets_disappear_when_the_server_never_answers_again() {
     assert_eq!(state().await, Some(StudyState::Expired));
 }
 
+/// Changes an answer to a fault of the server, as when the answer is lost after the server did the work.
+fn lose(response: &mut Response) {
+    response.status = 503;
+    response.body.clear();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_organization_gets_in_although_the_answer_to_its_request_was_lost() {
+    let world = World::new(2, false).await;
+    let administrator = &world.shops[0].runtime;
+    let invitation = administrator.invite(&world.group, "Guest").await.unwrap();
+    let guest = Shop::new(Arc::clone(&world.shops[0].clock)).await;
+    *guest.faults.change.lock().unwrap() = Some(Box::new(|request, response| {
+        if request.url.path().ends_with("/join") {
+            lose(response);
+        }
+    }));
+    guest.runtime.join(&invitation).await.unwrap();
+    *guest.faults.change.lock().unwrap() = None;
+    // The administrator accepts the answer, and the server forgets the invitation.
+    administrator.poll().await.unwrap();
+    let again = guest.runtime.join(&invitation).await;
+    assert!(matches!(again, Err(Error::Server(ServerError::NotFound))));
+
+    let report = guest.runtime.poll().await.unwrap();
+    assert!(report.troubles.is_empty(), "{:?}", report.troubles);
+    let groups = guest.runtime.groups().await.unwrap();
+    assert_eq!(groups[0].membership, Membership::Member);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_group_stays_when_the_answer_of_the_server_was_lost() {
+    let world = World::new(1, false).await;
+    let shop = Shop::new(Arc::clone(&world.shops[0].clock)).await;
+    let is_lost = AtomicBool::new(false);
+    *shop.faults.change.lock().unwrap() = Some(Box::new(move |request, response| {
+        if request.url.path().ends_with("/groups") && !is_lost.swap(true, Ordering::Relaxed) {
+            lose(response);
+        }
+    }));
+    let code = Some(CODE.to_owned());
+    let created = shop
+        .runtime
+        .create_group(&world.address, "Second group", code, Some("Shop"))
+        .await
+        .unwrap();
+    assert_eq!(shop.runtime.groups().await.unwrap()[0].id, created);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_leaves_after_a_person_stops_in_the_middle_of_an_exchange() {
+    for moment in ["/delivery", "/contributors"] {
+        let mut world = World::new(6, false).await;
+        let everybody = [0, 1, 2, 3, 4, 5];
+        let proposal = world.approved(study(), &everybody).await;
+        let shop = &world.shops[5];
+        let person = Shop::open(&shop.folder, &shop.key, &shop.faults, &shop.clock).await;
+        let stopped = Arc::new(AtomicBool::new(false));
+        let late = Arc::new(Mutex::new(Vec::new()));
+        *shop.faults.change.lock().unwrap() = Some(Box::new({
+            let (stopped, late) = (Arc::clone(&stopped), Arc::clone(&late));
+            move |request, _| {
+                let path = request.url.path();
+                if stopped.load(Ordering::Relaxed) {
+                    if request.method != Method::Get {
+                        late.lock().unwrap().push(path.to_owned());
+                    }
+                } else if path.ends_with(moment) {
+                    // The person decides while the program waits for this answer.
+                    tokio::task::block_in_place(|| {
+                        tokio::runtime::Handle::current().block_on(person.stop(&proposal))
+                    })
+                    .unwrap();
+                    stopped.store(true, Ordering::Relaxed);
+                }
+            }
+        }));
+        world
+            .until(&everybody, &proposal, |state| {
+                state.is_some_and(StudyState::is_over)
+            })
+            .await;
+        assert!(stopped.load(Ordering::Relaxed), "{moment}");
+        // Who stopped can still read the total of the others.
+        let result = world.shops[5].runtime.result(&proposal).await.unwrap();
+        assert_eq!(result.unwrap().group, expected(&everybody[..5]), "{moment}");
+        let late = late.lock().unwrap();
+        assert!(
+            late.iter().all(|path| {
+                ["/refusal", "/finished", "/login"]
+                    .iter()
+                    .any(|end| path.ends_with(end))
+            }),
+            "{moment}: {late:?}"
+        );
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_group_has_no_more_invitations_than_places() {
     let world = World::new(2, false).await;

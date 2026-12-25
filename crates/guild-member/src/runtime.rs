@@ -330,7 +330,12 @@ impl<T: Transport> Runtime<T> {
         let mut db = self.store.write().await?;
         self.store.add_group(&mut db, &group).await?;
         db.commit().await?;
-        if let Err(error) = self.send_group(&group).await {
+        let mut sent = self.send_group(&group).await;
+        if sent.as_ref().is_err_and(|error| !is_definite(error)) {
+            // The server can have the group although its answer was lost. It accepts the same group again.
+            sent = self.send_group(&group).await;
+        }
+        if let Err(error) = sent {
             let mut db = self.store.write().await?;
             store::remove_group(&mut db, &id).await?;
             db.commit().await?;
@@ -451,7 +456,7 @@ impl<T: Transport> Runtime<T> {
             Some(group) => group,
             None => self.invited_group(&invitation).await?,
         };
-        group.join_request = Some(request.bytes().to_vec());
+        let earlier = group.join_request.replace(request.bytes().to_vec());
         let mut db = self.store.write().await?;
         if !self.store.add_group(&mut db, &group).await? {
             store::set_join(&mut db, &id, Some(request.bytes())).await?;
@@ -463,7 +468,8 @@ impl<T: Transport> Runtime<T> {
                 if is_new {
                     store::remove_group(&mut db, &id).await?;
                 } else {
-                    store::set_join(&mut db, &id, None).await?;
+                    // The administrator can have accepted the earlier answer already.
+                    store::set_join(&mut db, &id, earlier.as_deref()).await?;
                 }
                 db.commit().await?;
                 Err(error)
@@ -1378,8 +1384,14 @@ impl<T: Transport> Runtime<T> {
         if group.join_request.is_none() && !self.is_member(&group) {
             return Ok(());
         }
-        if !group.join_sent {
-            self.send_join(&group).await?;
+        let joined = if group.join_sent {
+            Ok(())
+        } else {
+            self.send_join(&group).await
+        };
+        // The server forgets an invitation when this organization is in the list. So a refusal only counts when the organization is not there.
+        if joined.as_ref().is_err_and(|error| !is_definite(error)) {
+            return joined;
         }
         let server = group.server.clone();
         let client = Client {
@@ -1394,7 +1406,7 @@ impl<T: Transport> Runtime<T> {
             Err(Error::Server(ServerError::Forbidden))
                 if group.join_request.is_some() || group.administrator.is_some() =>
             {
-                return Ok(());
+                return joined;
             }
             status => status?,
         };

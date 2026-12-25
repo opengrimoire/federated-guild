@@ -464,6 +464,11 @@ impl<T: Transport> Worker<'_, T> {
         }
         loop {
             let mut db = self.store.read().await?;
+            // The person can stop at any moment. After that, only the refusal leaves.
+            let (_, state, _) = store::study_state(&mut db, &study.id)
+                .await?
+                .ok_or(Error::Unknown)?;
+            study.state = state;
             let attempt = self.store.attempt(&mut db, &study.id, active.sum).await?;
             drop(db);
             let Some(attempt) = attempt else {
@@ -510,6 +515,7 @@ impl<T: Transport> Worker<'_, T> {
         Ok(moved)
     }
 
+    /// Moves the attempt. It returns false when somebody else changed the attempt or the study since this worker read them.
     async fn write_move(
         &self,
         db: &mut sqlx::SqliteConnection,
@@ -517,6 +523,10 @@ impl<T: Transport> Worker<'_, T> {
         active: &Active,
         next: &Move,
     ) -> Result<bool> {
+        let now = store::study_state(db, &study.id).await?;
+        if now.is_none_or(|(_, state, _)| state != study.state) {
+            return Ok(false);
+        }
         self.store
             .advance(
                 db,
