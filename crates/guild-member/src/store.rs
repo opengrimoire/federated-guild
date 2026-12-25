@@ -2,12 +2,12 @@
 //!
 //! Each function takes a connection, so the caller decides what belongs to one transaction. A new state and the message that goes with it are always in the same one.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::str::FromStr;
 use std::time::Duration;
 
-use guild_compute::{Outcome, Release, Row};
+use guild_compute::{Outcome, Release, Row, Sources};
 use guild_protocol::{
     Approval, Charter, Document, Documents, GroupId, Invitation, InvitationId, MemberList, Message,
     Proposal, ProposalId, Roster, SumId, Verified,
@@ -122,8 +122,8 @@ pub(crate) struct Start {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Snapshot {
-    /// What each field and segment of the study is on this computer: a text that is equal only for the same column and the same categories. It has no name of a file.
-    pub sources: BTreeMap<String, String>,
+    /// What this organization connected to the study.
+    pub sources: Sources,
     /// The rows in the terms of the study.
     pub rows: Vec<Row>,
 }

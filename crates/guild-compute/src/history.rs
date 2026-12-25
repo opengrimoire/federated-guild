@@ -4,11 +4,12 @@
 //!
 //! A member knows only the totals that it took part in. Totals of other groups can complete a combination that it cannot see. The runtime makes this impossible inside one study, and `docs/privacy.md` states the limit between studies.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use guild_study::{Analysis, Feature, Measure, PeriodUnit, Study};
 use serde::{Deserialize, Serialize};
 
+use crate::sources::{Connected, Sources};
 use crate::{ComputeError, Selection, organizations, still_enough, training_periods};
 
 /// The total of one second sum that a member helped to open, or is about to open.
@@ -17,8 +18,8 @@ use crate::{ComputeError, Selection, organizations, still_enough, training_perio
 pub struct Release {
     /// The study.
     pub study: Study,
-    /// What this member connects to each field and segment of the study: a text that is equal only for the same column and the same categories.
-    pub sources: BTreeMap<String, String>,
+    /// What this member connected to the study.
+    pub sources: Sources,
     /// The members inside the total.
     pub contributors: BTreeSet<String>,
     /// Members that are in the counts and not in the total. Nobody knows in which counts they are.
@@ -43,6 +44,9 @@ pub enum Refusal {
     /// The same numbers with other categories, periods or fields. The difference could show a part that was hidden.
     #[error("an earlier result has the same data divided in another way")]
     OtherDivision,
+    /// The same question with another column or another unit. The difference could show the change of this member alone.
+    #[error("an earlier result used other numbers for the same field")]
+    OtherNumbers,
     /// A release that contradicts itself.
     #[error("the record of a result contradicts itself")]
     Unreadable,
@@ -71,48 +75,48 @@ fn within_organizations(study: &Study) -> bool {
 }
 
 impl Release {
-    fn source(&self, id: &str) -> Option<&str> {
-        self.sources.get(id).map(String::as_str)
+    fn connected(&self) -> Connected<'_> {
+        Connected {
+            study: &self.study,
+            sources: &self.sources,
+        }
     }
+}
 
-    fn field_sources(&self) -> BTreeSet<Option<&str>> {
-        self.study
-            .fields
-            .iter()
-            .map(|field| self.source(&field.id))
-            .collect()
-    }
+/// Whether two studies of this member ask about the same numbers in some month.
+fn overlap(one: Connected<'_>, other: Connected<'_>) -> Result<bool, Refusal> {
+    let (first, second) = (
+        released_months(one.study).ok_or(Refusal::Unreadable)?,
+        released_months(other.study).ok_or(Refusal::Unreadable)?,
+    );
+    let same_kind = within_organizations(one.study) == within_organizations(other.study);
+    Ok(one.shares_numbers(other) && same_kind && first.0 < second.1 && second.0 < first.1)
+}
 
-    /// The categories with their meaning for this member.
-    fn division(&self) -> Vec<(Vec<&str>, Option<&str>)> {
-        let segments = self.study.segments.iter();
-        segments
-            .map(|segment| {
-                (
-                    segment
-                        .levels
-                        .iter()
-                        .map(|level| level.id.as_str())
-                        .collect(),
-                    self.source(&segment.id),
-                )
-            })
-            .collect()
+/// Checks what a member connects to a new study against its earlier results, before it approves.
+///
+/// # Errors
+///
+/// Fails when the same field has other numbers, or when the same numbers have other rows or categories. The total would stay closed later for the same reason.
+pub fn sources_refusal(
+    earlier: &[Release],
+    study: &Study,
+    sources: &Sources,
+) -> Result<(), Refusal> {
+    let new = Connected { study, sources };
+    for release in earlier {
+        let release = release.connected();
+        if !overlap(release, new)? {
+            continue;
+        }
+        if release.changed_a_field(new) {
+            return Err(Refusal::OtherNumbers);
+        }
+        if !release.same_division(new) {
+            return Err(Refusal::OtherDivision);
+        }
     }
-
-    fn overlaps(&self, other: &Self) -> Result<bool, Refusal> {
-        let (first, second) = (
-            released_months(&self.study).ok_or(Refusal::Unreadable)?,
-            released_months(&other.study).ok_or(Refusal::Unreadable)?,
-        );
-        let same_numbers = self
-            .field_sources()
-            .intersection(&other.field_sources())
-            .next()
-            .is_some();
-        let same_kind = within_organizations(&self.study) == within_organizations(&other.study);
-        Ok(same_numbers && same_kind && first.0 < second.1 && second.0 < first.1)
-    }
+    Ok(())
 }
 
 /// Checks a total against the earlier ones of this member.
@@ -125,10 +129,11 @@ pub fn refusal(earlier: &[Release], new: &Release) -> Result<(), Refusal> {
     let mut related = Vec::new();
     for release in earlier {
         release.check().map_err(|_| Refusal::Unreadable)?;
-        if release.overlaps(new)? {
+        if overlap(release.connected(), new.connected())? {
             related.push(release);
         }
     }
+    sources_refusal(earlier, &new.study, &new.sources)?;
     let minimum = |release: &Release| release.study.rules.min_organizations;
     let strictest = related
         .iter()
@@ -255,8 +260,8 @@ fn same_rows(earlier: &Release, new: &Release) -> bool {
         let fields = release.study.fields.iter();
         fields
             .map(|field| {
-                let source = release.source(&field.id).map(str::to_owned);
-                (source, field.combine as u8)
+                let source = release.sources.fields.get(&field.id);
+                (source.cloned(), field.combine as u8)
             })
             .collect()
     };
@@ -269,7 +274,7 @@ fn same_rows(earlier: &Release, new: &Release) -> bool {
         && earlier.study.rules.min_rows == new.study.rules.min_rows
         && released_months(&earlier.study) == released_months(&new.study)
         && (!seasonal || earlier.study.first_period.unit() == new.study.first_period.unit())
-        && earlier.division() == new.division()
+        && earlier.connected().same_division(new.connected())
         && earlier.selection == new.selection
 }
 
@@ -285,10 +290,13 @@ fn compare(earlier: &Release, new: &Release, minimum: u32) -> Result<(), Refusal
             counts.try_for_each(|(&first, &second)| pair.check(first, second))
         }
         (Analysis::Benchmark { measures: first }, Analysis::Benchmark { measures: second }) => {
+            let same_numbers = |first: &str, second: &str| {
+                let earlier = earlier.connected();
+                earlier.same_numbers(first, new.connected(), second)
+            };
             for (position, measure) in first.iter().enumerate() {
-                let source = earlier.source(&measure.field);
                 for (other_position, other) in second.iter().enumerate() {
-                    if source.is_some() && source == new.source(&other.field) {
+                    if same_numbers(&measure.field, &other.field) {
                         compare_measures(
                             (earlier, first, position),
                             (new, second, other_position),
@@ -328,7 +336,7 @@ fn visible_counts(side: Side<'_>) -> Result<Vec<Option<i128>>, Refusal> {
 fn compare_measures(earlier: Side<'_>, new: Side<'_>, minimum: u32) -> Result<(), Refusal> {
     let (first, second) = (&earlier.0.study, &new.0.study);
     // A row without a known category leaves the study, so other categories mean other rows.
-    if earlier.0.division() != new.0.division()
+    if !earlier.0.connected().same_division(new.0.connected())
         || first.rules.min_rows != second.rules.min_rows
         || first.row != second.row
     {
@@ -380,23 +388,7 @@ impl Release {
         self.counts
             .iter()
             .try_for_each(|&count| organizations(count).map(|_| ()))?;
-        let ids = |kind: Vec<&String>| -> Option<BTreeSet<&String>> {
-            let count = kind.len();
-            let sources: BTreeSet<_> = kind
-                .into_iter()
-                .map(|id| self.sources.get(id))
-                .collect::<Option<_>>()?;
-            (sources.len() == count).then_some(sources)
-        };
-        let fields = ids(self.study.fields.iter().map(|field| &field.id).collect());
-        let segments = ids(self
-            .study
-            .segments
-            .iter()
-            .map(|segment| &segment.id)
-            .collect());
-        if fields.is_none()
-            || segments.is_none()
+        if !self.sources.fit(&self.study)
             || !still_enough(
                 &self.study,
                 &self.counts,

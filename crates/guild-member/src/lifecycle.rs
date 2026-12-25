@@ -18,6 +18,8 @@ pub enum Stop {
     Combination,
     /// An earlier result has the same data divided in another way.
     OtherDivision,
+    /// An earlier result used another column or another unit for the same question.
+    OtherNumbers,
     /// The numbers of the group contradict themselves.
     Contradiction,
 }
@@ -28,6 +30,7 @@ impl From<Refusal> for Stop {
             Refusal::FewMembersDiffer => Self::FewMembersDiffer,
             Refusal::Combination => Self::Combination,
             Refusal::OtherDivision => Self::OtherDivision,
+            Refusal::OtherNumbers => Self::OtherNumbers,
             Refusal::Unreadable => Self::Contradiction,
         }
     }

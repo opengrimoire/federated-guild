@@ -4,7 +4,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use guild_compute::{Outcome, Refusal, Row, Table, counts, outcome, select, values};
+use guild_compute::{
+    FieldSource, Outcome, Refusal, Row, Sources, Table, counts, outcome, select, values,
+};
 use guild_protocol::{
     Approval, Documents, Failure, GroupId, ProposalId, ServerError, Verified, hex, limits,
 };
@@ -362,6 +364,17 @@ fn study() -> Study {
     serde_json::from_str(&text).unwrap()
 }
 
+fn sources(column: &str) -> Sources {
+    let source = FieldSource {
+        column: column.to_owned(),
+        factor: "1".to_owned(),
+    };
+    Sources {
+        fields: BTreeMap::from([("income".to_owned(), source)]),
+        ..Sources::default()
+    }
+}
+
 /// The rows of a shop. Shop 0 has no data in the first month.
 fn snapshot(number: usize) -> Snapshot {
     let study = study();
@@ -374,7 +387,7 @@ fn snapshot(number: usize) -> Snapshot {
         })
         .collect();
     Snapshot {
-        sources: BTreeMap::from([("income".to_owned(), SOURCE.to_owned())]),
+        sources: sources(SOURCE),
         rows,
     }
 }
@@ -459,6 +472,19 @@ async fn a_second_study_cannot_isolate_the_member_that_is_missing() {
     let mut world = World::new(8, false).await;
     let first = world.approved(study(), &everybody).await;
     world.until(&everybody, &first, done).await;
+
+    // One member changes its answer to the same question: the difference would be its change.
+    let mut changed = study();
+    changed.title = "A third title".to_owned();
+    let changed = world.approved(changed, &[]).await;
+    let mut other_unit = snapshot(1);
+    let source = other_unit.sources.fields.get_mut("income").unwrap();
+    source.factor = "1000".to_owned();
+    let approval = world.shops[1].runtime.approve(&changed, &other_unit).await;
+    assert!(matches!(
+        approval,
+        Err(Error::ChangedSources(Refusal::OtherNumbers))
+    ));
 
     // The same rows with one member fewer: the difference of both totals would be the rows of that member.
     let mut again = study();
@@ -606,7 +632,7 @@ async fn an_approval_needs_rows_that_fit_and_different_sources() {
     let proposal = world.approved(study(), &[]).await;
     let runtime = &world.shops[1].runtime;
     let mut no_source = snapshot(1);
-    no_source.sources.clear();
+    no_source.sources.fields.clear();
     let refused = runtime.approve(&proposal, &no_source).await;
     assert!(matches!(refused, Err(Error::Sources)));
     let mut too_large = snapshot(1);

@@ -1,14 +1,16 @@
 //! Complete studies with real programs: crashes, absent members, two attacks, and a search for private values.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeSet, VecDeque};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use guild_compute::{Outcome, Row, Table, counts, outcome, select, values};
+use guild_compute::{
+    FieldSource, Outcome, Row, SegmentSource, Sources, Table, counts, outcome, select, values,
+};
 use guild_data::rows;
 use guild_member::{Snapshot, StudyState};
 use guild_protocol::{Attempt, Exchange, Failure, Phase, Progress, Sum, SumId};
-use guild_study::{PeriodUnit, Study};
+use guild_study::{PeriodUnit, Segment, Study};
 use serde_json::Value;
 
 use crate::federation::{DATA_FILE, Federation, Line, Result, organization};
@@ -76,13 +78,24 @@ impl Case {
             months: u32::try_from(study.period_count())?,
             difference: 0.0,
         };
-        let sources: BTreeMap<String, String> = study
-            .fields
-            .iter()
-            .map(|field| &field.id)
-            .chain(study.segments.iter().map(|segment| &segment.id))
-            .map(|id| (id.clone(), format!("{COLUMN}_{id}")))
-            .collect();
+        let source = |id: &String| FieldSource {
+            column: format!("{COLUMN}_{id}"),
+            factor: "1".to_owned(),
+        };
+        let texts = |segment: &Segment| SegmentSource::Texts {
+            levels: segment
+                .levels
+                .iter()
+                .map(|level| (format!("{COLUMN}_{}", level.id), Some(level.id.clone())))
+                .collect(),
+        };
+        let fields = study.fields.iter().map(|field| &field.id);
+        let segments = study.segments.iter();
+        let sources = Sources {
+            filter: String::new(),
+            fields: fields.map(|id| (id.clone(), source(id))).collect(),
+            segments: segments.map(|one| (one.id.clone(), texts(one))).collect(),
+        };
         let mut snapshots = Vec::new();
         for organization in plan.generate() {
             let records = organization

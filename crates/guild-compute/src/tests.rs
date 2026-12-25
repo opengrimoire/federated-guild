@@ -563,18 +563,34 @@ fn attack_a_member_that_leaves_between_both_sums() {
     );
 }
 
+fn column(name: &str) -> FieldSource {
+    FieldSource {
+        column: format!("column {name}"),
+        factor: "1".to_owned(),
+    }
+}
+
+/// Each field and segment has a column with its name, and each category has a text with its name.
+fn sources(study: &Study) -> Sources {
+    let segments = study.segments.iter().map(|segment| {
+        let levels = segment.levels.iter().map(|level| level.id.clone());
+        let levels = levels.map(|id| (id.clone(), Some(id))).collect();
+        (segment.id.clone(), SegmentSource::Texts { levels })
+    });
+    let fields = study.fields.iter().map(|field| &field.id);
+    Sources {
+        filter: String::new(),
+        fields: fields.map(|id| (id.clone(), column(id))).collect(),
+        segments: segments.collect(),
+    }
+}
+
 fn release(study: &Study, members: std::ops::Range<i64>, sectors: &[usize]) -> Release {
     let tables = group(study, members.clone(), sectors);
     let counts = count_total(study, &tables);
     let release = Release {
         study: study.clone(),
-        sources: study
-            .fields
-            .iter()
-            .map(|field| &field.id)
-            .chain(study.segments.iter().map(|segment| &segment.id))
-            .map(|id| (id.clone(), format!("column {id}")))
-            .collect::<BTreeMap<_, _>>(),
+        sources: sources(study),
         contributors: members
             .map(|member| format!("member {member}"))
             .collect::<BTreeSet<_>>(),
@@ -653,16 +669,12 @@ fn attack_the_same_question_with_other_names() {
     };
     measures[0].field = "sales".to_owned();
     second.study = other;
-    second
-        .sources
-        .insert("sales".to_owned(), "column income".to_owned());
+    second.sources.fields = BTreeMap::from([("sales".to_owned(), column("income"))]);
     assert_eq!(
         refusal(std::slice::from_ref(&first), &second),
         Err(Refusal::FewMembersDiffer)
     );
-    second
-        .sources
-        .insert("sales".to_owned(), "column tickets".to_owned());
+    second.sources.fields = BTreeMap::from([("sales".to_owned(), column("tickets"))]);
     assert_eq!(refusal(&[first], &second), Ok(()));
 }
 
@@ -813,7 +825,8 @@ fn refuses_a_record_that_contradicts_itself() {
             Err(Refusal::Unreadable)
         );
     };
-    refused(&|release| release.sources.clear());
+    refused(&|release| release.sources.fields.clear());
+    refused(&|release| release.sources.segments.clear());
     refused(&|release| release.counts[0] = -1);
     refused(&|release| release.counts[0] = 2);
     refused(&|release| release.lost = 6);
@@ -828,10 +841,56 @@ fn refuses_a_record_that_contradicts_itself() {
 #[test]
 fn refuses_one_column_for_two_fields() {
     let mut release = release(&regression(vec![price()], true), 0..8, &[0]);
-    release
-        .sources
-        .insert("price".to_owned(), "column income".to_owned());
+    let price = release.sources.fields.get_mut("price").unwrap();
+    *price = FieldSource {
+        factor: "100".to_owned(),
+        ..column("income")
+    };
     assert!(release.check().is_err());
+}
+
+/// The other members give the same numbers again. So the difference of the two totals is what this member changed, and with another unit that is its complete value.
+#[test]
+fn attack_the_same_question_after_a_member_changed_its_answer() {
+    let study = benchmark();
+    let first = release(&study, 0..8, &[0]);
+    let refused = |change: &dyn Fn(&mut Sources), refusal_expected| {
+        let mut second = first.clone();
+        change(&mut second.sources);
+        let earlier = std::slice::from_ref(&first);
+        assert_eq!(refusal(earlier, &second), Err(refusal_expected));
+        assert_eq!(
+            sources_refusal(earlier, &study, &second.sources),
+            Err(refusal_expected)
+        );
+    };
+    refused(
+        &|sources| sources.fields.get_mut("income").unwrap().factor = "1000".to_owned(),
+        Refusal::OtherNumbers,
+    );
+    refused(
+        &|sources| *sources.fields.get_mut("income").unwrap() = column("net income"),
+        Refusal::OtherNumbers,
+    );
+    refused(
+        &|sources| sources.filter = "only paid".to_owned(),
+        Refusal::OtherDivision,
+    );
+    refused(
+        &|sources| {
+            for source in sources.segments.values_mut() {
+                *source = SegmentSource::Constant {
+                    level: "hotels".to_owned(),
+                };
+            }
+        },
+        Refusal::OtherDivision,
+    );
+    assert_eq!(refusal(std::slice::from_ref(&first), &first), Ok(()));
+    assert_eq!(
+        sources_refusal(std::slice::from_ref(&first), &study, &first.sources),
+        Ok(())
+    );
 }
 
 /// The total without sectors minus the visible sectors is the hidden one.
@@ -843,6 +902,7 @@ fn attack_a_total_without_the_categories() {
     let mut second = first.clone();
     second.counts = vec![8; count_length(&other).unwrap()];
     second.selection = select(&other, &second.counts, 0).unwrap();
+    second.sources = sources(&other);
     second.study = other;
     assert_eq!(refusal(&[first], &second), Err(Refusal::OtherDivision));
 }
@@ -858,6 +918,7 @@ fn attack_a_quarter_with_a_hidden_month() {
     let make = |study: &Study, counts: Vec<i128>| Release {
         selection: select(study, &counts, 0).unwrap(),
         counts,
+        sources: sources(study),
         study: study.clone(),
         ..release(&benchmark(), 0..8, &[0])
     };

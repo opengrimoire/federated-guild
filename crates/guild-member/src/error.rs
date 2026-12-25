@@ -49,6 +49,9 @@ pub enum Error {
     /// A field or a segment has no source, or two have the same one.
     #[error("each field and segment of the study needs its own source")]
     Sources,
+    /// The connected data does not agree with an earlier result about the same numbers.
+    #[error("this connection does not fit an earlier study: {0}")]
+    ChangedSources(Refusal),
     /// This installation does not know it.
     #[error("this group or study is not known here")]
     Unknown,

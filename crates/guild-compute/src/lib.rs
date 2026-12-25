@@ -9,6 +9,7 @@ mod check;
 mod history;
 mod model;
 mod regression;
+mod sources;
 mod table;
 
 use guild_study::{Analysis, Regression, Study, limits};
@@ -16,9 +17,10 @@ use serde::{Deserialize, Serialize};
 
 pub use benchmark::{BenchmarkSelection, CellResult, HiddenCell, Spread, VisibleCell};
 pub use check::{Check, Prediction, check, naive_predictions};
-pub use history::{FrozenStudy, Refusal, Release, group_refusal, refusal};
+pub use history::{FrozenStudy, Refusal, Release, group_refusal, refusal, sources_refusal};
 pub use model::{Coefficient, LocalModel, Model, own_model};
 pub use regression::{Column, RegressionSelection, training_periods};
+pub use sources::{FieldSource, SegmentSource, Sources};
 pub use table::{Row, Table, TableError};
 
 /// Most numbers in one sum. A normal study needs a few hundred or thousand.

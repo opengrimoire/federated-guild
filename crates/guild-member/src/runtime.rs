@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
 
-use guild_compute::{FrozenStudy, Table, check_size, group_refusal};
+use guild_compute::{FrozenStudy, Table, check_size, group_refusal, sources_refusal};
 use guild_protocol::{
     Approval, Charter, GroupId, Invitation, InvitationError, JoinRequest, Member, MemberList,
     Message, Phase, Proposal, ProposalId, Roster, ServerError, StudyStatus, SumId, Verified,
@@ -671,7 +671,14 @@ impl<T: Transport> Runtime<T> {
             content,
             u32::try_from(study.list.members.len()).unwrap_or(u32::MAX),
         )?;
-        check_sources(content, snapshot)?;
+        if !snapshot.sources.fit(content) {
+            return Err(Error::Sources);
+        }
+        {
+            let mut db = self.store.read().await?;
+            let earlier = self.store.releases(&mut db).await?;
+            sources_refusal(&earlier, content, &snapshot.sources).map_err(Error::ChangedSources)?;
+        }
         Table::new(content, snapshot.rows.clone())?;
 
         let mut states = Vec::new();
@@ -1158,20 +1165,6 @@ impl Report {
             study,
             error,
         });
-    }
-}
-
-/// Each field and segment needs a source, and two of them cannot have the same one. The history compares studies with these texts.
-fn check_sources(study: &Study, snapshot: &Snapshot) -> Result<()> {
-    let fields = study.fields.iter().map(|field| field.id.as_str());
-    let segments = study.segments.iter().map(|segment| segment.id.as_str());
-    let needed: BTreeSet<&str> = fields.chain(segments).collect();
-    let found: BTreeSet<&str> = snapshot.sources.keys().map(String::as_str).collect();
-    let different: BTreeSet<&String> = snapshot.sources.values().collect();
-    if needed == found && different.len() == snapshot.sources.len() {
-        Ok(())
-    } else {
-        Err(Error::Sources)
     }
 }
 
