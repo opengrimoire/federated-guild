@@ -107,17 +107,20 @@ A person can now create a group in the app, with the address `https://guild.exam
 
 ## Your own certificate
 
-Without Caddy, the program can use the files of a certificate. Remove `behind_proxy` and add this to `config.toml`. The user `guild` must be able to read both files. The program reads them again each hour, so a renewed certificate needs no restart.
+Without Caddy, the program can use the files of a certificate. In `config.toml`, remove `behind_proxy`, change `listen` and `address`, and add the part `[tls]` at the end. The user `guild` must be able to read both files. The program reads them again each hour, so a renewed certificate needs no restart.
 
 ```toml
 listen = "0.0.0.0:8443"
+address = "https://guild.example.org:8443"
+database = "/var/lib/guild-server/server.db"
+creation_code_file = "creation-code"
 
 [tls]
 certificate = "/etc/guild-server/certificate.pem"
 key = "/etc/guild-server/key.pem"
 ```
 
-Then `address` needs the port: `https://guild.example.org:8443`. A public server also needs protection against many connections, which a proxy gives.
+Then run `systemctl restart guild-server`, and open the port 8443 in the firewall. A public server also needs protection against many connections, which a proxy gives.
 
 ## Limits
 
@@ -158,7 +161,12 @@ An old copy does not know what happened after it. The app of each administrator 
 
 ## Update
 
-1. Make a copy.
+1. Make a copy of the database, and one of the program.
+
+   ```sh
+   install --mode 755 /usr/local/bin/guild-server /root/guild-server-old
+   ```
+
 2. Build the new version and copy it to the server, for example to `/root/guild-server-new`. A plain copy over the old program fails while that program runs, so use `install`.
 
    ```sh
@@ -167,7 +175,7 @@ An old copy does not know what happened after it. The app of each administrator 
    systemctl status guild-server
    ```
 
-To go back, put the old program and the copy in their place.
+To go back, install `/root/guild-server-old` in the same way, and restore the copy of the database.
 
 ## Remove
 
