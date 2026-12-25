@@ -114,7 +114,7 @@
     {#if !hasNavigation}
       <header class="flex items-center gap-2 px-3 py-1">
         <IconButton
-          label={undecided === undefined ? words.t.areas.menu : `${words.t.areas.menu}, ${undecided}`}
+          label={undecided === undefined ? words.t.areas.menu : words.t.areas.menuWith(undecided)}
           icon={MenuIcon}
           aria-expanded={isMenuOpen}
           {@attach (button: HTMLButtonElement) => {

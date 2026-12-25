@@ -7,6 +7,7 @@ export const es: Texts = {
   areas: {
     label: "Áreas",
     menu: "Menú",
+    menuWith: (undecided) => `Menú, ${undecided}`,
     studies: "Estudios",
     groups: "Grupos",
     settings: "Configuración",
@@ -82,8 +83,7 @@ export const es: Texts = {
     unreachable: "El servidor no responde. Revisa tu conexión a internet e intenta de nuevo.",
     untrusted:
       "La aplicación no puede confirmar que este es el servidor correcto. No continúes y avisa a quien administra el grupo.",
-    setup:
-      "La aplicación no pudo preparar conexiones seguras. Si usa un certificado propio, revisa ese archivo.",
+    setup: "La aplicación no pudo preparar sus conexiones. Si usa un certificado propio, revisa ese archivo.",
     bad_answer: "El servidor envió algo que no corresponde. La aplicación no lo usó.",
     refused: "El servidor no acepta a tu organización en este grupo. Pregunta a quien administra el grupo.",
     unknown_to_server: "El servidor ya no conoce este grupo o estudio. Pregunta a quien administra el grupo.",

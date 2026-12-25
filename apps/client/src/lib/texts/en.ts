@@ -7,6 +7,7 @@ export const en = {
   areas: {
     label: "Areas",
     menu: "Menu",
+    menuWith: (undecided: string): string => `Menu, ${undecided}`,
     studies: "Studies",
     groups: "Groups",
     settings: "Settings",
@@ -80,7 +81,7 @@ export const en = {
     unreachable: "The server does not answer. Look at your internet connection and try again.",
     untrusted:
       "The app cannot confirm that this is the right server. Do not continue, and tell the administrator.",
-    setup: "The app could not prepare secure connections. If it uses its own certificate, look at that file.",
+    setup: "The app could not prepare its connections. If it uses its own certificate, look at that file.",
     bad_answer: "The server sent something that does not fit. The app did not use it.",
     refused: "The server does not accept your organization in this group. Ask the administrator.",
     unknown_to_server: "The server does not know this group or study any more. Ask the administrator.",
