@@ -1,0 +1,59 @@
+# Dependencies
+
+Why each dependency is here. A new package that ships needs the approval of the maintainer. Versions are in the lock files. A new release waits three days before it is installed.
+
+`pnpm run check:audit` finds known advisories, and `pnpm run check:licenses` finds licenses that do not fit Apache 2.0.
+
+## Part of the app or the server
+
+| Package | Use | Notes |
+| --- | --- | --- |
+| `tauri`, `tauri-build` | Desktop app | Checked 2026-12-25. Maintained by the Tauri program |
+| `tauri-plugin-dialog` | The dialogs of the system that choose a file | Checked 2026-12-25. Tauri project. It brings `rfd` and `tauri-plugin-fs`. The interface gets no permission for either one, so only the core opens a dialog and a file |
+| `svelte`, `tailwindcss` | Interface | Checked 2026-12-25 |
+| `serde`, `serde_json`, `thiserror` | Formats and errors | Checked 2026-12-25. Standard choices, already part of Tauri |
+| `url` | Reads and checks the address of a server | Checked 2026-12-25. Servo project, already part of Tauri |
+| `jiff` | Calendar dates without a time zone database | Checked 2026-12-25. Same author as `regex` |
+| `sha2`, `hkdf` | Hash of a study, keys of the secure sum | Checked 2026-12-25. RustCrypto |
+| `nalgebra` | Small matrix of a model | Checked 2026-12-25. Dimforge, used widely |
+| `chacha20`, `chacha20poly1305` | Masks and encrypted pieces of the secure sum, and the synthetic data | Checked 2026-12-25. RustCrypto |
+| `x25519-dalek`, `ed25519-dalek` | Key agreement and signatures | Checked 2026-12-25. Dalek, used widely |
+| `vsss-rs` | Pieces of a secret over GF(256) | Checked 2026-12-25. One author. The author says that it was audited, but no public report was found. Only two functions are used, and the test vectors were compared with an independent implementation |
+| `getrandom`, `rand_core` | Random numbers of the operating system | Checked 2026-12-25. RustCrypto and the Rust Random project |
+| `zeroize` | Erases secrets from memory | Checked 2026-12-25. RustCrypto |
+| `tokio` | Runtime for the network and the timers | Checked 2026-12-25. Standard choice, already part of Tauri |
+| `axum` | HTTP routes of the server | Checked 2026-12-25. Tokio project. Only HTTP/1 |
+| `rustls`, with `aws-lc-rs` | TLS of the server, and the reason when a member does not trust a certificate | Checked 2026-12-25. Used widely. The server connects it to `tokio` with its own small wrapper |
+| `sqlx` | SQLite files of the server and of a member | Checked 2026-12-25. Only the SQLite driver, with the library included |
+| `toml` | Settings of the server | Checked 2026-12-25. Same project as the parser of Cargo |
+| `reqwest` | Requests of a member | Checked 2026-12-25. Used widely. Only `rustls`, without cookies, compression or redirects |
+| `keyring` | Keeps the key of the local data in the keyring of the system | Checked 2026-12-25. Used widely. On Linux it asks the desktop through D-Bus, and a computer without a keyring gives an error that the app shows |
+| `@tauri-apps/api` | Calls from the interface to the core | Checked 2026-12-25. Tauri project. Only `core` is used |
+| `@floating-ui/dom` | Places of the lists, menus and explanations | Checked 2026-12-25. Used widely, without dependencies outside its project |
+| `@lucide/svelte` | Icons | Checked 2026-12-25. Used widely. Each icon is one file, so only the used ones ship |
+| `@fontsource-variable/source-sans-3` | Font of the interface | Checked 2026-12-25. Adobe, under the OFL 1.1. The app never loads a font from the network |
+| `d3-scale`, `d3-shape` | Axes and lines of the charts | Checked 2026-12-25. D3 project, used widely. Only calculations, so the app draws each chart itself |
+| `calamine` | Reads Excel files, `.xlsx` and `.xls` | Checked 2026-12-25. Used widely. Older versions had two advisories about memory (RUSTSEC-2026-0436 and RUSTSEC-2026-0628), so 0.39 is the minimum. The program checks the sizes in the file before, and a fault inside the library only refuses the file |
+
+## Development only
+
+| Package | Use |
+| --- | --- |
+| `vite`, `vitest`, `jsdom`, `playwright`, `svelte-check`, `typescript`, `eslint`, `prettier` | Build and check the interface |
+| `axe-core` | Finds accessibility problems in the tests of the interface. Checked 2026-12-25. Deque |
+| `proptest` | Random cases in the Rust tests |
+| `rcgen` | Certificates for the test groups of `guild-lab`. Checked 2026-12-25. Part of the rustls project |
+| `numpy`, `pandas`, `statsmodels`, `scikit-learn` | Independent results to compare with |
+| `mypy`, `ruff` | Check the Python tool |
+
+## Rejected
+
+| Option | Reason |
+| --- | --- |
+| Flower, NVIDIA FLARE, DataSHIELD | Good tools for teams with engineers. They need Python, R, containers or certificates in each organization, which is the difficulty that this project removes |
+| DAP, Prio, Janus | They need two operators that do not work together |
+| Complete libraries for secure sums | No maintained and audited one in Rust fits one server and members that leave |
+| `sharks` | It has an advisory without a fix |
+| `polars`, `duckdb`, `datafusion` | Too heavy for sums |
+| `csv` | It accepts a quote that never closes and joins the rest of the file into one cell. A small own reader refuses it and says the line |
+| `rustls-acme` | It obtains certificates alone, but it needs one more package that ships. Certificate files or a proxy are enough for the prototype |

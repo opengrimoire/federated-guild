@@ -2,7 +2,7 @@
 
 Federated Guild lets organizations obtain shared insights and train shared models without giving their raw data to anybody. Each organization calculates on its own device, and one central server combines protected results. It is a free, open-source (Apache 2.0) framework with a desktop app.
 
-The project is starting again from zero. The tracked Python code is an old demo.
+The first prototype is in development.
 
 ## How to read this file
 
@@ -81,7 +81,7 @@ These rules are **Proposed**, but treat them as binding until the maintainer cha
 
 ## Old system
 
-Commit `e54224c` is the last one with only the old Python code. Do not extend, fix or import it. It is not a base for the new product:
+The old demo is only in the Git history. Commit `e54224c` is the last one that has it. Do not extend, fix or import it. It is not a base for the new product:
 
 - It trains no federated model. The aggregated model is empty, and predictions come from fixed factors.
 - Its metrics come from synthetic data on the server.
@@ -96,4 +96,33 @@ Commit `e54224c` is the last one with only the old Python code. Do not extend, f
 - Write documentation in simplified technical English: short sentences, active voice and one idea per sentence.
 - Use sentence case. Do not hard-wrap paragraphs. Do not use em dashes or double dashes in prose.
 - `goal/` holds local planning notes and is ignored by Git. Never commit it or link to it from tracked files.
-- Add build, test and check commands to this file when they exist.
+
+## Docs
+
+| File | Content |
+| --- | --- |
+| [docs/architecture.md](docs/architecture.md) | Parts, limits between them, and the flow of a study |
+| [docs/privacy.md](docs/privacy.md) | The contract with the users: what each party sees, and what is not protected |
+| [docs/secure-sum.md](docs/secure-sum.md) | The protocol that adds values, its limits and its differences from the paper |
+| [docs/scenarios.md](docs/scenarios.md) | Synthetic organizations, planted effects, and how the usefulness is measured |
+| [docs/try-it.md](docs/try-it.md) | A demonstration for one person, with simulated organizations |
+| [docs/install.md](docs/install.md) | The packages, what Windows shows, and what an IT department needs |
+| [docs/run-a-server.md](docs/run-a-server.md) | One small server: install, certificate, copy, restore, update and removal |
+| [docs/ui.md](docs/ui.md) | The interface: screens, words, states, errors, colors and layout |
+| [docs/decisions/dependencies.md](docs/decisions/dependencies.md) | Why each dependency is here |
+
+## Commands
+
+You need Node, Rust, `uv`, `cargo-audit` and the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/). Run `pnpm install` and `pnpm run setup` once. The setup installs the Python packages, a browser for tests and a Git hook that checks commit messages.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm run validate` | Runs every check: format, repository rules, builds, lint, types, tests, licenses and audits |
+| `pnpm run app` | Starts the app for development |
+| `pnpm run demo` | Starts the app beside a local server and 19 simulated organizations. [docs/try-it.md](docs/try-it.md) has the steps |
+| `pnpm run shots` | Saves an image of each screen by width, theme and language. `shots:app` saves one of the real app |
+| `pnpm run format` | Formats Rust, TypeScript, Svelte and Python |
+| `pnpm run test` | Runs all tests. `test:rust`, `test:federation`, `test:oracle`, `test:web`, `test:browser` and `test:core` run one part. `test:core` uses the interface with the real core |
+| `pnpm run check:rules` | Finds colors outside the token file, texts outside the catalogs, words that promise too much, native controls, crates that depend on Tauri, privacy promises without a test, and wrong commit messages |
+
+Put an exception to an audit in `.cargo/audit.toml` with its date and reason. An advisory with a fix that can be installed is never ignored.
