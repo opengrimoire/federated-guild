@@ -415,6 +415,7 @@
     {
       "is_small": true,
       "members": 8,
+      "min_organizations": 5,
       "newest": "2026-09",
       "parts": 36,
       "problems": [

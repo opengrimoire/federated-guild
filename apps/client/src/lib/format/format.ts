@@ -9,6 +9,7 @@ export class Format {
   readonly #distance: Intl.RelativeTimeFormat;
   readonly #count: Intl.NumberFormat;
   readonly #sortable: Intl.DateTimeFormat;
+  readonly #month: Intl.DateTimeFormat;
 
   constructor(locale: string, timeZone?: string) {
     const zone = timeZone === undefined ? {} : { timeZone };
@@ -24,6 +25,12 @@ export class Format {
     this.#count = new Intl.NumberFormat(locale);
     // Sweden writes a date as year, month and day.
     this.#sortable = new Intl.DateTimeFormat("sv-SE", zone);
+    this.#month = new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "long", year: "numeric" });
+  }
+
+  /** A month with its year. The months count from 0. */
+  month(year: number, month: number): string {
+    return this.#month.format(Date.UTC(year, month));
   }
 
   count(value: number): string {

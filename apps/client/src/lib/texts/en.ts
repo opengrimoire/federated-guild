@@ -1,8 +1,28 @@
+import type { Combine, RowUnit } from "$lib/backend/study";
+import type { Template } from "$lib/backend/draft";
 import type { Failure, ReadError, SimpleFault, Stop } from "$lib/backend/types";
+import type { PeriodUnit } from "$lib/format/period";
 
 /** A reason why a file cannot be read that needs no other value. */
 type SimpleReadError = Exclude<ReadError["kind"], "unsupported" | "open_quote">;
 type OtherFormat = Extract<ReadError, { kind: "unsupported" }>["format"];
+
+/** Texts that a new study starts with. */
+export interface StudyTexts {
+  readonly title: string;
+  readonly purpose: string;
+  readonly label: string;
+  readonly meaning: string;
+  readonly unit: string;
+  /** The first list of categories. */
+  readonly category: string;
+}
+
+interface TemplateTexts {
+  readonly name: string;
+  /** Without it, the person writes every text. */
+  readonly start?: StudyTexts;
+}
 
 /** English texts of the interface. */
 export const en = {
@@ -10,6 +30,7 @@ export const en = {
   tryAgain: "Try again",
   back: "Back",
   done: "Done",
+  loading: "Loading",
   areas: {
     label: "Areas",
     menu: "Menu",
@@ -166,6 +187,147 @@ export const en = {
     code: "Code",
     codeNote: "Only if the server asks for one.",
     create: "Create",
+  },
+  quarter: (quarter: string, year: string): string => `Q${quarter} ${year}`,
+  templates: {
+    income: {
+      name: "Income of each day",
+      start: {
+        title: "How much do we sell on a normal day?",
+        purpose: "To know if a month was good or bad for everybody, or only for one organization.",
+        label: "Income of the day",
+        meaning: "Everything sold in one day, with taxes and without cancelled sales.",
+        unit: "USD",
+        category: "Sector",
+      },
+    },
+    spend: {
+      name: "Average spend",
+      start: {
+        title: "How much does a customer spend?",
+        purpose: "To know if customers spend more or less than in similar places.",
+        label: "Spend of a customer",
+        meaning: "The total of one sale, with taxes and without cancelled sales.",
+        unit: "USD",
+        category: "Department",
+      },
+    },
+    occupancy: {
+      name: "Occupancy",
+      start: {
+        title: "How full are we?",
+        purpose: "To know if a month was slow for everybody, or only for one organization.",
+        label: "Occupancy",
+        meaning: "Rooms used in one day, for each 100 that could be used.",
+        unit: "%",
+        category: "Type of room",
+      },
+    },
+    days: {
+      name: "Days until an answer",
+      start: {
+        title: "How long do people wait for an answer?",
+        purpose: "To know which requests take longer here than in similar offices.",
+        label: "Days until the answer",
+        meaning: "Days from the request until its answer, with weekends.",
+        unit: "days",
+        category: "Type of request",
+      },
+    },
+    own: { name: "Another number" },
+  } satisfies Record<Template, TemplateTexts> as Record<Template, TemplateTexts>,
+  propose: {
+    title: "Propose a study",
+    question: "Question",
+    purpose: "What the answer is for",
+    numbers: "Number to compare",
+    label: "Name",
+    meaning: "What it means exactly",
+    meaningNote: "Everybody connects a column with this meaning, so say what counts and what does not.",
+    unit: "Unit",
+    decimals: "Decimals",
+    min: "Lowest accepted",
+    max: "Highest accepted",
+    boundsNote: "A file with a number outside these limits cannot take part.",
+    commercial: "Is it a price, a sale or a cost?",
+    yes: "Yes",
+    no: "No",
+    commercialNote:
+      "Then the study only has numbers from at least 3 months ago, because recent ones between competitors can break the law.",
+    row: "One number for each",
+    rows: { record: "Row of the file", day: "Day", week: "Week", month: "Month" } satisfies Record<
+      RowUnit,
+      string
+    >,
+    combine: {
+      day: "Several rows of the same day",
+      week: "Several rows of the same week",
+      month: "Several rows of the same month",
+    } satisfies Record<Exclude<RowUnit, "record">, string>,
+    combines: { sum: "Add them", mean: "Average them" } satisfies Record<Combine, string>,
+    addNumber: "Add a number",
+    newNumber: "Another number",
+    remove: (name: string): string => `Remove ${name}`,
+    categories: "Categories",
+    category: "Name",
+    levels: "Options",
+    levelsNote: "One in each line. Each organization says which of its words belong to each option.",
+    addCategory: "Add a category",
+    time: "Months",
+    unitOfTime: "Compare each",
+    units: { month: "Month", quarter: "Quarter", year: "Year" } satisfies Record<PeriodUnit, string>,
+    first: "From",
+    last: "Until",
+    participation: "Participation",
+    group: "Organizations that it needs to start",
+    groupNote: (members: string): string => `The group has ${members}.`,
+    decision: "Days to decide",
+    exchange: "Hours that a computer can be off",
+    exchangeNote: "After this time the study goes on without that organization.",
+    propose: "Propose to the group",
+    flaws: {
+      empty: "Write something here.",
+      text: "This text is too long, or has letters that nobody can see.",
+      duplicate: "Another one has the same name.",
+      order: "The end is before the start.",
+      bounds: "The highest number needs to be larger than the lowest one.",
+      other: "The app cannot propose this study.",
+      too_large: "The study has too many parts. Take fewer months, options or numbers.",
+      number: "Write a whole number.",
+      range: (min: string, max: string): string => `Write a number from ${min} to ${max}.`,
+      smallGroup: (members: string, min: string): string =>
+        `The group has ${members} organizations, and a study needs at least ${min}.`,
+      sameCategory: (name: string): string => `“${name}” is there twice.`,
+      badCategory: (name: string): string => `“${name}” is too long, or has letters that nobody can see.`,
+      categories: (min: string, max: string): string => `Write from ${min} to ${max} options.`,
+    },
+    outcome: {
+      label: "What leaves and what comes back",
+      sends: "Each organization sends, protected",
+      has: "If it has enough data",
+      rows: {
+        record: "How many rows it has",
+        day: "How many days it has",
+        week: "How many weeks it has",
+        month: "How many months it has",
+      } satisfies Record<RowUnit, string>,
+      average: "Its average, and the square of that average",
+      gets: "Everybody gets",
+      group: "The average of the organizations",
+      spread: "How different the organizations are",
+      organizations: "How many organizations there are",
+      each: {
+        month: (count: number, parts: string): string =>
+          `This for each month, option and number: ${count === 1 ? "1 part" : `${parts} parts`}.`,
+        quarter: (count: number, parts: string): string =>
+          `This for each quarter, option and number: ${count === 1 ? "1 part" : `${parts} parts`}.`,
+        year: (count: number, parts: string): string =>
+          `This for each year, option and number: ${count === 1 ? "1 part" : `${parts} parts`}.`,
+      } satisfies Record<PeriodUnit, unknown>,
+      hidden: (min: string): string => `A part with fewer than ${min} organizations stays hidden.`,
+      small: (group: string): string =>
+        `With ${group} organizations, many parts of the result can stay hidden.`,
+    },
   },
   invite: {
     organization: "Name of the organization",

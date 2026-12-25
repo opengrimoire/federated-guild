@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use guild_app::{
-    Answer, App, Fault, Flaw, KeyPlace, NewGroup, NumbersWords, Options, ResultPage, ResultWords,
-    Situation, Spot, StudyDraft, Template,
+    Answer, App, DraftProblem, Fault, Flaw, KeyPlace, NewGroup, NumbersWords, Options, ResultPage,
+    ResultWords, Situation, Spot, StudyDraft, Template,
 };
 use guild_data::Need;
 use guild_protocol::ProposalId;
@@ -232,6 +232,16 @@ async fn a_group_goes_from_the_first_invitation_to_an_exported_result() {
     let check = people[0].check_draft(&group, &draft).await.unwrap();
     assert_eq!(check.problems, []);
     assert_eq!(check.parts, 48);
+    let mut large = draft.clone();
+    large.min_group = check.members + 1;
+    let check = people[0].check_draft(&group, &large).await.unwrap();
+    assert!(matches!(
+        check.problems[..],
+        [DraftProblem {
+            spot: Spot::Group,
+            flaw: Flaw::Range { min: 5, .. }
+        }]
+    ));
     let mut recent = draft.clone();
     recent.last_period = recent.last_period.plus(1);
     let refused = people[0].propose(&group, &recent).await;

@@ -27,7 +27,17 @@
     </h2>
     {#if group.membership === "waiting"}<p class="mt-3">{t.waiting}</p>{/if}
     {#if group.is_administrator}
-      <p class="mt-3">{t.administers}</p>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p>{t.administers}</p>
+        <Button
+          disabled={group.members.length === 0}
+          onclick={() => {
+            app.open({ area: "groups", page: "propose", group: group.id });
+          }}
+        >
+          {words.t.propose.title}
+        </Button>
+      </div>
     {/if}
     <dl class="mt-3 grid gap-x-8 sm:grid-cols-[8rem_1fr] sm:gap-y-3">
       {#if group.members.length > 0}

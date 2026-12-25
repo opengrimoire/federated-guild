@@ -1,7 +1,16 @@
+import type { Template } from "$lib/backend";
+
 /** What the page area shows. A view without a `page` is the first one of its area. */
 export type View =
   | { readonly area: "studies" | "groups" | "settings" }
-  | { readonly area: "groups"; readonly page: "join" | "create" };
+  | { readonly area: "groups"; readonly page: "join" | "create" }
+  | {
+      readonly area: "groups";
+      readonly page: "propose";
+      readonly group: string;
+      /** The person chooses one first. */
+      readonly template?: Template;
+    };
 
 interface Place {
   readonly view: View;
@@ -10,6 +19,8 @@ interface Place {
 }
 
 const isSame = (one: View, other: View): boolean => JSON.stringify(one) === JSON.stringify(other);
+
+const pageOf = (view: View): string | undefined => ("page" in view ? view.page : undefined);
 
 /** The view on screen and the ones before it. The app has no addresses, so the browser cannot keep them. */
 export class Route {
@@ -26,7 +37,10 @@ export class Route {
 
   /** Opens the view that follows a finished step. The step is over, so going back does not return to it. */
   finish(view: View): void {
-    this.#past = this.#past.filter((place) => !isSame(place.view, view));
+    const step = pageOf(this.view);
+    this.#past = this.#past.filter(
+      (place) => !isSame(place.view, view) && (step === undefined || pageOf(place.view) !== step),
+    );
     this.view = view;
   }
 

@@ -1,6 +1,14 @@
 import type { DraftCheck, DraftProblem, StudyDraft, Template } from "../draft";
 
-const NEWEST = "2025-09";
+import { type PeriodUnit, periodsBetween, readPeriod } from "$lib/format/period";
+
+/** The newest accepted period of each length. */
+const NEWEST_PERIODS = { month: "2025-09", quarter: "2025-Q3", year: "2024" } satisfies Record<
+  PeriodUnit,
+  string
+>;
+/** Fewest organizations with data in a visible part. */
+const MIN_ORGANIZATIONS = 5;
 
 export function newDraft(template: Template): StudyDraft {
   const isOwn = template === "own";
@@ -9,7 +17,7 @@ export function newDraft(template: Template): StudyDraft {
     purpose: "",
     row: "day",
     first_period: "2024-10",
-    last_period: NEWEST,
+    last_period: NEWEST_PERIODS.month,
     measures: [
       {
         label: "",
@@ -23,7 +31,7 @@ export function newDraft(template: Template): StudyDraft {
       },
     ],
     segments: [],
-    min_group: 20,
+    min_group: 6,
     decision_days: 14,
     exchange_hours: 24,
   };
@@ -38,21 +46,31 @@ export function checkDraft(draft: StudyDraft, members: number): DraftCheck {
   if (!isText(draft.title)) problems.push({ place: "title", flaw: { kind: "text" } });
   if (!isText(draft.purpose)) problems.push({ place: "purpose", flaw: { kind: "text" } });
   if (draft.first_period > draft.last_period) problems.push({ place: "periods", flaw: { kind: "order" } });
-  if (draft.last_period > NEWEST) problems.push({ place: "periods", flaw: { kind: "too_recent" } });
-  if (draft.min_group > members) {
-    problems.push({ place: "group", flaw: { kind: "count", min: 5, max: members } });
+  const newest = NEWEST_PERIODS[readPeriod(draft.last_period).unit];
+  if (draft.last_period > newest) problems.push({ place: "periods", flaw: { kind: "too_recent" } });
+  if (draft.min_group > members || draft.min_group < MIN_ORGANIZATIONS) {
+    problems.push({ place: "group", flaw: { kind: "range", min: MIN_ORGANIZATIONS, max: members } });
   }
+  draft.segments.forEach(({ label, levels }, segment) => {
+    if (!isText(label)) problems.push({ place: "segment", segment, flaw: { kind: "text" } });
+    if (levels.length < 2)
+      problems.push({ place: "segment", segment, flaw: { kind: "count", min: 2, max: 60 } });
+    const level = levels.findIndex((name, index) => levels.indexOf(name) !== index);
+    if (level !== -1) problems.push({ place: "level", segment, level, flaw: { kind: "duplicate" } });
+  });
   draft.measures.forEach(({ label, meaning, unit, min, max }, measure) => {
     if (![label, meaning, unit].every(isText)) {
       problems.push({ place: "measure", measure, flaw: { kind: "text" } });
     } else if (min >= max) problems.push({ place: "measure", measure, flaw: { kind: "bounds" } });
   });
   const levels = draft.segments.map((segment) => segment.levels.length);
+  const periods = periodsBetween(draft.first_period, draft.last_period).length;
   return {
     problems,
-    parts: levels.reduce((product, count) => product * count, 12 * draft.measures.length),
+    parts: levels.reduce((product, count) => product * count, periods * draft.measures.length),
     members,
-    is_small: members < 20,
-    newest: NEWEST,
+    is_small: Math.min(members, draft.min_group) < 20,
+    min_organizations: MIN_ORGANIZATIONS,
+    newest,
   };
 }

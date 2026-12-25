@@ -15,6 +15,7 @@
   import IconButton from "$lib/parts/IconButton.svelte";
   import { returnFocus } from "$lib/parts/layers";
   import Popover from "$lib/parts/Popover.svelte";
+  import ProposePage from "$lib/propose/ProposePage.svelte";
   import StudiesPage from "$lib/studies/StudiesPage.svelte";
   import { words } from "$lib/texts/index.svelte";
 
@@ -88,7 +89,15 @@
   }
 
   // svelte-ignore state_referenced_locally
-  const app: Shell = { backend, desk, open, finish, back, showCopyKey: (key) => (copyKey = key) };
+  const app: Shell = {
+    backend,
+    desk,
+    open,
+    finish,
+    back,
+    showCopyKey: (key) => (copyKey = key),
+    forms: new Map(),
+  };
 
   /** The first page of each area. The type does not let an area without a page. */
   const pages: Readonly<Record<View["area"], Snippet>> = $derived({ studies, groups, settings });
@@ -122,6 +131,10 @@
     <GroupsPage {app} />
   {:else if route.view.page === "join"}
     <JoinPage {app} />
+  {:else if route.view.page === "propose"}
+    {#key route.view.template}
+      <ProposePage {app} group={route.view.group} template={route.view.template} />
+    {/key}
   {:else}
     <CreatePage {app} />
   {/if}

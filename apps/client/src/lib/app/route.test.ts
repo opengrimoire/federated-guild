@@ -30,3 +30,13 @@ test("back leaves a step also when nothing was before it", () => {
   expect(route.back()).toBe(0);
   expect(route.view).toEqual({ area: "groups" });
 });
+
+test("back opens no page of a finished step that has several", () => {
+  const route = new Route();
+  route.open({ area: "groups" });
+  route.open({ area: "groups", page: "propose", group: "a" });
+  route.open({ area: "groups", page: "propose", group: "a", template: "spend" });
+  route.finish({ area: "studies" });
+  route.back();
+  expect(route.view).toEqual({ area: "groups" });
+});

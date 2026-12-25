@@ -1,4 +1,5 @@
 import type { Backend } from "$lib/backend";
+import type { StudyForm } from "$lib/propose/form.svelte";
 import type { Desk } from "./desk.svelte";
 import type { View } from "./route.svelte";
 
@@ -12,4 +13,6 @@ export interface Shell {
   readonly back: () => void;
   /** Shows the key of a new copy. It stays when the page behind it changes, because nobody can see the key again. */
   readonly showCopyKey: (key: string) => void;
+  /** Studies that the person prepares, by group and template. They stay while the app is open, so leaving the page loses nothing. */
+  readonly forms: Map<string, StudyForm>;
 }

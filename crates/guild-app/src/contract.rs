@@ -446,6 +446,7 @@ fn draft_check() -> DraftCheck {
         parts: 36,
         members: 8,
         is_small: true,
+        min_organizations: 5,
         newest: "2026-09".parse().unwrap(),
     }
 }

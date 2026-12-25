@@ -11,9 +11,11 @@
     onselect: (value: T) => void;
     labelHidden?: boolean;
     disabled?: boolean;
+    /** What is wrong with the choice. */
+    error?: string | undefined;
   }
 
-  const { label, options, value, onselect, labelHidden = false, disabled = false }: Props = $props();
+  const { label, options, value, onselect, labelHidden = false, disabled = false, error }: Props = $props();
 
   const id = $props.id();
   const letters = new FirstLetters();
@@ -74,8 +76,14 @@
     aria-controls="{id}-list"
     aria-labelledby="{id}-label {id}-value"
     aria-activedescendant={open ? `${id}-${String(active)}` : undefined}
+    aria-invalid={error === undefined ? undefined : true}
+    aria-describedby={error === undefined ? undefined : `${id}-help`}
     {disabled}
-    class="flex min-h-control items-center justify-between gap-2 rounded-control border border-rule-strong px-2 text-left enabled:hover:bg-hover disabled:border-rule disabled:text-text-3"
+    class={[
+      "flex min-h-control min-w-0 items-center justify-between gap-2 rounded-control border px-2 text-left",
+      "enabled:hover:bg-hover disabled:border-rule disabled:text-text-3",
+      error === undefined ? "border-rule-strong" : "border-problem",
+    ]}
     onclick={() => {
       if (open) open = false;
       else show();
@@ -85,6 +93,7 @@
     <span id="{id}-value" class="truncate">{options[chosen]?.label ?? ""}</span>
     <ChevronDown size="0.875rem" class="shrink-0 text-text-2" />
   </button>
+  {#if error !== undefined}<p id="{id}-help" class="text-note text-problem">{error}</p>{/if}
 </div>
 
 {#if open && field}

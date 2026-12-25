@@ -10,7 +10,7 @@
     /** A unit after the text, for example a currency. */
     unit?: string;
     /** Help under the field. */
-    note?: string;
+    note?: string | undefined;
     /** What is wrong with the text. It takes the place of the note. */
     error?: string | undefined;
     attach?: Attachment<HTMLInputElement>;

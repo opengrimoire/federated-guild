@@ -205,6 +205,8 @@ pub struct DraftCheck {
     pub members: u32,
     /// Whether many parts can stay hidden, because the group is small.
     pub is_small: bool,
+    /// Organizations with data that a part needs to be visible.
+    pub min_organizations: u32,
     /// The newest period that the study can have.
     pub newest: Period,
 }
@@ -478,6 +480,14 @@ impl App {
         let today = runtime.today()?;
         let study = draft.study();
         let mut problems = draft.problems(&study, today);
+        if draft.min_group > members {
+            let (min, max) = (MIN_ORGANIZATIONS, members);
+            problems.retain(|problem| problem.spot != Spot::Group);
+            problems.push(DraftProblem {
+                spot: Spot::Group,
+                flaw: Flaw::Range { min, max },
+            });
+        }
         let mut whole = |flaw| {
             problems.push(DraftProblem {
                 spot: Spot::Study,
@@ -498,6 +508,7 @@ impl App {
             parts: study.cell_count().saturating_mul(study.fields.len()),
             members,
             is_small: members.min(draft.min_group) < USEFUL_GROUP,
+            min_organizations: MIN_ORGANIZATIONS,
             newest: draft.newest(today),
         })
     }

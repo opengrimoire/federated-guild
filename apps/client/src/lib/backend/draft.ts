@@ -79,6 +79,7 @@ export const draftCheck = object({
   parts: integer,
   members: integer,
   is_small: boolean,
+  min_organizations: integer,
   newest: period,
 });
 /** What the core says about a draft. */

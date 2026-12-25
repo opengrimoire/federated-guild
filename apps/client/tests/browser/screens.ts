@@ -29,6 +29,15 @@ export async function openArea(page: Page, name: RegExp): Promise<void> {
 }
 
 const GROUPS = /^(Groups|Grupos)/u;
+const PROPOSE = /^(Propose|Proponer) /u;
+
+/** Opens the form of a new study. */
+async function propose(page: Page, template: RegExp): Promise<void> {
+  await openArea(page, GROUPS);
+  await page.getByRole("button", { name: PROPOSE }).click();
+  await page.getByRole("button", { name: template }).click();
+  await page.getByRole("complementary").waitFor();
+}
 const SETTINGS = /^(Settings|Configuración)/u;
 
 export const SCREENS: readonly Screen[] = [
@@ -68,6 +77,34 @@ export const SCREENS: readonly Screen[] = [
       await openArea(page, SETTINGS);
       await page.getByRole("button", { name: /^(Make a copy|Hacer una copia)/u }).click();
     },
+  },
+  {
+    name: "templates",
+    open: async (page: Page): Promise<void> => {
+      await openArea(page, GROUPS);
+      await page.getByRole("button", { name: PROPOSE }).click();
+    },
+  },
+  { name: "propose", open: (page) => propose(page, /^(Average spend|Gasto promedio)/u) },
+  {
+    name: "propose-end",
+    open: async (page: Page): Promise<void> => {
+      await propose(page, /^(Average spend|Gasto promedio)/u);
+      await page.getByRole("button", { name: PROPOSE }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    name: "propose-problems",
+    open: async (page: Page): Promise<void> => {
+      await propose(page, /^(Another number|Otro número)/u);
+      await page.getByRole("button", { name: PROPOSE }).click();
+      await page.locator("[aria-invalid=true]").first().waitFor();
+    },
+  },
+  {
+    name: "propose-large",
+    isLarge: true,
+    open: (page) => propose(page, /^(Average spend|Gasto promedio)/u),
   },
   { name: "groups", open: (page) => openArea(page, GROUPS) },
   { name: "groups-large", isLarge: true, open: (page) => openArea(page, GROUPS) },
