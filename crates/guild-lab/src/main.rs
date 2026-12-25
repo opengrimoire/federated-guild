@@ -1,0 +1,59 @@
+//! The commands of the laboratory.
+
+use std::process::ExitCode;
+
+use guild_lab::measure::{self, Settings};
+use guild_lab::oracle;
+
+const HELP: &str = "Usage: guild-lab COMMAND
+
+Commands:
+  measure [--seeds NUMBER] [--threads NUMBER]  Measures when a federation helps
+  oracle                                       Prints cases for tools/oracle as JSON";
+
+/// Reads options such as `--seeds 200`. Every option has a number.
+fn number(options: &[String], name: &str, default: u64) -> Result<u64, String> {
+    let Some(position) = options.iter().position(|option| option == name) else {
+        return Ok(default);
+    };
+    let value = options
+        .get(position + 1)
+        .and_then(|value| value.parse().ok());
+    value.ok_or_else(|| format!("{name} needs a number"))
+}
+
+fn measure(options: &[String]) -> Result<(), String> {
+    let settings = Settings {
+        seeds: number(options, "--seeds", 200)?,
+        threads: usize::try_from(number(options, "--threads", 2)?).map_err(|it| it.to_string())?,
+    };
+    if settings.seeds == 0 || settings.threads == 0 {
+        return Err("The numbers must be larger than zero".to_owned());
+    }
+    println!("Seeds for each combination: {}", settings.seeds);
+    measure::survival(settings)
+        .and_then(|()| measure::noise(settings))
+        .and_then(|()| measure::models(settings))
+        .map_err(|error| format!("{error:?}"))
+}
+
+fn print_cases() -> Result<(), String> {
+    let cases = oracle::cases().map_err(|error| format!("{error:?}"))?;
+    serde_json::to_writer(std::io::stdout().lock(), &cases).map_err(|error| error.to_string())
+}
+
+fn main() -> ExitCode {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let result = match arguments.split_first() {
+        Some((command, options)) if command == "measure" => measure(options),
+        Some((command, [])) if command == "oracle" => print_cases(),
+        _ => Err(HELP.to_owned()),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("{message}");
+            ExitCode::FAILURE
+        }
+    }
+}

@@ -14,6 +14,7 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | `jiff` | Calendar dates without a time zone database | Checked 2026-12-25. Same author as `regex` |
 | `sha2` | Hash of a study | Checked 2026-12-25. RustCrypto |
 | `nalgebra` | Small matrix of a model | Checked 2026-12-25. Dimforge, used widely |
+| `chacha20` | Repeatable random numbers of the synthetic data | Checked 2026-12-25. RustCrypto |
 
 ## Development only
 

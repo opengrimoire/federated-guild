@@ -350,6 +350,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"
 dependencies = [
  "cfg-if",
+ "cipher",
  "cpufeatures 0.3.2",
  "rand_core",
 ]
@@ -364,6 +365,17 @@ dependencies = [
  "num-traits",
  "serde",
  "windows-link 0.2.1",
+]
+
+[[package]]
+name = "cipher"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "45b4c992923b8e9b6bbf40cbc26a6e531c07c128d8baf2ec9ff67fddbfaf88b5"
+dependencies = [
+ "block-buffer 0.12.3",
+ "crypto-common 0.2.2",
+ "inout",
 ]
 
 [[package]]
@@ -1297,10 +1309,25 @@ dependencies = [
 [[package]]
 name = "guild-data"
 version = "0.1.0"
+dependencies = [
+ "guild-compute",
+ "guild-study",
+ "jiff 1.1.1",
+ "serde_json",
+]
 
 [[package]]
 name = "guild-lab"
 version = "0.1.0"
+dependencies = [
+ "chacha20",
+ "guild-compute",
+ "guild-data",
+ "guild-study",
+ "jiff 1.1.1",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "guild-member"
@@ -1646,6 +1673,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f4200d433cbd5178df7797c9c2e75b348b728e39631cf14520d1e2fc424201f4"
 dependencies = [
  "cfb",
+]
+
+[[package]]
+name = "inout"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
+dependencies = [
+ "hybrid-array",
 ]
 
 [[package]]
