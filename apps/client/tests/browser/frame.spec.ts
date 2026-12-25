@@ -52,6 +52,8 @@ test("a narrow window has the areas behind one button", async ({ page }) => {
   await expect(page.getByRole("navigation")).toHaveCount(0);
   await page.getByRole("button", { name: "Menu" }).click();
   await page.setViewportSize(WIDE);
+  // The open menu has a navigation too, so only its button shows that the layout changed.
+  await expect(page.getByRole("button", { name: "Menu" })).toHaveCount(0);
   await expect(page.getByRole("navigation")).toHaveCount(1);
   await page.setViewportSize(NARROW);
   await expect(page.getByRole("navigation")).toHaveCount(0);
