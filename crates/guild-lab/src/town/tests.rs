@@ -79,6 +79,11 @@ fn numbers_words() -> NumbersWords {
     let word = |text: &str| text.to_owned();
     NumbersWords {
         study: word("Study"),
+        title: word("Title"),
+        group: word("Group"),
+        server: word("Server"),
+        first_sent: word("First sent"),
+        last_sent: word("Last sent"),
         period: word("Period"),
         measure: word("Number"),
         unit: word("Unit"),
@@ -337,6 +342,9 @@ async fn a_group_goes_from_the_first_invitation_to_an_exported_result() {
         .unwrap();
     let text = std::fs::read_to_string(&table).unwrap();
     assert!(text.contains(&study.to_string()));
+    let moment = page.sent.first().map(|sent| sent.moment).unwrap();
+    let moment = jiff::Timestamp::from_second(moment).unwrap().to_string();
+    assert!(text.lines().skip(1).all(|line| line.contains(&moment)));
 
     // A new computer goes on from a copy.
     let copy = folder.0.join("copy");

@@ -1,5 +1,6 @@
 import type { Texts } from "./en";
 import { file } from "./file/es";
+import { history } from "./history/es";
 import { result } from "./result/es";
 import { study } from "./study/es";
 
@@ -16,6 +17,7 @@ export const es: Texts = {
     menuWith: (undecided) => `Menú, ${undecided}`,
     studies: "Estudios",
     groups: "Grupos",
+    history: "Historial",
     settings: "Configuración",
     undecided: (count) => `${count} por decidir`,
   },
@@ -371,7 +373,9 @@ export const es: Texts = {
       save: "La aplicación no pudo guardar esta elección. Funciona hasta que cierres la aplicación.",
     },
   },
+  save: { table: "Guardar como CSV", saved: "Guardado." },
   file,
+  history,
   result,
   study,
 };

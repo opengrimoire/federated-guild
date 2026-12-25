@@ -3,6 +3,7 @@ import type { Template } from "$lib/backend/draft";
 import type { Failure, ReadError, SimpleFault, Stop } from "$lib/backend/types";
 import type { PeriodUnit } from "$lib/format/period";
 import { file } from "./file/en";
+import { history } from "./history/en";
 import { result } from "./result/en";
 import { study } from "./study/en";
 
@@ -40,6 +41,7 @@ export const en = {
     menuWith: (undecided: string): string => `Menu, ${undecided}`,
     studies: "Studies",
     groups: "Groups",
+    history: "History",
     settings: "Settings",
     undecided: (count: string): string => `${count} to decide`,
   },
@@ -398,7 +400,9 @@ export const en = {
       save: "The app could not save this choice. It works until you close the app.",
     },
   },
+  save: { table: "Save as CSV", saved: "Saved." },
   file,
+  history,
   result,
   study,
 };

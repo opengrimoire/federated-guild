@@ -11,7 +11,7 @@
 
   const { view, undecided, onopen }: Props = $props();
 
-  const AREAS = ["studies", "groups", "settings"] as const;
+  const AREAS = ["studies", "groups", "history", "settings"] as const;
 
   const t = $derived(words.t.areas);
   const count = $derived(words.format.count(undecided));

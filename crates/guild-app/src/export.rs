@@ -4,6 +4,7 @@ use std::path::Path;
 
 use guild_compute::Sums;
 use guild_study::{Field, Study};
+use jiff::Timestamp;
 use serde::Deserialize;
 
 use crate::numbers::{compare, fields, part};
@@ -47,6 +48,16 @@ pub struct ResultWords {
 pub struct NumbersWords {
     /// The identifier of the study.
     pub study: String,
+    /// The title of the study.
+    pub title: String,
+    /// The name of the group.
+    pub group: String,
+    /// The address of the server that got the numbers.
+    pub server: String,
+    /// When the first number left.
+    pub first_sent: String,
+    /// When the last number left.
+    pub last_sent: String,
     /// The period.
     pub period: String,
     /// The field.
@@ -113,6 +124,12 @@ fn both(sums: Option<&Sums>, field: &Field) -> [String; 2] {
         ],
         None => Default::default(),
     }
+}
+
+/// A moment in seconds since 1970 as the text of ISO 8601, in universal time.
+fn moment(seconds: i64) -> String {
+    Timestamp::from_second(seconds)
+        .map_or_else(|_| seconds.to_string(), |moment| moment.to_string())
 }
 
 fn flag(value: bool) -> String {
@@ -214,28 +231,49 @@ impl App {
     ) -> Result<()> {
         let sent = self.desk().await?.runtime.disclosure(study).await?;
         let sent = sent.ok_or(Fault::Unknown)?;
+        let known_study = self.study(study).await?;
         let content = &sent.study;
-        let head = [words.study, words.period]
-            .into_iter()
-            .chain(segment_names(content))
-            .chain([
-                words.measure,
-                words.unit,
-                words.counted,
-                words.has_data,
-                words.rows,
-                words.sum,
-                words.squares,
-                words.average,
-                words.average_square,
-            ])
-            .collect();
+        let moments = || sent.sums.iter().map(|sum| sum.moment);
+        // Each line says everything about itself, so that nobody needs the app to understand the file.
+        let record = [
+            study.to_string(),
+            safe(&content.title),
+            safe(&known_study.group_name),
+            safe(&known_study.server),
+            moments().min().map(moment).unwrap_or_default(),
+            moments().max().map(moment).unwrap_or_default(),
+        ];
+        let head = [
+            words.study,
+            words.title,
+            words.group,
+            words.server,
+            words.first_sent,
+            words.last_sent,
+            words.period,
+        ]
+        .into_iter()
+        .chain(segment_names(content))
+        .chain([
+            words.measure,
+            words.unit,
+            words.counted,
+            words.has_data,
+            words.rows,
+            words.sum,
+            words.squares,
+            words.average,
+            words.average_square,
+        ])
+        .collect();
         let known = fields(content);
         let rows = sent.cells.iter().filter_map(|cell| {
             let field = known.get(cell.measure)?;
             let values = cell.values.as_ref();
-            let row = [study.to_string(), cell.period.to_string()]
-                .into_iter()
+            let row = record
+                .iter()
+                .cloned()
+                .chain([cell.period.to_string()])
                 .chain(safe_part(content, &cell.levels, field))
                 .chain([
                     flag(cell.has_data),
@@ -283,6 +321,11 @@ mod tests {
             assert!(safe(text).starts_with('\''));
         }
         assert_eq!(safe("Hotels - north"), "Hotels - north");
+    }
+
+    #[test]
+    fn a_moment_has_its_time_zone() {
+        assert_eq!(moment(1_798_675_200), "2026-12-31T00:00:00Z");
     }
 
     #[test]

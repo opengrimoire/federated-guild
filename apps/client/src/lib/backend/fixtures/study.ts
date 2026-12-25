@@ -120,6 +120,16 @@ export const numbersPage: NumbersPage = {
   with_data: parts.filter((part) => part.has_data).length,
 };
 
+/** March had too few organizations with data, so only the first sum of this shop left. */
+const WITHHELD = 2;
+export const sentPage: NumbersPage = {
+  ...numbersPage,
+  parts: parts.map((part) => ({
+    ...part,
+    lines: part.lines.map((line, month) => (month === WITHHELD ? { ...line, values: null } : line)),
+  })),
+};
+
 const TYPICAL = [214, 388, 455];
 /** How different the shops are, as a part of their average. */
 const SPREAD = 0.22;

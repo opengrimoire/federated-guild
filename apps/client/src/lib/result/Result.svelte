@@ -1,15 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Action, Answer } from "$lib/app/action.svelte";
+  import { Answer } from "$lib/app/action.svelte";
   import Problem from "$lib/app/Problem.svelte";
+  import SaveTable from "$lib/app/SaveTable.svelte";
   import type { Shell } from "$lib/app/shell";
   import type { ResultPage, ResultPart, Study } from "$lib/backend/study";
   import type { Most } from "$lib/chart/chart";
   import Mark from "$lib/chart/Mark.svelte";
+  import { tableName } from "$lib/format/fileName";
   import Button from "$lib/parts/Button.svelte";
   import TableShape from "$lib/parts/TableShape.svelte";
   import { words } from "$lib/texts/index.svelte";
-  import { csvName, partName } from "./result";
+  import { partName } from "./result";
   import PartOfResult from "./PartOfResult.svelte";
 
   interface Props {
@@ -23,8 +25,6 @@
 
   const t = $derived(words.t.result);
   const pages = new Answer<readonly ResultPage[]>();
-  const saving = new Action();
-  let isSaved = $state(false);
   let isHiddenOpen = $state(false);
 
   const first = $derived(pages.value?.[0]);
@@ -46,12 +46,8 @@
       return [...known, await app.backend.result(id, known.length)];
     });
 
-  async function save(): Promise<void> {
-    isSaved = false;
-    await saving.run(async () => {
-      isSaved = await app.backend.exportResult(id, csvName(study.title, t.fileName), t.file);
-    });
-  }
+  const save = (): Promise<boolean> =>
+    app.backend.exportResult(id, tableName(study.title, t.fileName), t.file);
 
   onMount(() => void more());
 </script>
@@ -74,12 +70,8 @@
         <p class="mt-1 max-w-prose">{t.mostNote}</p>
       </details>
     {/if}
-    <div class="flex items-center gap-3">
-      <p role="status" class="text-note text-text-2">{isSaved ? t.saved : ""}</p>
-      <Button pending={saving.isRunning} onclick={() => void save()}>{t.save}</Button>
-    </div>
+    <SaveTable {save} />
   </div>
-  <Problem fault={saving.problem} />
   {#if ownParts.length > 0}
     {@render charts(ownParts)}
     {#if otherParts.length > 0}

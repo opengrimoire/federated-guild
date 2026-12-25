@@ -10,8 +10,10 @@ export interface NumbersTable {
   readonly columns: readonly string[];
   readonly lines: readonly {
     readonly period: string;
-    /** One text for each column, or nothing when the organization has no data. */
+    /** One text for each column, or nothing when no number is here. */
     readonly cells: readonly string[] | undefined;
+    /** What the others know of a period without a number. */
+    readonly note: string;
   }[];
 }
 
@@ -32,11 +34,14 @@ export function numbersTable({ part, lines }: NumbersPart, study: Study, words: 
       ...(hasRows ? [names.sum, names.squares] : []),
       ...(hasAverage ? [names.average, names.average_square] : []),
     ],
-    lines: lines.map(({ period }, index) => {
+    lines: lines.map(({ period, has_data }, index) => {
       const line = values[index];
+      // The first sum says that there is data. The numbers go only with enough organizations.
+      const note = has_data ? t.study.onlyCounted : t.study.noData;
       const pairs = [hasRows && line?.all_rows, hasAverage && line?.by_organization];
       return {
         period: periodName(period, words),
+        note,
         cells: line
           ? [
               format.count(line.rows),

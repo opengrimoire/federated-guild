@@ -5,6 +5,7 @@ const DAY = 24 * HOUR;
 /** Writes numbers and times in the way of one language. The times of the core are seconds since 1970. */
 export class Format {
   readonly #moment: Intl.DateTimeFormat;
+  readonly #record: Intl.DateTimeFormat;
   readonly #day: Intl.DateTimeFormat;
   readonly #distance: Intl.RelativeTimeFormat;
   readonly #count: Intl.NumberFormat;
@@ -19,13 +20,9 @@ export class Format {
 
   constructor(locale: string, timeZone?: string) {
     const zone = timeZone === undefined ? {} : { timeZone };
-    this.#moment = new Intl.DateTimeFormat(locale, {
-      ...zone,
-      day: "numeric",
-      month: "long",
-      hour: "numeric",
-      minute: "2-digit",
-    });
+    const moment = { ...zone, day: "numeric", month: "long", hour: "numeric", minute: "2-digit" } as const;
+    this.#moment = new Intl.DateTimeFormat(locale, moment);
+    this.#record = new Intl.DateTimeFormat(locale, { ...moment, year: "numeric" });
     this.#day = new Intl.DateTimeFormat(locale, { ...zone, day: "numeric", month: "long", year: "numeric" });
     this.#distance = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
     this.#count = new Intl.NumberFormat(locale);
@@ -102,6 +99,11 @@ export class Format {
   /** A day and an hour near today, in the time zone of the computer. */
   moment(seconds: number): string {
     return this.#moment.format(seconds * 1000);
+  }
+
+  /** A day with its year and an hour, for something that a person reads years later. */
+  recordMoment(seconds: number): string {
+    return this.#record.format(seconds * 1000);
   }
 
   /** A day in the time zone of the computer, for the name of a file. Names in this order sort by time. */

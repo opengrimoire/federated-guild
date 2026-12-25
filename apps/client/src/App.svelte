@@ -13,6 +13,8 @@
   import CreatePage from "$lib/groups/CreatePage.svelte";
   import GroupsPage from "$lib/groups/GroupsPage.svelte";
   import JoinPage from "$lib/groups/JoinPage.svelte";
+  import HistoryPage from "$lib/history/HistoryPage.svelte";
+  import RecordPage from "$lib/history/RecordPage.svelte";
   import IconButton from "$lib/parts/IconButton.svelte";
   import { returnFocus } from "$lib/parts/layers";
   import Popover from "$lib/parts/Popover.svelte";
@@ -102,7 +104,7 @@
   };
 
   /** The first page of each area. The type does not let an area without a page. */
-  const pages: Readonly<Record<View["area"], Snippet>> = $derived({ studies, groups, settings });
+  const pages: Readonly<Record<View["area"], Snippet>> = $derived({ studies, groups, history, settings });
 
   /** A dialog covers the page, so the keys of the page wait. */
   const isDialogOpen = (): boolean => document.querySelector("dialog[open]") !== null;
@@ -147,6 +149,13 @@
     {/key}
   {:else}
     <CreatePage {app} />
+  {/if}
+{/snippet}
+{#snippet history()}
+  {#if !("page" in route.view) || route.view.area !== "history"}
+    <HistoryPage {app} />
+  {:else}
+    {#key route.view.study}<RecordPage {app} study={route.view.study} />{/key}
   {/if}
 {/snippet}
 {#snippet settings()}<SettingsPage {app} />{/snippet}

@@ -41,8 +41,6 @@ export const result: ResultTexts = {
     difference: "Tu diferencia",
     organizations: "Organizaciones",
   },
-  save: "Guardar como CSV",
-  saved: "Guardado.",
   fileName: "Resultado",
   file: {
     period: "Tiempo",

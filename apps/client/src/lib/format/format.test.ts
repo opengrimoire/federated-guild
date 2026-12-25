@@ -11,6 +11,8 @@ const plain = (text: string): string => text.replace(/\s/gu, " ");
 test("a moment has the day and the hour of the computer", () => {
   expect(plain(english.moment(moment))).toBe("December 31 at 5:00 PM");
   expect(plain(spanish.moment(moment))).toBe("31 de diciembre a las 5:00 p.m.");
+  expect(plain(english.recordMoment(moment))).toBe("December 31, 2026 at 5:00 PM");
+  expect(plain(spanish.recordMoment(moment))).toBe("31 de diciembre de 2026 a las 5:00 p.m.");
   expect(english.day(moment)).toBe("December 31, 2026");
   expect(spanish.day(moment)).toBe("31 de diciembre de 2026");
   expect(spanish.sortableDay(moment)).toBe("2026-12-31");

@@ -90,6 +90,7 @@
     {#key revision}
       <Numbers
         study={study.content}
+        none={t.noParts}
         load={(number: number) => app.backend.plannedNumbers(study.line.id, revision, number)}
       />
     {/key}
@@ -130,6 +131,20 @@
     <Section title={t.asked}><Asked study={page.value.content} /></Section>
     <Section title={t.people}><People study={page.value} /></Section>
     {#if canDecide}{@render decision(page.value)}{/if}
+    {#if line?.sent != null}
+      <Section title={words.t.history.leftTitle}>
+        <p>{words.t.history.left(words.format.recordMoment(line.sent))}</p>
+        <div class="mt-3">
+          <Button
+            onclick={() => {
+              app.open({ area: "history", page: "record", study });
+            }}
+          >
+            {words.t.history.look}
+          </Button>
+        </div>
+      </Section>
+    {/if}
     <Section title={t.sees}><Seen study={page.value} question="sees" /></Section>
     <Section title={t.exposed}><Seen study={page.value} question="exposed" /></Section>
     {@render definition(page.value)}

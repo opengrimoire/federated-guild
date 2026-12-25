@@ -71,6 +71,13 @@ async function ready(page: Page): Promise<void> {
 }
 
 const SETTINGS = /^(Settings|Configuración)/u;
+const HISTORY = /^(History|Historial)$/u;
+
+/** Opens the record of a study with a result. */
+export async function openRecord(page: Page): Promise<void> {
+  await openArea(page, HISTORY);
+  await page.getByRole("button", { name: /^Ventas mensuales de 2025/u }).click();
+}
 
 export const SCREENS: readonly Screen[] = [
   { name: "studies" },
@@ -173,6 +180,9 @@ export const SCREENS: readonly Screen[] = [
   { name: "study-open", open: (page) => openStudy(page, /^Visitantes por origen/u) },
   { name: "groups", open: (page) => openArea(page, GROUPS) },
   { name: "groups-large", isLarge: true, open: (page) => openArea(page, GROUPS) },
+  { name: "history", open: (page) => openArea(page, HISTORY) },
+  { name: "history-empty", core: "empty", open: (page) => openArea(page, HISTORY) },
+  { name: "record", open: openRecord },
   { name: "settings", open: (page) => openArea(page, SETTINGS) },
   { name: "settings-large", isLarge: true, open: (page) => openArea(page, SETTINGS) },
   {

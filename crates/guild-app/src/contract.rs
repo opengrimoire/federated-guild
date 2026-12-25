@@ -536,7 +536,8 @@ fn questions() -> Value {
             "own": "Yours", "own_rows": "Your rows",
         }])),
         "numbers_words": read_by::<NumbersWords>(json!([{
-            "study": "Study", "period": "Period", "measure": "Number", "unit": "Unit", "counted": "First sum",
+            "study": "Study", "title": "Title", "group": "Group", "server": "Server", "first_sent": "First sent",
+            "last_sent": "Last sent", "period": "Period", "measure": "Number", "unit": "Unit", "counted": "First sum",
             "has_data": "Second sum", "rows": "Rows", "sum": "Sum", "squares": "Squares", "average": "Average",
             "average_square": "Square of the average",
         }])),

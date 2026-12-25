@@ -3,7 +3,7 @@ import { usual } from "$lib/backend/fixtures/groups";
 import { resultPage, studyPage } from "$lib/backend/fixtures/study";
 import type { ResultLine, ResultPart, Study } from "$lib/backend/study";
 import { words } from "$lib/texts/index.svelte";
-import { csvName, partView } from "./result";
+import { partView } from "./result";
 
 const [line] = usual.studies;
 const [own, , clothes] = resultPage.parts;
@@ -70,10 +70,4 @@ describe("a period with too few participants", () => {
   it("is a gap in the chart", () => {
     expect(view.columns.slice(0, 3).map(({ group }) => group === undefined)).toEqual([true, true, false]);
   });
-});
-
-it("a name of a file has no character that a system refuses", () => {
-  expect(csvName('¿Ventas: 2025/2026? "prueba"', "Result")).toBe("¿Ventas 2025 2026 prueba.csv");
-  expect(csvName("../..", "Result")).toBe("Result.csv");
-  expect(csvName("x".repeat(300), "Result")).toHaveLength(84);
 });

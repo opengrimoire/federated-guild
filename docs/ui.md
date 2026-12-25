@@ -140,6 +140,14 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 | Commercial numbers that are too recent                               | "Prices, sales and costs need to be at least 3 months old, because recent numbers between competitors can break the law."                             |
 | Too few organizations to start                                       | "{found} organizations are ready, and the study needs {required}."                                                                                    |
 
+## The history
+
+- The history has each study that got numbers from this computer, from the last one. The page of a study also leads there.
+- A record has the purpose, the approval, the identifier, and each time that numbers left, with the year.
+- Below are the numbers before their protection. A period where only the first sum left says "Only that you have enough data", because no number of it left.
+- Then it says who sees what, what others can still find out, and who took part.
+- The CSV file has one line for each period of each part. Each line also has the study, the group, the server and the times in universal time, so that nobody needs the app to understand it.
+
 ## Results
 
 - Each number of the group stands beside the number of the person, in orange. The number of organizations is always visible.

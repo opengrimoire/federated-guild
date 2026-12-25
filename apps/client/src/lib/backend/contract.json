@@ -1886,13 +1886,18 @@
       "average": "Average",
       "average_square": "Square of the average",
       "counted": "First sum",
+      "first_sent": "First sent",
+      "group": "Group",
       "has_data": "Second sum",
+      "last_sent": "Last sent",
       "measure": "Number",
       "period": "Period",
       "rows": "Rows",
+      "server": "Server",
       "squares": "Squares",
       "study": "Study",
       "sum": "Sum",
+      "title": "Title",
       "unit": "Unit"
     }
   ],

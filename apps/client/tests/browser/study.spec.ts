@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APPROVED, openStudy, UNDECIDED } from "./screens";
+import { APPROVED, openRecord, openStudy, UNDECIDED } from "./screens";
 
 test("a person connects a file, answers its questions and approves the exact numbers", async ({ page }) => {
   await page.goto("/");
@@ -91,4 +91,21 @@ test("the pointer shows the numbers of one period beside each other", async ({ p
   for (const text of ["January 2025", "182.00", "214.00", "166.92 to 261.08"]) {
     await expect(chart.getByText(text)).toBeVisible();
   }
+});
+
+test("the record shows only the numbers that left, and opens from the study", async ({ page }) => {
+  await page.goto("/");
+  await openRecord(page);
+  const food = page.getByRole("region", { name: /^Alimentos y bebidas/u });
+  await expect(food.getByRole("row", { name: /^January 2025/u })).toContainText("182.00");
+  await expect(food.getByRole("row", { name: /^March 2025/u })).toHaveText(
+    /Only that you have enough data$/u,
+  );
+  await expect(food.getByRole("row", { name: /^September 2025/u })).toHaveText(/No data$/u);
+  await page.getByRole("button", { name: "Save as CSV" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Look at the study" }).click();
+  await page.getByRole("button", { name: "Look at the record" }).click();
+  await expect(page.getByRole("heading", { name: "What left this computer" })).toBeVisible();
 });

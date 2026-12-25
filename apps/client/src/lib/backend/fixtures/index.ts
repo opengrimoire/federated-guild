@@ -5,7 +5,7 @@ import type { Group, Invited, Overview, Preferences, Situation, StudyLine } from
 import { checkDraft, newDraft } from "./draft";
 import { answered, openedFile } from "./file";
 import { empty, groups, identifier, now, usual } from "./groups";
-import { numbersPage, resultPage, studyPage } from "./study";
+import { numbersPage, resultPage, sentPage, studyPage } from "./study";
 
 // Example answers for the tests of the interface and for its images. A release does not have this folder.
 
@@ -179,7 +179,7 @@ export const fixtureBackend: Backend = {
   stop: (id) => setSituation(id, { state: "stopped", reason: "person" }),
   start: (id) => setSituation(id, { state: "running" }),
   withdraw: (id) => setSituation(id, { state: "failed", reason: "withdrawn" }),
-  sentNumbers: async () => numbersPage,
+  sentNumbers: async () => sentPage,
   result: async () => resultPage,
   exportResult: async () => true,
   exportNumbers: async () => true,

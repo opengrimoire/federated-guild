@@ -169,6 +169,11 @@ export interface ResultWords {
 /** Names of the columns in the exported record of what left. */
 export interface NumbersWords {
   readonly study: string;
+  readonly title: string;
+  readonly group: string;
+  readonly server: string;
+  readonly first_sent: string;
+  readonly last_sent: string;
   readonly period: string;
   readonly measure: string;
   readonly unit: string;

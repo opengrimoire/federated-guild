@@ -10,11 +10,13 @@
 
   interface Props {
     study: Study;
+    /** What leaves when no part has data. */
+    none: string;
     /** Asks for a page of the numbers. The parts with data come first. */
     load: (page: number) => Promise<NumbersPage>;
   }
 
-  const { study, load }: Props = $props();
+  const { study, none, load }: Props = $props();
 
   const t = $derived(words.t.study);
   const pages = new Answer<readonly NumbersPage[]>();
@@ -51,13 +53,13 @@
           </tr>
         </thead>
         <tbody>
-          {#each lines as { period, cells } (period)}
+          {#each lines as { period, cells, note } (period)}
             <tr class="border-b border-rule">
               <th scope="row" class="py-1 pr-4 text-left font-normal whitespace-nowrap">{period}</th>
               {#each cells ?? [] as cell, column (column)}
                 <td class="py-1 pl-4 text-own">{cell}</td>
               {:else}
-                <td colspan={columns.length} class="py-1 pl-4 text-text-2">{t.noData}</td>
+                <td colspan={columns.length} class="py-1 pl-4 text-text-2">{note}</td>
               {/each}
             </tr>
           {/each}
@@ -70,7 +72,7 @@
   <div class="mt-4"><Button onclick={() => void more()}>{t.moreParts}</Button></div>
 {/if}
 {#if first?.with_data === 0}
-  <p class="mt-4 max-w-prose">{t.noParts}</p>
+  <p class="mt-4 max-w-prose">{none}</p>
 {:else if others > 0}
   <p class="mt-4 max-w-prose text-text-2">{t.otherParts(others, words.format.count(others))}</p>
 {/if}
