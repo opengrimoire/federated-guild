@@ -27,8 +27,9 @@ The typical user is an administrator or analyst with an Excel file, not an engin
 - Organizations obtain insights and train models without sharing raw data.
 - Everything is as frictionless as possible.
 - The product is general, not only for tourism.
-- It is a multi-platform app with Tauri v2, Rust and Svelte 5.
+- It is a desktop app for Linux and Windows, with Tauri v2, Rust and Svelte 5. Mobile and Apple systems are out of scope. Do not prepare code for them.
 - There is one central server. Do not build device synchronization or a network between equals, as in Ganbaru.
+- No real organization uses the project yet. The scenarios are realistic and synthetic, made by the project. It looks for real organizations when it is mature enough.
 
 **Proposed:**
 
@@ -36,11 +37,10 @@ The typical user is an administrator or analyst with an Excel file, not an engin
 - Comparisons with the group come first, then regression from protected sums, and later methods that need many rounds. Neural networks come only for a real need.
 - Connecting a messy CSV or Excel file is a central feature, because differences between data stop most real projects.
 - The app says when a shared model does not help an organization.
-- Linux and Windows come first. Android comes later, to approve studies and see results.
 - The interface is in English and Spanish.
 - Anybody can host the server. One server holds many separate groups, and servers never talk to each other.
 
-**Open:** who operates the first server, and which real group uses it first.
+**Open:** who operates the first public server, when real organizations arrive.
 
 ## Privacy and trust
 
