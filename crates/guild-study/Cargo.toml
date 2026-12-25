@@ -1,0 +1,12 @@
+[package]
+name = "guild-study"
+description = "The study format: what a group asks, with its canonical bytes, hash and validation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

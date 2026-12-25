@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.parquet binary
+*.zst binary
+*.tar binary
+# Test fixtures are compared byte by byte, so Git must never change them.
+**/fixtures/** -text

@@ -1,0 +1,8 @@
+/goal/
+*.md
+dist/
+target/
+pnpm-lock.yaml
+apps/client/src-tauri/gen/
+**/fixtures/
+tools/oracle/

@@ -1,0 +1,12 @@
+[package]
+name = "guild-data"
+description = "Import of CSV and Excel files, the mapping of columns to study fields, and checks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
