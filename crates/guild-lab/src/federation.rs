@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use guild_member::{Snapshot, StudyState};
 use guild_protocol::Phase;
 use guild_study::Study;
-use rcgen::{BasicConstraints, CertificateParams, CertifiedIssuer, IsCa, KeyPair};
+use rcgen::{BasicConstraints, CertificateParams, CertifiedIssuer, DnType, IsCa, KeyPair};
 use serde_json::Value;
 
 /// An error for the person who runs the laboratory.
@@ -67,10 +67,16 @@ fn free_address() -> Result<SocketAddr> {
 /// Makes an authority and a certificate of the server that only this group uses.
 fn write_certificates(folder: &Path) -> Result<()> {
     let mut authority = CertificateParams::new(Vec::new())?;
+    // Windows takes a certificate with the name of its issuer for a self-signed one.
+    authority
+        .distinguished_name
+        .push(DnType::CommonName, "Authority of the laboratory");
     authority.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     let authority = CertifiedIssuer::self_signed(authority, KeyPair::generate()?)?;
     let key = KeyPair::generate()?;
-    let server = CertificateParams::new(vec![HOST.to_owned()])?.signed_by(&key, &authority)?;
+    let mut server = CertificateParams::new(vec![HOST.to_owned()])?;
+    server.distinguished_name.push(DnType::CommonName, HOST);
+    let server = server.signed_by(&key, &authority)?;
     fs::write(folder.join("authority.pem"), authority.pem())?;
     fs::write(folder.join("server.pem"), server.pem())?;
     fs::write(folder.join("server.key"), key.serialize_pem())?;
@@ -167,6 +173,9 @@ impl Federation {
         federation.prepare_server()?;
         federation.start_server()?;
         let address = federation.address.clone();
+        if line == Line::Https {
+            federation.refuse_unknown_certificate(&address)?;
+        }
         federation.group = federation.administrator(&["create-group", &address, "Laboratory"])?;
         for member in 0..members {
             let name = organization(member);
@@ -301,6 +310,17 @@ impl Federation {
             command.arg("--certificate").arg(authority);
         }
         Ok(command)
+    }
+
+    /// Checks that a program without the certificate of the group does not talk to the server.
+    fn refuse_unknown_certificate(&self, address: &str) -> Result<()> {
+        let mut command = Command::new(program(&self.programs, "guild-member")?);
+        command.arg(self.folder.join("stranger"));
+        match finish(command.args(["create-group", address, "Laboratory"])) {
+            Err(error) if error.to_string().contains("is not trusted") => Ok(()),
+            Err(error) => Err(error),
+            Ok(_) => Err("a server with an unknown certificate was accepted".into()),
+        }
     }
 
     /// Runs one command of the program of a member, and returns what it prints.

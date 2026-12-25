@@ -1,5 +1,7 @@
 //! How a request reaches the server. Tests put another transport here, to cut connections.
 
+use std::error::Error;
+use std::io;
 use std::time::Duration;
 
 use url::Url;
@@ -52,6 +54,9 @@ pub enum TransportError {
     /// The server cannot be reached, or the connection ended.
     #[error("the server cannot be reached")]
     Unreachable,
+    /// The certificate of the server is not valid for this computer.
+    #[error("the certificate of the server is not trusted")]
+    Untrusted,
     /// The answer has more bytes than any valid one.
     #[error("the answer of the server is too large")]
     TooLarge,
@@ -67,6 +72,22 @@ pub trait Transport: Send + Sync {
         &self,
         request: Request,
     ) -> impl Future<Output = Result<Response, TransportError>> + Send;
+}
+
+/// Says why a request has no answer. The error of the library can contain the address, so only the kind stays.
+fn without_answer(error: &reqwest::Error) -> TransportError {
+    let mut next = error.source();
+    while let Some(error) = next {
+        if let Some(rustls::Error::InvalidCertificate(_)) = error.downcast_ref() {
+            return TransportError::Untrusted;
+        }
+        // An error of the system does not list the one inside as its source.
+        next = match error.downcast_ref::<io::Error>().map(io::Error::get_ref) {
+            Some(Some(inside)) => Some(inside),
+            _ => error.source(),
+        };
+    }
+    TransportError::Unreachable
 }
 
 /// The network.
@@ -105,11 +126,10 @@ impl Transport for Network {
         if let Some(token) = request.token {
             builder = builder.bearer_auth(token);
         }
-        // The error of the library can contain the address, so only the kind stays.
         let mut response = builder
             .send()
             .await
-            .map_err(|_| TransportError::Unreachable)?;
+            .map_err(|error| without_answer(&error))?;
         let limit = request.limit;
         if response
             .content_length()
