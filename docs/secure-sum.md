@@ -64,7 +64,13 @@ The second sum of a study also has a **basis**: the checked total of the first o
 
 With a minimum of 5 contributors, nobody can disappear from a group of 5.
 
-The server decides who is in the frozen group, because it can say that an approval did not arrive. So each claim about helpers starts from the minimum group of the study, and not from the number of members that approved.
+The server must not choose who is in the frozen group. If it could, it would freeze two halves of the members and then all of them, and no single member would see all three totals. So the program around this protocol follows three rules:
+
+- **The administrator signs the roster.** It lists the members that approved the study, with the hash of each approval. The frozen group is exactly this roster in every attempt and in both sums. A member refuses any other group.
+- **One approval carries the keys of every attempt.** So a new attempt needs no new approval, and the server has no reason to change the group.
+- **A study has at most two attempts.** Then it fails, and a new one is an act of the administrator. Each attempt has more than two thirds of the roster as contributors. So more than one third are in both, and this is more than the helpers that the claim allows. At least one honest member sees both totals, and its disclosure history refuses the second one when the difference is small.
+
+Studies with different rosters can still form a combination that no single member sees. [Privacy](privacy.md) lists it as a limit.
 
 ## Encoding
 

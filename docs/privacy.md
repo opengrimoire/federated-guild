@@ -16,9 +16,14 @@ The [secure sum](secure-sum.md) follows a published protocol, but no external cr
 
 - **Totals are visible.** If all members except one join their data, they can calculate the values of the last one. No sum can prevent it.
 - **An administrator who invents members** can isolate a real one, together with the server. The defense is the signed list of members, which each person sees before an approval.
-- **Members that help the server** lower the protection of the others, because they can subtract their own values from the total. One such member can also send a false count, so that a cell with too few organizations opens. The minimum of organizations for each cell protects against the server alone. The protection of the sum itself needs that fewer than one third of the group help the server.
+- **Members that help the server** lower the protection of the others, because they can subtract their own values from the total. One such member can also send a false count, so that a cell with too few organizations opens. The minimum of organizations for each cell protects against the server alone. The protection of the sum itself needs that fewer than one third of the group help the server. If they are more than two thirds of the group, they can open the numbers of the others, also without the server.
 - **Counts of different groups.** When the group changes between two studies, the counts can show whether one organization has data in a cell.
 - **A corrected file.** If one organization changes its data between two equal studies, the difference between both totals shows its change.
+- **Combinations of several studies.** Each member refuses a result that would isolate a few organizations together with the earlier results that it knows. It does not know the results of groups that it was not in. If the group of the first study and the group of the second one have no common member, nobody sees that a third study with both groups and one more organization isolates that one.
+- **Margins.** A study by month and one by month and sector can show a hidden cell through a subtraction. A member refuses the second study when it was in the first one. Otherwise the limit above applies.
+- **A fixed set of questions.** After a model, a member refuses another model with other fields about the same data. Choose all the fields at the start.
+- **Precision of a model.** The standard errors treat the periods of one organization as independent. Consecutive weeks or months are not, so the real precision is usually lower.
+- **Future computers.** The key exchange is not safe against a large quantum computer. Somebody who stores the messages today could open them if one exists later.
 - **Several identities of one organization** look like several organizations. The software cannot detect it.
 - **False data.** A member can send wrong numbers. The method protects values, not their truth.
 - **A very large member** can make almost the whole total, so the total describes that member.
