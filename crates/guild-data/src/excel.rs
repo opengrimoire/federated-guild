@@ -1,7 +1,9 @@
 //! Excel workbooks.
 
-use std::io::Cursor;
+use std::cell::Cell as Counter;
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::rc::Rc;
 
 use calamine::{
     Data, DataRef, ExcelDateTime, Reader, Sheet, SheetType, SheetVisible, Xls, XlsError,
@@ -9,7 +11,7 @@ use calamine::{
 };
 use jiff::civil::Date;
 
-use crate::container;
+use crate::container::{self, Largest};
 use crate::error::{ReadError, limits};
 use crate::grid::{Builder, Cell, Grid};
 
@@ -19,24 +21,62 @@ pub(crate) const NEW: [u8; 4] = *b"PK\x03\x04";
 pub(crate) const OLD: [u8; 8] = *b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1";
 /// The name of the content of a workbook with a password, as the file stores it.
 const LOCKED: &str = "EncryptedPackage";
+/// The size of an entry in the list of streams of a compound file, and the places of the size and the kind of its name.
+const ENTRY: usize = 128;
+const ENTRY_NAME: usize = 64;
+const ENTRY_KIND: usize = 66;
+const STREAM: u8 = 2;
 /// Numbers up to this size are exact in a workbook.
 const EXACT: i64 = 1 << 53;
 
+/// A file that counts the bytes that were read.
+pub(crate) struct Counted<'a> {
+    file: Cursor<&'a [u8]>,
+    taken: Rc<Counter<u64>>,
+}
+
+impl Read for Counted<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let count = self.file.read(buffer)?;
+        self.taken
+            .set(self.taken.get().saturating_add(count as u64));
+        Ok(count)
+    }
+}
+
+impl Seek for Counted<'_> {
+    fn seek(&mut self, place: SeekFrom) -> io::Result<u64> {
+        self.file.seek(place)
+    }
+}
+
 /// A workbook that is open.
 pub(crate) enum Workbook<'a> {
-    New(Box<Xlsx<Cursor<&'a [u8]>>>),
+    New {
+        book: Box<Xlsx<Counted<'a>>>,
+        taken: Rc<Counter<u64>>,
+        largest: Largest,
+    },
     Old(Box<Xls<Cursor<&'a [u8]>>>),
 }
 
 impl<'a> Workbook<'a> {
     pub(crate) fn open(file: &'a [u8]) -> Result<Self, ReadError> {
         if file.starts_with(&NEW) {
-            container::check(file)?;
-            let book = guarded(|| Xlsx::new(Cursor::new(file)).map_err(new_error))?;
-            return Ok(Self::New(Box::new(book)));
+            let largest = container::check(file)?;
+            let taken = Rc::new(Counter::new(0));
+            let counted = Counted {
+                file: Cursor::new(file),
+                taken: Rc::clone(&taken),
+            };
+            let book = Box::new(guarded(|| Xlsx::new(counted).map_err(new_error))?);
+            return Ok(Self::New {
+                book,
+                taken,
+                largest,
+            });
         }
-        let locked: Vec<u8> = LOCKED.encode_utf16().flat_map(u16::to_le_bytes).collect();
-        if file.windows(locked.len()).any(|bytes| bytes == locked) {
+        if file.as_chunks().0.iter().any(is_locked) {
             return Err(ReadError::Locked);
         }
         let mut options = XlsOptions::default();
@@ -49,7 +89,7 @@ impl<'a> Workbook<'a> {
     /// The names of the sheets that a person can see.
     pub(crate) fn sheets(&self) -> Result<Vec<String>, ReadError> {
         let sheets = match self {
-            Self::New(book) => book.sheets_metadata(),
+            Self::New { book, .. } => book.sheets_metadata(),
             Self::Old(book) => book.sheets_metadata(),
         };
         if sheets.len() > limits::SHEETS {
@@ -62,13 +102,34 @@ impl<'a> Workbook<'a> {
         Ok(names.map(|sheet| sheet.name.clone()).collect())
     }
 
+    /// Reads the first rows of a sheet, and says the most bytes that this expanded. An old workbook is already expanded.
+    pub(crate) fn sample(&mut self, sheet: &str, rows: usize) -> Result<(Grid, u64), ReadError> {
+        if let Self::New { taken, .. } = self {
+            taken.set(0);
+        }
+        let grid = self.read(sheet, rows)?;
+        let expanded = match self {
+            Self::New { taken, largest, .. } => largest.expanded(taken.get()),
+            Self::Old(_) => 0,
+        };
+        Ok((grid, expanded))
+    }
+
     /// Reads the first rows of a sheet.
     pub(crate) fn read(&mut self, sheet: &str, rows: usize) -> Result<Grid, ReadError> {
         guarded(|| match self {
-            Self::New(book) => read_new(book, sheet, rows),
+            Self::New { book, .. } => read_new(book, sheet, rows),
             Self::Old(book) => read_old(book, sheet, rows),
         })
     }
+}
+
+/// Whether a part of a compound file is the entry of a content with a password. A cell can have the same text.
+fn is_locked(entry: &[u8; ENTRY]) -> bool {
+    let name: Vec<u8> = LOCKED.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    // The size includes the zero at the end.
+    let size = u16::from_le_bytes([entry[ENTRY_NAME], entry[ENTRY_NAME + 1]]);
+    entry.starts_with(&name) && usize::from(size) == name.len() + 2 && entry[ENTRY_KIND] == STREAM
 }
 
 /// The library reads hostile files and can still have a fault. A panic of it means a damaged file.
@@ -91,7 +152,7 @@ fn old_error(error: XlsError) -> ReadError {
     }
 }
 
-fn read_new(book: &mut Xlsx<Cursor<&[u8]>>, sheet: &str, rows: usize) -> Result<Grid, ReadError> {
+fn read_new(book: &mut Xlsx<Counted<'_>>, sheet: &str, rows: usize) -> Result<Grid, ReadError> {
     let mut reader = book.worksheet_cells_reader(sheet).map_err(new_error)?;
     let mut builder = Builder::new();
     while let Some(record) = reader

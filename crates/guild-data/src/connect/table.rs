@@ -6,7 +6,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use super::{Counter, Work, unknown};
 use crate::dates::DateText;
 use crate::decimal::NumberText;
-use crate::file::{DataFile, Format};
+use crate::file::{DataFile, Format, SheetInfo};
 use crate::finding::Finding;
 use crate::grid::Cell;
 use crate::mapping::{DateSource, Filter, Keep, SegmentLink, TEXTS};
@@ -31,12 +31,23 @@ impl Work<'_> {
                         used: sheet.clone(),
                     });
                 }
-                let similar = sheets.iter().filter(|sheet| sheet.same_columns);
-                let sheets: Vec<String> = similar.map(|sheet| sheet.name.clone()).collect();
-                if !sheets.is_empty() {
+                let names = |is_doubtful: fn(&SheetInfo) -> bool| -> Vec<String> {
+                    let sheets = sheets.iter().filter(|&sheet| is_doubtful(sheet));
+                    sheets.map(|sheet| sheet.name.clone()).collect()
+                };
+                let similar = names(|sheet| sheet.same_columns);
+                let unknown = names(|sheet| !sheet.is_known);
+                if !similar.is_empty() || !unknown.is_empty() {
                     let answer = sheet.clone();
                     self.readings.rows.insert("sheet".to_owned(), answer);
-                    self.findings.push(Finding::SimilarSheets { sheets });
+                }
+                if !similar.is_empty() {
+                    self.findings
+                        .push(Finding::SimilarSheets { sheets: similar });
+                }
+                if !unknown.is_empty() {
+                    self.findings
+                        .push(Finding::UnknownSheets { sheets: unknown });
                 }
             }
             Format::Text { .. } => self.widths(),

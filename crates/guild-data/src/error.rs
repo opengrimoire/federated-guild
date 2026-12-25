@@ -21,8 +21,10 @@ pub mod limits {
     pub const SHEETS: usize = 200;
     /// Expanded bytes of the sheets of a workbook.
     pub const SHEET_BYTES: u64 = 1024 * 1024 * 1024;
-    /// Expanded bytes of the other parts of a workbook, for example its texts and styles.
-    pub const PART_BYTES: u64 = 128 * 1024 * 1024;
+    /// Expanded bytes that the choice of a sheet reads. Many names can mean one large sheet, so the size of the sheets does not limit this.
+    pub const SAMPLE_BYTES: u64 = 512 * 1024 * 1024;
+    /// Expanded bytes of the other parts of a workbook, for example its texts and styles. An empty text has 5 bytes in the file and about 24 in the memory.
+    pub const PART_BYTES: u64 = 64 * 1024 * 1024;
 }
 
 /// A format that the program recognizes but does not read.

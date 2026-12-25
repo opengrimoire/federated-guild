@@ -76,6 +76,11 @@ pub enum Finding {
         /// Their names.
         sheets: Vec<String>,
     },
+    /// The workbook has so many large sheets that the program did not look at these ones.
+    UnknownSheets {
+        /// Their names.
+        sheets: Vec<String>,
+    },
     /// Nothing says the date of a row.
     NoDate,
     /// A field or a segment has no source.
@@ -323,6 +328,7 @@ impl Finding {
             Self::OutOfBounds { count, of, .. } if count * 2 > *of => Need::Change,
             Self::OtherSheet { .. }
             | Self::SimilarSheets { .. }
+            | Self::UnknownSheets { .. }
             | Self::Cancelled { .. }
             | Self::ChangedField { .. }
             | Self::OtherUnit { .. }

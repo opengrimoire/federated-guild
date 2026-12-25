@@ -15,9 +15,23 @@ const LARGE_LOCATOR_LENGTH: usize = 20;
 const LARGE_SIZES: u16 = 1;
 const SHEETS: &str = "xl/worksheets/";
 const MAX_PARTS: usize = 10_000;
+/// The compression of a zip file never makes a content smaller than this fraction.
+const LARGEST_RATIO: u64 = 1032;
+
+/// The expanded bytes of the largest part.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Largest(u64);
+
+impl Largest {
+    /// The most bytes that reading one part expands, from the bytes that it takes from the file.
+    pub(crate) fn expanded(self, taken: u64) -> u64 {
+        taken.saturating_mul(LARGEST_RATIO).min(self.0)
+    }
+}
 
 /// Checks that a zip file is a workbook that is safe to expand.
-pub(crate) fn check(file: &[u8]) -> Result<(), ReadError> {
+pub(crate) fn check(file: &[u8]) -> Result<Largest, ReadError> {
+    let mut largest = 0;
     let mut sheets = 0_u64;
     let mut parts = 0_u64;
     let mut workbook = false;
@@ -25,6 +39,7 @@ pub(crate) fn check(file: &[u8]) -> Result<(), ReadError> {
     let mut open_document = false;
     for (name, size) in entries(file).ok_or(ReadError::Damaged)? {
         let name = name.to_ascii_lowercase();
+        largest = largest.max(size);
         match name.starts_with(SHEETS) {
             true => sheets = sheets.saturating_add(size),
             false => parts = parts.saturating_add(size),
@@ -45,7 +60,7 @@ pub(crate) fn check(file: &[u8]) -> Result<(), ReadError> {
     if sheets > limits::SHEET_BYTES || parts > limits::PART_BYTES {
         return Err(ReadError::TooLarge);
     }
-    Ok(())
+    Ok(Largest(largest))
 }
 
 /// The name and the expanded size of each part. `None` means that the list is not exact.

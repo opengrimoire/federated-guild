@@ -47,7 +47,7 @@ Each sum has the five exchanges of the secure sum. After the approval, the compu
 
 `guild-data` reads a file and connects its columns with the fields of a study. It never changes the file, and it never decides a doubt alone.
 
-1. **Read.** The program finds the encoding, the delimiter, the sheet and the row with the names. A person sees these guesses and can change them. The size, the columns, the cells and the expanded content have limits. Web pages, PDF files, `.xlsb`, `.ods` and files with a password get a clear message.
+1. **Read.** The program finds the encoding, the delimiter, the sheet and the row with the names. A person sees these guesses and can change them. The size, the columns, the cells and the expanded content have limits. In a workbook with many large sheets, the program stops looking at them after a limit, names the sheets that it does not know, and the person confirms the choice. Web pages, PDF files, `.xlsb`, `.ods` and files with a password get a clear message.
 2. **Suggest.** Names, kinds of values and categories give a first connection, in English and Spanish, with a small dictionary on the computer. When two columns are equally good, the choice stays open.
 3. **Check.** The program lists every doubt. A doubt that must change stops the connection. A doubt that a person must confirm stays open until the person confirms exactly this text and these numbers. The rest is only information.
 4. **Prepare.** Only a connection without open doubts gives rows. The study receives these rows, and nothing else of the file.

@@ -67,6 +67,8 @@ pub struct SheetInfo {
     pub name: String,
     /// Whether it has the same columns as the sheet that is read, for example one sheet for each month.
     pub same_columns: bool,
+    /// Whether the program looked at its first rows. A workbook with many large sheets reaches a limit first.
+    pub is_known: bool,
 }
 
 /// The kind of the file and how it was read.
@@ -219,11 +221,28 @@ impl DataFile {
     }
 }
 
+/// What the first rows of a sheet say.
+struct Sample {
+    /// Its columns, when it has names.
+    columns: Option<Vec<ColumnRef>>,
+    score: (bool, usize),
+}
+
 fn open_workbook(file: &[u8], choices: &Choices) -> Result<(Format, Grid), ReadError> {
     let mut book = Workbook::open(file)?;
-    let mut samples = Vec::new();
-    for name in book.sheets()? {
-        let grid = book.read(&name, SHEET_SAMPLE)?;
+    let chosen = choices.sheet.as_ref();
+    let names = book.sheets()?;
+    // The sheet that the person chose is always known.
+    let first = names.iter().position(|name| Some(name) == chosen);
+    let others = (0..names.len()).filter(|&place| Some(place) != first);
+    let mut samples: Vec<Option<Sample>> = names.iter().map(|_| None).collect();
+    let mut expanded = 0_u64;
+    for place in first.into_iter().chain(others) {
+        if expanded >= limits::SAMPLE_BYTES {
+            break;
+        }
+        let (grid, bytes) = book.sample(&names[place], SHEET_SAMPLE)?;
+        expanded = expanded.saturating_add(bytes);
         let header = guess_header(&grid);
         let filled = (0..grid.rows())
             .filter(|&row| !is_blank(&grid, row))
@@ -231,30 +250,31 @@ fn open_workbook(file: &[u8], choices: &Choices) -> Result<(Format, Grid), ReadE
         let columns = columns(&grid, header);
         // A sheet with names comes before one without them, and then the one with more rows.
         let score = (header.is_some(), if columns.len() > 1 { filled } else { 0 });
-        samples.push((name, header.map(|_| columns), score));
+        samples[place] = Some(Sample {
+            columns: header.map(|_| columns),
+            score,
+        });
     }
-    let chosen = choices.sheet.as_ref();
-    let find = |wanted: &String| samples.iter().position(|(name, ..)| name == wanted);
-    let found = chosen.and_then(find);
-    let best = || {
-        let places = 0..samples.len();
-        places.max_by_key(|&place| (samples[place].2, std::cmp::Reverse(place)))
-    };
-    let place = found.or_else(best).ok_or(ReadError::Empty)?;
-    let sheet = samples[place].0.clone();
-    let columns = samples[place].1.clone();
+    let score = |place: usize| samples[place].as_ref().map(|sample| sample.score);
+    let best = || (0..names.len()).max_by_key(|&place| (score(place), std::cmp::Reverse(place)));
+    let place = first.or_else(best).ok_or(ReadError::Empty)?;
+    let sheet = names[place].clone();
     let grid = book.read(&sheet, limits::ROWS)?;
-    let sheets = samples
+    let columns = |place: usize| samples[place].as_ref()?.columns.as_ref();
+    let sheets = names
         .into_iter()
         .enumerate()
-        .map(|(other, sample)| SheetInfo {
-            same_columns: other != place && sample.1.is_some() && sample.1 == columns,
-            name: sample.0,
+        .map(|(other, name)| SheetInfo {
+            name,
+            same_columns: other != place
+                && columns(other).is_some()
+                && columns(other) == columns(place),
+            is_known: samples[other].is_some(),
         });
     let format = Format::Workbook {
         sheet,
         sheets: sheets.collect(),
-        missing: chosen.filter(|_| found.is_none()).cloned(),
+        missing: chosen.filter(|_| first.is_none()).cloned(),
     };
     Ok((format, grid))
 }

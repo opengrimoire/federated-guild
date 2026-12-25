@@ -409,10 +409,12 @@ mod tests {
         )])
     }
 
-    /// Changes the expanded size of the sheet in the list of parts.
-    fn with_size(size: u32) -> Vec<u8> {
-        let mut file = book();
+    const SHEET: &str = "xl/worksheets/sheet1.xml";
+
+    /// Changes the expanded size of a part in the list of parts.
+    fn with_size(mut file: Vec<u8>, part: &str, size: u32) -> Vec<u8> {
         let list = find(&file, b"PK\x01\x02", 0);
+        let list = find(&file, part.as_bytes(), list) - 46;
         file[list + 24..list + 28].copy_from_slice(&size.to_le_bytes());
         file
     }
@@ -425,10 +427,64 @@ mod tests {
     fn attack_a_workbook_that_expands_without_end() {
         assert!(open(&book()).is_ok());
         assert_eq!(
-            open(&with_size(u32::MAX - 1)).err(),
+            open(&with_size(book(), SHEET, u32::MAX - 1)).err(),
             Some(ReadError::TooLarge)
         );
-        assert_eq!(open(&with_size(10)).err(), Some(ReadError::Damaged));
+        assert_eq!(
+            open(&with_size(book(), SHEET, 10)).err(),
+            Some(ReadError::Damaged)
+        );
+    }
+
+    #[test]
+    fn attack_many_sheets_that_are_slow_to_look_at() {
+        let sheet = vec![
+            vec!["Fecha".into(), "Zona".into(), "Notas".into()],
+            vec![
+                "2025-01-03".into(),
+                "Norte".into(),
+                Value::Text("x".repeat(100_000)),
+            ],
+        ];
+        let names: Vec<String> = (1..=20).map(|number| format!("Hotel {number}")).collect();
+        let sheets: Vec<_> = names
+            .iter()
+            .map(|name| (name.as_str(), sheet.clone()))
+            .collect();
+        let known = |file: &[u8], sheet: Option<&str>| {
+            let choices = Choices {
+                sheet: sheet.map(Into::into),
+                ..Choices::default()
+            };
+            let file = DataFile::open(file, &choices).expect("a workbook");
+            let findings = connect(&file, &study(), &Mapping::default(), None);
+            let is_said = super::names(findings.findings()).contains(&"unknown_sheets".to_owned());
+            let Format::Workbook { sheet, sheets, .. } = file.format else {
+                panic!("a workbook");
+            };
+            let known = sheets.iter().filter(|sheet| sheet.is_known);
+            assert_eq!(is_said, known.clone().count() < sheets.len());
+            (sheet, known.count())
+        };
+        let honest = workbook::xlsx(&sheets);
+        assert_eq!(known(&honest, None), ("Hotel 1".to_owned(), 20));
+        // The program does not know which part is a sheet, so the largest part counts for each one.
+        let large = with_size(honest, "[Content_Types].xml", 60_000_000);
+        let (sheet, count) = known(&large, None);
+        assert!(sheet == "Hotel 1" && (2..20).contains(&count), "{count}");
+        // The sheet that a person chose is always known.
+        assert_eq!(known(&large, Some("Hotel 20")).0, "Hotel 20");
+    }
+
+    #[test]
+    fn a_cell_with_the_name_of_the_locked_content_is_not_a_password() {
+        let table = vec![
+            vec!["Fecha".into(), "Notas".into()],
+            vec!["2025-01-03".into(), "EncryptedPackage".into()],
+        ];
+        assert!(open(&workbook::xls("Data", &table)).is_ok());
+        let locked = workbook::compound("EncryptedPackage", vec![1; 5000]);
+        assert_eq!(open(&locked).err(), Some(ReadError::Locked));
     }
 
     #[test]
