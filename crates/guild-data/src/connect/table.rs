@@ -4,11 +4,13 @@ use std::collections::{BTreeMap, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use super::{Counter, Work, unknown};
-use crate::file::{DataFile, Format, Header};
+use crate::dates::DateText;
+use crate::decimal::NumberText;
+use crate::file::{DataFile, Format};
 use crate::finding::Finding;
 use crate::grid::Cell;
-use crate::mapping::{Filter, Keep, SegmentLink, TEXTS};
-use crate::survey::{Example, cell_text};
+use crate::mapping::{DateSource, Filter, Keep, SegmentLink, TEXTS};
+use crate::survey::{Example, cell_text, read_date};
 use crate::words::{self, Total};
 
 impl Work<'_> {
@@ -37,39 +39,52 @@ impl Work<'_> {
                     self.findings.push(Finding::SimilarSheets { sheets });
                 }
             }
-            Format::Text { .. } => {
-                let Some(names) = self.file.names_width() else {
-                    return;
-                };
-                let (mut short, mut total) = (Counter::default(), 0);
-                for row in self.file.rows().filter(|&row| !self.file.is_blank(row)) {
-                    total += 1;
-                    if self.file.width(row) < names {
-                        short.add(|| Example::new(self.file, row, self.file.cell(row, 0)));
-                    }
-                }
-                if let Some(rows) = short.rows(total) {
-                    self.findings.push(Finding::ShortRows { rows });
-                }
+            Format::Text { .. } => self.widths(),
+        }
+    }
+
+    /// Rows of a text file with another number of cells than the names. A separator inside a value moves the cells after it.
+    fn widths(&mut self) {
+        let file = self.file;
+        let (Some(names), Some(header)) = (file.names_width(), file.header_width()) else {
+            return;
+        };
+        let (mut short, mut wider, mut extra) =
+            (Counter::default(), Counter::default(), Counter::default());
+        let mut total = 0;
+        for row in file.rows().filter(|&row| !file.is_blank(row)) {
+            total += 1;
+            let width = file.width(row);
+            let mut after = (names..width).map(|column| file.cell(row, column));
+            let start = || Example::new(file, row, file.cell(row, 0));
+            if width < names {
+                short.add(start);
+            } else if let Some(cell) = after.find(|cell| !cell.is_empty()) {
+                wider.add(|| Example::new(file, row, cell));
+            } else if width > header {
+                extra.add(start);
             }
         }
-        // Content under a column without a name, after the last name.
-        if let (Header::Line { .. }, Some(names)) = (self.file.header, self.file.names_width()) {
-            let (mut wider, mut total) = (Counter::default(), 0);
-            for row in self.file.rows().filter(|&row| !self.file.is_blank(row)) {
-                total += 1;
-                let extra = (names..self.file.width(row))
-                    .map(|column| self.file.cell(row, column))
-                    .find(|cell| !cell.is_empty());
-                if let Some(cell) = extra {
-                    wider.add(|| Example::new(self.file, row, cell));
-                }
-            }
-            let is_text = matches!(self.file.format, Format::Text { .. });
-            if let Some(rows) = wider.rows(total).filter(|_| is_text) {
-                self.findings.push(Finding::WiderRows { rows });
-            }
-        }
+        let findings = [
+            short.rows(total).map(|rows| Finding::ShortRows { rows }),
+            wider.rows(total).map(|rows| Finding::WiderRows { rows }),
+            extra.rows(total).map(|rows| Finding::ExtraCells { rows }),
+        ];
+        self.findings.extend(findings.into_iter().flatten());
+    }
+
+    /// The column of dates, when some of its rows have only a month and others a day. A month between days is usually a subtotal.
+    fn mixed_months(&self, rows: &[usize]) -> Option<usize> {
+        let Some(DateSource::Column { column, .. }) = &self.mapping.date else {
+            return None;
+        };
+        let place = self.file.column(column)?;
+        let mut dates = rows
+            .iter()
+            .filter_map(|&row| Some(read_date(self.file.cell(row, place))?.0));
+        let is_month = |date: DateText| matches!(date, DateText::Month(_));
+        let first = is_month(dates.next()?);
+        dates.any(|date| is_month(date) != first).then_some(place)
     }
 
     pub(super) fn without_totals(&mut self, all: Vec<usize>) -> Vec<usize> {
@@ -77,6 +92,7 @@ impl Work<'_> {
         let (mut dated, mut has_totals) = (0, false);
         let mut kept = Vec::with_capacity(all.len());
         let count = all.len();
+        let months = self.mixed_months(&all);
         for row in all {
             let mut found: Option<(Total, Cell<'_>)> = None;
             for cell in self.file.cells(row) {
@@ -89,6 +105,12 @@ impl Work<'_> {
                     Some(Total::Possible) => found = found.or(Some((Total::Possible, cell))),
                     None => {}
                 }
+            }
+            if let (None, Some(place)) = (&found, months) {
+                let cell = self.file.cell(row, place);
+                let date = read_date(cell);
+                let is_month = date.is_some_and(|(date, _)| matches!(date, DateText::Month(_)));
+                found = is_month.then_some((Total::Possible, cell));
             }
             let has_date = found.is_some() && self.has_date(row);
             let is_total = match (found, self.mapping.totals) {
@@ -210,9 +232,16 @@ impl Work<'_> {
                 continue;
             }
             let mut cancelled = Counter::default();
+            let asks = column.name.as_deref().is_some_and(words::asks_cancelled);
             for &row in rows {
                 let cell = self.file.cell(row, place);
-                if matches!(cell, Cell::Text(text) if words::is_cancelled(text)) {
+                let is_cancelled = match cell {
+                    Cell::Text(text) => words::is_cancelled(text) || (asks && is_yes(text)),
+                    Cell::Number(number) => asks && number == 1.0,
+                    Cell::Date(_) => asks,
+                    Cell::Empty | Cell::Error => false,
+                };
+                if is_cancelled {
                     cancelled.add(|| Example::new(self.file, row, cell));
                 }
             }
@@ -236,6 +265,12 @@ impl Work<'_> {
         }
         Some(texts)
     }
+}
+
+/// Whether a cell of a column such as "Cancelada" marks its row. An amount does not, because then the column is about money.
+fn is_yes(text: &str) -> bool {
+    let is_empty = words::is_no(text) || words::is_missing(text) || words::is_dash(text);
+    !is_empty && (text.trim() == "1" || NumberText::read(text).is_none())
 }
 
 /// A number that is equal for equal rows.

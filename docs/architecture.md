@@ -57,17 +57,37 @@ These rules prevent a wrong number without a warning:
 | In the file | What happens |
 | --- | --- |
 | `1,234` and no other proof | The person says whether the comma separates decimals |
-| `03/04/2025` and no other proof | The person says whether the day comes first |
+| `03/04/2025` or `25-01-05`, and no other proof | The person says which number is the day |
 | Stored dates next to dates as text | The file stops, because another program probably changed some of them |
 | A value outside the limits of the study | It is never clipped. The person confirms that it becomes a missing value |
-| A cell with only a dash | The person says whether it means zero |
+| A cell with only a dash or `$-` | The person says whether it means zero |
+| `####` | It is not a number and not an empty cell. The person must see it |
 | Rows with the word total | They are left out, and the person sees them |
+| Months between days | They can be subtotals, so the file stops until the person decides |
+| Rows with more cells than names | A comma inside a number can move the other cells, so the person confirms them |
+| Days without rows, much longer than the usual pause of the file | The person confirms that nothing is missing |
 | Equal rows, cancelled rows, new categories, other sheets with the same columns | The person decides |
-| The name of the column says thousands, or most values fit only with a factor | The person decides |
+| The name of the column has another unit or currency than the study | The person decides, also when there is a factor |
+| Most values fit only with a factor, or a percentage looks like a part of one | The person decides |
 
-The program keeps the connection and not the file. The next file needs answers only for what changed. The names of the columns, the factors, the filters, the categories and the answers also go to the local history. A member that changes them cannot repeat the same question about the same months, because the difference between both totals would show its change. Two questions are the same when their fields have the same identifier, the same label or the same column. So a column with a new name cannot answer an old question again. An answer counts only when both files had the same doubt. A new text in a filter or in the categories is not a change. The runtime checks this before the approval, and again in the transaction that writes the protected numbers. A refusal after that is too late, because the others can open the total without the signature of this member.
+A value keeps nine more decimals than the study until the end of its sum, and it is rounded once.
 
-`cargo run -p guild-lab -- files` reads 48 generated files with these faults. 16 need no help, 2 need one confirmation, 10 need one answer, and 20 get a message that says what is wrong. The last group has files that no program can read without a guess. The generated files are not a sample of real files, so these numbers do not say how often a real file connects.
+Some doubts have no sign in the content of the cells, so the program cannot see them:
+
+- The number format of an Excel cell. A cell that shows `$ 5 USD` or `5 thousand` only has the number 5.
+- Hidden rows and columns of Excel. The program reads them like the others.
+- A column with a correct name and wrong content, or with another meaning than its name says.
+
+The program keeps the connection and not the file. The next file needs answers only for what changed. The saved connection also has the shape of its file: the number of columns, how many columns have each name, the mark of the numbers with two meanings, and the power of ten of the usual value. It has no value. An answer stays only when the next file has the same shape:
+
+- A column stays when the same number of columns has its name.
+- The answer for `1,234` does not decide about `1.234`.
+- When the power of ten of the usual value changes by two or more, the person confirms it. The program does not see a smaller change of unit.
+- Totals and equal rows are asked again for each file.
+
+The names of the columns, the factors, the filters, the categories and the answers also go to the local history. A member that changes them cannot repeat the same question about the same months, because the difference between both totals would show its change. Two questions are the same when their fields have the same identifier, the same label or the same column. So a column with a new name cannot answer an old question again. An answer counts only when both files had the same doubt. A new text in a filter or in the categories is not a change. The runtime checks this before the approval, and again in the transaction that writes the protected numbers. A refusal after that is too late, because the others can open the total without the signature of this member.
+
+`cargo run -p guild-lab -- files` reads 57 generated files with these faults. 16 need no help, 3 need one confirmation, 14 need one answer, and 24 get a message that says what is wrong. The last group has files that no program can read without a guess. The generated files are not a sample of real files, so these numbers do not say how often a real file connects.
 
 ## The runtime of a member
 

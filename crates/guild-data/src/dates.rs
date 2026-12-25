@@ -12,7 +12,7 @@ const SERIALS: std::ops::RangeInclusive<i64> = 20_000..=80_000;
 /// Two digits of a year from here on belong to the last century.
 const LAST_CENTURY: i64 = 80;
 
-/// The order of a date that has only numbers and ends with its year.
+/// The order of a date that has only numbers and does not start with a year of four digits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DateOrder {
@@ -20,6 +20,8 @@ pub enum DateOrder {
     DayFirst,
     /// `12/31/2024`, usual in the United States.
     MonthFirst,
+    /// `24-12-31`. It looks like a date that starts with its day, so only a person can choose it.
+    YearFirst,
 }
 
 /// A text or a number that is a date.
@@ -33,6 +35,7 @@ pub(crate) enum DateText {
     Numbers {
         day_first: Option<Date>,
         month_first: Option<Date>,
+        year_first: Option<Date>,
     },
 }
 
@@ -72,21 +75,24 @@ impl DateText {
             Self::Numbers {
                 day_first: Some(_),
                 month_first: None,
+                ..
             } => Some(DateOrder::DayFirst),
             Self::Numbers {
                 day_first: None,
                 month_first: Some(_),
+                ..
             } => Some(DateOrder::MonthFirst),
             _ => None,
         }
     }
 
-    /// Whether the two orders give different days.
+    /// Whether the day and the month can change places.
     pub(crate) fn is_ambiguous(self) -> bool {
         match self {
             Self::Numbers {
                 day_first: Some(one),
                 month_first: Some(other),
+                ..
             } => one != other,
             _ => false,
         }
@@ -97,6 +103,7 @@ impl DateText {
             (Self::Day(day) | Self::Month(day), _) => Some(day),
             (Self::Numbers { day_first, .. }, DateOrder::DayFirst) => day_first,
             (Self::Numbers { month_first, .. }, DateOrder::MonthFirst) => month_first,
+            (Self::Numbers { year_first, .. }, DateOrder::YearFirst) => year_first,
         }
     }
 }
@@ -160,13 +167,20 @@ fn numeric(parts: &[Part]) -> Option<DateText> {
         [year, month, date] if year.digits == 4 => {
             day(year.number, month.number, date.number).map(DateText::Day)
         }
-        [one, two, year] => {
-            let year = year.year()?;
-            let day_first = day(year, two.number, one.number);
-            let month_first = day(year, one.number, two.number);
-            (day_first.is_some() || month_first.is_some()).then_some(DateText::Numbers {
+        [one, two, three] => {
+            let last = three.year();
+            let day_first = last.and_then(|year| day(year, two.number, one.number));
+            let month_first = last.and_then(|year| day(year, one.number, two.number));
+            let is_short = parts.iter().all(|part| part.digits == 2);
+            let first = one.year().filter(|_| is_short);
+            let year_first = first.and_then(|year| day(year, two.number, three.number));
+            let is_date = [day_first, month_first, year_first]
+                .iter()
+                .any(Option::is_some);
+            is_date.then_some(DateText::Numbers {
                 day_first,
                 month_first,
+                year_first,
             })
         }
         [year, month] if year.digits == 4 => day(year.number, month.number, 1).map(DateText::Month),
@@ -179,6 +193,7 @@ fn numeric(parts: &[Part]) -> Option<DateText> {
 fn named(text: &str) -> Option<DateText> {
     let mut month = None;
     let mut numbers = Vec::new();
+    let mut before_month = 0;
     // "05ene2024" has no spaces, so the change between letters and digits also divides.
     let mut rest = text;
     while let Some(first) = rest.chars().next() {
@@ -192,12 +207,15 @@ fn named(text: &str) -> Option<DateText> {
             if month.replace(found).is_some() {
                 return None;
             }
+            before_month = numbers.len();
         } else if !words::is_date_filler(word) {
             return None;
         }
     }
     let month = i64::from(month?);
     match numbers[..] {
+        // "25-ene" is a day without its year.
+        [year] if year.digits == 2 && before_month == 1 => None,
         [year] if year.digits != 1 => day(year.year()?, month, 1).map(DateText::Month),
         [year, date] if year.digits == 4 => day(year.number, month, date.number).map(DateText::Day),
         [date, year] => day(year.year()?, month, date.number).map(DateText::Day),
@@ -270,6 +288,9 @@ mod tests {
         assert_eq!(month.proves(), Some(DateOrder::MonthFirst));
         let same = DateText::read("5/5/2024").unwrap();
         assert!(!same.is_ambiguous() && same.proves().is_none());
+        let year = DateText::read("24-01-05").unwrap();
+        assert_eq!(year.with(DateOrder::YearFirst), Some(date("2024-01-05")));
+        assert_eq!(month.with(DateOrder::YearFirst), None);
     }
 
     #[test]
@@ -278,6 +299,7 @@ mod tests {
             "",
             "2024",
             "enero",
+            "25-ene",
             "31/02/2024",
             "2024-13-01",
             "1.5",

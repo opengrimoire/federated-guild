@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use guild_compute::{Row, Sources};
-use guild_study::{Period, Segment, Study};
+use guild_study::{Period, RowUnit, Segment, Study};
+use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::Serialize;
 
@@ -11,7 +12,8 @@ use crate::dates::DateOrder;
 use crate::decimal::Mark;
 use crate::file::{ColumnRef, DataFile};
 use crate::finding::{Finding, Need, Rows};
-use crate::mapping::{Mapping, Readings, SegmentLink};
+use crate::grid::Cell;
+use crate::mapping::{Mapping, Readings, Saved, SegmentLink, Shape};
 use crate::prepare::{self, Record};
 use crate::survey::{Days, Example, cell_text};
 
@@ -21,8 +23,12 @@ mod table;
 
 /// Texts without a category in one message.
 const SHOWN_TEXTS: usize = 50;
-/// Days without data at the start or the end of a period that are usual, for example a holiday.
+/// Days without data that are usual in a period, for example a holiday.
 const USUAL_PAUSE: i32 = 7;
+/// Days without data that are usual at the end of a week.
+const WEEKEND: i32 = 2;
+/// A file with rows only on some days has longer pauses. This many usual gaps are still a normal pause.
+const USUAL_GAPS: i32 = 3;
 
 /// What happened with the rows of the file.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -51,25 +57,36 @@ pub struct Report {
     pub order: Option<DateOrder>,
 }
 
-/// The file, connected with a study.
+/// The file, connected with a study. Its findings cannot be changed, because the rows need an answer to each of them.
 pub struct Connection {
-    /// What happened with the rows.
-    pub report: Report,
-    /// What the person must change, confirm or know, in this order.
-    pub findings: Vec<Finding>,
+    report: Report,
+    findings: Vec<Finding>,
     prepared: Option<Prepared>,
 }
 
 /// Rows that a person confirmed. This is the only way from a file to a study.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Prepared {
     /// The rows in the terms of the study.
     pub rows: Vec<Row>,
     /// What the history compares between studies.
     pub sources: Sources,
+    /// The connection to keep for the next file.
+    pub saved: Saved,
 }
 
 impl Connection {
+    /// What happened with the rows.
+    pub fn report(&self) -> &Report {
+        &self.report
+    }
+
+    /// What the person must change, confirm or know, in this order.
+    pub fn findings(&self) -> &[Finding] {
+        &self.findings
+    }
+
     /// Gives the rows when the person confirmed every finding that needs it, exactly as it is now.
     ///
     /// # Errors
@@ -93,7 +110,14 @@ impl Connection {
 }
 
 /// Connects a file with a study. It changes nothing in the file and never stops at the first problem, so that a person sees all of them.
-pub fn connect(file: &DataFile, study: &Study, mapping: &Mapping) -> Connection {
+///
+/// `earlier` is the file of the saved connection that the mapping comes from.
+pub fn connect(
+    file: &DataFile,
+    study: &Study,
+    mapping: &Mapping,
+    earlier: Option<&Shape>,
+) -> Connection {
     let mut work = Work {
         file,
         study,
@@ -101,6 +125,9 @@ pub fn connect(file: &DataFile, study: &Study, mapping: &Mapping) -> Connection 
         report: Report::default(),
         readings: Readings::default(),
         findings: Vec::new(),
+        has_better_order: false,
+        shape: Shape::of(file, mapping),
+        earlier,
     };
     let prepared = work.run();
     work.findings.sort_by_key(Finding::need);
@@ -122,6 +149,11 @@ struct Work<'a> {
     report: Report,
     readings: Readings,
     findings: Vec<Finding>,
+    /// Whether another order of the dates puts many more rows inside the study.
+    has_better_order: bool,
+    /// What this file looks like.
+    shape: Shape,
+    earlier: Option<&'a Shape>,
 }
 
 /// Counts rows with the same problem and keeps the first one.
@@ -185,6 +217,7 @@ impl<'a> Work<'a> {
         let (dates, numbers, categories) = (dates?, numbers?, categories?);
 
         let mut records = Vec::with_capacity(rows.len());
+        let mut others = Counter::default();
         for (&row, date) in rows.iter().zip(dates) {
             let Some(date) = date else { continue };
             let levels: Option<Vec<usize>> = categories
@@ -193,19 +226,31 @@ impl<'a> Work<'a> {
                 .collect();
             match levels {
                 None => self.report.other_categories += 1,
-                Some(levels) => records.push(Record {
-                    date,
-                    levels,
-                    values: numbers
-                        .iter()
-                        .zip(&self.study.fields)
-                        .map(|(numbers, field)| self.number(numbers, field, row))
-                        .collect(),
-                }),
+                Some(levels) => {
+                    if prepare::period(self.study, date).is_none() {
+                        others.add(|| Example::new(self.file, row, Cell::Date(date)));
+                    }
+                    records.push(Record {
+                        date,
+                        levels,
+                        values: numbers
+                            .iter()
+                            .zip(&self.study.fields)
+                            .map(|(numbers, field)| self.number(numbers, field, row))
+                            .collect(),
+                    });
+                }
             }
+        }
+        self.report.other_periods = others.count;
+        if let Some(rows) = others.rows(records.len()) {
+            let is_doubtful = self.has_better_order;
+            self.findings
+                .push(Finding::OtherPeriods { rows, is_doubtful });
         }
         self.report.days = Days::of(records.iter().map(|record| record.date));
         self.periods(&records);
+        self.check_sizes(&records);
         let rows = self.check_values(prepare::rows(self.study, &records));
         self.report.used = records.len() - self.report.other_periods;
         if rows.is_empty() {
@@ -219,7 +264,12 @@ impl<'a> Work<'a> {
         }
         let readings = std::mem::take(&mut self.readings);
         let sources = self.mapping.sources(self.study, readings)?;
-        Some(Prepared { rows, sources })
+        let saved = Saved::new(self.mapping.clone(), std::mem::take(&mut self.shape));
+        Some(Prepared {
+            rows,
+            sources,
+            saved,
+        })
     }
 
     fn categories(&mut self, rows: &[usize]) -> Option<Vec<Categories<'a>>> {
@@ -284,55 +334,87 @@ impl<'a> Work<'a> {
         }
     }
 
-    /// Compares the days of the file with the periods of the study.
+    /// Looks for periods of the study without rows, or with too many days without a row.
     fn periods(&mut self, records: &[Record]) {
-        let (first, last) = (self.study.first_period, self.study.last_period);
-        let period = |date| Period::containing(first.unit(), date);
-        let mut found: BTreeSet<Period> = BTreeSet::new();
-        let mut months: BTreeMap<(i16, i8), BTreeSet<Date>> = BTreeMap::new();
-        for record in records {
-            let period = period(record.date);
-            if (first..=last).contains(&period) {
-                found.insert(period);
-            } else {
-                self.report.other_periods += 1;
+        let days: BTreeSet<Date> = records.iter().map(|record| record.date).collect();
+        let mut found: BTreeMap<Period, Vec<Date>> = BTreeMap::new();
+        for &day in &days {
+            if let Some(period) = prepare::period(self.study, day) {
+                found.entry(period).or_default().push(day);
             }
-            let month = (record.date.year(), record.date.month());
-            months.entry(month).or_default().insert(record.date);
         }
-        let (Some(days), false) = (self.report.days, found.is_empty()) else {
+        if found.is_empty() {
             return;
-        };
+        }
         let count = i32::try_from(self.study.period_count()).unwrap_or(i32::MAX);
         let periods: Vec<Period> = (0..count)
-            .map(|place| first.plus(place))
-            .filter(|period| !found.contains(period))
+            .map(|place| self.study.first_period.plus(place))
+            .filter(|period| !found.contains_key(period))
             .collect();
         if !periods.is_empty() {
             self.findings.push(Finding::EmptyPeriods { periods });
         }
-        // One date for each month says nothing about its days.
-        if months.values().all(|days| days.len() == 1) {
-            return;
-        }
-        let length = |from: Date, to: Date| from.until(to).map_or(0, |span| span.get_days());
-        let starts = period(days.first);
-        let before = starts.plus(-1).end();
-        let ends = period(days.last);
-        let late = before.is_some_and(|before| length(before, days.first) > USUAL_PAUSE);
-        let early = ends
-            .end()
-            .is_some_and(|end| length(days.last, end) > USUAL_PAUSE);
-        let partial = [(starts, late), (ends, early)];
-        let partial: BTreeSet<Period> = partial
-            .into_iter()
-            .filter(|(period, partial)| *partial && found.contains(period))
-            .map(|(period, _)| period)
+        let mut gaps: Vec<i32> = days
+            .iter()
+            .zip(days.iter().skip(1))
+            .map(|(&one, &next)| days_between(one, next))
             .collect();
-        for period in partial {
-            self.findings.push(Finding::PartialPeriod { period, days });
+        gaps.sort_unstable();
+        // One day says nothing about how often the file has rows.
+        let Some(&usual) = gaps.get(gaps.len() / 2) else {
+            return;
+        };
+        let last = days.last().copied();
+        for (period, days) in found {
+            let Some(empty) = self.longest_pause(period, &days, usual * USUAL_GAPS, last) else {
+                continue;
+            };
+            self.findings.push(Finding::PartialPeriod { period, empty });
         }
     }
+
+    /// The most days without a row in a period, when they are more than a usual pause.
+    fn longest_pause(
+        &self,
+        period: Period,
+        days: &[Date],
+        usual: i32,
+        last: Option<Date>,
+    ) -> Option<Days> {
+        let is_week = self.study.row == RowUnit::Week;
+        // A week belongs to the period of its Monday, so the period also starts and ends with one.
+        let border = |day: Date| {
+            let forward = if is_week {
+                (7 - day.weekday().to_monday_zero_offset()) % 7
+            } else {
+                0
+            };
+            day.saturating_add(i64::from(forward).days())
+        };
+        let start = border(period.plus(-1).end()?);
+        let end = border(period.end()?);
+        let before = start.saturating_sub(1.days());
+        let borders = [before]
+            .into_iter()
+            .chain(days.iter().copied())
+            .chain([end]);
+        let nexts = days.iter().copied().chain([end]);
+        let pauses = borders.zip(nexts).filter(|&(from, to)| {
+            // A file that ends inside a week makes its last row too small.
+            let ends_file = is_week && to == end && Some(from) == last;
+            let pause = if ends_file { WEEKEND } else { USUAL_PAUSE };
+            days_between(from, to) - 1 > pause.max(usual)
+        });
+        let (from, to) = pauses.max_by_key(|&(from, to)| days_between(from, to))?;
+        Some(Days {
+            first: from.saturating_add(1.days()),
+            last: to.saturating_sub(1.days()),
+        })
+    }
+}
+
+fn days_between(from: Date, to: Date) -> i32 {
+    from.until(to).map_or(0, |span| span.get_days())
 }
 
 /// The texts that are not known, the ones with more rows first, and how many they are.

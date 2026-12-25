@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::units::DOLLARS;
+
 /// Digits of a number that the program reads.
 const DIGITS: usize = 30;
 /// Decimals of a number of a workbook. The rest is noise of its binary form.
@@ -74,27 +76,40 @@ impl Decimal {
         })
     }
 
-    /// The number times a factor, in units of its last digit. It rounds a half away from zero.
-    pub(crate) fn scaled(self, factor: &Factor, decimals: u8) -> Option<i64> {
+    /// The number times a factor, in units of its last digit. It rounds a half away from zero. `None` when it is too large.
+    pub(crate) fn scaled(self, factor: &Factor, decimals: u32) -> Option<i128> {
         let product = self.units.checked_mul(factor.0.units)?;
         let has = self.decimals + factor.0.decimals;
-        let needs = u32::from(decimals);
-        let units = if has <= needs {
-            product.checked_mul(10_i128.pow(needs - has))?
-        } else {
-            let Some(divisor) = 10_i128.checked_pow(has - needs) else {
-                return Some(0);
-            };
-            let half = divisor / 2 * product.signum();
-            product.checked_add(half)? / divisor
-        };
-        i64::try_from(units).ok()
+        if has <= decimals {
+            return product.checked_mul(10_i128.checked_pow(decimals - has)?);
+        }
+        // More decimals than an integer has digits: the number is almost zero.
+        Some(
+            10_i128
+                .checked_pow(has - decimals)
+                .map_or(0, |divisor| divide_round(product, divisor)),
+        )
+    }
+
+    pub(crate) fn is_negative(self) -> bool {
+        self.units < 0
     }
 
     /// The whole number, when the number has no decimals.
     pub(crate) fn whole(self) -> Option<i64> {
         let divisor = 10_i128.checked_pow(self.decimals)?;
         (self.units % divisor == 0).then(|| i64::try_from(self.units / divisor).ok())?
+    }
+}
+
+/// Divides by a positive number and rounds a half away from zero.
+pub(crate) fn divide_round(number: i128, divisor: i128) -> i128 {
+    let (whole, rest) = (number / divisor, number % divisor);
+    // The same as twice the rest against the divisor, but it cannot overflow.
+    if rest.abs() >= divisor - rest.abs() {
+        whole + number.signum()
+    } else {
+        whole
     }
 }
 
@@ -238,9 +253,6 @@ const TAGS: [(&str, &str); 18] = [
     ("%", "%"),
 ];
 
-/// Currencies that use the sign `$`.
-const DOLLARS: [&str; 7] = ["MXN", "USD", "COP", "ARS", "CLP", "CAD", "BRL"];
-
 /// Takes the sign and the tags away: `-$1,234.50 MXN` gives a negative `1,234.50` in `MXN`.
 fn strip(text: &str) -> Option<(bool, &str, Option<&'static str>)> {
     let mut body = text.trim();
@@ -285,6 +297,15 @@ fn strip(text: &str) -> Option<(bool, &str, Option<&'static str>)> {
         }
     }
     (signs <= 1).then_some((negative, body, tag))
+}
+
+/// A text without the currencies around it.
+pub(crate) fn untagged(text: &str) -> &str {
+    let mut body = text.trim();
+    while let Some((rest, _)) = strip_tag(body) {
+        body = rest;
+    }
+    body
 }
 
 fn strip_tag(body: &str) -> Option<(&str, &'static str)> {
@@ -334,7 +355,7 @@ mod tests {
 
     use super::*;
 
-    fn both(text: &str) -> (Option<i64>, Option<i64>) {
+    fn both(text: &str) -> (Option<i128>, Option<i128>) {
         let one = Factor::default();
         let number = NumberText::read(text);
         let read = |mark| number.as_ref()?.with(mark)?.scaled(&one, 2);
@@ -420,7 +441,7 @@ mod tests {
 
     proptest! {
         #[test]
-        fn formats_of_the_same_number_agree(cents in -10_000_000_000_i64..10_000_000_000) {
+        fn formats_of_the_same_number_agree(cents in -10_000_000_000_i128..10_000_000_000) {
             let sign = if cents < 0 { "-" } else { "" };
             let (whole, part) = (cents.unsigned_abs() / 100, cents.unsigned_abs() % 100);
             let digits = whole.to_string();

@@ -7,6 +7,43 @@ use guild_study::{Combine, Period, RowUnit, Study};
 use jiff::ToSpan;
 use jiff::civil::Date;
 
+use crate::decimal::divide_round;
+
+/// Decimals that an amount keeps after the last digit of its field, so that only the final value of a row is rounded.
+pub(crate) const GUARD: u32 = 9;
+/// The last digit of a field in the units of an amount.
+const DIGIT: i128 = 10_i128.pow(GUARD);
+
+/// The number of one record, before the numbers of a row are put together and rounded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Amount {
+    /// The number in billionths of the last digit of its field.
+    Exact(i128),
+    /// The number does not fit in the program, so it is outside every bound.
+    TooLarge {
+        /// Whether the number is below zero.
+        negative: bool,
+    },
+}
+
+impl Amount {
+    /// A number in units of the last digit of its field.
+    pub fn from_units(units: i64) -> Self {
+        Self::Exact(i128::from(units) * DIGIT)
+    }
+
+    /// Adds two numbers. A sum that was too large stays too large.
+    fn plus(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Exact(one), Self::Exact(two)) => one
+                .checked_add(two)
+                .map_or(Self::TooLarge { negative: two < 0 }, Self::Exact),
+            (Self::Exact(_), large) => large,
+            (large, _) => large,
+        }
+    }
+}
+
 /// One line of a file after the mapping.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Record {
@@ -14,23 +51,29 @@ pub struct Record {
     pub date: Date,
     /// The position of the category in each segment of the study.
     pub levels: Vec<usize>,
-    /// The value of each field of the study, in units of its last digit. A missing value is `None`.
-    pub values: Vec<Option<i64>>,
+    /// The value of each field of the study. A missing value is `None`.
+    pub values: Vec<Option<Amount>>,
 }
 
 /// The records of one field that become one value.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct Group {
-    sum: i128,
+    sum: Amount,
     known: i128,
     missing: bool,
 }
 
 impl Group {
-    fn add(&mut self, value: Option<i64>) {
+    const EMPTY: Self = Self {
+        sum: Amount::Exact(0),
+        known: 0,
+        missing: false,
+    };
+
+    fn add(&mut self, value: Option<Amount>) {
         match value {
             Some(value) => {
-                self.sum += i128::from(value);
+                self.sum = self.sum.plus(value);
                 self.known += 1;
             }
             None => self.missing = true,
@@ -39,17 +82,20 @@ impl Group {
 
     /// A sum with a missing part would be too small, so it is missing too. An average uses the known values.
     fn combine(self, combine: Combine) -> Option<i64> {
-        let total = match combine {
+        let parts = match combine {
             Combine::Sum if self.missing => return None,
-            Combine::Sum => self.sum,
+            Combine::Sum => 1,
             Combine::Mean if self.known == 0 => return None,
-            Combine::Mean => {
-                let doubled = 2 * self.sum + self.sum.signum() * self.known;
-                doubled / (2 * self.known)
-            }
+            Combine::Mean => self.known,
         };
+        let outside = |negative| if negative { i64::MIN } else { i64::MAX };
         // A number that does not fit is outside every bound, so the table rejects it.
-        Some(i64::try_from(total).unwrap_or(if total < 0 { i64::MIN } else { i64::MAX }))
+        Some(match self.sum {
+            Amount::Exact(sum) => {
+                i64::try_from(divide_round(sum, parts * DIGIT)).unwrap_or(outside(sum < 0))
+            }
+            Amount::TooLarge { negative } => outside(negative),
+        })
     }
 }
 
@@ -63,48 +109,47 @@ fn start(row: RowUnit, day: Date) -> Date {
     day.saturating_sub(i64::from(back).days())
 }
 
-/// Puts the records of the periods of a study together into rows. Records of other periods are left out.
+/// The period of a study that counts a day. A week belongs to the period of its Monday.
+pub(crate) fn period(study: &Study, day: Date) -> Option<Period> {
+    let period = Period::containing(study.first_period.unit(), start(study.row, day));
+    (study.first_period..=study.last_period)
+        .contains(&period)
+        .then_some(period)
+}
+
+/// Puts the records of the periods of a study together into rows. Records of other periods are left out. Each value is rounded once, after its parts are together.
 pub fn rows(study: &Study, records: &[Record]) -> Vec<Row> {
-    let period_of = |day| {
-        let period = Period::containing(study.first_period.unit(), day);
-        (study.first_period..=study.last_period)
-            .contains(&period)
-            .then_some(period)
+    let finish = |period, levels: &[usize], groups: Vec<Group>| Row {
+        period,
+        levels: levels.to_vec(),
+        values: (study.fields.iter().zip(groups))
+            .map(|(field, group)| group.combine(field.combine))
+            .collect(),
     };
-    if study.row == RowUnit::Record {
-        let rows = records.iter().filter_map(|record| {
-            Some(Row {
-                period: period_of(record.date)?,
-                levels: record.levels.clone(),
-                values: record.values.clone(),
-            })
-        });
-        return rows.collect();
-    }
-    let mut groups: BTreeMap<(Date, &[usize]), Vec<Group>> = BTreeMap::new();
-    for record in records {
-        let day = start(study.row, record.date);
-        if period_of(day).is_none() {
-            continue;
-        }
-        let groups = groups
-            .entry((day, &record.levels))
-            .or_insert_with(|| vec![Group::default(); study.fields.len()]);
+    let empty = || vec![Group::EMPTY; study.fields.len()];
+    let add = |groups: &mut Vec<Group>, record: &Record| {
         for (group, &value) in groups.iter_mut().zip(&record.values) {
             group.add(value);
         }
+    };
+    if study.row == RowUnit::Record {
+        let rows = records.iter().filter_map(|record| {
+            let mut groups = empty();
+            add(&mut groups, record);
+            Some(finish(period(study, record.date)?, &record.levels, groups))
+        });
+        return rows.collect();
     }
-    let rows = groups.into_iter().filter_map(|((day, levels), groups)| {
-        let values = study.fields.iter().zip(groups);
-        Some(Row {
-            period: period_of(day)?,
-            levels: levels.to_vec(),
-            values: values
-                .map(|(field, group)| group.combine(field.combine))
-                .collect(),
-        })
-    });
-    rows.collect()
+    let mut groups: BTreeMap<(Period, Date, &[usize]), Vec<Group>> = BTreeMap::new();
+    for record in records {
+        if let Some(period) = period(study, record.date) {
+            let key = (period, start(study.row, record.date), &record.levels[..]);
+            add(groups.entry(key).or_insert_with(empty), record);
+        }
+    }
+    let rows = groups.into_iter();
+    rows.map(|((period, _, levels), groups)| finish(period, levels, groups))
+        .collect()
 }
 
 #[cfg(test)]
@@ -133,7 +178,9 @@ mod tests {
         Record {
             date,
             levels: Vec::new(),
-            values: vec![sales, price],
+            values: [sales, price]
+                .map(|value| value.map(Amount::from_units))
+                .to_vec(),
         }
     }
 
@@ -178,6 +225,37 @@ mod tests {
             let records = parts.map(|price| record(day, Some(0), Some(price)));
             assert_eq!(values("month", &records)[0].1[1], Some(expected));
         }
+    }
+
+    #[test]
+    fn small_parts_are_not_lost_before_the_sum() {
+        let day = date(2024, 1, 8);
+        let part = Some(Amount::Exact(DIGIT * 4 / 10));
+        let small = Record {
+            date: day,
+            levels: Vec::new(),
+            values: vec![part, part],
+        };
+        let records = vec![small; 5];
+        assert_eq!(values("day", &records)[0].1, [Some(2), Some(0)]);
+        assert_eq!(values("record", &records)[4].1, [Some(0), Some(0)]);
+    }
+
+    #[test]
+    fn a_number_that_was_too_large_stays_outside_the_bounds() {
+        let day = date(2024, 1, 8);
+        let large = |amount| Record {
+            date: day,
+            levels: Vec::new(),
+            values: vec![Some(amount), Some(amount)],
+        };
+        let limit = large(Amount::Exact(i128::MAX));
+        let negative = large(Amount::TooLarge { negative: true });
+        let opposite = large(Amount::from_units(i64::MIN));
+        let over = [limit.clone(), limit, opposite.clone(), opposite];
+        assert_eq!(values("day", &over)[0].1, [Some(i64::MAX); 2]);
+        let under = [negative, record(day, Some(5), Some(5))];
+        assert_eq!(values("day", &under)[0].1, [Some(i64::MIN); 2]);
     }
 
     #[test]

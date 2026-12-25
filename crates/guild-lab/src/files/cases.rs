@@ -9,7 +9,7 @@ use super::workbook::{Value, compound, serial, xls, xlsx};
 use super::zip::zip;
 use super::{
     Answer, Case, DAYS, EARLY_DAYS, Help, Sale, category, date_order, equal_rows, income_column,
-    income_dash, income_factor, income_mark, only, rows, sales,
+    income_dash, income_factor, income_mark, only, rows, sales, totals,
 };
 
 const MONTHS: [&str; 12] = [
@@ -352,7 +352,62 @@ fn questions() -> Vec<Case> {
     let mut ends: Vec<Sale> = plain.clone();
     ends.truncate(18);
 
+    let gap: Vec<Sale> = plain
+        .iter()
+        .filter(|sale| sale.date.month() != 2 || sale.date.day() < 10)
+        .copied()
+        .collect();
+    let mut subtotals = String::new();
+    for (place, line) in table.lines().enumerate() {
+        let _ = writeln!(subtotals, "{line}");
+        if place > 0 && place % 8 == 0 {
+            let _ = writeln!(subtotals, "2025-{:02},North,9000.50,50", place / 8);
+        }
+    }
+
     vec![
+        case(
+            "Subtotals with the name of the month",
+            Help::Answer,
+            subtotals,
+            &plain,
+            totals(Keep::LeaveOut),
+        ),
+        case(
+            "The year first with two digits",
+            Help::Answer,
+            table.replace("2025-", "25-"),
+            &plain,
+            date_order(DateOrder::YearFirst),
+        ),
+        case(
+            "The zero of the accounting format",
+            Help::Answer,
+            Style {
+                income: |cents| if cents < 0 { "$-".into() } else { point(cents) },
+                ..ENGLISH
+            }
+            .table(&dash),
+            &zero,
+            income_dash(Dash::Zero),
+        ),
+        case(
+            "A column that says which sales are cancelled",
+            Help::Answer,
+            cancelled
+                .replace(",Cancelada", ",Sí")
+                .replace("Pagada", "No")
+                .replace("Estado", "Cancelada"),
+            &paid,
+            only("Cancelada", &[("No", Keep::Keep), ("Sí", Keep::LeaveOut)]),
+        ),
+        case(
+            "Two weeks without sales",
+            Help::Confirmation,
+            ENGLISH.table(&gap),
+            &gap,
+            None,
+        ),
         case(
             "Two columns with similar names",
             Help::Nothing,
@@ -496,7 +551,43 @@ fn messages() -> Vec<Case> {
     let page = format!("<html><table><tr><td>{english}</td></tr></table></html>");
     let quote = english.replacen("North", "\"North", 1);
 
+    let refused = |name, kind, file: String| Case {
+        refused: Some(kind),
+        ..message(name, file.into_bytes())
+    };
+    // The comma of the thousands moves the nights to an empty column.
+    let mut shifted = "Date,Region,Income,Nights,Notes\n".to_owned();
+    for sale in &sales {
+        let (day, zone) = (iso(sale.date), ENGLISH.zones[usize::from(sale.is_south)]);
+        let (thousands, rest) = (sale.income / 100_000, sale.income / 100 % 1000);
+        let _ = writeln!(
+            shifted,
+            "{day},{zone},{thousands},{rest:03},{},",
+            sale.nights
+        );
+    }
+
     vec![
+        refused("Thousands between commas", "extra_cells", shifted),
+        refused(
+            "Dollars in the name of the column",
+            "other_unit",
+            english.replacen("Income", "Income US$", 1),
+        ),
+        refused(
+            "A cell that was too narrow",
+            "not_numbers",
+            english.replacen("1234.56", "####", 1),
+        ),
+        message(
+            "Dates without a year",
+            Style {
+                day: |day| month_name(day).replace("-2025", ""),
+                ..ENGLISH
+            }
+            .table(&sales)
+            .into(),
+        ),
         message("Dates in two orders", mixed_dates.into_bytes()),
         message(
             "Excel that read only some dates",

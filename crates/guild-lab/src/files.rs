@@ -4,8 +4,8 @@ use std::fmt::{self, Display, Write};
 
 use guild_compute::Row;
 use guild_data::{
-    ColumnRef, Dash, DataFile, DateOrder, DateSource, Filter, Finding, Keep, Mapping, Mark, Need,
-    NumberSource, ReadError, Record, SegmentLink, connect, suggest,
+    Amount, ColumnRef, Dash, DataFile, DateOrder, DateSource, Filter, Finding, Keep, Mapping, Mark,
+    Need, NumberSource, ReadError, Record, SegmentLink, connect, suggest,
 };
 use guild_study::{
     Analysis, Combine, FORMAT, Field, Level, Measure, Period, PeriodUnit, RowUnit, Rules, Segment,
@@ -87,24 +87,24 @@ impl Case {
             Err(error) => return Ok(refused(&error)),
         };
         mapping = suggest(&file, &study, None).mapping;
-        let connection = connect(&file, &study, &mapping);
-        let mut said = names(&connection.findings);
+        let connection = connect(&file, &study, &mapping, None);
+        let mut said = names(connection.findings());
         let is_open = |findings: &[Finding], least: Need| {
             findings.iter().any(|finding| finding.need() <= least)
         };
-        let mut help = if is_open(&connection.findings, Need::Confirm) {
+        let mut help = if is_open(connection.findings(), Need::Confirm) {
             Help::Confirmation
         } else {
             Help::Nothing
         };
-        let mut findings = connection.findings.clone();
+        let mut findings = connection.findings().to_vec();
         let mut result = connection.confirm(&findings);
         // A person answers only when the program asks.
         if let (Some(answer), Help::Confirmation) = (&self.answer, help) {
             help = Help::Answer;
             answer(&mut mapping);
-            let connection = connect(&file, &study, &mapping);
-            findings.clone_from(&connection.findings);
+            let connection = connect(&file, &study, &mapping, None);
+            findings = connection.findings().to_vec();
             result = connection.confirm(&findings);
             if result.is_err() {
                 said.extend(names(&findings));
@@ -222,7 +222,9 @@ fn rows(sales: &[Sale]) -> Vec<Row> {
         .map(|sale| Record {
             date: sale.date,
             levels: vec![usize::from(sale.is_south)],
-            values: vec![Some(sale.income), Some(sale.nights)],
+            values: [sale.income, sale.nights]
+                .map(|value| Some(Amount::from_units(value)))
+                .to_vec(),
         })
         .collect();
     guild_data::rows(&study(), &records)
@@ -370,6 +372,10 @@ fn equal_rows(answer: Keep) -> Option<Answer> {
     Some(Box::new(move |mapping| mapping.equal_rows = Some(answer)))
 }
 
+fn totals(answer: Keep) -> Option<Answer> {
+    Some(Box::new(move |mapping| mapping.totals = Some(answer)))
+}
+
 #[cfg(test)]
 mod tests {
     use guild_data::{Choices, Format, Header, limits};
@@ -471,7 +477,7 @@ mod tests {
                 }
                 if let Ok(file) = open(&changed) {
                     let mapping = suggest(&file, &study, None).mapping;
-                    let _ = connect(&file, &study, &mapping);
+                    let _ = connect(&file, &study, &mapping, None);
                 }
             }
         }

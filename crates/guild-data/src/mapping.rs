@@ -11,11 +11,11 @@ use thiserror::Error;
 
 use crate::dates::DateOrder;
 use crate::decimal::{Factor, Mark};
-use crate::file::{Choices, ColumnRef};
+use crate::file::{Choices, ColumnRef, DataFile};
 
 /// The version of the stored form.
 const FORMAT: u32 = 1;
-/// The largest stored mapping.
+/// The largest stored connection.
 const BYTES: usize = 1024 * 1024;
 /// Different texts of a column that can be connected to categories or used in a filter.
 pub(crate) const TEXTS: usize = 2_000;
@@ -23,10 +23,9 @@ pub(crate) const TEXTS: usize = 2_000;
 const FILTERS: usize = 10;
 
 /// The connection of a file with a study.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Mapping {
-    format: u32,
     /// How to read the file.
     pub choices: Choices,
     /// Where the date of a row is.
@@ -43,19 +42,65 @@ pub struct Mapping {
     pub equal_rows: Option<Keep>,
 }
 
-impl Default for Mapping {
-    fn default() -> Self {
+/// What a file looked like when a person confirmed its connection. It has names of columns and sizes, and no value of the file.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shape {
+    /// How many columns the file had.
+    pub columns: usize,
+    /// How many columns had each name that the connection uses.
+    pub names: BTreeMap<String, usize>,
+    /// The numbers of each field, by its identifier.
+    pub fields: BTreeMap<String, FieldShape>,
+}
+
+/// What the numbers of a field looked like.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FieldShape {
+    /// The only mark of the numbers that had two meanings.
+    pub doubtful: Option<Mark>,
+    /// The power of ten of the usual value, in the unit of the study.
+    pub size: Option<i32>,
+}
+
+impl Shape {
+    /// The columns of a file that a mapping uses. The fields come later, from the values.
+    pub(crate) fn of(file: &DataFile, mapping: &Mapping) -> Self {
+        let names = mapping.columns().filter_map(|column| column.name.clone());
         Self {
-            format: FORMAT,
-            choices: Choices::default(),
-            date: None,
+            columns: file.columns.len(),
+            names: names
+                .map(|name| (name.clone(), count(file, &name)))
+                .collect(),
             fields: BTreeMap::new(),
-            segments: BTreeMap::new(),
-            filters: Vec::new(),
-            totals: None,
-            equal_rows: None,
         }
     }
+
+    /// Whether a column is still the same one. Its number can mean another column when there are more or fewer of them.
+    pub(crate) fn has_same(&self, file: &DataFile, column: &ColumnRef) -> bool {
+        file.column(column).is_some()
+            && match &column.name {
+                Some(name) => self.names.get(name) == Some(&count(file, name)),
+                None => self.columns == file.columns.len(),
+            }
+    }
+}
+
+fn count(file: &DataFile, name: &str) -> usize {
+    let names = file.columns.iter().map(|column| column.name.as_deref());
+    names.filter(|&known| known == Some(name)).count()
+}
+
+/// A connection that a person confirmed, to begin with it for the next file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Saved {
+    format: u32,
+    /// The connection.
+    pub mapping: Mapping,
+    /// The file that it was confirmed with.
+    pub shape: Shape,
 }
 
 /// Whether some rows are used.
@@ -195,7 +240,15 @@ pub struct Filter {
 #[error("the stored connection of the file is damaged or from another version")]
 pub struct MappingError;
 
-impl Mapping {
+impl Saved {
+    pub(crate) fn new(mapping: Mapping, shape: Shape) -> Self {
+        Self {
+            format: FORMAT,
+            mapping,
+            shape,
+        }
+    }
+
     /// The stored form.
     pub fn to_json(&self) -> Result<String, MappingError> {
         serde_json::to_string(self).map_err(|_| MappingError)
@@ -210,7 +263,8 @@ impl Mapping {
         if text.len() > BYTES {
             return Err(MappingError);
         }
-        let mapping: Self = serde_json::from_str(text).map_err(|_| MappingError)?;
+        let saved: Self = serde_json::from_str(text).map_err(|_| MappingError)?;
+        let mapping = &saved.mapping;
         let texts = mapping
             .segments
             .values()
@@ -221,11 +275,39 @@ impl Mapping {
             .chain(mapping.filters.iter().map(|filter| filter.texts.len()))
             .max();
         let is_small = texts.unwrap_or(0) <= TEXTS && mapping.filters.len() <= FILTERS;
-        if mapping.format == FORMAT && is_small {
-            Ok(mapping)
+        if saved.format == FORMAT && is_small {
+            Ok(saved)
         } else {
             Err(MappingError)
         }
+    }
+}
+
+impl DateSource {
+    /// The columns of the date.
+    pub(crate) fn columns(&self) -> impl Iterator<Item = &ColumnRef> {
+        let columns = match self {
+            Self::Column { column, .. } => [Some(column), None, None],
+            Self::Parts { year, month, day } => [Some(year), Some(month), day.as_ref()],
+        };
+        columns.into_iter().flatten()
+    }
+}
+
+impl Mapping {
+    /// Every column that it uses.
+    fn columns(&self) -> impl Iterator<Item = &ColumnRef> {
+        let fields = self.fields.values().filter_map(|link| match &link.source {
+            NumberSource::Column { column, .. } => Some(column),
+            NumberSource::Rows => None,
+        });
+        let segments = self.segments.values().filter_map(|link| match link {
+            SegmentLink::Column { column, .. } => Some(column),
+            SegmentLink::Constant { .. } => None,
+        });
+        let filters = self.filters.iter().map(|filter| &filter.column);
+        let date = self.date.iter().flat_map(DateSource::columns);
+        date.chain(fields).chain(segments).chain(filters)
     }
 
     /// What the history of the member compares between studies. The columns, the factors and the filters come from the person, and the readings from the file.
@@ -257,14 +339,7 @@ impl Mapping {
             };
             Some((segment.id.clone(), source))
         });
-        let date = match self.date.as_ref()? {
-            DateSource::Column { column, .. } => column_text(column),
-            DateSource::Parts { year, month, day } => [Some(year), Some(month), day.as_ref()]
-                .into_iter()
-                .flatten()
-                .map(column_text)
-                .collect(),
-        };
+        let date = self.date.as_ref()?.columns().map(column_text).collect();
         let mut filters: BTreeMap<String, BTreeMap<String, bool>> = BTreeMap::new();
         for filter in &self.filters {
             let texts = filters.entry(column_text(&filter.column)).or_default();

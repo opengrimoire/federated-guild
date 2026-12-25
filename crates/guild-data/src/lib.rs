@@ -28,9 +28,10 @@ pub use file::{Choices, ColumnRef, DataFile, Format, Header, SheetInfo};
 pub use finding::{Finding, Need, Rows};
 pub use grid::Cell;
 pub use mapping::{
-    Dash, DateSource, FieldLink, Filter, Keep, Mapping, MappingError, NumberSource, SegmentLink,
+    Dash, DateSource, FieldLink, FieldShape, Filter, Keep, Mapping, MappingError, NumberSource,
+    Saved, SegmentLink, Shape,
 };
-pub use prepare::{Record, rows};
+pub use prepare::{Amount, Record, rows};
 pub use suggest::{Suggestion, suggest};
 pub use survey::{Days, Example};
 pub use text::{Delimiter, Encoding};

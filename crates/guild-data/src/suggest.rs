@@ -7,9 +7,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use guild_study::{Combine, Field, Segment, Study};
 
 use crate::concepts::{self, TimeWord, tokens};
+use crate::decimal::Mark;
 use crate::file::{ColumnRef, DataFile};
 use crate::grid::Cell;
-use crate::mapping::{DateSource, FieldLink, Mapping, NumberSource, SegmentLink, TEXTS};
+use crate::mapping::{DateSource, FieldLink, Mapping, NumberSource, Saved, SegmentLink, TEXTS};
 use crate::survey::{DateSurvey, NumberSurvey, cell_text};
 use crate::units;
 
@@ -83,8 +84,8 @@ impl Profile {
     }
 }
 
-/// Suggests how to connect a file. Everything in `known` that the file still has stays as the person confirmed it.
-pub fn suggest(file: &DataFile, study: &Study, known: Option<&Mapping>) -> Suggestion {
+/// Suggests how to connect a file. The parts of `known` that mean the same in this file stay as the person confirmed them.
+pub fn suggest(file: &DataFile, study: &Study, known: Option<&Saved>) -> Suggestion {
     let rows: Vec<usize> = file
         .rows()
         .filter(|&row| !file.is_blank(row))
@@ -106,18 +107,24 @@ pub fn suggest(file: &DataFile, study: &Study, known: Option<&Mapping>) -> Sugge
     suggestion
 }
 
-/// The parts of a mapping whose columns are in the file.
-fn still_there(file: &DataFile, known: &Mapping) -> Mapping {
-    let has = |column: &ColumnRef| file.column(column).is_some();
-    let mut mapping = known.clone();
-    mapping.date = mapping.date.filter(|date| match date {
-        DateSource::Column { column, .. } => has(column),
-        DateSource::Parts { year, month, day } => {
-            has(year) && has(month) && day.as_ref().is_none_or(has)
+/// The parts of a saved connection that are safe for another file.
+fn still_there(file: &DataFile, known: &Saved) -> Mapping {
+    let has = |column: &ColumnRef| known.shape.has_same(file, column);
+    let mut mapping = known.mapping.clone();
+    // These answers are about the rows of one file.
+    (mapping.totals, mapping.equal_rows) = (None, None);
+    mapping.date = mapping.date.filter(|date| date.columns().all(has));
+    mapping.fields.retain(|id, link| match &mut link.source {
+        NumberSource::Column { column, mark, .. } => {
+            let place = file.column(column).filter(|_| has(column));
+            if let Some(place) = place
+                && mark.is_some()
+            {
+                let earlier = known.shape.fields.get(id).and_then(|field| field.doubtful);
+                *mark = mark.filter(|_| has_same_doubt(file, place, earlier));
+            }
+            place.is_some()
         }
-    });
-    mapping.fields.retain(|_, link| match &link.source {
-        NumberSource::Column { column, .. } => has(column),
         NumberSource::Rows => true,
     });
     mapping.segments.retain(|_, link| match link {
@@ -128,15 +135,15 @@ fn still_there(file: &DataFile, known: &Mapping) -> Mapping {
     mapping
 }
 
+/// Whether the numbers with two meanings of a column have the same mark as before. The answer for `1.234` says nothing about `1,234`.
+fn has_same_doubt(file: &DataFile, place: usize, earlier: Option<Mark>) -> bool {
+    let rows: Vec<usize> = file.rows().filter(|&row| !file.is_blank(row)).collect();
+    let survey = NumberSurvey::new(file, &rows, place);
+    survey.doubtful().is_none() || (survey.doubtful_mark() == earlier && earlier.is_some())
+}
+
 fn used_columns(file: &DataFile, mapping: &Mapping) -> BTreeSet<usize> {
-    let dates = match &mapping.date {
-        Some(DateSource::Column { column, .. }) => vec![column],
-        Some(DateSource::Parts { year, month, day }) => [Some(year), Some(month), day.as_ref()]
-            .into_iter()
-            .flatten()
-            .collect(),
-        None => Vec::new(),
-    };
+    let dates = mapping.date.iter().flat_map(DateSource::columns);
     let fields = mapping
         .fields
         .values()
@@ -145,7 +152,6 @@ fn used_columns(file: &DataFile, mapping: &Mapping) -> BTreeSet<usize> {
             NumberSource::Rows => None,
         });
     dates
-        .into_iter()
         .chain(fields)
         .filter_map(|column| file.column(column))
         .collect()

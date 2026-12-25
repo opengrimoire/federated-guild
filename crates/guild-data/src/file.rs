@@ -103,6 +103,8 @@ pub struct DataFile {
     first_row: usize,
     /// The number of columns up to the last name.
     names: Option<usize>,
+    /// The number of cells in the line of the names, with the empty ones.
+    header_width: Option<usize>,
 }
 
 impl DataFile {
@@ -137,6 +139,7 @@ impl DataFile {
                 line: grid.line(row),
             }),
             names: header_row.map(|row| names_width(&grid, row)),
+            header_width: header_row.map(|row| grid.width(row)),
             columns: columns(&grid, header_row),
             first_row: header_row.map_or(first, |row| row + 1),
             grid,
@@ -174,6 +177,11 @@ impl DataFile {
     /// The number of columns up to the last one with a name.
     pub(crate) fn names_width(&self) -> Option<usize> {
         self.names
+    }
+
+    /// The number of cells in the line of the names, with the empty ones.
+    pub(crate) fn header_width(&self) -> Option<usize> {
+        self.header_width
     }
 
     /// The line of the file of a row, counted from 1.

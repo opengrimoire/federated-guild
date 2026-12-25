@@ -129,30 +129,49 @@ pub(crate) fn total(text: &str) -> Option<Total> {
     possible.then_some(Total::Possible)
 }
 
+/// Words that say that a sale did not happen in the end.
+const CANCELLED: [&str; 16] = [
+    "cancelado",
+    "cancelada",
+    "cancelled",
+    "canceled",
+    "anulado",
+    "anulada",
+    "annulled",
+    "void",
+    "devuelto",
+    "devuelta",
+    "devolucion",
+    "returned",
+    "refund",
+    "refunded",
+    "reembolso",
+    "reembolsado",
+];
+
 /// Whether a text says that a sale did not happen in the end.
 pub(crate) fn is_cancelled(text: &str) -> bool {
-    const WORDS: [&str; 16] = [
-        "cancelado",
-        "cancelada",
-        "cancelled",
-        "canceled",
-        "anulado",
-        "anulada",
-        "annulled",
-        "void",
-        "devuelto",
-        "devuelta",
-        "devolucion",
-        "returned",
-        "refund",
-        "refunded",
-        "reembolso",
-        "reembolsado",
-    ];
-    WORDS.contains(&plain(text).as_str())
+    CANCELLED.contains(&plain(text).as_str())
 }
 
-/// Whether a text says that there is no value.
+/// Whether the name of a column asks if a sale was cancelled, for example "Cancelada" or "Fecha de cancelación".
+pub(crate) fn asks_cancelled(name: &str) -> bool {
+    const NOUNS: [&str; 2] = ["cancelacion", "cancellation"];
+    const FILLERS: [&str; 11] = [
+        "es", "fue", "esta", "is", "was", "fecha", "date", "dia", "day", "de", "of",
+    ];
+    let name = plain(name);
+    let is_cancelled = |word: &&str| CANCELLED.contains(word) || NOUNS.contains(word);
+    let mut others = name.split(' ').filter(|word| !is_cancelled(word));
+    name.split(' ').any(|word| is_cancelled(&word)) && others.all(|word| FILLERS.contains(&word))
+}
+
+/// Whether a text is a clear no.
+pub(crate) fn is_no(text: &str) -> bool {
+    matches!(plain(text).as_str(), "no" | "n" | "false" | "falso")
+}
+
+/// Whether a text says that there is no value. A cell of only `#` hides a number that did not fit in its column, so it is not missing.
 pub(crate) fn is_missing(text: &str) -> bool {
     const MISSING: [&str; 20] = [
         "",
@@ -176,12 +195,15 @@ pub(crate) fn is_missing(text: &str) -> bool {
         "pendiente",
         "pending",
     ];
-    text.len() <= 20 && MISSING.contains(&plain(text).as_str())
+    let is_hidden = !text.is_empty() && text.bytes().all(|byte| byte == b'#');
+    !is_hidden && text.len() <= 20 && MISSING.contains(&plain(text).as_str())
 }
 
 /// Whether a text is only a dash. It means zero in the format of accountants, and nothing in other files.
 pub(crate) fn is_dash(text: &str) -> bool {
-    text.chars().count() <= 3 && text.chars().all(|letter| matches!(letter, '-' | '–' | '—'))
+    !text.is_empty()
+        && text.chars().count() <= 3
+        && text.chars().all(|letter| matches!(letter, '-' | '–' | '—'))
 }
 
 #[cfg(test)]
@@ -208,7 +230,22 @@ mod tests {
         for text in ["N/A", "#N/A", "s/d", "Sin información", "?"] {
             assert!(is_missing(text), "{text}");
         }
-        assert!(!is_missing("0"));
+        assert!(!is_missing("0") && !is_missing("####"));
         assert!(is_dash("-") && !is_dash("-1"));
+    }
+
+    #[test]
+    fn finds_columns_that_ask_for_cancelled_sales() {
+        for name in [
+            "Cancelada",
+            "¿Fue cancelado?",
+            "Fecha de cancelación",
+            "is_refunded",
+        ] {
+            assert!(asks_cancelled(name), "{name}");
+        }
+        for name in ["", "Fecha", "Ventas canceladas", "Monto reembolsado"] {
+            assert!(!asks_cancelled(name), "{name}");
+        }
     }
 }

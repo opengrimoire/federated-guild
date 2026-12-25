@@ -1,7 +1,7 @@
 //! The three scenarios of `docs/scenarios.md`.
 
 use guild_compute::{ComputeError, Table, TableError};
-use guild_data::{Record, rows};
+use guild_data::{Amount, Record, rows};
 use guild_study::{
     Analysis, Combine, FORMAT, Feature, Field, Level, Measure, Penalty, Period, PeriodUnit,
     Regression, RowUnit, Rules, Segment, Statistic, Study, Term, Transform,
@@ -829,7 +829,10 @@ impl Organization {
             levels: study.segments.iter().map(|_| line.category).collect(),
             values: columns
                 .iter()
-                .map(|&(column, unit)| Some((line.values[column]? * unit).round() as i64))
+                .map(|&(column, unit)| {
+                    let value = (line.values[column]? * unit).round() as i64;
+                    Some(Amount::from_units(value))
+                })
                 .collect(),
         };
         Ok(self.lines.iter().map(record).collect())

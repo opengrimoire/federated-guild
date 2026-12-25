@@ -54,6 +54,11 @@ pub enum Finding {
         /// The rows.
         rows: Rows,
     },
+    /// Rows of a text file with more cells than the names, where the last ones are empty. A comma inside a number moves the cells after it, and then this is the only sign of it.
+    ExtraCells {
+        /// The rows.
+        rows: Rows,
+    },
     /// Rows of a text file that end too early.
     ShortRows {
         /// The rows.
@@ -132,6 +137,15 @@ pub enum Finding {
         /// The largest number of the file.
         largest: String,
     },
+    /// The usual value is at least ten times larger or smaller than in the file that the person confirmed before.
+    ChangedSize {
+        /// The field.
+        field: String,
+        /// Whether the values are larger now.
+        is_larger: bool,
+        /// The largest value of the file, in the unit of the study.
+        largest: String,
+    },
     /// Cells with only a dash, which can mean zero or nothing.
     Dashes {
         /// The field.
@@ -190,6 +204,13 @@ pub enum Finding {
         /// The first and the last one.
         days: Days,
     },
+    /// Rows of other periods. They are left out.
+    OtherPeriods {
+        /// The rows.
+        rows: Rows,
+        /// Whether another order of the day, the month and the year puts many more rows inside the study.
+        is_doubtful: bool,
+    },
     /// Rows without a date. They are left out.
     WithoutDate {
         /// The rows.
@@ -202,7 +223,7 @@ pub enum Finding {
         /// How many of them have a date, as a normal row.
         dated: usize,
     },
-    /// Rows that start with the word "total" and have a date.
+    /// Rows that start with the word "total" and have a date, or that have a month between rows with a day.
     MaybeTotals {
         /// The rows.
         rows: Rows,
@@ -259,12 +280,12 @@ pub enum Finding {
         /// The periods.
         periods: Vec<Period>,
     },
-    /// The file starts or ends inside a period, so its totals are too small.
+    /// A period has many days without a row, more than is usual in this file, so its totals can be too small.
     PartialPeriod {
         /// The period.
         period: Period,
-        /// The days of the file.
-        days: Days,
+        /// The most days without a row.
+        empty: Days,
     },
 }
 
@@ -292,7 +313,10 @@ impl Finding {
             | Self::TooManyTexts { .. }
             | Self::NoRows { .. }
             | Self::TooManyRows { .. } => Need::Change,
-            Self::ShortRows { rows }
+            // Some programs end each line with a separator, and not the line of the names.
+            Self::ExtraCells { rows } if rows.count == rows.of => Need::Confirm,
+            Self::ExtraCells { rows }
+            | Self::ShortRows { rows }
             | Self::NotNumbers { rows, .. }
             | Self::WithoutDate { rows } => rows.need(),
             // Then the field would have almost no value.
@@ -303,12 +327,16 @@ impl Finding {
             | Self::ChangedField { .. }
             | Self::OtherUnit { .. }
             | Self::Factor { .. }
+            | Self::ChangedSize { .. }
             | Self::OutOfBounds { .. }
             | Self::NumberDates { .. }
             | Self::EmptyPeriods { .. }
             | Self::PartialPeriod { .. } => Need::Confirm,
             Self::Totals { dated, .. } if *dated > 0 => Need::Confirm,
-            Self::Totals { .. } | Self::MissingValues { .. } => Need::Nothing,
+            Self::OtherPeriods { is_doubtful, .. } if *is_doubtful => Need::Confirm,
+            Self::Totals { .. } | Self::MissingValues { .. } | Self::OtherPeriods { .. } => {
+                Need::Nothing
+            }
         }
     }
 }

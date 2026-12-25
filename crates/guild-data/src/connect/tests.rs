@@ -8,7 +8,7 @@ use jiff::civil::date;
 use super::*;
 use crate::decimal::Factor;
 use crate::file::Choices;
-use crate::mapping::{Dash, DateSource, Filter, Keep, NumberSource};
+use crate::mapping::{Dash, DateSource, FieldLink, Filter, Keep, NumberSource};
 use crate::suggest::suggest;
 
 fn field(id: &str, label: &str, unit: &str, max: i64) -> Field {
@@ -75,9 +75,9 @@ fn result(
     let file = open(text);
     let mut mapping = suggest(&file, study, None).mapping;
     change(&mut mapping);
-    let connection = connect(&file, study, &mapping);
-    let findings = connection.findings.clone();
-    let report = connection.report.clone();
+    let connection = connect(&file, study, &mapping, None);
+    let findings = connection.findings().to_vec();
+    let report = connection.report().clone();
     (findings.clone(), report, connection.confirm(&findings))
 }
 
@@ -217,7 +217,7 @@ fn a_value_outside_the_limits_is_never_clipped() {
     assert_eq!(incomes(&prepared.expect("confirmed"))[1], None);
     let file = open(&text);
     let mapping = suggest(&file, &study(), None).mapping;
-    let open = connect(&file, &study(), &mapping).confirm(&[]);
+    let open = connect(&file, &study(), &mapping, None).confirm(&[]);
     assert_eq!(open, Err(findings));
 }
 
@@ -420,21 +420,23 @@ fn a_changed_study_asks_again() {
     let mut study = study();
     let mapping = suggest(&file, &study, None).mapping;
     study.fields[0].meaning = "Con impuestos".into();
-    let findings = connect(&file, &study, &mapping).findings;
+    let findings = connect(&file, &study, &mapping, None).findings().to_vec();
     assert!(matches!(&findings[..], [Finding::ChangedField { .. }]));
 }
 
 #[test]
 fn next_month_needs_only_the_differences() {
     let study = study();
-    let mapping = suggest(&open(NORMAL), &study, None).mapping;
-    let stored = Mapping::from_json(&mapping.to_json().expect("text")).expect("the same");
-    assert_eq!(stored, mapping);
+    let (_, _, prepared) = result(NORMAL, &study, |_| {});
+    let saved = prepared.expect("no question").saved;
+    let stored = Saved::from_json(&saved.to_json().expect("text")).expect("the same");
+    assert_eq!(stored, saved);
+    let mapping = &saved.mapping;
 
     let same = open(&NORMAL.replace("800,00", "805,00"));
-    assert_eq!(suggest(&same, &study, Some(&stored)).mapping, mapping);
-    let connection = connect(&same, &study, &stored);
-    assert!(connection.findings.is_empty());
+    assert_eq!(suggest(&same, &study, Some(&stored)).mapping, *mapping);
+    let connection = connect(&same, &study, mapping, Some(&stored.shape));
+    assert!(connection.findings().is_empty());
 
     // The name of the income changed, so only the income is open.
     let changed = open(&NORMAL.replace("Ingresos", "Folio"));
@@ -443,7 +445,7 @@ fn next_month_needs_only_the_differences() {
         (&next.date, &next.segments),
         (&mapping.date, &mapping.segments)
     );
-    let findings = connect(&changed, &study, &next).findings;
+    let findings = connect(&changed, &study, &next, None).findings().to_vec();
     assert!(matches!(&findings[..], [Finding::NoSource { target }] if target == "income"));
 }
 
@@ -496,4 +498,216 @@ fn months_as_columns_stop() {
     let (findings, _, prepared) = result(text, &study(), |_| {});
     assert!(findings.contains(&Finding::MonthColumns));
     assert!(prepared.is_err());
+}
+
+/// A line for every second day of the study, from the place and the day.
+fn table(names: &str, line: impl Fn(usize, Date) -> String) -> String {
+    let days = (1..=3).flat_map(|month| (1..=28).step_by(2).map(move |day| (month, day)));
+    let lines = days
+        .enumerate()
+        .map(|(place, (month, day))| line(place, date(2025, month, day)));
+    std::iter::once(names.to_owned())
+        .chain(lines)
+        .map(|line| line + "\n")
+        .collect()
+}
+
+/// Sales in one zone with different incomes.
+fn incomes_table(name: &str, income: impl Fn(usize) -> String) -> String {
+    table(&format!("Fecha,Zona,{name}"), |place, day| {
+        format!("{day},Norte,{}", income(place))
+    })
+}
+
+fn kinds(findings: &[Finding]) -> Vec<String> {
+    let kind = |finding| serde_json::to_value(finding).expect("a finding")["kind"].clone();
+    let kinds = findings.iter().map(kind);
+    kinds
+        .map(|kind| kind.as_str().expect("a name").to_owned())
+        .collect()
+}
+
+/// Saves the connection of a file after an answer and suggests it for the next one.
+fn next(
+    text: &str,
+    change: impl FnOnce(&mut Mapping),
+    next: &str,
+) -> (Vec<Finding>, Result<Prepared, Vec<Finding>>) {
+    let (_, _, prepared) = result(text, &study(), change);
+    let saved = prepared.expect("the first file connects").saved;
+    let file = open(next);
+    let mapping = suggest(&file, &study(), Some(&saved)).mapping;
+    let connection = connect(&file, &study(), &mapping, Some(&saved.shape));
+    let findings = connection.findings().to_vec();
+    (findings.clone(), connection.confirm(&findings))
+}
+
+#[test]
+fn a_saved_mark_does_not_decide_about_the_other_mark() {
+    let points = incomes_table("Ingresos", |place| format!("1.2{place:02}"));
+    let commas = points.replace(",1.2", ";1,2").replace(",N", ";N");
+    let commas = commas.replacen("Fecha,Zona,", "Fecha;Zona;", 1);
+    let thousands =
+        |mapping: &mut Mapping| set_income(mapping, |mark, _, _| *mark = Some(Mark::Comma));
+    let (findings, prepared) = next(&points, thousands, &points.replace("1.2", "1.3"));
+    assert!(findings.is_empty(), "{findings:?}");
+    assert_eq!(
+        incomes(&prepared.expect("the same doubt"))[0],
+        Some(130_000)
+    );
+    let (findings, prepared) = next(&points, thousands, &commas);
+    assert_eq!(kinds(&findings), ["unclear_numbers"]);
+    assert!(prepared.is_err());
+}
+
+#[test]
+fn a_saved_connection_does_not_follow_a_number_to_another_column() {
+    let first = table("Fecha,Zona,Ventas,Ventas", |place, day| {
+        format!("{day},Norte,{place}.50,777.50")
+    });
+    let more = table("Fecha,Zona,Ventas,Ventas,Ventas", |place, day| {
+        format!("{day},Norte,5.50,{place}.50,777.50")
+    });
+    let choose = |mapping: &mut Mapping| {
+        let source = NumberSource::column(ColumnRef {
+            name: Some("Ventas".into()),
+            number: 1,
+        });
+        let link = FieldLink::new(&study().fields[0], source);
+        mapping.fields.insert("income".into(), link);
+    };
+    let (findings, _) = next(&first, choose, &first);
+    assert!(findings.is_empty(), "{findings:?}");
+    let (findings, prepared) = next(&first, choose, &more);
+    assert_eq!(kinds(&findings), ["no_source"]);
+    assert!(prepared.is_err());
+}
+
+#[test]
+fn answers_about_the_rows_of_a_file_are_not_kept() {
+    let once = NORMAL.to_owned() + "28/03/2025;Norte;950,25\n";
+    let keep = |mapping: &mut Mapping| mapping.equal_rows = Some(Keep::Keep);
+    let (findings, _) = next(&once, keep, &once);
+    assert_eq!(kinds(&findings), ["equal_rows"]);
+}
+
+#[test]
+fn a_change_of_the_usual_size_is_a_question() {
+    let pesos = incomes_table("Ingresos", |place| format!("{}.5", 20_000 + place));
+    let small = incomes_table("Ingresos", |place| format!("{}.5", 20 + place));
+    let (findings, _) = next(&pesos, |_| {}, &pesos.replace(",20", ",31"));
+    assert!(findings.is_empty(), "{findings:?}");
+    for (first, second, larger) in [(&pesos, &small, false), (&small, &pesos, true)] {
+        let (findings, _) = next(first, |_| {}, second);
+        let [Finding::ChangedSize { is_larger, .. }] = &findings[..] else {
+            panic!("{findings:?}");
+        };
+        assert_eq!(*is_larger, larger);
+        assert_eq!(findings[0].need(), Need::Confirm);
+    }
+}
+
+#[test]
+fn a_saved_connection_holds_no_value_of_the_file() {
+    let (_, _, prepared) = result(NORMAL, &study(), |_| {});
+    let text = prepared.expect("no question").saved.to_json();
+    let text = text.expect("text");
+    for value in ["1200", "1.200", "800", "950", "120050", "95025"] {
+        assert!(!text.contains(value), "{value} in {text}");
+    }
+}
+
+#[test]
+fn a_comma_inside_a_number_that_moves_the_cells_is_a_question() {
+    let text = table("Fecha,Zona,Ingresos,Notas", |place, day| {
+        format!("{day},Norte,1,2{place:02},")
+    });
+    let (findings, _, _) = result(&text, &study(), |_| {});
+    assert_eq!(kinds(&findings), ["extra_cells"]);
+    assert_eq!(findings[0].need(), Need::Confirm);
+}
+
+#[test]
+fn units_in_a_name_need_a_confirmation() {
+    let named = |name| {
+        let text = incomes_table(name, |place| format!("{}.5", 10 + place));
+        kinds(&result(&text, &study(), |_| {}).0)
+    };
+    assert!(named("Ingresos").is_empty());
+    assert!(named("Ingresos MXN").is_empty());
+    assert_eq!(named("Ingresos US$"), ["other_unit"]);
+    assert_eq!(named("Ingresos MDD"), ["other_unit", "factor"]);
+    assert_eq!(named("Ingresos (miles)"), ["factor"]);
+}
+
+#[test]
+fn another_currency_stays_a_question_with_a_factor() {
+    let text = incomes_table("Ingresos USD", |place| format!("{}.5", 10 + place));
+    let (findings, _, _) = result(&text, &study(), |mapping| {
+        set_income(mapping, |_, factor, _| {
+            *factor = "17.2".parse().expect("a factor");
+        });
+    });
+    assert_eq!(kinds(&findings), ["other_unit"]);
+}
+
+#[test]
+fn a_year_with_two_digits_is_never_a_day_without_an_answer() {
+    let text = incomes_table("Ingresos", |place| format!("{place}.5")).replace("\n2025-", "\n25-");
+    let (findings, _, prepared) = result(&text, &study(), |_| {});
+    assert_eq!(kinds(&findings), ["unclear_dates"]);
+    assert!(prepared.is_err());
+    let (findings, report, _) = result(&text, &study(), |mapping| {
+        let Some(DateSource::Column { order, .. }) = &mut mapping.date else {
+            panic!("the date has a column");
+        };
+        *order = Some(DateOrder::YearFirst);
+    });
+    assert!(findings.is_empty(), "{findings:?}");
+    assert_eq!((report.rows, report.used), (42, 42));
+}
+
+#[test]
+fn months_between_days_can_be_subtotals() {
+    let text = incomes_table("Ingresos", |place| format!("{place}.5")) + "Enero 2025,Norte,98\n";
+    let (findings, _, prepared) = result(&text, &study(), |_| {});
+    assert_eq!(kinds(&findings), ["maybe_totals"]);
+    assert!(prepared.is_err());
+}
+
+#[test]
+fn a_long_pause_is_a_question_in_any_place() {
+    let all = incomes_table("Ingresos", |place| format!("{place}.5"));
+    let without = |start: &str, end: &str| -> String {
+        let is_out = |line: &&str| (start..=end).contains(&line.get(..10).unwrap_or_default());
+        let lines = all.lines().filter(|line| !is_out(line));
+        lines.map(|line| format!("{line}\n")).collect()
+    };
+    let findings = |text: &str| kinds(&result(text, &study(), |_| {}).0);
+    assert!(findings(&all).is_empty());
+    assert!(findings(&without("2025-02-04", "2025-02-08")).is_empty());
+    assert_eq!(
+        findings(&without("2025-02-04", "2025-02-27")),
+        ["partial_period"]
+    );
+    // One late sale of another year does not hide the end of the file.
+    let late = without("2025-03-10", "2025-03-31") + "2025-12-30,Norte,1.5\n";
+    assert_eq!(findings(&late), ["partial_period", "other_periods"]);
+}
+
+#[test]
+fn a_column_that_says_yes_to_cancelled_is_a_question() {
+    let text = table("Fecha,Zona,Ingresos,Cancelada", |place, day| {
+        let answer = if place % 9 == 0 { "Sí" } else { "No" };
+        format!("{day},Norte,{place}.5,{answer}")
+    });
+    let (findings, _, _) = result(&text, &study(), |_| {});
+    assert_eq!(kinds(&findings), ["cancelled"]);
+}
+
+#[test]
+fn a_narrow_cell_of_excel_is_not_an_empty_cell() {
+    let text = NORMAL.replace("800,00", "####");
+    let (findings, _, _) = result(&text, &study(), |_| {});
+    assert_eq!(kinds(&findings), ["not_numbers"]);
 }

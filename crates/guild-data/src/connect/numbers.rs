@@ -6,10 +6,11 @@ use guild_compute::{Answers, Row};
 use guild_study::{Combine, Field, RowUnit};
 
 use super::{Counter, Work};
-use crate::decimal::{Decimal, Factor, Mark};
+use crate::decimal::{Decimal, Factor, Mark, NumberText};
 use crate::file::ColumnRef;
 use crate::finding::Finding;
-use crate::mapping::{Dash, NumberSource};
+use crate::mapping::{Dash, FieldShape, NumberSource};
+use crate::prepare::{Amount, GUARD, Record};
 use crate::survey::{Example, NumberCell, NumberSurvey};
 use crate::units;
 
@@ -56,7 +57,7 @@ impl<'a> Work<'a> {
             .iter()
             .flatten()
             .flatten()
-            .filter_map(|look| look.chosen.or_else(|| look.survey.mark()))
+            .filter_map(|look| look.survey.mark().or(look.chosen))
             .collect();
         let shared = proved
             .first()
@@ -136,15 +137,15 @@ impl<'a> Work<'a> {
                 example: example.clone(),
             });
         }
-        let mark = self.mark(field, &look, shared)?;
-        let has_marks = [
-            &look.survey.point,
-            &look.survey.comma,
-            &look.survey.ambiguous,
-        ];
-        if has_marks.into_iter().any(Option::is_some) {
+        let mark = self.mark(field, &look, shared, rows)?;
+        if look.survey.mark().is_some() || look.survey.doubtful().is_some() {
             self.report.marks.insert(field.id.clone(), mark);
         }
+        let shape = FieldShape {
+            doubtful: look.survey.doubtful_mark(),
+            size: None,
+        };
+        self.shape.fields.insert(field.id.clone(), shape);
         let answers = answers(&look, mark);
         self.readings.fields.insert(field.id.clone(), answers);
         let mut wrong = Counter::default();
@@ -183,40 +184,70 @@ impl<'a> Work<'a> {
         })
     }
 
-    /// Decides what separates the decimals. Only a proof or a person can decide it.
-    fn mark(&mut self, field: &Field, look: &Look<'_>, shared: Option<Mark>) -> Option<Mark> {
-        if look.chosen.is_some() {
-            return look.chosen;
-        }
+    /// Decides what separates the decimals. Only a proof or a person can decide it, and a person cannot decide against a proof.
+    fn mark(
+        &mut self,
+        field: &Field,
+        look: &Look<'_>,
+        shared: Option<Mark>,
+        rows: &[usize],
+    ) -> Option<Mark> {
         let survey = &look.survey;
-        let field_id = || field.id.clone();
-        if let (Some(point), Some(comma)) = (&survey.point, &survey.comma) {
+        let doubtful = survey.doubtful();
+        let mut mixed = |point: &Example, comma: &Example| {
             self.findings.push(Finding::MixedNumbers {
-                field: field_id(),
+                field: field.id.clone(),
                 point: point.clone(),
                 comma: comma.clone(),
             });
-            return None;
-        }
-        if let Some(mark) = survey.mark() {
-            return Some(mark);
-        }
-        let Some(example) = &survey.ambiguous else {
-            return Some(shared.unwrap_or(Mark::Point));
+            None
         };
-        // Another column can decide, except when it would give parts of something that the study counts in whole units.
-        let is_whole = |mark| {
-            let cell = crate::decimal::NumberText::read(&example.text);
-            cell.and_then(|number| number.with(mark)?.whole()).is_some()
+        match (&survey.point, &survey.comma) {
+            (Some(point), Some(comma)) => return mixed(point, comma),
+            (Some(point), None) => match doubtful {
+                Some(other) if look.chosen == Some(Mark::Comma) => return mixed(point, other),
+                _ => return Some(Mark::Point),
+            },
+            (None, Some(comma)) => match doubtful {
+                Some(other) if look.chosen == Some(Mark::Point) => return mixed(other, comma),
+                _ => return Some(Mark::Comma),
+            },
+            (None, None) => {}
+        }
+        let Some(example) = doubtful else {
+            return Some(look.chosen.or(shared).unwrap_or(Mark::Point));
         };
-        let mark = shared.filter(|&mark| field.decimals > 0 || is_whole(mark));
+        if look.chosen.is_some() {
+            return look.chosen;
+        }
+        if let (Some(point), Some(comma)) = (&survey.doubtful_point, &survey.doubtful_comma) {
+            return mixed(point, comma);
+        }
+        // Another column can decide, except when it gives this one more decimals than the study has.
+        let mark = shared.filter(|&mark| self.fits_decimals(field, look, mark, rows));
         if mark.is_none() {
             self.findings.push(Finding::UnclearNumbers {
-                field: field_id(),
+                field: field.id.clone(),
                 example: example.clone(),
             });
         }
         mark
+    }
+
+    /// Whether no doubtful number of a column needs rounding with a mark.
+    fn fits_decimals(&self, field: &Field, look: &Look<'_>, mark: Mark, rows: &[usize]) -> bool {
+        let mut numbers = rows.iter().filter_map(|&row| {
+            match NumberCell::read(self.file.cell(row, look.place)) {
+                NumberCell::Text(number) if number.is_ambiguous() => Some(number),
+                _ => None,
+            }
+        });
+        let digit = 10_i128.pow(GUARD);
+        numbers.all(|number: NumberText| {
+            let value = number.with(mark);
+            let value = value.and_then(|value| value.scaled(look.factor, precision(field)));
+            value.is_some_and(|value| value % digit == 0)
+        })
     }
 
     /// Compares what the file says about its unit with the unit of the study.
@@ -230,47 +261,45 @@ impl<'a> Work<'a> {
                 units,
             });
         }
-        if *look.factor != Factor::default() {
-            // The person already changed the unit.
-            return;
-        }
         let name = look.column.name.as_deref().unwrap_or_default();
-        let wanted = units::of(&format!("{} {}", field.unit, field.label));
+        let of_study = format!("{} {}", field.unit, field.label);
+        let wanted = units::of(&of_study);
         let mut found = units::of(name);
-        found.extend(survey.tags.iter().filter(|&&tag| tag != "$"));
-        if survey.tags.len() < 2 && !found.is_empty() && found.is_disjoint(&wanted) {
-            let unit = found.iter().copied().collect::<Vec<_>>().join(", ");
+        found.extend(&survey.tags);
+        let strange = units::strange(&found, &wanted);
+        // A factor changes the size of a number and not its currency, so this question stays with a factor.
+        if survey.tags.len() < 2 && !strange.is_empty() {
             self.findings.push(Finding::OtherUnit {
                 field: field_id(),
-                unit,
+                unit: strange.join(", "),
             });
         }
-        let largest = || self.largest(look, rows);
-        let study_factor = units::factor(&format!("{} {}", field.unit, field.label));
-        let factor = match units::factor(name) {
-            Some(factor) if study_factor.is_none() => Some(factor),
-            _ => {
-                let is_percent = wanted.contains("%") && !survey.tags.contains("%");
-                let one = 10_i64.pow(u32::from(field.decimals));
-                let is_part = is_percent
-                    && field.max >= 10 * one
-                    && largest().is_some_and(|(_, value)| (1..=one).contains(&value));
-                is_part.then_some(PERCENT)
-            }
+        if *look.factor != Factor::default() {
+            // The person already changed the size.
+            return;
+        }
+        let (largest, size) = self.largest(look, rows).unwrap_or_default();
+        let power = units::power(name) - units::power(&of_study);
+        let factor = if power == 0 {
+            let is_percent = wanted.contains("%") && !survey.tags.contains("%");
+            let has_large = field.max >= 10 * 10_i64.pow(u32::from(field.decimals));
+            let is_part = is_percent && has_large && (1..=LARGEST_PART).contains(&size);
+            is_part.then(|| PERCENT.to_owned())
+        } else {
+            Some(units::factor(power))
         };
         if let Some(factor) = factor {
-            let largest = largest().map_or_else(String::new, |(text, _)| text);
             self.findings.push(Finding::Factor {
                 field: field_id(),
-                factor: factor.to_owned(),
+                factor,
                 largest,
             });
         }
     }
 
-    /// The largest number of a column without its sign, as a text and in units of the last digit of a percentage.
-    fn largest(&self, look: &Look<'_>, rows: &[usize]) -> Option<(String, i64)> {
-        let mark = look.chosen.or_else(|| look.survey.mark());
+    /// The largest number of a column without its sign, as a text and in units of [`LARGEST_DECIMALS`].
+    fn largest(&self, look: &Look<'_>, rows: &[usize]) -> Option<(String, i128)> {
+        let mark = look.survey.mark().or(look.chosen);
         let numbers = rows.iter().filter_map(|&row| {
             let number = match NumberCell::read(self.file.cell(row, look.place)) {
                 NumberCell::Exact(number) => number,
@@ -279,12 +308,17 @@ impl<'a> Work<'a> {
             };
             number.scaled(look.factor, LARGEST_DECIMALS)
         });
-        let largest = numbers.map(i64::saturating_abs).max()?;
+        let largest = numbers.map(i128::abs).max()?;
         Some((show(largest, LARGEST_DECIMALS), largest))
     }
 
-    /// The value of a field in units of its last digit.
-    pub(super) fn number(&self, numbers: &Numbers<'_>, field: &Field, row: usize) -> Option<i64> {
+    /// The value of a field in one row.
+    pub(super) fn number(
+        &self,
+        numbers: &Numbers<'_>,
+        field: &Field,
+        row: usize,
+    ) -> Option<Amount> {
         let Numbers::Column {
             place,
             mark,
@@ -292,16 +326,56 @@ impl<'a> Work<'a> {
             dash,
         } = numbers
         else {
-            return Some(10_i64.pow(u32::from(field.decimals)));
+            return Some(Amount::from_units(10_i64.pow(u32::from(field.decimals))));
         };
         let number: Decimal = match NumberCell::read(self.file.cell(row, *place)) {
             NumberCell::Exact(number) => number,
             NumberCell::Text(number) => number.with(*mark)?,
-            NumberCell::Dash if *dash == Some(Dash::Zero) => return Some(0),
+            NumberCell::Dash if *dash == Some(Dash::Zero) => return Some(Amount::from_units(0)),
             NumberCell::Dash | NumberCell::Missing | NumberCell::Wrong => return None,
         };
-        // A number that does not fit is outside every limit, so the check of the limits finds it.
-        number.scaled(factor, field.decimals).or(Some(i64::MAX))
+        let negative = number.is_negative();
+        let value = number.scaled(factor, precision(field));
+        Some(value.map_or(Amount::TooLarge { negative }, Amount::Exact))
+    }
+
+    /// Compares the size of the values with the file that the person confirmed before. A saved factor or mark is wrong when a program starts to write another unit.
+    pub(super) fn check_sizes(&mut self, records: &[Record]) {
+        let study = self.study;
+        for (place, field) in study.fields.iter().enumerate() {
+            let Some(shape) = self.shape.fields.get_mut(&field.id) else {
+                continue;
+            };
+            let mut values: Vec<i128> = records
+                .iter()
+                .filter_map(|record| match record.values[place]? {
+                    Amount::Exact(value) if value != 0 => Some(value.abs()),
+                    _ => None,
+                })
+                .collect();
+            values.sort_unstable();
+            let Some(&usual) = values.get(values.len() / 2) else {
+                continue;
+            };
+            let power = |number: u32| i32::try_from(number).unwrap_or(i32::MAX);
+            let size = power(usual.ilog10()) - power(precision(field));
+            shape.size = Some(size);
+            let link = self.mapping.fields.get(&field.id);
+            let earlier = self
+                .earlier
+                .filter(|_| link.is_some_and(|link| link.fits(field)));
+            let earlier = earlier.and_then(|earlier| earlier.fields.get(&field.id)?.size);
+            let (Some(earlier), Some(&largest)) = (earlier, values.last()) else {
+                continue;
+            };
+            if size.abs_diff(earlier) >= CHANGED_SIZE {
+                self.findings.push(Finding::ChangedSize {
+                    field: field.id.clone(),
+                    is_larger: size > earlier,
+                    largest: show(largest, precision(field)),
+                });
+            }
+        }
     }
 
     /// Compares the rows of the study with its limits. A value outside them becomes missing after the person confirms it.
@@ -323,7 +397,7 @@ impl<'a> Work<'a> {
                 self.findings.push(Finding::Factor {
                     field: field.id.clone(),
                     factor: factor.to_owned(),
-                    largest: show(largest, field.decimals),
+                    largest: show(largest.into(), field.decimals.into()),
                 });
             }
             if outside > 0 {
@@ -331,8 +405,8 @@ impl<'a> Work<'a> {
                     field: field.id.clone(),
                     count: outside,
                     of: values.len(),
-                    smallest: show(smallest, field.decimals),
-                    largest: show(largest, field.decimals),
+                    smallest: show(smallest.into(), field.decimals.into()),
+                    largest: show(largest.into(), field.decimals.into()),
                 });
                 for value in rows.iter_mut().map(|row| &mut row.values[place]) {
                     *value = value.filter(|value| limits.contains(value));
@@ -395,17 +469,24 @@ fn answers(look: &Look<'_>, mark: Mark) -> Answers {
     known.collect()
 }
 
+/// Powers of ten between two files that are never normal. Cents, percentages and thousands are at least two apart.
+const CHANGED_SIZE: u32 = 2;
+
+/// The decimals of an amount of a field.
+fn precision(field: &Field) -> u32 {
+    u32::from(field.decimals) + GUARD
+}
+
 /// Decimals of a number in a message.
-const LARGEST_DECIMALS: u8 = 6;
+const LARGEST_DECIMALS: u32 = 6;
+/// Parts of one can be a little larger than one, for example an occupancy with extra beds. A larger number is already a percentage.
+const LARGEST_PART: i128 = 2 * 10_i128.pow(LARGEST_DECIMALS);
 
 /// A value with its decimals, without zeros at the end.
-fn show(value: i64, decimals: u8) -> String {
-    let digits = format!(
-        "{:0>width$}",
-        value.unsigned_abs(),
-        width = usize::from(decimals) + 1
-    );
-    let (whole, part) = digits.split_at(digits.len() - usize::from(decimals));
+fn show(value: i128, decimals: u32) -> String {
+    let decimals = decimals as usize;
+    let digits = format!("{:0>width$}", value.unsigned_abs(), width = decimals + 1);
+    let (whole, part) = digits.split_at(digits.len() - decimals);
     let part = part.trim_end_matches('0');
     let sign = if value < 0 { "-" } else { "" };
     let point = if part.is_empty() { "" } else { "." };

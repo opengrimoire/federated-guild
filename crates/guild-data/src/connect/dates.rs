@@ -10,6 +10,7 @@ use crate::file::ColumnRef;
 use crate::finding::Finding;
 use crate::grid::Cell;
 use crate::mapping::DateSource;
+use crate::prepare;
 use crate::survey::{DateSurvey, Days, Example, NumberCell, read_date};
 use crate::words;
 
@@ -26,7 +27,18 @@ impl Work<'_> {
             DateSource::Column { column, order } => {
                 let place = self.find(column)?;
                 let survey = DateSurvey::new(self.file, rows, place);
-                let order = self.order(&survey, *order)?;
+                let chosen = *order;
+                let order = self.order(&survey, chosen)?;
+                if self.report.order.is_some()
+                    && let Some(other) = self.better_order(rows, place, order)
+                {
+                    if chosen.is_none() {
+                        let example = self.first_change(rows, place, [order, other])?;
+                        self.findings.push(Finding::UnclearDates { example });
+                        return None;
+                    }
+                    self.has_better_order = true;
+                }
                 if let Some(example) = survey.month.clone().filter(|_| needs_days) {
                     self.findings.push(Finding::OnlyMonths { example });
                 }
@@ -66,17 +78,70 @@ impl Work<'_> {
         Some(dates)
     }
 
+    /// Another order that reads as many dates and puts more than twice as many inside the periods of the study. Then a proof is not enough: `24-01-05` can start with its year.
+    fn better_order(&self, rows: &[usize], place: usize, order: DateOrder) -> Option<DateOrder> {
+        let count = |order| {
+            let dates = rows
+                .iter()
+                .filter_map(|&row| read_date(self.file.cell(row, place))?.0.with(order));
+            dates.fold((0_usize, 0_usize), |(all, inside), date| {
+                let is_inside = prepare::period(self.study, date).is_some();
+                (all + 1, inside + usize::from(is_inside))
+            })
+        };
+        let (all, inside) = count(order);
+        let orders = [
+            DateOrder::DayFirst,
+            DateOrder::MonthFirst,
+            DateOrder::YearFirst,
+        ];
+        orders
+            .into_iter()
+            .filter(|&other| other != order)
+            .find(|&other| {
+                let (other_all, other_inside) = count(other);
+                other_all >= all && other_inside > inside * 2
+            })
+    }
+
+    /// The first date that two orders read differently.
+    fn first_change(
+        &self,
+        rows: &[usize],
+        place: usize,
+        [one, other]: [DateOrder; 2],
+    ) -> Option<Example> {
+        rows.iter().find_map(|&row| {
+            let cell = self.file.cell(row, place);
+            let (date, _) = read_date(cell)?;
+            (date.with(one) != date.with(other)).then(|| Example::new(self.file, row, cell))
+        })
+    }
+
     /// The order of the numbers of a date. A program that opens a file with the wrong order changes some dates and leaves the others as texts, so stored dates next to texts are not safe.
     pub(super) fn order(
         &mut self,
         survey: &DateSurvey,
         chosen: Option<DateOrder>,
     ) -> Option<DateOrder> {
-        let numeric = [&survey.day_first, &survey.month_first, &survey.ambiguous];
+        let numeric = [
+            &survey.day_first,
+            &survey.month_first,
+            &survey.ambiguous,
+            &survey.year_first,
+        ];
         let text = numeric.into_iter().flatten().next();
+        let proof = numeric[..2].iter().find_map(|proof| proof.as_ref());
+        let (proved, is_day) = (survey.order(), chosen != Some(DateOrder::YearFirst));
         let conflict = match (&survey.typed, text) {
             (Some(typed), Some(text)) => Some((typed, text)),
-            _ if chosen.is_none() => survey.day_first.as_ref().zip(survey.month_first.as_ref()),
+            _ if is_day && survey.day_first.is_some() && survey.month_first.is_some() => {
+                survey.day_first.as_ref().zip(survey.month_first.as_ref())
+            }
+            // The person chose an order that the file disproves, so the other dates can have both.
+            _ if is_day && proved.is_some() && chosen.is_some() && proved != chosen => {
+                proof.zip(survey.ambiguous.as_ref())
+            }
             _ => None,
         };
         if let Some((one, other)) = conflict {
@@ -86,17 +151,19 @@ impl Work<'_> {
             });
             return None;
         }
-        let order = chosen.or_else(|| survey.order());
+        let order = if is_day { proved.or(chosen) } else { chosen };
         self.report.order = order.filter(|_| text.is_some());
         if let Some(order) = self.report.order {
             let answer = match order {
                 DateOrder::DayFirst => "day first",
                 DateOrder::MonthFirst => "month first",
+                DateOrder::YearFirst => "year first",
             };
             let answers = &mut self.readings.rows;
             answers.insert("date order".to_owned(), answer.to_owned());
         }
-        match (&survey.ambiguous, order) {
+        let open = survey.ambiguous.as_ref().or(survey.year_first.as_ref());
+        match (open, order) {
             (Some(example), None) => {
                 let example = example.clone();
                 self.findings.push(Finding::UnclearDates { example });
