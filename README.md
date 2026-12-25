@@ -74,7 +74,6 @@ python scripts/analizar_tendencias.py --giro agencia_viajes
 - ✅ **IDs completamente anonimizados** (imposible rastrear)
 - ✅ **Solo parámetros agregados** se comparten
 - ✅ **Ruido diferencial** para mayor seguridad
-- ✅ **Auditoría independiente** de privacidad
 
 ### 📞 Soporte para empresas
 
