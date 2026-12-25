@@ -40,13 +40,7 @@ fn benchmark() -> Study {
         analysis: Analysis::Benchmark {
             measures: vec![Measure {
                 field: "income".to_owned(),
-                statistics: vec![
-                    Statistic::Rows,
-                    Statistic::Organizations,
-                    Statistic::Histogram {
-                        edges: vec![10_000, 1_000_000],
-                    },
-                ],
+                statistics: vec![Statistic::Rows, Statistic::Organizations],
             }],
         },
         rules: Rules {
@@ -114,7 +108,7 @@ fn keeps_the_hash_of_a_known_study() {
     );
     assert_eq!(
         benchmark().hash().to_string(),
-        "ca78ad7de3d4d61be839f62c3e7ace28acd06276d402380909350cf3e011ca7a"
+        "ecca25ae45460560367ca3da92ee41c63783db436bb01c37a5ba4d6988eef4e5"
     );
 }
 
@@ -260,21 +254,6 @@ fn rejects_repeated_identifiers_and_hidden_characters() {
 }
 
 #[test]
-fn rejects_histograms_with_wrong_edges() {
-    for edges in [vec![5, 5], vec![9, 3], vec![1], vec![100_000_001]] {
-        let problems = problems_after(benchmark(), |study| {
-            study.analysis = Analysis::Benchmark {
-                measures: vec![Measure {
-                    field: "income".to_owned(),
-                    statistics: vec![Statistic::Histogram { edges }],
-                }],
-            };
-        });
-        assert_eq!(problems, [Problem::Edges("income".to_owned())]);
-    }
-}
-
-#[test]
 fn rejects_models_that_cannot_be_estimated() {
     let logarithm = problems_after(regression(), |study| study.fields[1].min = 0);
     assert_eq!(logarithm, [Problem::Logarithm("price".to_owned())]);
@@ -334,4 +313,16 @@ fn numbers_each_cell_once() {
     assert_eq!(study.cell_index("2025-01".parse().unwrap(), &[0, 0]), None);
     assert_eq!(study.cell_index("2024-Q1".parse().unwrap(), &[0, 0]), None);
     assert_eq!(study.cell_index("2024-01".parse().unwrap(), &[0, 2]), None);
+}
+
+/// A week can begin on 31 December, belong to December and end on 6 January.
+#[test]
+fn a_study_with_weeks_waits_for_its_last_week() {
+    let mut study = benchmark();
+    study.row = RowUnit::Week;
+    assert_eq!(
+        study.timing_problems(date(2025, 1, 6)),
+        [Problem::Future(study.last_period)]
+    );
+    assert_eq!(study.timing_problems(date(2025, 1, 7)), []);
 }

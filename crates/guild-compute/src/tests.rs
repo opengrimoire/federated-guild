@@ -65,12 +65,7 @@ fn study(analysis: Analysis, fields: &[&str]) -> Study {
 }
 
 fn benchmark() -> Study {
-    let statistics = vec![
-        Statistic::Rows,
-        Statistic::Histogram {
-            edges: vec![0, 50_000],
-        },
-    ];
+    let statistics = vec![Statistic::Rows, Statistic::Organizations];
     study(
         Analysis::Benchmark {
             measures: vec![Measure {
@@ -234,10 +229,6 @@ fn a_benchmark_has_the_average_of_all_rows() {
     let spread = results[0].all_rows.unwrap();
     assert!((spread.mean - first.iter().sum::<f64>() / 12.0).abs() < 1e-9);
     assert_eq!((results[0].rows, results[0].organizations), (12, 4));
-    assert_eq!(
-        results[0].histogram.iter().map(|bar| bar.rows).sum::<u64>(),
-        12
-    );
 }
 
 #[test]
@@ -395,17 +386,34 @@ fn an_impossible_total_is_an_error() {
         outcome(&study, &selection, &total),
         Err(ComputeError::TooFewOrganizations)
     );
+    for study in [study, regression(vec![price()], false)] {
+        let selection = select_all(&study, &group(&study, 0..5, &[0])).unwrap();
+        for impossible in [i128::MIN, i128::MAX] {
+            let mut total = vec![5; value_bounds(&study, &selection).unwrap().len()];
+            *total.last_mut().unwrap() = impossible;
+            assert_eq!(
+                outcome(&study, &selection, &total),
+                Err(ComputeError::WrongTotal)
+            );
+        }
+    }
 }
 
 #[test]
 fn a_study_that_does_not_fit_is_an_error() {
     let mut study = benchmark();
-    assert_eq!(check_size(&study, 1000), Ok(()));
+    assert_eq!(check_size(&study, limits::GROUP), Ok(()));
     study.fields[0].max = limits::BOUND;
     study.rules.max_rows = limits::ROWS;
-    assert_eq!(check_size(&study, 1000), Err(ComputeError::TooLarge));
     assert_eq!(
-        check_size(&regression(vec![price(), Feature::Season], true), 1000),
+        check_size(&study, limits::GROUP),
+        Err(ComputeError::TooLarge)
+    );
+    assert_eq!(
+        check_size(
+            &regression(vec![price(), Feature::Season], true),
+            limits::GROUP
+        ),
         Ok(())
     );
 }
@@ -448,20 +456,6 @@ fn attack_an_organization_with_one_customer() {
     tables.push(table(&study, vec![row(0, 0, &[7000])]));
     assert_eq!(cells(&study, &tables)[0].organizations, 3);
     assert_total_ignores(&study, &tables, table(&study, vec![row(0, 0, &[9000])]));
-}
-
-/// Rule 4 in a histogram. Without joined bins, a bin shows the rows of one organization.
-#[test]
-fn attack_a_histogram_bin_with_one_organization() {
-    let study = benchmark();
-    let mut data: Vec<_> = (0..3)
-        .map(|_| vec![row(0, 0, &[1000]), row(0, 0, &[2000])])
-        .collect();
-    data.push(vec![row(0, 0, &[1000]), row(0, 0, &[60_000])]);
-    let tables: Vec<_> = data.into_iter().map(|rows| table(&study, rows)).collect();
-    let histogram = &cells(&study, &tables)[0].histogram;
-    assert_eq!(histogram.len(), 1);
-    assert_eq!(histogram[0].rows, 8);
 }
 
 /// Rule 4 in a model. Without it, the products with a sector are the total of that sector, and the total minus the visible sectors shows the hidden one.
@@ -563,6 +557,7 @@ fn release(study: &Study, members: std::ops::Range<i64>, sectors: &[usize]) -> R
         contributors: members
             .map(|member| format!("member {member}"))
             .collect::<BTreeSet<_>>(),
+        lost: 0,
         selection: select(study, &counts, 0).unwrap(),
         counts,
     };
@@ -662,16 +657,136 @@ fn attack_a_cell_where_only_one_of_the_new_members_has_data() {
     assert_eq!(refusal(&[small], &large), Err(Refusal::FewMembersDiffer));
 }
 
-/// Two earlier groups together are almost the new one.
+/// Four groups with different counts in one cell. The first, minus the second and the third, plus the fourth, is one organization. A member of all four sees it only if it looks at the counts of the cell.
 #[test]
-fn attack_a_combination_of_three_totals() {
+fn attack_a_combination_of_four_totals() {
     let study = benchmark();
-    let earlier = [release(&study, 0..5, &[0]), release(&study, 5..10, &[0])];
+    // The common part has 5 members with data, and the others have 5, 10 and 1.
+    let make = |members: &[(i64, i64)]| {
+        let tables: Vec<_> = members
+            .iter()
+            .flat_map(|&(first, end)| group(&study, first..end, &[0]))
+            .collect();
+        let counts = count_total(&study, &tables);
+        Release {
+            contributors: members
+                .iter()
+                .flat_map(|&(first, end)| first..end)
+                .map(|member| format!("member {member}"))
+                .collect(),
+            selection: select(&study, &counts, 0).unwrap(),
+            counts,
+            ..release(&study, 0..5, &[0])
+        }
+    };
+    let common = make(&[(0, 5)]);
+    let first = make(&[(0, 10)]);
+    let second = make(&[(0, 5), (10, 20)]);
+    let all = make(&[(0, 21)]);
+    let value = |release: &Release, factor: i128| {
+        let tables: Vec<_> = (0..21)
+            .filter(|member| release.contributors.contains(&format!("member {member}")))
+            .map(|member| table(&study, rows(member, &[0])))
+            .collect();
+        value_total(&study, &tables, &release.selection)
+            .into_iter()
+            .map(|value| value * factor)
+            .collect::<Vec<_>>()
+    };
+    let stolen = add(&[
+        value(&all, 1),
+        value(&first, -1),
+        value(&second, -1),
+        value(&common, 1),
+    ]);
     assert_eq!(
-        refusal(&earlier, &release(&study, 0..11, &[0])),
+        stolen,
+        values(&study, &table(&study, rows(20, &[0])), &all.selection).unwrap(),
+        "the attack works without the rule"
+    );
+    assert_eq!(refusal(&[common.clone(), first.clone()], &all), Ok(()));
+    assert_eq!(
+        refusal(&[common.clone(), first.clone()], &second),
         Err(Refusal::Combination)
     );
-    assert_eq!(refusal(&earlier, &release(&study, 0..10, &[0])), Ok(()));
+    assert_eq!(
+        refusal(&[common, first, second], &all),
+        Err(Refusal::Combination)
+    );
+}
+
+/// The groups differ by five members in the counts, but four members left the first one before its values.
+#[test]
+fn attack_a_difference_with_lost_members() {
+    let study = benchmark();
+    let mut large = release(&study, 0..20, &[0]);
+    large.contributors = release(&study, 0..16, &[0]).contributors;
+    large.lost = 4;
+    let small = release(&study, 0..15, &[0]);
+    assert_eq!(
+        refusal(std::slice::from_ref(&large), &small),
+        Err(Refusal::FewMembersDiffer)
+    );
+    assert_eq!(refusal(&[large], &release(&study, 0..10, &[0])), Ok(()));
+}
+
+/// Two models with the same definition can hide different sectors, and then their rows are different.
+#[test]
+fn attack_two_models_with_other_hidden_sectors() {
+    let study = regression(vec![price(), sector()], false);
+    let mut strict = study.clone();
+    strict.rules.min_organizations = 5;
+    let make = |study: &Study| {
+        let mut tables = group(study, 0..8, &[0, 1]);
+        tables.truncate(5);
+        tables.extend(group(study, 5..8, &[0, 1, 2]));
+        let counts = count_total(study, &tables);
+        Release {
+            selection: select(study, &counts, 0).unwrap(),
+            counts,
+            ..release(study, 0..8, &[0, 1])
+        }
+    };
+    let (first, second) = (make(&study), make(&strict));
+    assert_ne!(first.selection, second.selection);
+    assert_eq!(refusal(&[first], &second), Err(Refusal::OtherDivision));
+}
+
+/// A damaged record cannot say that a new total is safe.
+#[test]
+fn refuses_a_record_that_contradicts_itself() {
+    let good = release(&benchmark(), 0..8, &[0]);
+    let refused = |change: &dyn Fn(&mut Release)| {
+        let mut damaged = good.clone();
+        change(&mut damaged);
+        assert_eq!(
+            refusal(std::slice::from_ref(&damaged), &good),
+            Err(Refusal::Unreadable)
+        );
+        assert_eq!(
+            refusal(std::slice::from_ref(&good), &damaged),
+            Err(Refusal::Unreadable)
+        );
+    };
+    refused(&|release| release.sources.clear());
+    refused(&|release| release.counts[0] = -1);
+    refused(&|release| release.counts[0] = 2);
+    refused(&|release| release.lost = 6);
+    refused(&|release| {
+        if let Selection::Benchmark(selection) = &mut release.selection {
+            selection.visible[0].cell = usize::MAX;
+        }
+    });
+}
+
+/// One column that is connected to two fields would give two results about the same numbers in one study.
+#[test]
+fn refuses_one_column_for_two_fields() {
+    let mut release = release(&regression(vec![price()], true), 0..8, &[0]);
+    release
+        .sources
+        .insert("price".to_owned(), "column income".to_owned());
+    assert!(release.check().is_err());
 }
 
 /// The total without sectors minus the visible sectors is the hidden one.

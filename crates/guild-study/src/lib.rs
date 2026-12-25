@@ -146,11 +146,6 @@ pub enum Statistic {
     Rows,
     /// The average and spread of the averages of the organizations. Each organization counts the same.
     Organizations,
-    /// How many rows fall between each pair of edges. The first and last edges are the bounds of the field.
-    Histogram {
-        /// The inner edges, in units of the last digit. A value equal to an edge belongs to the bin above it.
-        edges: Vec<i64>,
-    },
 }
 
 /// A linear model with a penalty.

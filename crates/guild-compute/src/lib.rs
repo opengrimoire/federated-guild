@@ -14,7 +14,7 @@ mod table;
 use guild_study::{Analysis, Regression, Study, limits};
 use serde::{Deserialize, Serialize};
 
-pub use benchmark::{Bar, BenchmarkSelection, CellResult, HiddenCell, Spread, VisibleCell};
+pub use benchmark::{BenchmarkSelection, CellResult, HiddenCell, Spread, VisibleCell};
 pub use check::{Check, Prediction, check, naive_predictions};
 pub use history::{Refusal, Release, refusal};
 pub use model::{Coefficient, LocalModel, Model, own_model};
@@ -193,6 +193,22 @@ pub fn values(
     }
 }
 
+/// Checks that a group of honest members can produce a total. The calculations after it then stay inside their numbers.
+fn check_total(study: &Study, selection: &Selection, total: &[i128]) -> Result<(), ComputeError> {
+    let bounds = value_bounds(study, selection)?;
+    check_length(total, bounds.len())?;
+    let possible = |(value, bound): (&i128, &u128)| {
+        bound
+            .checked_mul(u128::from(limits::GROUP))
+            .is_some_and(|largest| value.unsigned_abs() <= largest)
+    };
+    if total.iter().zip(&bounds).all(possible) {
+        Ok(())
+    } else {
+        Err(ComputeError::WrongTotal)
+    }
+}
+
 /// Calculates the result of the group from the total of the second sum.
 ///
 /// # Errors
@@ -203,7 +219,7 @@ pub fn outcome(
     selection: &Selection,
     total: &[i128],
 ) -> Result<Outcome, ComputeError> {
-    check_length(total, value_bounds(study, selection)?.len())?;
+    check_total(study, selection, total)?;
     match (&study.analysis, selection) {
         (Analysis::Benchmark { measures }, Selection::Benchmark(selection)) => {
             benchmark::results(study, measures, selection, total).map(Outcome::Benchmark)

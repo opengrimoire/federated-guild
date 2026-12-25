@@ -111,11 +111,6 @@ def check_comparison(study: Json, rows: pd.DataFrame, cells: list[Json], report:
             mean, deviation = values.mean() / unit, values.std(ddof=1) / unit
             report.close("average", cell[name]["mean"], mean, AVERAGE_LIMIT, relative=True)
             report.close("spread", cell[name]["deviation"], deviation, AVERAGE_LIMIT, relative=True)
-        top = definition["max"] / unit
-        for bar in cell["histogram"]:
-            value = group["value"] / unit
-            below = value <= top if bar["to"] == top else value < bar["to"]
-            report.equal("bar", bar["rows"], int(((value >= bar["from"]) & below).sum()))
 
 
 def transformed(study: Json, rows: pd.DataFrame, term: Json) -> tuple[Matrix, float]:

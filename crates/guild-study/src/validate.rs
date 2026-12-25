@@ -28,19 +28,17 @@ pub mod limits {
     pub const LEVELS: usize = 60;
     /// Cells of a study.
     pub const CELLS: usize = 20_000;
-    /// Inner edges of a histogram.
-    pub const EDGES: usize = 50;
     /// Digits after the decimal point.
     pub const DECIMALS: u8 = 6;
     /// Largest absolute bound. A web page can still show it exactly.
     pub const BOUND: i64 = 1_000_000_000_000_000;
     /// Rows of one organization.
     pub const ROWS: u32 = 50_000_000;
-    /// Members of a group.
-    pub const GROUP: u32 = 1000;
+    /// Members of a group. The secure sum accepts no more.
+    pub const GROUP: u32 = 100;
     /// Lowest minimum of organizations for each cell.
     pub const MIN_ORGANIZATIONS: u32 = 3;
-    /// Lowest minimum when the spread between organizations is published. With fewer, a member that knows its own value can solve the others from the sum and the sum of squares.
+    /// Lowest minimum of a comparison. It publishes a sum and a sum of squares, and an organization can have only one row in a cell. With fewer organizations, a member that knows its own value can solve the others.
     pub const MIN_ORGANIZATIONS_WITH_SPREAD: u32 = 5;
     /// Lowest minimum of rows when one row can be one customer.
     pub const MIN_RECORDS: u32 = 3;
@@ -92,9 +90,6 @@ pub enum Problem {
     /// A field that nothing uses. An organization would connect it for no reason.
     #[error("nothing uses the field `{0}`")]
     Unused(String),
-    /// The edges of a histogram are not in order inside the bounds.
-    #[error("the edges of the histogram of `{0}` are not in order inside its bounds")]
-    Edges(String),
     /// A logarithm of a number that can be zero or less.
     #[error("`{0}` needs a positive lower bound for a logarithm")]
     Logarithm(String),
@@ -236,12 +231,9 @@ impl Checker<'_> {
 
     fn rules(&mut self) {
         let rules = &self.study.rules;
-        let spread = matches!(&self.study.analysis, Analysis::Benchmark { measures }
-            if measures.iter().any(|measure| measure.statistics.contains(&Statistic::Organizations)));
-        let lowest = if spread {
-            limits::MIN_ORGANIZATIONS_WITH_SPREAD
-        } else {
-            limits::MIN_ORGANIZATIONS
+        let lowest = match &self.study.analysis {
+            Analysis::Benchmark { .. } => limits::MIN_ORGANIZATIONS_WITH_SPREAD,
+            Analysis::Regression(_) => limits::MIN_ORGANIZATIONS,
         };
         let min_rows = if self.study.row == RowUnit::Record {
             limits::MIN_RECORDS
@@ -277,33 +269,19 @@ impl Checker<'_> {
         self.count("measures", measures.len(), 1, limits::FIELDS);
         self.identifiers(measures.iter().map(|measure| measure.field.as_str()));
         for measure in measures {
-            self.count(&measure.field, measure.statistics.len(), 1, 3);
+            self.count(&measure.field, measure.statistics.len(), 1, 2);
             let kinds: BTreeSet<_> = measure
                 .statistics
                 .iter()
                 .map(|statistic| match statistic {
                     Statistic::Rows => 0,
                     Statistic::Organizations => 1,
-                    Statistic::Histogram { .. } => 2,
                 })
                 .collect();
             self.require(kinds.len() == measure.statistics.len(), || {
                 Problem::Duplicate(measure.field.clone())
             });
-            let Some((min, max)) = self
-                .known_field(&measure.field)
-                .map(|field| (field.min, field.max))
-            else {
-                continue;
-            };
-            for statistic in &measure.statistics {
-                if let Statistic::Histogram { edges } = statistic {
-                    self.count(&measure.field, edges.len(), 1, limits::EDGES);
-                    let ordered = edges.is_sorted_by(|a, b| a < b);
-                    let inside = edges.iter().all(|&edge| min < edge && edge <= max);
-                    self.require(ordered && inside, || Problem::Edges(measure.field.clone()));
-                }
-            }
+            self.known_field(&measure.field);
         }
     }
 
@@ -406,7 +384,7 @@ impl Study {
 
     /// Returns the periods and fields that are too recent on the given day. Each member checks this with its own clock.
     pub fn timing_problems(&self, today: Date) -> Vec<Problem> {
-        let Some(end) = self.last_period.end().filter(|&end| end <= today) else {
+        let Some(end) = self.end_of_rows().filter(|&end| end <= today) else {
             return vec![Problem::Future(self.last_period)];
         };
         let too_recent = end
@@ -417,5 +395,15 @@ impl Study {
             .filter(|field| field.commercial && too_recent)
             .map(|field| Problem::TooRecent(field.id.clone()))
             .collect()
+    }
+
+    /// The first day after the last row. A week belongs to the period of its first day, so it can end up to six days after that period.
+    fn end_of_rows(&self) -> Option<Date> {
+        let end = self.last_period.end()?;
+        if self.row == RowUnit::Week {
+            end.checked_add(6.days()).ok()
+        } else {
+            Some(end)
+        }
     }
 }

@@ -358,27 +358,24 @@ impl Scenario {
 
     /// The comparison of this scenario, for each category and period.
     pub fn benchmark(self, unit: PeriodUnit, periods: i32) -> Study {
-        let (title, purpose, row, field, edges): (_, _, _, _, &[i64]) = match self {
+        let (title, purpose, row, field) = match self {
             Self::Region => (
                 "Spend for each customer by sector",
                 "See how the spend of my customers compares with my sector",
                 RowUnit::Day,
                 "spend",
-                &[50_000, 100_000, 150_000, 200_000, 300_000],
             ),
             Self::Shops => (
                 "Average ticket by category",
                 "See how my average ticket compares with other shops",
                 RowUnit::Day,
                 "ticket",
-                &[10_000, 20_000, 40_000, 80_000],
             ),
             Self::Offices => (
                 "Days until the answer by procedure",
                 "See how long each procedure takes here and in other municipalities",
                 RowUnit::Record,
                 "days",
-                &[5, 10, 20, 30, 60, 90],
             ),
         };
         let first_period = Period::containing(unit, date(FIRST_YEAR, 1, 1));
@@ -394,13 +391,7 @@ impl Scenario {
             analysis: Analysis::Benchmark {
                 measures: vec![Measure {
                     field: field.to_owned(),
-                    statistics: vec![
-                        Statistic::Rows,
-                        Statistic::Organizations,
-                        Statistic::Histogram {
-                            edges: edges.to_vec(),
-                        },
-                    ],
+                    statistics: vec![Statistic::Rows, Statistic::Organizations],
                 }],
             },
             rules: Rules {
@@ -934,7 +925,7 @@ mod tests {
             for study in studies.into_iter().flatten() {
                 assert_eq!(study.problems(), []);
                 assert_eq!(study.timing_problems(date(2026, 1, 1)), []);
-                assert_eq!(check_size(&study, 1000), Ok(()));
+                assert_eq!(check_size(&study, guild_study::limits::GROUP), Ok(()));
                 for organization in plan(scenario).generate() {
                     let table = organization.table(scenario, &study).unwrap();
                     assert!(!table.rows().is_empty());

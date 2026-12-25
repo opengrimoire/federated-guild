@@ -1,7 +1,5 @@
 //! A comparison with the group. The first sum counts organizations, and the second one adds values only for the cells that enough organizations share.
 
-use std::ops::Range;
-
 use guild_study::{Field, Measure, Period, Statistic, Study};
 use serde::{Deserialize, Serialize};
 
@@ -22,8 +20,6 @@ pub struct VisibleCell {
     pub cell: usize,
     /// Position of the measure in the study.
     pub measure: usize,
-    /// Groups of neighbouring histogram bins. Each group has a bin with enough organizations. It is empty when the histogram stays hidden.
-    pub bins: Vec<Range<usize>>,
 }
 
 /// A cell that stays hidden.
@@ -58,18 +54,6 @@ pub struct Spread {
     pub deviation: Option<f64>,
 }
 
-/// One bar of a histogram, in the unit of the field.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Bar {
-    /// Lower edge, included.
-    pub from: f64,
-    /// Upper edge. Only the last bar includes it.
-    pub to: f64,
-    /// Rows of all organizations.
-    pub rows: u64,
-}
-
 /// The published numbers of one cell.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -88,22 +72,6 @@ pub struct CellResult {
     pub all_rows: Option<Spread>,
     /// The averages of the organizations, if the study asks for them.
     pub by_organization: Option<Spread>,
-    /// The distribution of the rows, if the study asks for it and enough organizations share it.
-    pub histogram: Vec<Bar>,
-}
-
-fn inner_edges(measure: &Measure) -> Option<&[i64]> {
-    measure
-        .statistics
-        .iter()
-        .find_map(|statistic| match statistic {
-            Statistic::Histogram { edges } => Some(edges.as_slice()),
-            Statistic::Rows | Statistic::Organizations => None,
-        })
-}
-
-fn bin_count(measure: &Measure) -> usize {
-    inner_edges(measure).map_or(0, |edges| edges.len() + 1)
 }
 
 fn field_of<'a>(study: &'a Study, measure: &Measure) -> Result<(usize, &'a Field), ComputeError> {
@@ -164,52 +132,22 @@ fn values_by_cell(
     Ok(cells)
 }
 
-fn rows_in_bins(values: &[i64], edges: &[i64]) -> Vec<i128> {
-    let mut bins = vec![0; edges.len() + 1];
-    for value in values {
-        bins[edges.partition_point(|edge| edge <= value)] += 1;
-    }
-    bins
-}
-
 /// The number of values in the first sum.
 pub(crate) fn count_length(study: &Study, measures: &[Measure]) -> usize {
-    let stride: usize = measures.iter().map(|measure| 1 + bin_count(measure)).sum();
-    study.cell_count().saturating_mul(stride)
+    study.cell_count().saturating_mul(measures.len())
 }
 
-/// The part of one organization in the first sum: a one for each cell and histogram bin where it has data.
+/// The part of one organization in the first sum: a one for each cell where it has data.
 pub(crate) fn counts(
     study: &Study,
     measures: &[Measure],
     table: &Table,
 ) -> Result<Vec<i128>, ComputeError> {
-    let mut vector = Vec::with_capacity(count_length(study, measures));
-    for (position, values) in values_by_cell(study, table, measures)?.iter().enumerate() {
-        vector.push(i128::from(!values.is_empty()));
-        if let Some(edges) = inner_edges(&measures[position % measures.len()]) {
-            vector.extend(
-                rows_in_bins(values, edges)
-                    .into_iter()
-                    .map(|rows| i128::from(rows > 0)),
-            );
-        }
-    }
-    Ok(vector)
-}
-
-/// Joins neighbouring bins until each group has a bin with enough organizations. Different organizations in a group are at least as many as in that bin.
-fn join_bins(enough: &[bool]) -> Vec<Range<usize>> {
-    let mut groups: Vec<Range<usize>> = Vec::new();
-    let mut start = 0;
-    for (bin, _) in enough.iter().enumerate().filter(|(_, enough)| **enough) {
-        groups.push(start..bin + 1);
-        start = bin + 1;
-    }
-    if let Some(last) = groups.last_mut() {
-        last.end = enough.len();
-    }
-    groups
+    let cells = values_by_cell(study, table, measures)?;
+    Ok(cells
+        .iter()
+        .map(|values| i128::from(!values.is_empty()))
+        .collect())
 }
 
 /// Chooses the cells of the second sum.
@@ -226,29 +164,19 @@ pub(crate) fn select(
         visible: Vec::new(),
         hidden: Vec::new(),
     };
-    let mut rest = counts;
+    let mut counts = counts.iter();
     for cell in 0..study.cell_count() {
-        for (measure, definition) in measures.iter().enumerate() {
-            let (own, after) = rest.split_at(1 + bin_count(definition));
-            rest = after;
-            let organizations = organizations(own[0])?;
+        for measure in 0..measures.len() {
+            let organizations = organizations(*counts.next().ok_or(ComputeError::WrongTotal)?)?;
             if organizations < minimum {
                 selection.hidden.push(HiddenCell {
                     cell,
                     measure,
                     organizations,
                 });
-                continue;
+            } else {
+                selection.visible.push(VisibleCell { cell, measure });
             }
-            let enough = own[1..]
-                .iter()
-                .map(|&count| Ok(crate::organizations(count)? >= minimum))
-                .collect::<Result<Vec<_>, ComputeError>>()?;
-            selection.visible.push(VisibleCell {
-                cell,
-                measure,
-                bins: join_bins(&enough),
-            });
         }
     }
     Ok(selection)
@@ -280,7 +208,6 @@ pub(crate) fn value_bounds(
                     let mean = value << mean_bits(field);
                     bounds.extend([mean, mean.checked_mul(mean).ok_or(ComputeError::TooLarge)?]);
                 }
-                Statistic::Histogram { .. } => bounds.extend(visible.bins.iter().map(|_| rows)),
             }
         }
     }
@@ -321,15 +248,6 @@ pub(crate) fn values(
                         0
                     };
                     vector.extend([mean, mean * mean]);
-                }
-                Statistic::Histogram { edges } => {
-                    let bins = rows_in_bins(values, edges);
-                    vector.extend(
-                        visible
-                            .bins
-                            .iter()
-                            .map(|group| bins[group.clone()].iter().sum::<i128>()),
-                    );
                 }
             }
         }
@@ -400,7 +318,6 @@ pub(crate) fn results(
             rows: u64::try_from(head[1]).map_err(|_| ComputeError::WrongTotal)?,
             all_rows: None,
             by_organization: None,
-            histogram: Vec::new(),
         };
         for statistic in &measure.statistics {
             match statistic {
@@ -412,23 +329,6 @@ pub(crate) fn results(
                     let sums = reader.take(2)?;
                     let scale = scale * 2_f64.powi(mean_bits(field).cast_signed());
                     result.by_organization = spread(head[0], sums[0], sums[1], scale);
-                }
-                Statistic::Histogram { edges } => {
-                    let limits: Vec<f64> = [field.min]
-                        .iter()
-                        .chain(edges)
-                        .chain([&field.max])
-                        .map(|&edge| edge as f64 / scale)
-                        .collect();
-                    for (group, &rows) in visible.bins.iter().zip(reader.take(visible.bins.len())?)
-                    {
-                        let rows = u64::try_from(rows).map_err(|_| ComputeError::WrongTotal)?;
-                        result.histogram.push(Bar {
-                            from: limits[group.start],
-                            to: limits[group.end],
-                            rows,
-                        });
-                    }
                 }
             }
         }
@@ -444,18 +344,6 @@ pub(crate) fn results(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn joins_weak_bins_with_a_strong_neighbour() {
-        assert_eq!(join_bins(&[true, true]), [0..1, 1..2]);
-        assert_eq!(join_bins(&[false, true, false, true, false]), [0..2, 2..5]);
-        assert_eq!(join_bins(&[false, false]), []);
-    }
-
-    #[test]
-    fn a_value_on_an_edge_belongs_to_the_bin_above() {
-        assert_eq!(rows_in_bins(&[0, 9, 10, 11, 20], &[10, 20]), [2, 2, 1]);
-    }
 
     #[test]
     fn rounds_to_the_nearest_integer() {
