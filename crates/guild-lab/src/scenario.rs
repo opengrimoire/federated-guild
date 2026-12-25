@@ -277,8 +277,15 @@ impl Scenario {
         self.columns_with_meaning().iter().map(|column| column.id)
     }
 
+    /// The names of the numbers as a person reads them.
+    pub(crate) fn labels(self) -> impl Iterator<Item = &'static str> {
+        self.columns_with_meaning()
+            .iter()
+            .map(|column| column.label)
+    }
+
     /// The categories of the comparison: their name, and the name and label of each one.
-    fn segment(self) -> Segment {
+    pub(crate) fn segment(self) -> Segment {
         let (id, label, levels): (_, _, &[(&str, &str)]) = match self {
             Self::Region => (
                 "sector",

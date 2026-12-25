@@ -1,7 +1,7 @@
 //! Words in Spanish and English: comparison without accents, months, totals and missing values.
 
 /// Small letters without accents. Everything that is not a letter or a digit becomes one space.
-pub(crate) fn plain(text: &str) -> String {
+pub fn plain(text: &str) -> String {
     let mut plain = String::with_capacity(text.len());
     for letter in text.chars().flat_map(char::to_lowercase) {
         let letter = match letter {

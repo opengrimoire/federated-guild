@@ -37,7 +37,7 @@ impl Example {
 }
 
 /// The text of a cell for a category or a message, with single spaces.
-pub(crate) fn cell_text(cell: Cell<'_>) -> String {
+pub fn cell_text(cell: Cell<'_>) -> String {
     match cell {
         Cell::Empty => String::new(),
         Cell::Text(text) => text.split_whitespace().collect::<Vec<_>>().join(" "),

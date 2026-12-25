@@ -2,7 +2,7 @@
 //!
 //! Each function takes a connection, so the caller decides what belongs to one transaction. A new state and the message that goes with it are always in the same one.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::str::FromStr;
 use std::time::Duration;
@@ -864,6 +864,14 @@ pub(crate) async fn set_copied(db: &mut SqliteConnection, now: i64) -> Result<()
         .execute(db)
         .await?;
     Ok(())
+}
+
+/// When the last numbers of this organization left for each study, in seconds since 1970.
+pub(crate) async fn last_sent(db: &mut SqliteConnection) -> Result<BTreeMap<Vec<u8>, i64>> {
+    let rows: Vec<(Vec<u8>, i64)> = query_as("SELECT study, max(moment) FROM sent GROUP BY study")
+        .fetch_all(db)
+        .await?;
+    Ok(rows.into_iter().collect())
 }
 
 /// When a person last made a copy, and how many studies got numbers of this organization after it.

@@ -172,12 +172,16 @@ pub struct StudyView {
     pub approval_end: i64,
     /// Organizations that were in the group when the administrator proposed it.
     pub invited: u32,
+    /// Their names. An administrator without an own organization does not have them.
+    pub asked: Option<Vec<String>>,
     /// When this organization approved it, in seconds since 1970.
     pub approved: Option<i64>,
     /// Its state for this organization. An administrator without an own organization has none.
     pub state: Option<StudyState>,
     /// Organizations that take part, after the start.
     pub participants: Option<Vec<String>>,
+    /// When the last numbers of this organization left, in seconds since 1970.
+    pub sent: Option<i64>,
     /// What the server said in the last poll.
     pub phase: Option<Phase>,
     /// Whether this installation can start or withdraw it.
@@ -235,7 +239,11 @@ impl<T: Transport> Runtime<T> {
     }
 
     /// The date in UTC, for the rules about recent periods.
-    fn today(&self) -> Result<Date> {
+    ///
+    /// # Errors
+    ///
+    /// Fails when the clock of the system is not valid.
+    pub fn today(&self) -> Result<Date> {
         let now = Timestamp::from_second(self.now())
             .map_err(|_| Error::Broken("the clock of the system is not valid"))?;
         Ok(TimeZone::UTC.to_datetime(now).date())
@@ -524,6 +532,27 @@ impl<T: Transport> Runtime<T> {
 
     // Studies of an administrator.
 
+    /// Whether a new study could not start after the studies that already started, when every member of the group takes part. With fewer members, the check at the start can still refuse it.
+    ///
+    /// # Errors
+    ///
+    /// Fails when this installation does not administer the group.
+    pub async fn refusal(&self, group: &GroupId, study: &Study) -> Result<Option<Stop>> {
+        let group = self.group(group).await?;
+        if group.administrator.is_none() {
+            return Err(Error::NotAdministrator);
+        }
+        let mut db = self.store.read().await?;
+        let earlier = store::proposals(&mut db, &group).await?;
+        drop(db);
+        let members = group.list.iter().flat_map(|list| &list.members);
+        let members = members.map(|member| member.identity).collect();
+        match check_group(&group, &earlier, study, members) {
+            Err(Error::UnsafeGroup(refusal)) => Ok(Some(refusal.into())),
+            checked => checked.map(|()| None),
+        }
+    }
+
     /// Proposes a study to the members that the group has now.
     ///
     /// # Errors
@@ -674,7 +703,12 @@ impl<T: Transport> Runtime<T> {
                 let roster = Roster::new(id, &approvals);
                 let mut db = self.store.write().await?;
                 let earlier = store::proposals(&mut db, group).await?;
-                check_group(group, &earlier, &proposed.document, &roster)?;
+                check_group(
+                    group,
+                    &earlier,
+                    &proposed.document.study,
+                    roster.identities(),
+                )?;
                 let roster = Verified::sign(roster, key)?;
                 // There is only one roster for a proposal, whatever happens to this program.
                 let roster = store::sign_roster(&mut db, &id, &roster).await?;
@@ -820,6 +854,7 @@ impl<T: Transport> Runtime<T> {
     pub async fn studies(&self) -> Result<Vec<StudyView>> {
         let mut db = self.store.read().await?;
         let mut views = Vec::new();
+        let last_sent = store::last_sent(&mut db).await?;
         for group in self.store.groups(&mut db).await? {
             let is_administrator = group.administrator.is_some();
             let studies = store::studies(&mut db, &group).await?;
@@ -839,9 +874,11 @@ impl<T: Transport> Runtime<T> {
                     content: study.proposal.study.clone(),
                     approval_end: study.proposal.approval_end,
                     invited: u32::try_from(study.list.members.len()).unwrap_or(u32::MAX),
+                    asked: Some(names(&study.list)),
                     approved: study.approved,
                     state: Some(study.state),
                     participants,
+                    sent: last_sent.get(&study.id.0[..]).copied(),
                     phase: self.phase(&study.id),
                     is_administrator,
                 });
@@ -858,9 +895,11 @@ impl<T: Transport> Runtime<T> {
                     content: proposed.document.study.clone(),
                     approval_end: proposed.document.approval_end,
                     invited: proposed.size,
+                    asked: None,
                     approved: None,
                     state: None,
                     participants: None,
+                    sent: None,
                     phase: self.phase(&id),
                     is_administrator,
                 });
@@ -1462,8 +1501,8 @@ impl Report {
 fn check_group(
     group: &Group,
     earlier: &[Proposed],
-    proposal: &Proposal,
-    roster: &Roster,
+    study: &Study,
+    members: BTreeSet<Identity>,
 ) -> Result<()> {
     let mut frozen = Vec::new();
     for proposed in earlier {
@@ -1477,11 +1516,13 @@ fn check_group(
             members: signed.identities(),
         });
     }
-    let new = FrozenStudy {
-        study: &proposal.study,
-        members: roster.identities(),
-    };
+    let new = FrozenStudy { study, members };
     group_refusal(&frozen, &new).map_err(Error::UnsafeGroup)
+}
+
+fn names(list: &MemberList) -> Vec<String> {
+    let members = list.members.iter();
+    members.map(|member| member.name.clone()).collect()
 }
 
 const MINUTE: i64 = 60;

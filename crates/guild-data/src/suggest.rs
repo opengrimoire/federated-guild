@@ -107,6 +107,29 @@ pub fn suggest(file: &DataFile, study: &Study, known: Option<&Saved>) -> Suggest
     suggestion
 }
 
+/// The categories of the texts of a column that have the name of a category. A person says where the others belong.
+pub fn same_names(
+    file: &DataFile,
+    segment: &Segment,
+    column: &ColumnRef,
+) -> BTreeMap<String, Option<String>> {
+    let mut found = BTreeMap::new();
+    let mut seen = BTreeSet::new();
+    let Some(place) = file.column(column) else {
+        return found;
+    };
+    for row in file.rows() {
+        let text = cell_text(file.cell(row, place));
+        if seen.len() <= TEXTS
+            && seen.insert(text.clone())
+            && let Some(level) = level(segment, &text)
+        {
+            found.insert(text, Some(level));
+        }
+    }
+    found
+}
+
 /// The parts of a saved connection that are safe for another file.
 fn still_there(file: &DataFile, known: &Saved) -> Mapping {
     let has = |column: &ColumnRef| known.shape.has_same(file, column);

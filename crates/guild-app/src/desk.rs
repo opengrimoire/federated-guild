@@ -3,7 +3,9 @@ use std::time::Duration;
 
 use guild_member::{Folder, Lock, Network, Pace, Report, Runtime, Trouble, system_clock};
 use tokio::sync::{Mutex as AsyncMutex, Notify, watch};
+use tokio::task::JoinHandle;
 
+use crate::connection::FileDraft;
 use crate::preferences::PreferenceFile;
 use crate::view::StudyLine;
 use crate::{About, Fault, GroupView, Options, Overview, Preferences, Result, Setting, key};
@@ -15,14 +17,32 @@ const ACTIVE: Duration = Duration::from_secs(3);
 
 /// The app without a window.
 pub struct App {
-    options: Options,
+    pub(crate) options: Options,
     preferences: PreferenceFile,
-    desk: AsyncMutex<Option<Arc<Desk>>>,
+    pub(crate) desk: AsyncMutex<Option<Open>>,
+    /// The file that a person connects now.
+    pub(crate) file: AsyncMutex<Option<FileDraft>>,
+}
+
+/// The open data and the task that works with the servers.
+pub(crate) struct Open {
+    pub(crate) desk: Arc<Desk>,
+    task: JoinHandle<()>,
+}
+
+impl Open {
+    /// Stops the work and closes the database.
+    pub(crate) async fn close(self) {
+        self.task.abort();
+        // The only error is the one of the line above.
+        let _ = self.task.await;
+        self.desk.runtime.close().await;
+    }
 }
 
 /// The open data, and the work with the servers.
-struct Desk {
-    runtime: Runtime<Network>,
+pub(crate) struct Desk {
+    pub(crate) runtime: Runtime<Network>,
     overview: watch::Sender<Overview>,
     /// What did not work in the last look at the servers.
     looked: Mutex<Result<Vec<Trouble>>>,
@@ -40,6 +60,7 @@ impl App {
             options,
             preferences,
             desk: AsyncMutex::default(),
+            file: AsyncMutex::default(),
         }
     }
 
@@ -74,22 +95,41 @@ impl App {
     ///
     /// Fails when the data cannot be opened or read. A person can try it again.
     pub async fn follow(&self) -> Result<watch::Receiver<Overview>> {
-        let mut desk = self.desk.lock().await;
-        if let Some(desk) = &*desk {
-            return Ok(desk.overview.subscribe());
+        Ok(self.desk().await?.overview.subscribe())
+    }
+
+    /// The open data. The first call opens it.
+    pub(crate) async fn desk(&self) -> Result<Arc<Desk>> {
+        self.opened(&mut *self.desk.lock().await).await
+    }
+
+    pub(crate) async fn opened(&self, place: &mut Option<Open>) -> Result<Arc<Desk>> {
+        if let Some(open) = &*place {
+            return Ok(Arc::clone(&open.desk));
         }
-        let opened = Arc::new(Desk::open(&self.options).await?);
-        opened.overview.send_replace(opened.read().await?);
-        let receiver = opened.overview.subscribe();
-        tokio::spawn(work(Arc::clone(&opened)));
-        *desk = Some(opened);
-        Ok(receiver)
+        let desk = Arc::new(Desk::open(&self.options).await?);
+        desk.overview.send_replace(desk.read().await?);
+        let task = tokio::spawn(work(Arc::clone(&desk)));
+        *place = Some(Open {
+            desk: Arc::clone(&desk),
+            task,
+        });
+        Ok(desk)
+    }
+
+    /// Whether a study needs that the app stays open. While the data opens, the answer is no.
+    pub fn needs_computer(&self) -> bool {
+        let open = self.desk.try_lock();
+        open.is_ok_and(|open| {
+            open.as_ref()
+                .is_some_and(|open| open.desk.overview.borrow().needs_computer())
+        })
     }
 
     /// Looks at the servers now.
     pub async fn look(&self) {
-        if let Some(desk) = &*self.desk.lock().await {
-            desk.wake.notify_one();
+        if let Some(open) = &*self.desk.lock().await {
+            open.desk.wake.notify_one();
         }
     }
 }
@@ -144,8 +184,14 @@ impl Desk {
         }
     }
 
+    /// Shows what a person did now, and tells it to the servers without a pause.
+    pub(crate) async fn changed(&self) {
+        self.publish().await;
+        self.wake.notify_one();
+    }
+
     /// Tells the interface what is new.
-    async fn publish(&self) {
+    pub(crate) async fn publish(&self) {
         let _turn = self.publishing.lock().await;
         let overview = self.read().await.unwrap_or_else(|fault| Overview {
             fault: Some(fault),
@@ -161,6 +207,7 @@ impl Desk {
     async fn read(&self) -> Result<Overview> {
         let groups = self.runtime.groups().await?;
         let studies = self.runtime.studies().await?;
+        let copy = self.runtime.last_copy().await?;
         let now = system_clock()();
         let looked = self.looked.lock().unwrap_or_else(PoisonError::into_inner);
         let (troubles, broken) = match &*looked {
@@ -185,6 +232,7 @@ impl Desk {
                 .iter()
                 .map(|study| StudyLine::new(study, now, fault(study.group, Some(study.id))))
                 .collect(),
+            copy: copy.into(),
             fault: broken,
         })
     }

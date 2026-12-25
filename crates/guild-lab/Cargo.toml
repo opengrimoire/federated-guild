@@ -10,15 +10,19 @@ publish.workspace = true
 
 [dependencies]
 chacha20.workspace = true
+guild-app.workspace = true
 guild-compute.workspace = true
 guild-data.workspace = true
 guild-member.workspace = true
 guild-protocol.workspace = true
+guild-secagg.workspace = true
+guild-server.workspace = true
 guild-study.workspace = true
 jiff.workspace = true
 rcgen.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true

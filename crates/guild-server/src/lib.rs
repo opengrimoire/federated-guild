@@ -10,12 +10,14 @@ pub mod limits;
 pub mod listener;
 pub mod logins;
 mod report;
+mod serve;
 pub mod service;
 mod store;
 mod worker;
 
 pub use error::{Error, Result};
 pub use report::report;
+pub use serve::serve;
 pub use service::Service;
 
 #[cfg(test)]

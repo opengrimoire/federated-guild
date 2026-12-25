@@ -11,6 +11,593 @@
       "version": "0.1.0"
     }
   ],
+  "answer": [
+    {
+      "choices": {
+        "delimiter": null,
+        "encoding": null,
+        "header": {
+          "kind": "line",
+          "line": 3
+        },
+        "sheet": "Ventas"
+      },
+      "kind": "read"
+    },
+    {
+      "choices": {
+        "delimiter": null,
+        "encoding": null,
+        "header": {
+          "kind": "none"
+        },
+        "sheet": null
+      },
+      "kind": "read"
+    },
+    {
+      "kind": "date",
+      "source": null
+    },
+    {
+      "kind": "date",
+      "source": {
+        "column": {
+          "name": "Importe",
+          "number": 4
+        },
+        "kind": "column",
+        "order": "day_first"
+      }
+    },
+    {
+      "kind": "date",
+      "source": {
+        "column": {
+          "name": "Importe",
+          "number": 4
+        },
+        "kind": "column",
+        "order": null
+      }
+    },
+    {
+      "kind": "date",
+      "source": {
+        "day": null,
+        "kind": "parts",
+        "month": {
+          "name": "Importe",
+          "number": 4
+        },
+        "year": {
+          "name": "Importe",
+          "number": 4
+        }
+      }
+    },
+    {
+      "field": "spend",
+      "kind": "field",
+      "source": null
+    },
+    {
+      "field": "spend",
+      "kind": "field",
+      "source": {
+        "kind": "rows"
+      }
+    },
+    {
+      "field": "spend",
+      "kind": "field",
+      "source": {
+        "column": {
+          "name": "Importe",
+          "number": 4
+        },
+        "dash": "missing",
+        "factor": "1000",
+        "kind": "column",
+        "mark": "comma"
+      }
+    },
+    {
+      "kind": "segment",
+      "segment": "department",
+      "source": null
+    },
+    {
+      "kind": "segment",
+      "segment": "department",
+      "source": {
+        "kind": "constant",
+        "level": "food"
+      }
+    },
+    {
+      "kind": "segment",
+      "segment": "department",
+      "source": {
+        "column": {
+          "name": "Importe",
+          "number": 4
+        },
+        "kind": "column",
+        "texts": {
+          "Comida": "food",
+          "Otro": null
+        }
+      }
+    },
+    {
+      "filters": [
+        {
+          "column": {
+            "name": "Importe",
+            "number": 4
+          },
+          "texts": {
+            "Cancelada": "leave_out",
+            "Pagada": "keep"
+          }
+        }
+      ],
+      "kind": "filters"
+    },
+    {
+      "keep": "leave_out",
+      "kind": "totals"
+    },
+    {
+      "keep": "keep",
+      "kind": "equal_rows"
+    },
+    {
+      "finding": {
+        "kind": "month_columns"
+      },
+      "kind": "confirm"
+    },
+    {
+      "choices": {
+        "delimiter": "tab",
+        "encoding": "utf8",
+        "header": null,
+        "sheet": null
+      },
+      "kind": "read"
+    },
+    {
+      "choices": {
+        "delimiter": "tab",
+        "encoding": "utf16_le",
+        "header": null,
+        "sheet": null
+      },
+      "kind": "read"
+    },
+    {
+      "choices": {
+        "delimiter": "tab",
+        "encoding": "utf16_be",
+        "header": null,
+        "sheet": null
+      },
+      "kind": "read"
+    },
+    {
+      "choices": {
+        "delimiter": "tab",
+        "encoding": "windows1252",
+        "header": null,
+        "sheet": null
+      },
+      "kind": "read"
+    },
+    {
+      "choices": {
+        "delimiter": "tab",
+        "encoding": "cp850",
+        "header": null,
+        "sheet": null
+      },
+      "kind": "read"
+    },
+    {
+      "choices": {
+        "delimiter": "tab",
+        "encoding": null,
+        "header": null,
+        "sheet": null
+      },
+      "kind": "read"
+    },
+    {
+      "choices": {
+        "delimiter": "semicolon",
+        "encoding": null,
+        "header": null,
+        "sheet": null
+      },
+      "kind": "read"
+    },
+    {
+      "choices": {
+        "delimiter": "pipe",
+        "encoding": null,
+        "header": null,
+        "sheet": null
+      },
+      "kind": "read"
+    },
+    {
+      "choices": {
+        "delimiter": "comma",
+        "encoding": null,
+        "header": null,
+        "sheet": null
+      },
+      "kind": "read"
+    }
+  ],
+  "draft": [
+    {
+      "decision_days": 7,
+      "exchange_hours": 24,
+      "first_period": "2025-01",
+      "last_period": "2025-01",
+      "measures": [
+        {
+          "combine": "mean",
+          "commercial": true,
+          "decimals": 2,
+          "label": "Spend",
+          "max": 20000,
+          "meaning": "The average ticket of the day",
+          "min": 0,
+          "unit": "MXN"
+        }
+      ],
+      "min_group": 20,
+      "purpose": "See which departments sell well",
+      "row": "record",
+      "segments": [
+        {
+          "label": "Department",
+          "levels": ["Food", "Crafts"]
+        }
+      ],
+      "title": "Average spend per visit"
+    },
+    {
+      "decision_days": 7,
+      "exchange_hours": 24,
+      "first_period": "2025-01",
+      "last_period": "2025-01",
+      "measures": [
+        {
+          "combine": "mean",
+          "commercial": true,
+          "decimals": 2,
+          "label": "Spend",
+          "max": 20000,
+          "meaning": "The average ticket of the day",
+          "min": 0,
+          "unit": "MXN"
+        }
+      ],
+      "min_group": 20,
+      "purpose": "See which departments sell well",
+      "row": "day",
+      "segments": [
+        {
+          "label": "Department",
+          "levels": ["Food", "Crafts"]
+        }
+      ],
+      "title": "Average spend per visit"
+    },
+    {
+      "decision_days": 7,
+      "exchange_hours": 24,
+      "first_period": "2025-01",
+      "last_period": "2025-01",
+      "measures": [
+        {
+          "combine": "mean",
+          "commercial": true,
+          "decimals": 2,
+          "label": "Spend",
+          "max": 20000,
+          "meaning": "The average ticket of the day",
+          "min": 0,
+          "unit": "MXN"
+        }
+      ],
+      "min_group": 20,
+      "purpose": "See which departments sell well",
+      "row": "week",
+      "segments": [
+        {
+          "label": "Department",
+          "levels": ["Food", "Crafts"]
+        }
+      ],
+      "title": "Average spend per visit"
+    },
+    {
+      "decision_days": 7,
+      "exchange_hours": 24,
+      "first_period": "2025-01",
+      "last_period": "2025-01",
+      "measures": [
+        {
+          "combine": "mean",
+          "commercial": true,
+          "decimals": 2,
+          "label": "Spend",
+          "max": 20000,
+          "meaning": "The average ticket of the day",
+          "min": 0,
+          "unit": "MXN"
+        }
+      ],
+      "min_group": 20,
+      "purpose": "See which departments sell well",
+      "row": "month",
+      "segments": [
+        {
+          "label": "Department",
+          "levels": ["Food", "Crafts"]
+        }
+      ],
+      "title": "Average spend per visit"
+    },
+    {
+      "decision_days": 7,
+      "exchange_hours": 24,
+      "first_period": "2025-Q1",
+      "last_period": "2025-Q1",
+      "measures": [
+        {
+          "combine": "sum",
+          "commercial": true,
+          "decimals": 2,
+          "label": "Spend",
+          "max": 20000,
+          "meaning": "The average ticket of the day",
+          "min": 0,
+          "unit": "MXN"
+        }
+      ],
+      "min_group": 20,
+      "purpose": "See which departments sell well",
+      "row": "day",
+      "segments": [
+        {
+          "label": "Department",
+          "levels": ["Food", "Crafts"]
+        }
+      ],
+      "title": "Average spend per visit"
+    },
+    {
+      "decision_days": 7,
+      "exchange_hours": 24,
+      "first_period": "2025",
+      "last_period": "2025",
+      "measures": [
+        {
+          "combine": "sum",
+          "commercial": true,
+          "decimals": 2,
+          "label": "Spend",
+          "max": 20000,
+          "meaning": "The average ticket of the day",
+          "min": 0,
+          "unit": "MXN"
+        }
+      ],
+      "min_group": 20,
+      "purpose": "See which departments sell well",
+      "row": "day",
+      "segments": [
+        {
+          "label": "Department",
+          "levels": ["Food", "Crafts"]
+        }
+      ],
+      "title": "Average spend per visit"
+    }
+  ],
+  "draft_check": [
+    {
+      "is_small": true,
+      "members": 8,
+      "newest": "2026-09",
+      "parts": 36,
+      "problems": [
+        {
+          "flaw": {
+            "kind": "text"
+          },
+          "place": "title"
+        },
+        {
+          "flaw": {
+            "kind": "text"
+          },
+          "place": "purpose"
+        },
+        {
+          "flaw": {
+            "kind": "text"
+          },
+          "place": "periods"
+        },
+        {
+          "flaw": {
+            "kind": "text"
+          },
+          "place": "group"
+        },
+        {
+          "flaw": {
+            "kind": "text"
+          },
+          "place": "decision"
+        },
+        {
+          "flaw": {
+            "kind": "text"
+          },
+          "place": "exchange"
+        },
+        {
+          "flaw": {
+            "kind": "text"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "text"
+          },
+          "measure": 0,
+          "place": "measure"
+        },
+        {
+          "flaw": {
+            "kind": "text"
+          },
+          "place": "segment",
+          "segment": 0
+        },
+        {
+          "flaw": {
+            "kind": "text"
+          },
+          "level": 1,
+          "place": "level",
+          "segment": 0
+        },
+        {
+          "flaw": {
+            "kind": "text"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "duplicate"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "order"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "bounds"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "future"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "too_recent"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "too_large"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "other"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "count",
+            "max": 60,
+            "min": 2
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "range",
+            "max": 100,
+            "min": 5
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "unsafe",
+            "reason": "person"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "unsafe",
+            "reason": "few_members_differ"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "unsafe",
+            "reason": "combination"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "unsafe",
+            "reason": "other_division"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "unsafe",
+            "reason": "other_numbers"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "unsafe",
+            "reason": "missing_record"
+          },
+          "place": "study"
+        },
+        {
+          "flaw": {
+            "kind": "unsafe",
+            "reason": "contradiction"
+          },
+          "place": "study"
+        }
+      ]
+    }
+  ],
   "fault": [
     {
       "code": "already_open"
@@ -34,7 +621,16 @@
       "code": "not_a_copy"
     },
     {
-      "code": "copy_file"
+      "code": "wrong_copy_key"
+    },
+    {
+      "code": "has_groups"
+    },
+    {
+      "code": "file_access"
+    },
+    {
+      "code": "unknown_analysis"
     },
     {
       "code": "unreachable"
@@ -105,6 +701,77 @@
       "required": 20
     },
     {
+      "code": "file",
+      "reason": {
+        "kind": "too_large"
+      }
+    },
+    {
+      "code": "file",
+      "reason": {
+        "kind": "not_a_table"
+      }
+    },
+    {
+      "code": "file",
+      "reason": {
+        "kind": "locked"
+      }
+    },
+    {
+      "code": "file",
+      "reason": {
+        "kind": "damaged"
+      }
+    },
+    {
+      "code": "file",
+      "reason": {
+        "kind": "wrong_encoding"
+      }
+    },
+    {
+      "code": "file",
+      "reason": {
+        "kind": "empty"
+      }
+    },
+    {
+      "code": "file",
+      "reason": {
+        "format": "binary_excel",
+        "kind": "unsupported"
+      }
+    },
+    {
+      "code": "file",
+      "reason": {
+        "format": "open_document",
+        "kind": "unsupported"
+      }
+    },
+    {
+      "code": "file",
+      "reason": {
+        "format": "web_page",
+        "kind": "unsupported"
+      }
+    },
+    {
+      "code": "file",
+      "reason": {
+        "format": "pdf",
+        "kind": "unsupported"
+      }
+    },
+    {
+      "code": "file",
+      "reason": {
+        "kind": "open_quote",
+        "line": 8
+      }
+    },
+    {
       "code": "changed_sources",
       "reason": "person"
     },
@@ -161,8 +828,1079 @@
       "reason": "contradiction"
     }
   ],
+  "file": [
+    {
+      "columns": [
+        {
+          "column": {
+            "name": "Date",
+            "number": 1
+          },
+          "examples": ["2025-01-10", "2025-02-10", "2025-03-10"]
+        },
+        {
+          "column": {
+            "name": "Department",
+            "number": 1
+          },
+          "examples": ["Food", "Crafts"]
+        },
+        {
+          "column": {
+            "name": "Spend",
+            "number": 1
+          },
+          "examples": ["101.00", "51.50"]
+        }
+      ],
+      "dates": [
+        {
+          "name": "Date",
+          "number": 1
+        }
+      ],
+      "findings": [],
+      "format": {
+        "delimiter": "comma",
+        "encoding": "utf8",
+        "kind": "text"
+      },
+      "header": {
+        "kind": "line",
+        "line": 1
+      },
+      "is_ready": true,
+      "lines": [
+        {
+          "cells": ["Date", "Department", "Spend"],
+          "line": 1
+        },
+        {
+          "cells": ["2025-01-10", "Food", "101.00"],
+          "line": 2
+        },
+        {
+          "cells": ["2025-02-10", "Food", "101.00"],
+          "line": 3
+        },
+        {
+          "cells": ["2025-03-10", "Food", "101.00"],
+          "line": 4
+        },
+        {
+          "cells": ["2025-01-11", "Crafts", "51.50"],
+          "line": 5
+        }
+      ],
+      "mapping": {
+        "choices": {
+          "delimiter": null,
+          "encoding": null,
+          "header": null,
+          "sheet": null
+        },
+        "date": {
+          "column": {
+            "name": "Date",
+            "number": 1
+          },
+          "kind": "column",
+          "order": null
+        },
+        "equal_rows": null,
+        "fields": {
+          "spend": {
+            "combine": "mean",
+            "meaning": "The average ticket of the day, with taxes",
+            "source": {
+              "column": {
+                "name": "Spend",
+                "number": 1
+              },
+              "dash": null,
+              "factor": "1",
+              "kind": "column",
+              "mark": null
+            },
+            "unit": "MXN"
+          }
+        },
+        "filters": [],
+        "segments": {
+          "department": {
+            "column": {
+              "name": "Department",
+              "number": 1
+            },
+            "kind": "column",
+            "texts": {
+              "Crafts": "crafts",
+              "Food": "food"
+            }
+          }
+        },
+        "totals": null
+      },
+      "name": "sales.csv",
+      "report": {
+        "days": {
+          "first": "2025-01-10",
+          "last": "2025-03-10"
+        },
+        "equal": 0,
+        "filtered": 0,
+        "marks": {
+          "spend": "point"
+        },
+        "order": null,
+        "other_categories": 0,
+        "other_periods": 0,
+        "rows": 4,
+        "totals": 0,
+        "used": 4,
+        "without_date": 0
+      },
+      "revision": 1,
+      "study": "0101010101010101010101010101010101010101010101010101010101010101",
+      "suggested": {
+        "department": [
+          {
+            "name": "Department",
+            "number": 1
+          }
+        ],
+        "spend": [
+          {
+            "name": "Spend",
+            "number": 1
+          }
+        ]
+      }
+    },
+    {
+      "columns": [
+        {
+          "column": {
+            "name": "Date",
+            "number": 1
+          },
+          "examples": ["2025-01-10", "2025-02-10", "2025-03-10"]
+        },
+        {
+          "column": {
+            "name": "Department",
+            "number": 1
+          },
+          "examples": ["Food", "Crafts"]
+        },
+        {
+          "column": {
+            "name": "Spend",
+            "number": 1
+          },
+          "examples": ["101.00", "51.50"]
+        }
+      ],
+      "dates": [
+        {
+          "name": "Date",
+          "number": 1
+        }
+      ],
+      "findings": [
+        {
+          "finding": {
+            "kind": "month_columns"
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "kind": "no_date"
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "kind": "wider_rows",
+            "rows": {
+              "count": 12,
+              "first": {
+                "line": 9,
+                "text": "Total enero"
+              },
+              "of": 480
+            }
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "kind": "extra_cells",
+            "rows": {
+              "count": 12,
+              "first": {
+                "line": 9,
+                "text": "Total enero"
+              },
+              "of": 480
+            }
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "kind": "short_rows",
+            "rows": {
+              "count": 12,
+              "first": {
+                "line": 9,
+                "text": "Total enero"
+              },
+              "of": 480
+            }
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "expected": "Ventas",
+            "kind": "other_sheet",
+            "used": "Resumen"
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "kind": "similar_sheets",
+            "sheets": ["Enero", "Febrero"]
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "kind": "unknown_sheets",
+            "sheets": ["Marzo"]
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "kind": "no_source",
+            "target": "spend"
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "column": {
+              "name": "Importe",
+              "number": 4
+            },
+            "kind": "missing_column"
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "column": {
+              "name": null,
+              "number": 5
+            },
+            "kind": "same_column"
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "field": "spend",
+            "kind": "changed_field"
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "example": {
+              "line": 3,
+              "text": "1,234"
+            },
+            "field": "spend",
+            "kind": "unclear_numbers"
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "comma": {
+              "line": 7,
+              "text": "1.234,50"
+            },
+            "field": "spend",
+            "kind": "mixed_numbers",
+            "point": {
+              "line": 3,
+              "text": "1,234.50"
+            }
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "field": "spend",
+            "kind": "mixed_units",
+            "units": ["$", "USD"]
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "field": "spend",
+            "kind": "other_unit",
+            "unit": "USD"
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "factor": "1000",
+            "field": "spend",
+            "kind": "factor",
+            "largest": "8200"
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "field": "spend",
+            "is_larger": true,
+            "kind": "changed_size",
+            "largest": "820000"
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "example": {
+              "line": 5,
+              "text": "-"
+            },
+            "field": "spend",
+            "kind": "dashes"
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "field": "spend",
+            "kind": "not_numbers",
+            "rows": {
+              "count": 12,
+              "first": {
+                "line": 9,
+                "text": "Total enero"
+              },
+              "of": 480
+            }
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "count": 4,
+            "field": "spend",
+            "kind": "missing_values",
+            "of": 480
+          },
+          "is_confirmed": false,
+          "need": "nothing"
+        },
+        {
+          "finding": {
+            "count": 2,
+            "field": "spend",
+            "kind": "out_of_bounds",
+            "largest": "30000.5",
+            "of": 480,
+            "smallest": "-150"
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "example": {
+              "line": 2,
+              "text": "03/04/2025"
+            },
+            "kind": "unclear_dates"
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "kind": "mixed_dates",
+            "one": {
+              "line": 2,
+              "text": "13/04/2025"
+            },
+            "other": {
+              "line": 3,
+              "text": "04/13/2025"
+            }
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "example": {
+              "line": 2,
+              "text": "abr-25"
+            },
+            "kind": "only_months"
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "days": {
+              "first": "2025-01-02",
+              "last": "2025-01-31"
+            },
+            "kind": "number_dates"
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "is_doubtful": true,
+            "kind": "other_periods",
+            "rows": {
+              "count": 12,
+              "first": {
+                "line": 9,
+                "text": "Total enero"
+              },
+              "of": 480
+            }
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "is_doubtful": false,
+            "kind": "other_periods",
+            "rows": {
+              "count": 12,
+              "first": {
+                "line": 9,
+                "text": "Total enero"
+              },
+              "of": 480
+            }
+          },
+          "is_confirmed": false,
+          "need": "nothing"
+        },
+        {
+          "finding": {
+            "kind": "without_date",
+            "rows": {
+              "count": 12,
+              "first": {
+                "line": 9,
+                "text": "Total enero"
+              },
+              "of": 480
+            }
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "dated": 0,
+            "kind": "totals",
+            "rows": {
+              "count": 12,
+              "first": {
+                "line": 9,
+                "text": "Total enero"
+              },
+              "of": 480
+            }
+          },
+          "is_confirmed": false,
+          "need": "nothing"
+        },
+        {
+          "finding": {
+            "dated": 12,
+            "kind": "totals",
+            "rows": {
+              "count": 12,
+              "first": {
+                "line": 9,
+                "text": "Total enero"
+              },
+              "of": 480
+            }
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "kind": "maybe_totals",
+            "rows": {
+              "count": 12,
+              "first": {
+                "line": 9,
+                "text": "Total enero"
+              },
+              "of": 480
+            }
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "column": {
+              "name": "Importe",
+              "number": 4
+            },
+            "kind": "cancelled",
+            "rows": {
+              "count": 12,
+              "first": {
+                "line": 9,
+                "text": "Total enero"
+              },
+              "of": 480
+            }
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "kind": "equal_rows",
+            "rows": {
+              "count": 12,
+              "first": {
+                "line": 9,
+                "text": "Total enero"
+              },
+              "of": 480
+            }
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "count": 2,
+            "kind": "unknown_texts",
+            "segment": "department",
+            "texts": [
+              ["Artesanía", 41],
+              ["", 3]
+            ]
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "column": {
+              "name": "Importe",
+              "number": 4
+            },
+            "count": 14,
+            "kind": "unknown_filter_texts",
+            "texts": [
+              ["Artesanía", 41],
+              ["", 3]
+            ]
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "column": {
+              "name": "Importe",
+              "number": 4
+            },
+            "kind": "too_many_texts"
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "days": {
+              "first": "2025-01-02",
+              "last": "2025-01-31"
+            },
+            "kind": "no_rows"
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "days": null,
+            "kind": "no_rows"
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "count": 250000,
+            "kind": "too_many_rows",
+            "max": 200000
+          },
+          "is_confirmed": false,
+          "need": "change"
+        },
+        {
+          "finding": {
+            "kind": "empty_periods",
+            "periods": ["2025-01", "2025-02"]
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        },
+        {
+          "finding": {
+            "empty": {
+              "first": "2025-01-02",
+              "last": "2025-01-31"
+            },
+            "kind": "partial_period",
+            "period": "2025-01"
+          },
+          "is_confirmed": true,
+          "need": "confirm"
+        }
+      ],
+      "format": {
+        "kind": "workbook",
+        "missing": "Ventas",
+        "sheet": "Resumen",
+        "sheets": [
+          {
+            "is_known": false,
+            "name": "Resumen",
+            "same_columns": true
+          }
+        ]
+      },
+      "header": {
+        "kind": "none"
+      },
+      "is_ready": false,
+      "lines": [
+        {
+          "cells": ["Date", "Department", "Spend"],
+          "line": 1
+        },
+        {
+          "cells": ["2025-01-10", "Food", "101.00"],
+          "line": 2
+        },
+        {
+          "cells": ["2025-02-10", "Food", "101.00"],
+          "line": 3
+        },
+        {
+          "cells": ["2025-03-10", "Food", "101.00"],
+          "line": 4
+        },
+        {
+          "cells": ["2025-01-11", "Crafts", "51.50"],
+          "line": 5
+        }
+      ],
+      "mapping": {
+        "choices": {
+          "delimiter": null,
+          "encoding": null,
+          "header": null,
+          "sheet": null
+        },
+        "date": null,
+        "equal_rows": null,
+        "fields": {},
+        "filters": [],
+        "segments": {},
+        "totals": null
+      },
+      "name": "ventas 2025.xlsx",
+      "report": {
+        "days": {
+          "first": "2025-01-10",
+          "last": "2025-03-10"
+        },
+        "equal": 0,
+        "filtered": 0,
+        "marks": {
+          "spend": "point"
+        },
+        "order": null,
+        "other_categories": 0,
+        "other_periods": 0,
+        "rows": 4,
+        "totals": 0,
+        "used": 4,
+        "without_date": 0
+      },
+      "revision": 1,
+      "study": "0101010101010101010101010101010101010101010101010101010101010101",
+      "suggested": {
+        "department": [
+          {
+            "name": "Department",
+            "number": 1
+          }
+        ],
+        "spend": [
+          {
+            "name": "Spend",
+            "number": 1
+          }
+        ]
+      }
+    }
+  ],
+  "invited": [
+    {
+      "group": "0707070707070707070707070707070707070707070707070707070707070707",
+      "membership": "outside",
+      "name": "Shops of the old town",
+      "organization": "Marisol Bakery",
+      "server": "https://guild.example/"
+    }
+  ],
+  "new_group": [
+    {
+      "code": "abc",
+      "name": "Shops",
+      "organization": "Marisol Bakery",
+      "server": "https://guild.example"
+    },
+    {
+      "code": null,
+      "name": "Shops",
+      "organization": null,
+      "server": "https://guild.example"
+    }
+  ],
+  "numbers": [
+    {
+      "parts": [
+        {
+          "has_data": true,
+          "lines": [
+            {
+              "has_data": true,
+              "period": "2025-01",
+              "values": {
+                "all_rows": {
+                  "squares": 10201.0,
+                  "sum": 101.0
+                },
+                "by_organization": {
+                  "squares": 10201.0,
+                  "sum": 101.0
+                },
+                "has_data": true,
+                "rows": 1
+              }
+            },
+            {
+              "has_data": true,
+              "period": "2025-02",
+              "values": {
+                "all_rows": {
+                  "squares": 10201.0,
+                  "sum": 101.0
+                },
+                "by_organization": {
+                  "squares": 10201.0,
+                  "sum": 101.0
+                },
+                "has_data": true,
+                "rows": 1
+              }
+            },
+            {
+              "has_data": true,
+              "period": "2025-03",
+              "values": {
+                "all_rows": {
+                  "squares": 10201.0,
+                  "sum": 101.0
+                },
+                "by_organization": {
+                  "squares": 10201.0,
+                  "sum": 101.0
+                },
+                "has_data": true,
+                "rows": 1
+              }
+            }
+          ],
+          "part": {
+            "categories": ["Food"],
+            "field": "spend"
+          }
+        },
+        {
+          "has_data": true,
+          "lines": [
+            {
+              "has_data": true,
+              "period": "2025-01",
+              "values": {
+                "all_rows": {
+                  "squares": 2652.25,
+                  "sum": 51.5
+                },
+                "by_organization": {
+                  "squares": 2652.25,
+                  "sum": 51.5
+                },
+                "has_data": true,
+                "rows": 1
+              }
+            },
+            {
+              "has_data": false,
+              "period": "2025-02",
+              "values": {
+                "all_rows": {
+                  "squares": 0.0,
+                  "sum": 0.0
+                },
+                "by_organization": {
+                  "squares": 0.0,
+                  "sum": 0.0
+                },
+                "has_data": false,
+                "rows": 0
+              }
+            },
+            {
+              "has_data": false,
+              "period": "2025-03",
+              "values": {
+                "all_rows": {
+                  "squares": 0.0,
+                  "sum": 0.0
+                },
+                "by_organization": {
+                  "squares": 0.0,
+                  "sum": 0.0
+                },
+                "has_data": false,
+                "rows": 0
+              }
+            }
+          ],
+          "part": {
+            "categories": ["Crafts"],
+            "field": "spend"
+          }
+        },
+        {
+          "has_data": false,
+          "lines": [
+            {
+              "has_data": false,
+              "period": "2025-01",
+              "values": {
+                "all_rows": {
+                  "squares": 0.0,
+                  "sum": 0.0
+                },
+                "by_organization": {
+                  "squares": 0.0,
+                  "sum": 0.0
+                },
+                "has_data": false,
+                "rows": 0
+              }
+            },
+            {
+              "has_data": false,
+              "period": "2025-02",
+              "values": {
+                "all_rows": {
+                  "squares": 0.0,
+                  "sum": 0.0
+                },
+                "by_organization": {
+                  "squares": 0.0,
+                  "sum": 0.0
+                },
+                "has_data": false,
+                "rows": 0
+              }
+            },
+            {
+              "has_data": false,
+              "period": "2025-03",
+              "values": {
+                "all_rows": {
+                  "squares": 0.0,
+                  "sum": 0.0
+                },
+                "by_organization": {
+                  "squares": 0.0,
+                  "sum": 0.0
+                },
+                "has_data": false,
+                "rows": 0
+              }
+            }
+          ],
+          "part": {
+            "categories": ["Clothing"],
+            "field": "spend"
+          }
+        }
+      ],
+      "total": 3,
+      "with_data": 2
+    },
+    {
+      "parts": [
+        {
+          "has_data": true,
+          "lines": [
+            {
+              "has_data": true,
+              "period": "2025-01",
+              "values": null
+            },
+            {
+              "has_data": true,
+              "period": "2025-02",
+              "values": null
+            },
+            {
+              "has_data": true,
+              "period": "2025-03",
+              "values": null
+            }
+          ],
+          "part": {
+            "categories": ["Food"],
+            "field": "spend"
+          }
+        },
+        {
+          "has_data": true,
+          "lines": [
+            {
+              "has_data": true,
+              "period": "2025-01",
+              "values": null
+            },
+            {
+              "has_data": false,
+              "period": "2025-02",
+              "values": null
+            },
+            {
+              "has_data": false,
+              "period": "2025-03",
+              "values": null
+            }
+          ],
+          "part": {
+            "categories": ["Crafts"],
+            "field": "spend"
+          }
+        },
+        {
+          "has_data": false,
+          "lines": [
+            {
+              "has_data": false,
+              "period": "2025-01",
+              "values": null
+            },
+            {
+              "has_data": false,
+              "period": "2025-02",
+              "values": null
+            },
+            {
+              "has_data": false,
+              "period": "2025-03",
+              "values": null
+            }
+          ],
+          "part": {
+            "categories": ["Clothing"],
+            "field": "spend"
+          }
+        }
+      ],
+      "total": 3,
+      "with_data": 2
+    }
+  ],
+  "numbers_words": [
+    {
+      "average": "Average",
+      "average_square": "Square of the average",
+      "counted": "First sum",
+      "has_data": "Second sum",
+      "measure": "Number",
+      "period": "Period",
+      "rows": "Rows",
+      "squares": "Squares",
+      "study": "Study",
+      "sum": "Sum",
+      "unit": "Unit"
+    }
+  ],
   "overview": [
     {
+      "copy": {
+        "made": 1798100000,
+        "studies_after": 2
+      },
       "fault": null,
       "groups": [
         {
@@ -215,6 +1953,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "state": "open"
           },
@@ -233,6 +1972,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "state": "proposed"
           },
@@ -251,6 +1991,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "state": "missed"
           },
@@ -269,6 +2010,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "state": "declined"
           },
@@ -287,6 +2029,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "state": "approved"
           },
@@ -305,6 +2048,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "state": "left_out"
           },
@@ -323,6 +2067,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "state": "elsewhere"
           },
@@ -343,6 +2088,7 @@
           "invited": 24,
           "participants": 22,
           "required": 20,
+          "sent": 1798675400,
           "situation": {
             "state": "running"
           },
@@ -361,6 +2107,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "state": "done"
           },
@@ -379,6 +2126,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "state": "finished"
           },
@@ -397,6 +2145,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "state": "expired"
           },
@@ -415,6 +2164,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "person",
             "state": "stopped"
@@ -434,6 +2184,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "few_members_differ",
             "state": "stopped"
@@ -453,6 +2204,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "combination",
             "state": "stopped"
@@ -472,6 +2224,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "other_division",
             "state": "stopped"
@@ -491,6 +2244,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "other_numbers",
             "state": "stopped"
@@ -510,6 +2264,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "missing_record",
             "state": "stopped"
@@ -529,6 +2284,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "contradiction",
             "state": "stopped"
@@ -548,6 +2304,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "withdrawn",
             "state": "failed"
@@ -567,6 +2324,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "not_started",
             "state": "failed"
@@ -586,6 +2344,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "too_few_approvals",
             "state": "failed"
@@ -605,6 +2364,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "too_few_members",
             "state": "failed"
@@ -624,6 +2384,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "refused",
             "state": "failed"
@@ -643,6 +2404,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "nothing_visible",
             "state": "failed"
@@ -662,6 +2424,7 @@
           "invited": 24,
           "participants": null,
           "required": 20,
+          "sent": null,
           "situation": {
             "reason": "damaged",
             "state": "failed"
@@ -671,6 +2434,10 @@
       ]
     },
     {
+      "copy": {
+        "made": null,
+        "studies_after": 0
+      },
       "fault": {
         "code": "storage"
       },
@@ -687,5 +2454,717 @@
       "language": "es",
       "theme": "dark"
     }
-  ]
+  ],
+  "result": [
+    {
+      "hidden": [
+        {
+          "categories": ["Clothing"],
+          "field": "spend"
+        }
+      ],
+      "parts": [
+        {
+          "lines": [
+            {
+              "group": {
+                "all_rows": {
+                  "deviation": 18.708286933869704,
+                  "mean": 126.0
+                },
+                "by_organization": {
+                  "deviation": 18.708286933869704,
+                  "mean": 126.0
+                },
+                "organizations": 6,
+                "rows": 6
+              },
+              "own": {
+                "average": 101.0,
+                "rows": 1
+              },
+              "period": "2025-01"
+            },
+            {
+              "group": {
+                "all_rows": {
+                  "deviation": 18.708286933869704,
+                  "mean": 126.0
+                },
+                "by_organization": {
+                  "deviation": 18.708286933869704,
+                  "mean": 126.0
+                },
+                "organizations": 6,
+                "rows": 6
+              },
+              "own": {
+                "average": 101.0,
+                "rows": 1
+              },
+              "period": "2025-02"
+            },
+            {
+              "group": null,
+              "own": {
+                "average": 101.0,
+                "rows": 1
+              },
+              "period": "2025-03"
+            }
+          ],
+          "part": {
+            "categories": ["Food"],
+            "field": "spend"
+          }
+        },
+        {
+          "lines": [
+            {
+              "group": null,
+              "own": {
+                "average": 51.5,
+                "rows": 1
+              },
+              "period": "2025-01"
+            },
+            {
+              "group": null,
+              "own": null,
+              "period": "2025-02"
+            },
+            {
+              "group": null,
+              "own": null,
+              "period": "2025-03"
+            }
+          ],
+          "part": {
+            "categories": ["Crafts"],
+            "field": "spend"
+          }
+        }
+      ],
+      "ranges": [
+        {
+          "field": "spend",
+          "high": 144.70828693386972,
+          "low": 51.5
+        }
+      ],
+      "total": 2
+    }
+  ],
+  "result_words": [
+    {
+      "all_rows": "Average of all rows",
+      "by_organization": "Average of organizations",
+      "deviation": "Deviation",
+      "measure": "Number",
+      "organizations": "Organizations",
+      "own": "Yours",
+      "own_rows": "Your rows",
+      "period": "Period",
+      "rows": "Rows",
+      "unit": "Unit"
+    }
+  ],
+  "setting": [
+    {
+      "name": "language",
+      "value": "es"
+    },
+    {
+      "name": "theme",
+      "value": "dark"
+    }
+  ],
+  "study": [
+    {
+      "approved": null,
+      "asked": ["Marisol Bakery", "Hotel Aurora"],
+      "content": {
+        "analysis": {
+          "kind": "benchmark",
+          "measures": [
+            {
+              "field": "spend",
+              "statistics": [
+                {
+                  "kind": "rows"
+                },
+                {
+                  "kind": "organizations"
+                }
+              ]
+            }
+          ]
+        },
+        "fields": [
+          {
+            "combine": "mean",
+            "commercial": true,
+            "decimals": 2,
+            "id": "spend",
+            "label": "Spend",
+            "max": 2000000,
+            "meaning": "The average ticket of the day, with taxes",
+            "min": 0,
+            "unit": "MXN"
+          }
+        ],
+        "first_period": "2025-01",
+        "format": 1,
+        "last_period": "2025-03",
+        "purpose": "See which departments sell well",
+        "row": "day",
+        "rules": {
+          "max_rows": 1000,
+          "min_group": 5,
+          "min_organizations": 5,
+          "min_rows": 1
+        },
+        "segments": [
+          {
+            "id": "department",
+            "label": "Department",
+            "levels": [
+              {
+                "id": "food",
+                "label": "Food"
+              },
+              {
+                "id": "crafts",
+                "label": "Crafts"
+              },
+              {
+                "id": "clothing",
+                "label": "Clothing"
+              }
+            ]
+          }
+        ],
+        "title": "Average spend per visit"
+      },
+      "definition": "{\"format\":1,\"title\":\"Average spend per visit\",\"purpose\":\"See which departments sell well\",\"row\":\"day\",\"first_period\":\"2025-01\",\"last_period\":\"2025-03\",\"fields\":[{\"id\":\"spend\",\"label\":\"Spend\",\"meaning\":\"The average ticket of the day, with taxes\",\"unit\":\"MXN\",\"decimals\":2,\"min\":0,\"max\":2000000,\"combine\":\"mean\",\"commercial\":true}],\"segments\":[{\"id\":\"department\",\"label\":\"Department\",\"levels\":[{\"id\":\"food\",\"label\":\"Food\"},{\"id\":\"crafts\",\"label\":\"Crafts\"},{\"id\":\"clothing\",\"label\":\"Clothing\"}]}],\"analysis\":{\"kind\":\"benchmark\",\"measures\":[{\"field\":\"spend\",\"statistics\":[{\"kind\":\"rows\"},{\"kind\":\"organizations\"}]}]},\"rules\":{\"min_organizations\":5,\"min_rows\":1,\"min_group\":5,\"max_rows\":1000}}",
+      "exposures": [
+        "others_together",
+        "participation",
+        "counts",
+        "rows",
+        "large_member",
+        "member_list",
+        "helpers"
+      ],
+      "group_name": "Shops of the old town",
+      "line": {
+        "approvals": 17,
+        "can_decide": true,
+        "can_start": false,
+        "can_stop": false,
+        "can_withdraw": false,
+        "deadline": 1798675200,
+        "fault": null,
+        "group": "0707070707070707070707070707070707070707070707070707070707070707",
+        "id": "0101010101010101010101010101010101010101010101010101010101010101",
+        "invited": 24,
+        "participants": null,
+        "required": 20,
+        "sent": null,
+        "situation": {
+          "state": "proposed"
+        },
+        "title": "Average spend per visit"
+      },
+      "participants": null,
+      "sent": [],
+      "server": "https://guild.example/",
+      "work": null
+    },
+    {
+      "approved": 1798300000,
+      "asked": null,
+      "content": {
+        "analysis": {
+          "kind": "benchmark",
+          "measures": [
+            {
+              "field": "spend",
+              "statistics": [
+                {
+                  "kind": "rows"
+                },
+                {
+                  "kind": "organizations"
+                }
+              ]
+            }
+          ]
+        },
+        "fields": [
+          {
+            "combine": "mean",
+            "commercial": true,
+            "decimals": 2,
+            "id": "spend",
+            "label": "Spend",
+            "max": 2000000,
+            "meaning": "The average ticket of the day, with taxes",
+            "min": 0,
+            "unit": "MXN"
+          }
+        ],
+        "first_period": "2025-01",
+        "format": 1,
+        "last_period": "2025-03",
+        "purpose": "See which departments sell well",
+        "row": "day",
+        "rules": {
+          "max_rows": 1000,
+          "min_group": 5,
+          "min_organizations": 5,
+          "min_rows": 1
+        },
+        "segments": [
+          {
+            "id": "department",
+            "label": "Department",
+            "levels": [
+              {
+                "id": "food",
+                "label": "Food"
+              },
+              {
+                "id": "crafts",
+                "label": "Crafts"
+              },
+              {
+                "id": "clothing",
+                "label": "Clothing"
+              }
+            ]
+          }
+        ],
+        "title": "Average spend per visit"
+      },
+      "definition": "{\"format\":1,\"title\":\"Average spend per visit\",\"purpose\":\"See which departments sell well\",\"row\":\"day\",\"first_period\":\"2025-01\",\"last_period\":\"2025-03\",\"fields\":[{\"id\":\"spend\",\"label\":\"Spend\",\"meaning\":\"The average ticket of the day, with taxes\",\"unit\":\"MXN\",\"decimals\":2,\"min\":0,\"max\":2000000,\"combine\":\"mean\",\"commercial\":true}],\"segments\":[{\"id\":\"department\",\"label\":\"Department\",\"levels\":[{\"id\":\"food\",\"label\":\"Food\"},{\"id\":\"crafts\",\"label\":\"Crafts\"},{\"id\":\"clothing\",\"label\":\"Clothing\"}]}],\"analysis\":{\"kind\":\"benchmark\",\"measures\":[{\"field\":\"spend\",\"statistics\":[{\"kind\":\"rows\"},{\"kind\":\"organizations\"}]}]},\"rules\":{\"min_organizations\":5,\"min_rows\":1,\"min_group\":5,\"max_rows\":1000}}",
+      "exposures": [
+        "others_together",
+        "participation",
+        "counts",
+        "rows",
+        "large_member",
+        "member_list",
+        "helpers"
+      ],
+      "group_name": "Shops of the old town",
+      "line": {
+        "approvals": null,
+        "can_decide": false,
+        "can_start": false,
+        "can_stop": true,
+        "can_withdraw": false,
+        "deadline": 1798675200,
+        "fault": {
+          "code": "unreachable"
+        },
+        "group": "0707070707070707070707070707070707070707070707070707070707070707",
+        "id": "0707070707070707070707070707070707070707070707070707070707070707",
+        "invited": 24,
+        "participants": 22,
+        "required": 20,
+        "sent": 1798675400,
+        "situation": {
+          "state": "running"
+        },
+        "title": "Average spend per visit"
+      },
+      "participants": ["Marisol Bakery"],
+      "sent": [
+        {
+          "attempt": "first",
+          "count": 72,
+          "moment": 1798310000,
+          "sum": "counts"
+        },
+        {
+          "attempt": "second",
+          "count": 72,
+          "moment": 1798310000,
+          "sum": "values"
+        }
+      ],
+      "server": "https://guild.example/",
+      "work": {
+        "attempt": "first",
+        "exchange": "share",
+        "seconds_left": 3600,
+        "sum": "values"
+      }
+    },
+    {
+      "approved": 1798300000,
+      "asked": null,
+      "content": {
+        "analysis": {
+          "kind": "benchmark",
+          "measures": [
+            {
+              "field": "spend",
+              "statistics": [
+                {
+                  "kind": "rows"
+                },
+                {
+                  "kind": "organizations"
+                }
+              ]
+            }
+          ]
+        },
+        "fields": [
+          {
+            "combine": "mean",
+            "commercial": true,
+            "decimals": 2,
+            "id": "spend",
+            "label": "Spend",
+            "max": 2000000,
+            "meaning": "The average ticket of the day, with taxes",
+            "min": 0,
+            "unit": "MXN"
+          }
+        ],
+        "first_period": "2025-01",
+        "format": 1,
+        "last_period": "2025-03",
+        "purpose": "See which departments sell well",
+        "row": "day",
+        "rules": {
+          "max_rows": 1000,
+          "min_group": 5,
+          "min_organizations": 5,
+          "min_rows": 1
+        },
+        "segments": [
+          {
+            "id": "department",
+            "label": "Department",
+            "levels": [
+              {
+                "id": "food",
+                "label": "Food"
+              },
+              {
+                "id": "crafts",
+                "label": "Crafts"
+              },
+              {
+                "id": "clothing",
+                "label": "Clothing"
+              }
+            ]
+          }
+        ],
+        "title": "Average spend per visit"
+      },
+      "definition": "{\"format\":1,\"title\":\"Average spend per visit\",\"purpose\":\"See which departments sell well\",\"row\":\"day\",\"first_period\":\"2025-01\",\"last_period\":\"2025-03\",\"fields\":[{\"id\":\"spend\",\"label\":\"Spend\",\"meaning\":\"The average ticket of the day, with taxes\",\"unit\":\"MXN\",\"decimals\":2,\"min\":0,\"max\":2000000,\"combine\":\"mean\",\"commercial\":true}],\"segments\":[{\"id\":\"department\",\"label\":\"Department\",\"levels\":[{\"id\":\"food\",\"label\":\"Food\"},{\"id\":\"crafts\",\"label\":\"Crafts\"},{\"id\":\"clothing\",\"label\":\"Clothing\"}]}],\"analysis\":{\"kind\":\"benchmark\",\"measures\":[{\"field\":\"spend\",\"statistics\":[{\"kind\":\"rows\"},{\"kind\":\"organizations\"}]}]},\"rules\":{\"min_organizations\":5,\"min_rows\":1,\"min_group\":5,\"max_rows\":1000}}",
+      "exposures": [
+        "others_together",
+        "participation",
+        "counts",
+        "rows",
+        "large_member",
+        "member_list",
+        "helpers"
+      ],
+      "group_name": "Shops of the old town",
+      "line": {
+        "approvals": null,
+        "can_decide": false,
+        "can_start": false,
+        "can_stop": true,
+        "can_withdraw": false,
+        "deadline": 1798675200,
+        "fault": {
+          "code": "unreachable"
+        },
+        "group": "0707070707070707070707070707070707070707070707070707070707070707",
+        "id": "0707070707070707070707070707070707070707070707070707070707070707",
+        "invited": 24,
+        "participants": 22,
+        "required": 20,
+        "sent": 1798675400,
+        "situation": {
+          "state": "running"
+        },
+        "title": "Average spend per visit"
+      },
+      "participants": ["Marisol Bakery"],
+      "sent": [
+        {
+          "attempt": "first",
+          "count": 72,
+          "moment": 1798310000,
+          "sum": "counts"
+        },
+        {
+          "attempt": "second",
+          "count": 72,
+          "moment": 1798310000,
+          "sum": "values"
+        }
+      ],
+      "server": "https://guild.example/",
+      "work": {
+        "attempt": "first",
+        "exchange": "contribute",
+        "seconds_left": 3600,
+        "sum": "values"
+      }
+    },
+    {
+      "approved": 1798300000,
+      "asked": null,
+      "content": {
+        "analysis": {
+          "kind": "benchmark",
+          "measures": [
+            {
+              "field": "spend",
+              "statistics": [
+                {
+                  "kind": "rows"
+                },
+                {
+                  "kind": "organizations"
+                }
+              ]
+            }
+          ]
+        },
+        "fields": [
+          {
+            "combine": "mean",
+            "commercial": true,
+            "decimals": 2,
+            "id": "spend",
+            "label": "Spend",
+            "max": 2000000,
+            "meaning": "The average ticket of the day, with taxes",
+            "min": 0,
+            "unit": "MXN"
+          }
+        ],
+        "first_period": "2025-01",
+        "format": 1,
+        "last_period": "2025-03",
+        "purpose": "See which departments sell well",
+        "row": "day",
+        "rules": {
+          "max_rows": 1000,
+          "min_group": 5,
+          "min_organizations": 5,
+          "min_rows": 1
+        },
+        "segments": [
+          {
+            "id": "department",
+            "label": "Department",
+            "levels": [
+              {
+                "id": "food",
+                "label": "Food"
+              },
+              {
+                "id": "crafts",
+                "label": "Crafts"
+              },
+              {
+                "id": "clothing",
+                "label": "Clothing"
+              }
+            ]
+          }
+        ],
+        "title": "Average spend per visit"
+      },
+      "definition": "{\"format\":1,\"title\":\"Average spend per visit\",\"purpose\":\"See which departments sell well\",\"row\":\"day\",\"first_period\":\"2025-01\",\"last_period\":\"2025-03\",\"fields\":[{\"id\":\"spend\",\"label\":\"Spend\",\"meaning\":\"The average ticket of the day, with taxes\",\"unit\":\"MXN\",\"decimals\":2,\"min\":0,\"max\":2000000,\"combine\":\"mean\",\"commercial\":true}],\"segments\":[{\"id\":\"department\",\"label\":\"Department\",\"levels\":[{\"id\":\"food\",\"label\":\"Food\"},{\"id\":\"crafts\",\"label\":\"Crafts\"},{\"id\":\"clothing\",\"label\":\"Clothing\"}]}],\"analysis\":{\"kind\":\"benchmark\",\"measures\":[{\"field\":\"spend\",\"statistics\":[{\"kind\":\"rows\"},{\"kind\":\"organizations\"}]}]},\"rules\":{\"min_organizations\":5,\"min_rows\":1,\"min_group\":5,\"max_rows\":1000}}",
+      "exposures": [
+        "others_together",
+        "participation",
+        "counts",
+        "rows",
+        "large_member",
+        "member_list",
+        "helpers"
+      ],
+      "group_name": "Shops of the old town",
+      "line": {
+        "approvals": null,
+        "can_decide": false,
+        "can_start": false,
+        "can_stop": true,
+        "can_withdraw": false,
+        "deadline": 1798675200,
+        "fault": {
+          "code": "unreachable"
+        },
+        "group": "0707070707070707070707070707070707070707070707070707070707070707",
+        "id": "0707070707070707070707070707070707070707070707070707070707070707",
+        "invited": 24,
+        "participants": 22,
+        "required": 20,
+        "sent": 1798675400,
+        "situation": {
+          "state": "running"
+        },
+        "title": "Average spend per visit"
+      },
+      "participants": ["Marisol Bakery"],
+      "sent": [
+        {
+          "attempt": "first",
+          "count": 72,
+          "moment": 1798310000,
+          "sum": "counts"
+        },
+        {
+          "attempt": "second",
+          "count": 72,
+          "moment": 1798310000,
+          "sum": "values"
+        }
+      ],
+      "server": "https://guild.example/",
+      "work": {
+        "attempt": "first",
+        "exchange": "confirm",
+        "seconds_left": 3600,
+        "sum": "values"
+      }
+    },
+    {
+      "approved": 1798300000,
+      "asked": null,
+      "content": {
+        "analysis": {
+          "kind": "benchmark",
+          "measures": [
+            {
+              "field": "spend",
+              "statistics": [
+                {
+                  "kind": "rows"
+                },
+                {
+                  "kind": "organizations"
+                }
+              ]
+            }
+          ]
+        },
+        "fields": [
+          {
+            "combine": "mean",
+            "commercial": true,
+            "decimals": 2,
+            "id": "spend",
+            "label": "Spend",
+            "max": 2000000,
+            "meaning": "The average ticket of the day, with taxes",
+            "min": 0,
+            "unit": "MXN"
+          }
+        ],
+        "first_period": "2025-01",
+        "format": 1,
+        "last_period": "2025-03",
+        "purpose": "See which departments sell well",
+        "row": "day",
+        "rules": {
+          "max_rows": 1000,
+          "min_group": 5,
+          "min_organizations": 5,
+          "min_rows": 1
+        },
+        "segments": [
+          {
+            "id": "department",
+            "label": "Department",
+            "levels": [
+              {
+                "id": "food",
+                "label": "Food"
+              },
+              {
+                "id": "crafts",
+                "label": "Crafts"
+              },
+              {
+                "id": "clothing",
+                "label": "Clothing"
+              }
+            ]
+          }
+        ],
+        "title": "Average spend per visit"
+      },
+      "definition": "{\"format\":1,\"title\":\"Average spend per visit\",\"purpose\":\"See which departments sell well\",\"row\":\"day\",\"first_period\":\"2025-01\",\"last_period\":\"2025-03\",\"fields\":[{\"id\":\"spend\",\"label\":\"Spend\",\"meaning\":\"The average ticket of the day, with taxes\",\"unit\":\"MXN\",\"decimals\":2,\"min\":0,\"max\":2000000,\"combine\":\"mean\",\"commercial\":true}],\"segments\":[{\"id\":\"department\",\"label\":\"Department\",\"levels\":[{\"id\":\"food\",\"label\":\"Food\"},{\"id\":\"crafts\",\"label\":\"Crafts\"},{\"id\":\"clothing\",\"label\":\"Clothing\"}]}],\"analysis\":{\"kind\":\"benchmark\",\"measures\":[{\"field\":\"spend\",\"statistics\":[{\"kind\":\"rows\"},{\"kind\":\"organizations\"}]}]},\"rules\":{\"min_organizations\":5,\"min_rows\":1,\"min_group\":5,\"max_rows\":1000}}",
+      "exposures": [
+        "others_together",
+        "participation",
+        "counts",
+        "rows",
+        "large_member",
+        "member_list",
+        "helpers"
+      ],
+      "group_name": "Shops of the old town",
+      "line": {
+        "approvals": null,
+        "can_decide": false,
+        "can_start": false,
+        "can_stop": true,
+        "can_withdraw": false,
+        "deadline": 1798675200,
+        "fault": {
+          "code": "unreachable"
+        },
+        "group": "0707070707070707070707070707070707070707070707070707070707070707",
+        "id": "0707070707070707070707070707070707070707070707070707070707070707",
+        "invited": 24,
+        "participants": 22,
+        "required": 20,
+        "sent": 1798675400,
+        "situation": {
+          "state": "running"
+        },
+        "title": "Average spend per visit"
+      },
+      "participants": ["Marisol Bakery"],
+      "sent": [
+        {
+          "attempt": "first",
+          "count": 72,
+          "moment": 1798310000,
+          "sum": "counts"
+        },
+        {
+          "attempt": "second",
+          "count": 72,
+          "moment": 1798310000,
+          "sum": "values"
+        }
+      ],
+      "server": "https://guild.example/",
+      "work": {
+        "attempt": "first",
+        "exchange": "reveal",
+        "seconds_left": 3600,
+        "sum": "values"
+      }
+    }
+  ],
+  "template": ["income", "spend", "occupancy", "days", "own"]
 }

@@ -32,6 +32,7 @@ pub use mapping::{
     Saved, SegmentLink, Shape,
 };
 pub use prepare::{Amount, Record, rows};
-pub use suggest::{Suggestion, suggest};
-pub use survey::{Days, Example};
+pub use suggest::{Suggestion, same_names, suggest};
+pub use survey::{Days, Example, cell_text};
 pub use text::{Delimiter, Encoding};
+pub use words::plain;

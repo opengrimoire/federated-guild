@@ -1,4 +1,4 @@
-use guild_member::{InvitationView, Membership, Stop, StudyState, StudyView};
+use guild_member::{InvitationView, LastCopy, Membership, Stop, StudyState, StudyView};
 use guild_protocol::{Failure, GroupId, Phase, ProposalId};
 use serde::Serialize;
 
@@ -22,8 +22,42 @@ pub struct Overview {
     pub groups: Vec<GroupView>,
     /// The studies of all groups, from the newest one in each group.
     pub studies: Vec<StudyLine>,
+    /// The last copy of this installation.
+    pub copy: CopyState,
     /// The local data cannot be used.
     pub fault: Option<Fault>,
+}
+
+impl Overview {
+    /// How many studies wait for a decision of the person.
+    pub fn undecided(&self) -> usize {
+        self.studies.iter().filter(|study| study.can_decide).count()
+    }
+
+    /// Whether a study needs that this computer keeps working.
+    pub fn needs_computer(&self) -> bool {
+        let needs =
+            |study: &StudyLine| matches!(study.situation, Situation::Approved | Situation::Running);
+        self.studies.iter().any(needs)
+    }
+}
+
+/// The last copy of this installation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct CopyState {
+    /// When, in seconds since 1970.
+    pub made: Option<i64>,
+    /// Studies that got numbers of this organization after it.
+    pub studies_after: u32,
+}
+
+impl From<LastCopy> for CopyState {
+    fn from(copy: LastCopy) -> Self {
+        Self {
+            made: copy.made,
+            studies_after: copy.studies_after,
+        }
+    }
 }
 
 /// A group.
@@ -108,6 +142,8 @@ pub struct StudyLine {
     pub approvals: Option<u32>,
     /// Organizations that take part, after the start.
     pub participants: Option<u32>,
+    /// When the last numbers of this organization left, in seconds since 1970.
+    pub sent: Option<i64>,
     /// Whether the person can say yes or no now.
     pub can_decide: bool,
     /// Whether the person can stop the help of this organization.
@@ -162,6 +198,7 @@ impl StudyLine {
                 .participants
                 .as_ref()
                 .map(|names| u32::try_from(names.len()).unwrap_or(u32::MAX)),
+            sent: study.sent,
             can_decide: now < study.approval_end
                 && matches!(situation, Situation::Proposed | Situation::Declined),
             can_stop: matches!(situation, Situation::Approved | Situation::Running),

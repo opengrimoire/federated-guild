@@ -10,6 +10,7 @@ pub mod measure;
 pub mod oracle;
 mod random;
 mod scenario;
+pub mod town;
 
 pub use random::Random;
 pub use scenario::{Difficulty, Effects, Line, Organization, Plan, Scenario};

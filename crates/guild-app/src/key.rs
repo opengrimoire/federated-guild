@@ -54,6 +54,25 @@ pub(crate) fn read(folder: &Folder, place: KeyPlace) -> Result<VaultKey> {
     }
 }
 
+/// Reads the key for data that comes from a copy. It makes a new one when there is none, also next to data that nobody can open any more.
+pub(crate) fn for_restore(folder: &Folder, place: KeyPlace) -> Result<VaultKey> {
+    match place {
+        KeyPlace::File => read(folder, place),
+        KeyPlace::Keyring => {
+            let entry = Entry::new(SERVICE, NAME).map_err(|_| Fault::Keyring)?;
+            known_or_new(&entry)
+        }
+    }
+}
+
+fn known_or_new(keeper: &impl Keeper) -> Result<VaultKey> {
+    // A text that is not a key opens nothing, so a new key can take its place.
+    match keeper.read()?.and_then(|text| VaultKey::from_text(&text)) {
+        Some(key) => Ok(key),
+        None => new_key(keeper),
+    }
+}
+
 fn from_keeper(folder: &Folder, keeper: &impl Keeper) -> Result<VaultKey> {
     if let Some(text) = keeper.read()? {
         return VaultKey::from_text(&text).ok_or(Fault::WrongKey);
@@ -62,6 +81,10 @@ fn from_keeper(folder: &Folder, keeper: &impl Keeper) -> Result<VaultKey> {
     if folder.database().try_exists().map_err(|_| Fault::Folder)? {
         return Err(Fault::KeyMissing);
     }
+    new_key(keeper)
+}
+
+fn new_key(keeper: &impl Keeper) -> Result<VaultKey> {
     let text = VaultKey::random(&mut system_random()).to_text();
     keeper.write(&text)?;
     // A keyring that does not give the key back would lose the data later.
@@ -114,6 +137,10 @@ mod tests {
         let empty = Memory::default();
         assert_eq!(fault(&folder, &empty), Some(Fault::KeyMissing));
         assert!(empty.text.borrow().is_none());
+
+        let restored = known_or_new(&empty).unwrap().to_text();
+        assert_eq!(*restored, *from_keeper(&folder, &empty).unwrap().to_text());
+        assert_eq!(*first, *known_or_new(&keeper).unwrap().to_text());
     }
 
     #[test]

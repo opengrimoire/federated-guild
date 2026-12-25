@@ -1,3 +1,5 @@
+use guild_compute::ComputeError;
+use guild_data::ReadError;
 use guild_member::{Error, Stop, TransportError};
 use guild_protocol::{InvitationError, ServerError};
 use guild_study::Problem;
@@ -21,8 +23,19 @@ pub enum Fault {
     Storage,
     /// The file is not a copy of an installation, or it is damaged.
     NotACopy,
-    /// The file of a copy cannot be read or written.
-    CopyFile,
+    /// The key does not open the copy.
+    WrongCopyKey,
+    /// This installation already has a group, so a copy cannot take its place.
+    HasGroups,
+    /// A file that the person chose cannot be read or written.
+    FileAccess,
+    /// A data file cannot be read as a table.
+    File {
+        /// Why.
+        reason: ReadError,
+    },
+    /// This version cannot show what the study would send, so it does not take part.
+    UnknownAnalysis,
     /// The server did not answer.
     Unreachable,
     /// The certificate of the server is not trusted.
@@ -119,6 +132,12 @@ impl From<InvitationError> for Fault {
     }
 }
 
+impl From<ReadError> for Fault {
+    fn from(reason: ReadError) -> Self {
+        Self::File { reason }
+    }
+}
+
 impl From<Error> for Fault {
     fn from(error: Error) -> Self {
         Self::from(&error)
@@ -131,7 +150,7 @@ impl From<&Error> for Fault {
             Error::Database(_) | Error::Broken(_) => Self::Storage,
             Error::WrongKey => Self::WrongKey,
             Error::NoCopy => Self::NotACopy,
-            Error::CopyFile(_) => Self::CopyFile,
+            Error::CopyFile(_) => Self::FileAccess,
             Error::Transport(error) => (*error).into(),
             Error::Server(error) => (*error).into(),
             Error::Invitation(error) => (*error).into(),
@@ -139,6 +158,7 @@ impl From<&Error> for Fault {
                 Self::BadAnswer
             }
             Error::Study(problems) => Self::of_study(problems),
+            Error::Compute(ComputeError::NotShown) => Self::UnknownAnalysis,
             Error::Compute(_) => Self::UnfitStudy,
             Error::Table(_) | Error::Sources => Self::UnfitData,
             Error::ChangedSources(refusal) => Self::ChangedSources {

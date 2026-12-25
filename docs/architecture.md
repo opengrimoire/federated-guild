@@ -22,11 +22,13 @@ A group has few organizations (5 to 30), one server, desktop computers that are 
 | `crates/guild-member` | Runtime of a member and its program without a screen | Listen on a port |
 | `crates/guild-server` | The server program with one SQLite file | Learn the values of one member |
 | `crates/guild-lab` | Synthetic data, simulations, many members on one machine | Ship to users |
-| `crates/guild-app` | What the app does without a window: the key of the data, the look at the servers, and the answers for the interface as codes and values | Hold sentences of the interface |
+| `crates/guild-app` | What the app does without a window: the key of the data, the look at the servers, groups, proposals, the connection of a file, copies, exports, and the answers for the interface as codes and values | Hold sentences of the interface |
 | `apps/client` | Desktop app with Tauri v2 and Svelte 5, a thin layer over `guild-app` | Hold domain rules |
 | `tools/oracle` | Python for development: compares results with `statsmodels` and `scikit-learn` | Ship to users |
 
 No crate under `crates/` depends on Tauri. `pnpm run check:rules` checks it.
+
+The interface never gets a path of a file. The core opens the dialog of the system, keeps the path, and sends only the name of the file and the values that the page shows. An approval names the revision of the connection that the person saw, so a page that is not current cannot approve something else.
 
 ## A study
 
@@ -135,3 +137,5 @@ On Linux only the user of the program can read its files. On Windows the files h
 | `leaks` | A search for private values in the traffic, the databases and the logs |
 
 `cargo run --release -p guild-lab -- federation --members 30` runs a larger group, after a release build of `guild-server` and `guild-member`. `--only` runs one check, and `GUILD_LAB_KEEP=1` keeps the files.
+
+A test of `guild-lab` also follows the complete path through `guild-app`, with one real server and several installations: create a group, join, propose, connect a file, approve, and read the result and the numbers that left.
