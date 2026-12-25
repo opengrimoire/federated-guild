@@ -502,6 +502,17 @@ fn easter(year: i16) -> Date {
     date(year, small(position / 31), small(position % 31 + 1))
 }
 
+/// The days until the answer: many short ones and a long tail. An office closes a request that passes the limit, so the number is drawn again.
+fn request_days(random: &mut Random, median: f64) -> f64 {
+    let limit = OFFICES[0].bounds.1 as f64;
+    loop {
+        let days = (median * (0.6 * random.normal()).exp()).round().max(1.0);
+        if days <= limit {
+            return days;
+        }
+    }
+}
+
 /// One product line of one branch.
 struct Counter {
     branch: usize,
@@ -779,7 +790,7 @@ impl Plan {
                 let count = (size * usual * (0.1 * random.normal()).exp()).round() as u32;
                 for _ in 0..count {
                     let day = random.below(length) as i64;
-                    let days = (median * (0.6 * random.normal()).exp()).round().max(1.0);
+                    let days = request_days(random, median);
                     let kept = difficulty != Difficulty::Sparse || random.chance(SPARSE);
                     let missing = difficulty == Difficulty::Gaps && random.chance(GAPS);
                     if kept {
@@ -858,6 +869,15 @@ mod tests {
             months: 12,
             difference: 0.0,
         }
+    }
+
+    #[test]
+    fn no_request_passes_the_limit() {
+        let mut random = Random::new(1, 0);
+        let longest = (0..2_000_000)
+            .map(|_| request_days(&mut random, 45.0))
+            .fold(0.0, f64::max);
+        assert!((500.0..=730.0).contains(&longest), "{longest}");
     }
 
     #[test]

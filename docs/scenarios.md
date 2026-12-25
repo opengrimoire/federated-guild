@@ -26,7 +26,7 @@ A range has a public source when one exists. The other ranges are a judgment of 
 - **Question:** how many days does each type of procedure take here and in the other municipalities, and how are the days distributed?
 - **Columns of a file:** folio, date of the request, type of procedure, days until the answer. One row is one request.
 - **Categories:** construction license, business permit and property certificate. Each office handles each one with a chance of 95% (judgment).
-- **Ranges:** 15 to 200 requests for each type and month, and a median of 3 to 45 days with a long tail (judgment). The national survey on procedures ([ENCIG 2023](https://www.inegi.org.mx/programas/encig/2023/)) measures experiences with procedures, but the project did not find a public average of days for these types.
+- **Ranges:** 15 to 200 requests for each type and month, and a median of 3 to 45 days with a long tail of up to 730 days (judgment). The national survey on procedures ([ENCIG 2023](https://www.inegi.org.mx/programas/encig/2023/)) measures experiences with procedures, but the project did not find a public average of days for these types.
 
 ## Difficult organizations
 
