@@ -1,0 +1,228 @@
+# Secure sum
+
+**Proposed.** This document specifies `crates/guild-secagg`. It comes before the code, and the code follows it.
+
+The server adds the numbers of the members and learns only the total. This stays true when some members disappear, and when the server lies about who disappeared. Each member then checks the total itself.
+
+The project did not invent this protocol. It is the protocol of [Bonawitz and others, 2017](https://eprint.iacr.org/2017/281), figure 4, with every part that the paper marks as necessary against an active server. No external cryptographer has reviewed this specification or its code.
+
+## Parties and trust
+
+| Party | What it does | What the protocol assumes |
+| --- | --- | --- |
+| Member | Holds one identity key and a vector of whole numbers | Follows the protocol. Some members can help the server |
+| Server | Carries every message and calculates the total | Nothing. It can lie, drop, delay, repeat and change messages |
+| Administrator | Signs the list of identities of the group | The list contains real organizations |
+
+Each member gets the identities of the others from the list that the administrator signs, never from the server alone. The paper calls this a public key infrastructure. Without it, the server could invent every other member.
+
+**What is protected.** Suppose that fewer than one third of the frozen group help the server. Then the server and its helpers learn the total of the contributors and nothing more about the numbers of one honest member. They can subtract the numbers of the helpers from the total. So the total hides an honest member only among the other honest contributors.
+
+**What is not protected:**
+
+- **A member can send wrong numbers.** The protocol protects values, not their truth. This also applies to the first sum of a study, which counts the organizations of each cell. One member that helps the server can say that it has data in a cell where it has none, or send a count of 5. Then a cell with too few organizations can open. So the minimum of organizations for each cell holds against a server alone, and not against a server with a helper in the group.
+- **Many members together.** The members see the data that proves the total. A coalition of `t` or more members can therefore open the others also without the server.
+- **Anybody can stop a sum.** A member that sends bad messages, or a server that sends none, makes it fail. A failure reveals no values.
+- **What the total says.** A correct total can still describe somebody. The disclosure rules in `guild-compute` decide which totals are allowed.
+- **A future quantum computer.** The key agreement uses X25519. Somebody who records the traffic today and has such a computer later could open it.
+
+## Primitives
+
+The project writes no primitive. Each one comes from a maintained library.
+
+| Use in the paper | Choice | Library |
+| --- | --- | --- |
+| Signature `SIG` | Ed25519, with strict verification | `ed25519-dalek` |
+| Key agreement `KA` | X25519, then HKDF with SHA-256 | `x25519-dalek`, `hkdf`, `sha2` |
+| Encryption `AE` | ChaCha20-Poly1305 | `chacha20poly1305` |
+| Secret sharing `SS` | Shamir over GF(256), one polynomial for each byte | `vsss-rs` |
+| Generator `PRG` | HKDF with SHA-256, then ChaCha20 | `hkdf`, `chacha20` |
+| Random numbers | The operating system | `getrandom` |
+
+The authors of `vsss-rs` say that it had security audits. No public report was found on 2026-12-25, so this project does not repeat that claim. It uses only two functions: split and combine for bytes.
+
+## Terms of a sum
+
+All members must agree on these terms before the first message:
+
+- **Context:** 32 bytes. It is a hash of the group, the version of the signed list, the study, which sum of the study it is, and the number of the attempt. `guild-protocol` calculates it.
+- **Length** of the vector, up to 200,000 numbers.
+- **Bounds:** the smallest and the largest value of each number of one member. A count goes from 0 to 1. A value goes from `-bound` to `bound`, and `guild-compute` calculates each bound from the study.
+- **Minimum group:** the smallest frozen group that the study accepts.
+- **Minimum of contributors:** the smallest number of organizations in a total. It is never under 3.
+
+The second sum of a study also has a **basis**: the checked total of the first one. The basis fixes who can take part.
+
+`n` is the size of the frozen group, from 3 to 100. The threshold is `t = floor(2n / 3) + 1`, from figure 5 of the paper, for a server with helpers. The smallest accepted number of contributors is `q`, the larger of `t` and the minimum of contributors.
+
+| Frozen group | Threshold | Members that can disappear | Helpers that the claim allows |
+| --- | --- | --- | --- |
+| 5 | 4 | 1 | 1 |
+| 10 | 7 | 3 | 3 |
+| 20 | 14 | 6 | 6 |
+| 30 | 21 | 9 | 9 |
+
+With a minimum of 5 contributors, nobody can disappear from a group of 5.
+
+The server decides who is in the frozen group, because it can say that an approval did not arrive. So each claim about helpers starts from the minimum group of the study, and not from the number of members that approved.
+
+## Encoding
+
+- Numbers are signed 128-bit integers. `guild-compute` turns values into integers with declared bounds.
+- Before the start, each party checks that `n` times each bound fits in a signed 128-bit integer. A total can then never wrap.
+- A number outside its bounds stops the local step with an error. Nothing is cut or replaced.
+- The sum works modulo `2^128`. A number is written as 16 bytes, with the lowest byte first. Integers in hashes and messages are written with the highest byte first.
+- After the sum, each party refuses a total with a number outside `contributors × bounds`. A wrong mask changes every number to a random one. Each random number passes with a chance of about `contributors × (largest - smallest) / 2^128`, with the bounds of that number. For a count in a group of 30, this is less than `2^-122`. For the largest numbers of a model the chance is higher, but all the numbers must pass together.
+
+## Session
+
+The session is a hash that names one attempt with one frozen group:
+
+`SHA-256("federated-guild secure-sum 1 session" | context | basis | bounds of each number | minimum group | minimum of contributors | n | t | for each member: identity, mask key, share key)`
+
+Members are in the order of their identity bytes. The position of a member in this order, plus one, is its coordinate in the secret sharing. Each text label has its length in front.
+
+The basis is 32 zero bytes for the first sum. For the second one it is a hash of the session, the contributors and the checked total of the first one. Two members that see different counts then have different sessions, and no sum can mix them.
+
+The session goes into every derived key, every encryption and every later signature. If the server shows different groups to two members, they get different sessions and cannot read each other's pieces.
+
+Derived keys are `HKDF(salt = session, secret, purpose | first identity | second identity)`. There are three purposes: `share` (sender, then receiver), `pair mask` (lower identity, then higher) and `own mask` (the member twice).
+
+## The five exchanges
+
+`U1` to `U5` are the sets of the paper.
+
+### 1. Keys
+
+Each member makes two new X25519 key pairs from 32 random bytes each: the share key `c` and the mask key `s`. It signs `"federated-guild secure-sum 1 keys" | context | c | s` with its identity key and sends all of it with its approval.
+
+The server freezes the group `U1` and sends the signed keys of everybody in it.
+
+### 2. Shares
+
+The member checks all of this, and stops if something fails:
+
+- The group has `n` members, with `n` at least the minimum group and at least `q`.
+- Each identity is in the signed list of the administrator, and appears once.
+- Each signature is correct for this context.
+- All `2n` public keys are different, and none of them has a low order.
+- The member itself is in the group with its own two keys.
+- If the sum has a basis, the group has the same identities as before, and the member itself contributed to the first sum. The size `n` and the threshold stay the same, also when somebody left between both sums.
+
+Then it takes 32 random bytes as the seed `b` of its own mask. It splits `b` and the secret of its mask key `s` in `n` pieces each, so that `t` pieces are necessary. A piece travels without its coordinate, because the position of the receiver is the coordinate. For each other member, it encrypts both pieces with the derived `share` key and a random nonce. The session and both identities are authenticated with it.
+
+The server waits for at least `q` members (`U2`) and gives each one the pieces that are addressed to it.
+
+### 3. Contribution
+
+The member needs pieces from at least `q - 1` other members, each one in the group and not repeated. If the sum has a basis, each one must be a contributor of the first sum. The member opens all of them now. If one does not open, it stops, and it has sent no numbers.
+
+It sends `y = x + PRG(own mask) + sum of the pair masks (mod 2^128)`. For each other member in `U2`, the pair mask is added if the own identity is higher and subtracted if it is lower. So the pair masks cancel in the total.
+
+It also signs `"federated-guild secure-sum 1 contribution" | session | SHA-256(y)`. The paper has no such signature. The check of the total needs it.
+
+The server waits for at least `q` members (`U3`) and sends the list of contributors to them.
+
+### 4. Confirmation
+
+The member checks that the list has at least `q` members, that it contains itself, and that everybody in it is in the `U2` that this member saw. The runtime also applies the disclosure rules to the list. Then the member signs `"federated-guild secure-sum 1 contributors" | session | list`.
+
+**A member signs one list for each session.** The state after the signature remembers the list and cannot sign again.
+
+The server waits for at least `t` signatures (`U4`) and sends them to the members that signed.
+
+### 5. Reveal
+
+The member checks that there are signatures of at least `t` different members of the list, and that all of them are correct for the list that it signed itself. Then it sends one piece for each member of its `U2`:
+
+- for a contributor, the piece of `b`
+- for a member that left before its contribution, the piece of the secret of `s`
+
+It never sends both, and it never sends a piece of a share key. After this message, the member erases every secret of the session.
+
+With the messages of at least `t` members (`U5`), the server recovers `b` of each contributor and the mask secret of each member that left. It uses exactly `t` pieces, and it takes each coordinate from the identity of the sender.
+
+## Check of the total
+
+The disclosure rules use the first total, which counts the organizations of each cell. If only the server calculated it, the server could say that 5 organizations have data where only one has. Members would then send their values for that cell. So nobody believes a total that comes from the server.
+
+The server publishes an **opening** to the group: the list of contributors, at least `t` signatures of exchange 4, `b` of each contributor, the mask secret of each member that left, and each `y` with its signature. Everybody, also the server, calculates the total from it with the same code:
+
+1. The list has at least `q` members of the group. If the sum has a basis, they all contributed to the first sum.
+2. At least `t` different members of the list signed it. If this member signed a list, it is the same one.
+3. Each `y` has the correct length and the signature of its member for this session.
+4. Each recovered mask secret belongs to the public key of its member.
+5. The total is the sum of all `y`, without the own masks and without the pair masks of the members that left. Each number is inside `contributors × bounds`.
+
+A wrong `b`, or a wrong set of members that left, changes every number to a random one, so step 5 finds it. The server cannot choose a `b` that gives a wanted count, because it would need about `2^120` attempts for each number.
+
+A member that was absent in the last exchanges can do the same check later. It needs no secret. Only a checked total can be the basis of the second sum or reach the disclosure rules.
+
+The opening has `contributors × length × 16` bytes. The numbers of each contributor are a separate download, so a computer never holds all of them in memory.
+
+## States
+
+Each step takes the state and returns the next one, so a program cannot repeat a step by accident.
+
+| State | Secrets in it | Next |
+| --- | --- | --- |
+| Prepared | Secrets of `c` and `s` | Shared |
+| Shared | Secrets of `c` and `s`, seed `b`, own pieces | Contributed |
+| Contributed | Pieces of others and its own | Confirmed |
+| Confirmed | The same, and the signed list | Waiting |
+| Waiting | None. The public session and the signed list | Checked total |
+
+A state can be written to bytes, because a computer can turn off between two exchanges. The runtime has four duties that this crate cannot check:
+
+1. It stores the new state and the message together before it sends the message. After a crash it sends the same bytes again.
+2. It encrypts stored states, and deletes them when the sum ends or its time is over.
+3. It never uses the keys of one sum or attempt for another one.
+4. It writes the total into the disclosure history before the member signs in exchange 4, and not after exchange 5. From that signature on, `t` other members can finish the sum without this one.
+
+An old backup of a state could make a member sign two lists. The runtime therefore leaves these states out of every backup.
+
+## Failure cases
+
+| Case | What happens |
+| --- | --- |
+| Fewer than `q` members in exchanges 1 to 3 | The attempt fails. No masks were revealed |
+| Fewer than `t` members in exchange 4 or 5 | The attempt fails. The server cannot open the masks |
+| A member disappears after its pieces and before its numbers | The sum continues without it |
+| A member disappears after its numbers | The sum contains its numbers |
+| The server changes a key, a piece or a list | A signature or a decryption fails, and the member stops |
+| The server repeats an old message | The context or the session is different, and the member stops |
+| The server says that a finished sum failed | The new attempt has new keys. The disclosure history treats the first total as published, and refuses a second one with a small difference |
+| The server publishes a wrong total or a wrong count | The check of the total fails, and the member sends no values |
+| The server gives different counts to two members | At most one of them passes the check. The basis also separates their sessions |
+| A member sends a wrong piece | The total is damaged, and the check of the total fails |
+
+## Differences from the paper
+
+| Difference | Why it is safe |
+| --- | --- |
+| The signature of exchange 1 also covers the context | It only refuses more. The paper runs the protocol once, and here there are many sums |
+| The session is part of every derived key, encryption and signature | It adds public data to the input of a hash that the proof treats as random. Honest members with the same view get the same keys, and others fail |
+| The group size is not known before exchange 1, so `t` comes from `n` | Each member calculates `t` from the list that it checked. Members with different lists have different sessions. The minimum group limits how small the server can make it |
+| Pieces are opened in exchange 3, not in 5 | The same check happens earlier, before the member sends its numbers |
+| The secrets are byte strings, and each byte has its own polynomial over GF(256) | Fewer than `t` pieces say nothing about each byte, and the polynomials are independent. The paper allows any field that is larger than the group |
+| Both sets `U2` and `U3` need `q` members instead of `t` | It only refuses more |
+| The disclosure rules can refuse a list of contributors | A refusal is the same as a member that disappears |
+| Exchange 3 also has a signature of the masked numbers | It covers data that the server already has |
+| The server publishes the opening to the members, and each one checks the total | The members now see what the server sees. The proof for a server with helpers covers this joint view, with fewer than one third of helpers. The paper also protects against any number of members without the server, and this property is lost for `t` or more members |
+| The second sum depends on the checked result of the first one | The basis is one more public value in the session. Each sum has its own new keys |
+| The private channel with the server is TLS, and `guild-protocol` signs each request | The proof against an active server does not need a secret channel, because the server is the adversary. The channel protects against others on the network |
+
+Two properties of the paper stay as conditions here. The hash behind the masks is treated as a random oracle. The proof is for one run with a fixed set of helpers, and new keys keep the runs separate.
+
+## What each party learns
+
+| Party | Learns |
+| --- | --- |
+| Server | Who takes part in each exchange and when, the public terms, and the total. It also learns `b` of each contributor and the mask secret of each member that left before its contribution. They open nothing else |
+| Member | Who is in the group, who contributed, the opening and the total |
+| Helper of the server | The same as both, and its own numbers |
+
+## Limits of the implementation
+
+- Secrets are erased from memory after use, as far as Rust allows it. The compiler can leave copies, and `vsss-rs` does not erase its internal polynomials.
+- The tests cover the attacks in this document. They do not replace a proof or an external review.
