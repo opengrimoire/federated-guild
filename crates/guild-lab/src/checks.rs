@@ -24,8 +24,6 @@ pub const SMALLEST: usize = 6;
 const SMALLEST_THRESHOLD: usize = 5;
 const MIN_ORGANIZATIONS: u32 = 5;
 const MONTHS: i32 = 12;
-/// Periods that test a model after the ones that train it.
-const TEST: u32 = 3;
 /// How long a study can take before a check fails.
 const PATIENCE: Duration = Duration::from_secs(900);
 const TICK: Duration = Duration::from_millis(200);
@@ -116,13 +114,6 @@ impl Case {
 
     fn benchmark(members: usize, seed: u64) -> Result<Self> {
         let study = Scenario::Shops.benchmark(PeriodUnit::Month, MONTHS);
-        Self::new(study, members, seed)
-    }
-
-    fn regression(members: usize, seed: u64) -> Result<Self> {
-        let study = Scenario::Shops
-            .regression(MONTHS, TEST, MIN_ORGANIZATIONS)
-            .ok_or("the shops have no model")?;
         Self::new(study, members, seed)
     }
 
@@ -361,7 +352,7 @@ fn affordable(members: usize) -> usize {
 /// One member disappears at each step, and all come back after the end.
 fn absences(settings: Settings) -> Result<String> {
     let members = settings.members;
-    let case = Case::regression(members, settings.seed)?;
+    let case = Case::benchmark(members, settings.seed)?;
     let group = Federation::new("absences", members, Line::Https)?;
     let exchange = Duration::from_secs(10 + members as u64 / 2);
     let study = group.approve(&case.study, &case.snapshots, exchange)?;
