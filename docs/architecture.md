@@ -42,6 +42,32 @@ A study is a small, versioned definition: the question, the fields with meaning,
 
 Each sum has the five exchanges of the secure sum. After the approval, the computers do everything alone.
 
+## From a file to a study
+
+`guild-data` reads a file and connects its columns with the fields of a study. It never changes the file, and it never decides a doubt alone.
+
+1. **Read.** The program finds the encoding, the delimiter, the sheet and the row with the names. A person sees these guesses and can change them. The size, the columns, the cells and the expanded content have limits. Web pages, PDF files, `.xlsb`, `.ods` and files with a password get a clear message.
+2. **Suggest.** Names, kinds of values and categories give a first connection, in English and Spanish, with a small dictionary on the computer. When two columns are equally good, the choice stays open.
+3. **Check.** The program lists every doubt. A doubt that must change stops the connection. A doubt that a person must confirm stays open until the person confirms exactly this text and these numbers. The rest is only information.
+4. **Prepare.** Only a connection without open doubts gives rows. The study receives these rows, and nothing else of the file.
+
+These rules prevent a wrong number without a warning:
+
+| In the file | What happens |
+| --- | --- |
+| `1,234` and no other proof | The person says whether the comma separates decimals |
+| `03/04/2025` and no other proof | The person says whether the day comes first |
+| Stored dates next to dates as text | The file stops, because another program probably changed some of them |
+| A value outside the limits of the study | It is never clipped. The person confirms that it becomes a missing value |
+| A cell with only a dash | The person says whether it means zero |
+| Rows with the word total | They are left out, and the person sees them |
+| Equal rows, cancelled rows, new categories, other sheets with the same columns | The person decides |
+| The name of the column says thousands, or most values fit only with a factor | The person decides |
+
+The program keeps the connection and not the file. The next file needs answers only for what changed. The names of the columns, the factors, the filters and the categories also go to the local history. A member that changes them cannot repeat the same question about the same months, because the difference between both totals would show its change.
+
+`cargo run -p guild-lab -- files` reads 48 generated files with these faults. 16 need no help, 2 need one confirmation, 10 need one answer, and 20 get a message that says what is wrong. The last group has files that no program can read without a guess. The generated files are not a sample of real files, so these numbers do not say how often a real file connects.
+
 ## The runtime of a member
 
 The app and the program without a screen use the same runtime. It has one SQLite file and makes requests to the server from time to time.

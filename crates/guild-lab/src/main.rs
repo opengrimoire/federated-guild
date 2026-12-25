@@ -3,6 +3,7 @@
 use std::process::ExitCode;
 
 use guild_lab::checks;
+use guild_lab::files;
 use guild_lab::measure::{self, Settings};
 use guild_lab::oracle;
 
@@ -12,6 +13,7 @@ Commands:
   measure [--seeds NUMBER] [--threads NUMBER]  Measures when a federation helps
   federation [--members NUMBER] [--seed NUMBER] [--only NAME]
                                                Runs complete studies with real programs
+  files                                        Connects difficult files and shows the help that each needs
   oracle                                       Prints cases for tools/oracle as JSON";
 
 /// Reads options such as `--seeds 200`. Every option has a number.
@@ -60,6 +62,7 @@ fn main() -> ExitCode {
     let result = match arguments.split_first() {
         Some((command, options)) if command == "measure" => measure(options),
         Some((command, options)) if command == "federation" => federation(options),
+        Some((command, [])) if command == "files" => files::run(),
         Some((command, [])) if command == "oracle" => print_cases(),
         _ => Err(HELP.to_owned()),
     };

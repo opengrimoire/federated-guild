@@ -22,10 +22,11 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | `zeroize` | Erases secrets from memory | Checked 2026-12-25. RustCrypto |
 | `tokio` | Runtime for the network and the timers | Checked 2026-12-25. Standard choice, already part of Tauri |
 | `axum` | HTTP routes of the server | Checked 2026-12-25. Tokio project. Only HTTP/1 |
-| `rustls`, with `aws-lc-rs` | TLS of the server | Checked 2026-12-25. Used widely. The server connects it to `tokio` with its own small wrapper |
+| `rustls`, with `aws-lc-rs` | TLS of the server, and the reason when a member does not trust a certificate | Checked 2026-12-25. Used widely. The server connects it to `tokio` with its own small wrapper |
 | `sqlx` | SQLite files of the server and of a member | Checked 2026-12-25. Only the SQLite driver, with the library included |
 | `toml` | Settings of the server | Checked 2026-12-25. Same project as the parser of Cargo |
 | `reqwest` | Requests of a member | Checked 2026-12-25. Used widely. Only `rustls`, without cookies, compression or redirects |
+| `calamine` | Reads Excel files, `.xlsx` and `.xls` | Checked 2026-12-25. Used widely. Older versions had two advisories about memory (RUSTSEC-2026-0436 and RUSTSEC-2026-0628), so 0.39 is the minimum. The program checks the sizes in the file before, and a fault inside the library only refuses the file |
 
 ## Development only
 
@@ -46,4 +47,5 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | Complete libraries for secure sums | No maintained and audited one in Rust fits one server and members that leave |
 | `sharks` | It has an advisory without a fix |
 | `polars`, `duckdb`, `datafusion` | Too heavy for sums |
+| `csv` | It accepts a quote that never closes and joins the rest of the file into one cell. A small own reader refuses it and says the line |
 | `rustls-acme` | It obtains certificates alone, but it needs one more package that ships. Certificate files or a proxy are enough for the prototype |

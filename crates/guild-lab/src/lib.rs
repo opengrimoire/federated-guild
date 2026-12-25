@@ -4,6 +4,7 @@
 
 pub mod checks;
 mod federation;
+pub mod files;
 mod leaks;
 pub mod measure;
 pub mod oracle;
