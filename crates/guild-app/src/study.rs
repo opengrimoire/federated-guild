@@ -1,7 +1,7 @@
 //! One study: what a person needs to decide, to wait and to look back.
 
-use guild_member::{SentSum, StudyResult, StudyView, system_clock};
-use guild_protocol::{Attempt, Exchange, Phase, ProposalId, Sum};
+use guild_member::{SentSum, StudyResult, system_clock};
+use guild_protocol::ProposalId;
 use guild_study::{Analysis, Statistic, Study};
 use serde::Serialize;
 
@@ -28,19 +28,6 @@ pub enum Exposure {
     Helpers,
 }
 
-/// How far the computers are.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-pub struct Work {
-    /// The sum.
-    pub sum: Sum,
-    /// Its attempt.
-    pub attempt: Attempt,
-    /// The step of the sum.
-    pub exchange: Exchange,
-    /// Seconds until the step ends without the computers that are off.
-    pub seconds_left: u32,
-}
-
 /// Everything about one study, except its numbers.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct StudyPage {
@@ -62,8 +49,6 @@ pub struct StudyPage {
     pub approved: Option<i64>,
     /// What the others can still find out.
     pub exposures: Vec<Exposure>,
-    /// How far the computers are, when they work.
-    pub work: Option<Work>,
     /// Which sums left this computer.
     pub sent: Vec<SentSum>,
 }
@@ -82,18 +67,6 @@ pub(crate) fn exposures(study: &Study) -> Vec<Exposure> {
     }
     found.extend([Participation, Helpers]);
     found
-}
-
-fn work(study: &StudyView) -> Option<Work> {
-    match study.phase {
-        Some(Phase::Frozen(progress)) => Some(Work {
-            sum: progress.sum.sum,
-            attempt: progress.sum.attempt,
-            exchange: progress.exchange,
-            seconds_left: progress.seconds_left,
-        }),
-        _ => None,
-    }
 }
 
 impl App {
@@ -122,7 +95,6 @@ impl App {
             server: group.server,
             definition: String::from_utf8_lossy(&bytes).into_owned(),
             exposures: exposures(&study.content),
-            work: work(&study),
             content: study.content,
             asked: study.asked,
             participants: study.participants,

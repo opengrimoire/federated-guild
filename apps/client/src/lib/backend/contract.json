@@ -1958,7 +1958,8 @@
           "situation": {
             "state": "open"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": 17,
@@ -1977,7 +1978,8 @@
           "situation": {
             "state": "proposed"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -1996,7 +1998,8 @@
           "situation": {
             "state": "missed"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2015,7 +2018,8 @@
           "situation": {
             "state": "declined"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2034,7 +2038,8 @@
           "situation": {
             "state": "approved"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2053,7 +2058,8 @@
           "situation": {
             "state": "left_out"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2072,7 +2078,8 @@
           "situation": {
             "state": "elsewhere"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2093,7 +2100,8 @@
           "situation": {
             "state": "running"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2112,7 +2120,8 @@
           "situation": {
             "state": "done"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2131,7 +2140,8 @@
           "situation": {
             "state": "finished"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2150,7 +2160,8 @@
           "situation": {
             "state": "expired"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2170,7 +2181,8 @@
             "reason": "person",
             "state": "stopped"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2190,7 +2202,8 @@
             "reason": "few_members_differ",
             "state": "stopped"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2210,7 +2223,8 @@
             "reason": "combination",
             "state": "stopped"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2230,7 +2244,8 @@
             "reason": "other_division",
             "state": "stopped"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2250,7 +2265,8 @@
             "reason": "other_numbers",
             "state": "stopped"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2270,7 +2286,8 @@
             "reason": "missing_record",
             "state": "stopped"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2290,7 +2307,8 @@
             "reason": "contradiction",
             "state": "stopped"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2310,7 +2328,8 @@
             "reason": "withdrawn",
             "state": "failed"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2330,7 +2349,8 @@
             "reason": "not_started",
             "state": "failed"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2350,7 +2370,8 @@
             "reason": "too_few_approvals",
             "state": "failed"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2370,7 +2391,8 @@
             "reason": "too_few_members",
             "state": "failed"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2390,7 +2412,8 @@
             "reason": "refused",
             "state": "failed"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2410,7 +2433,8 @@
             "reason": "nothing_visible",
             "state": "failed"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         },
         {
           "approvals": null,
@@ -2430,7 +2454,8 @@
             "reason": "damaged",
             "state": "failed"
           },
-          "title": "Average spend per visit"
+          "title": "Average spend per visit",
+          "work": null
         }
       ]
     },
@@ -2675,12 +2700,12 @@
         "situation": {
           "state": "proposed"
         },
-        "title": "Average spend per visit"
+        "title": "Average spend per visit",
+        "work": null
       },
       "participants": null,
       "sent": [],
-      "server": "https://guild.example/",
-      "work": null
+      "server": "https://guild.example/"
     },
     {
       "approved": 1798300000,
@@ -2778,7 +2803,13 @@
         "situation": {
           "state": "running"
         },
-        "title": "Average spend per visit"
+        "title": "Average spend per visit",
+        "work": {
+          "attempt": "first",
+          "end": 1798680000,
+          "exchange": "share",
+          "sum": "values"
+        }
       },
       "participants": ["Marisol Bakery"],
       "sent": [
@@ -2795,13 +2826,7 @@
           "sum": "values"
         }
       ],
-      "server": "https://guild.example/",
-      "work": {
-        "attempt": "first",
-        "exchange": "share",
-        "seconds_left": 3600,
-        "sum": "values"
-      }
+      "server": "https://guild.example/"
     },
     {
       "approved": 1798300000,
@@ -2899,7 +2924,13 @@
         "situation": {
           "state": "running"
         },
-        "title": "Average spend per visit"
+        "title": "Average spend per visit",
+        "work": {
+          "attempt": "first",
+          "end": 1798680000,
+          "exchange": "contribute",
+          "sum": "values"
+        }
       },
       "participants": ["Marisol Bakery"],
       "sent": [
@@ -2916,13 +2947,7 @@
           "sum": "values"
         }
       ],
-      "server": "https://guild.example/",
-      "work": {
-        "attempt": "first",
-        "exchange": "contribute",
-        "seconds_left": 3600,
-        "sum": "values"
-      }
+      "server": "https://guild.example/"
     },
     {
       "approved": 1798300000,
@@ -3020,7 +3045,13 @@
         "situation": {
           "state": "running"
         },
-        "title": "Average spend per visit"
+        "title": "Average spend per visit",
+        "work": {
+          "attempt": "first",
+          "end": 1798680000,
+          "exchange": "confirm",
+          "sum": "values"
+        }
       },
       "participants": ["Marisol Bakery"],
       "sent": [
@@ -3037,13 +3068,7 @@
           "sum": "values"
         }
       ],
-      "server": "https://guild.example/",
-      "work": {
-        "attempt": "first",
-        "exchange": "confirm",
-        "seconds_left": 3600,
-        "sum": "values"
-      }
+      "server": "https://guild.example/"
     },
     {
       "approved": 1798300000,
@@ -3141,7 +3166,13 @@
         "situation": {
           "state": "running"
         },
-        "title": "Average spend per visit"
+        "title": "Average spend per visit",
+        "work": {
+          "attempt": "first",
+          "end": 1798680000,
+          "exchange": "reveal",
+          "sum": "values"
+        }
       },
       "participants": ["Marisol Bakery"],
       "sent": [
@@ -3158,13 +3189,7 @@
           "sum": "values"
         }
       ],
-      "server": "https://guild.example/",
-      "work": {
-        "attempt": "first",
-        "exchange": "reveal",
-        "seconds_left": 3600,
-        "sum": "values"
-      }
+      "server": "https://guild.example/"
     }
   ],
   "template": ["income", "spend", "occupancy", "days", "own"]

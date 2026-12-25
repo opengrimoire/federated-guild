@@ -1,5 +1,5 @@
 use guild_member::{InvitationView, LastCopy, Membership, Stop, StudyState, StudyView};
-use guild_protocol::{Failure, GroupId, Phase, ProposalId};
+use guild_protocol::{Attempt, Exchange, Failure, GroupId, Phase, ProposalId, Sum};
 use serde::Serialize;
 
 use crate::{Fault, KeyPlace};
@@ -121,6 +121,31 @@ pub enum Situation {
     Expired,
 }
 
+/// How far the computers are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Work {
+    /// The sum.
+    pub sum: Sum,
+    /// Its attempt.
+    pub attempt: Attempt,
+    /// The step of the sum.
+    pub exchange: Exchange,
+    /// When the step ends without the computers that are off, in seconds since 1970.
+    pub end: i64,
+}
+
+fn work(study: &StudyView) -> Option<Work> {
+    match (study.phase, study.step_end) {
+        (Some(Phase::Frozen(progress)), Some(end)) => Some(Work {
+            sum: progress.sum.sum,
+            attempt: progress.sum.attempt,
+            exchange: progress.exchange,
+            end,
+        }),
+        _ => None,
+    }
+}
+
 /// A study in a list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct StudyLine {
@@ -142,6 +167,8 @@ pub struct StudyLine {
     pub approvals: Option<u32>,
     /// Organizations that take part, after the start.
     pub participants: Option<u32>,
+    /// What the computers do now, when the server said it.
+    pub work: Option<Work>,
     /// When the last numbers of this organization left, in seconds since 1970.
     pub sent: Option<i64>,
     /// Whether the person can say yes or no now.
@@ -198,6 +225,7 @@ impl StudyLine {
                 .participants
                 .as_ref()
                 .map(|names| u32::try_from(names.len()).unwrap_or(u32::MAX)),
+            work: work(study),
             sent: study.sent,
             can_decide: now < study.approval_end
                 && matches!(situation, Situation::Proposed | Situation::Declined),

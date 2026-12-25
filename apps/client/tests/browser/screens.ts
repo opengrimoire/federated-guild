@@ -158,6 +158,7 @@ export const SCREENS: readonly Screen[] = [
   },
   { name: "ready-large", isLarge: true, open: ready },
   { name: "study-running", open: (page) => openStudy(page, /^Ventas por hora/u) },
+  { name: "study-approved", open: (page) => openStudy(page, APPROVED) },
   { name: "study-open", open: (page) => openStudy(page, /^Visitantes por origen/u) },
   { name: "groups", open: (page) => openArea(page, GROUPS) },
   { name: "groups-large", isLarge: true, open: (page) => openArea(page, GROUPS) },

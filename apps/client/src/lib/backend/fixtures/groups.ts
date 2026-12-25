@@ -1,5 +1,6 @@
 import type { Group, Overview, StudyLine } from "../types";
 
+const HOUR = 60 * 60;
 const DAY = 24 * 60 * 60;
 
 export const identifier = (index: number): string => index.toString(16).padStart(64, "0");
@@ -65,6 +66,7 @@ function study(index: number, line: Partial<StudyLine> & Pick<StudyLine, "title"
     required: 20,
     approvals: null,
     participants: null,
+    work: null,
     sent: null,
     can_decide: false,
     can_stop: false,
@@ -86,6 +88,7 @@ export const studies: readonly StudyLine[] = [
     title: "Ventas por hora de apertura",
     situation: { state: "running" },
     participants: 21,
+    work: { sum: "values", attempt: "first", exchange: "confirm", end: now + 11 * HOUR + 60 },
     sent: now - 50,
     can_stop: true,
   }),

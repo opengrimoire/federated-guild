@@ -73,6 +73,18 @@ export const en = {
     failed: "There is no result",
     expired: "The result is not available any more. Your computer was off for too long",
   },
+  /** What happens next, while a person can only wait. */
+  wait: {
+    start: (moment: string, required: string): string =>
+      `It starts when all are ready. If not, it starts on ${moment} with the ones that are ready, if they are ${required} or more.`,
+    late: "The time to approve has ended. The study starts when the computer of the administrator is on.",
+    counts: "The computers are counting how many organizations have data in each part.",
+    values: "The computers are adding the protected numbers.",
+    again: "The first time did not work, so they do it again.",
+    end: (moment: string, distance: string): string =>
+      `Computers that are off have until ${moment} to come back (${distance}).`,
+    background: "You can make the window small and use the computer for other things.",
+  },
   stops: {
     person: "You stopped it.",
     few_members_differ:

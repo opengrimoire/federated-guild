@@ -126,6 +126,7 @@ fn overview() -> Overview {
         required: 20,
         approvals: (situation == Situation::Proposed).then_some(17),
         participants: (situation == Situation::Running).then_some(22),
+        work: None,
         sent: (situation == Situation::Running).then_some(1_798_675_400),
         can_decide: situation == Situation::Proposed,
         can_stop: situation == Situation::Running,
@@ -368,22 +369,23 @@ fn study_pages() -> Vec<StudyPage> {
         participants: None,
         approved: None,
         exposures: every!(Exposure: OthersTogether, Participation, Counts, Rows, LargeMember, MemberList, Helpers).into(),
-        work: None,
         sent: Vec::new(),
     };
     let sums = every!(Sum: Counts, Values);
     let attempts = every!(Attempt: First, Second);
     let work = every!(Exchange: Share, Contribute, Confirm, Reveal).map(|exchange| StudyPage {
-        line: line(7),
+        line: StudyLine {
+            work: Some(Work {
+                sum: Sum::Values,
+                attempt: Attempt::First,
+                exchange,
+                end: 1_798_680_000,
+            }),
+            ..line(7)
+        },
         asked: None,
         participants: Some(vec!["Marisol Bakery".to_owned()]),
         approved: Some(1_798_300_000),
-        work: Some(Work {
-            sum: Sum::Values,
-            attempt: Attempt::First,
-            exchange,
-            seconds_left: 3600,
-        }),
         sent: sums
             .into_iter()
             .zip(attempts)

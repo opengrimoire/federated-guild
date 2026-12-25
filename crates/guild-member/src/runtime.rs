@@ -48,10 +48,37 @@ pub struct Runtime<T> {
     key: SigningKey,
     tokens: Tokens,
     /// What the server said about each study. It is only for people.
-    phases: Mutex<HashMap<ProposalId, Phase>>,
+    phases: Mutex<HashMap<ProposalId, Seen>>,
     /// Studies of the server that need no other look in this run.
     looked: Mutex<HashSet<(Look, ProposalId)>>,
     polling: AsyncMutex<()>,
+}
+
+/// What the server said about a study, and when.
+#[derive(Clone, Copy, Debug)]
+struct Seen {
+    phase: Phase,
+    step_end: Option<i64>,
+}
+
+impl Seen {
+    /// The end of a step stays the same while the step goes on, so that a slow answer does not move it.
+    fn new(phase: Phase, last: Option<Self>, now: i64) -> Self {
+        let Phase::Frozen(progress) = phase else {
+            return Self {
+                phase,
+                step_end: None,
+            };
+        };
+        let known = last.filter(|last| {
+            matches!(last.phase, Phase::Frozen(last) if (last.sum, last.exchange) == (progress.sum, progress.exchange))
+        });
+        let end = now.saturating_add(i64::from(progress.seconds_left));
+        Self {
+            phase,
+            step_end: known.and_then(|last| last.step_end).or(Some(end)),
+        }
+    }
 }
 
 /// Why this run looked at a study of the server.
@@ -184,6 +211,8 @@ pub struct StudyView {
     pub sent: Option<i64>,
     /// What the server said in the last poll.
     pub phase: Option<Phase>,
+    /// When the current step ends without the computers that are off, by the clock of this computer.
+    pub step_end: Option<i64>,
     /// Whether this installation can start or withdraw it.
     pub is_administrator: bool,
 }
@@ -868,6 +897,7 @@ impl<T: Transport> Runtime<T> {
                         .map(|member| member.name.clone())
                         .collect()
                 });
+                let seen = self.seen(&study.id);
                 views.push(StudyView {
                     id: study.id,
                     group: study.group,
@@ -879,7 +909,8 @@ impl<T: Transport> Runtime<T> {
                     state: Some(study.state),
                     participants,
                     sent: last_sent.get(&study.id.0[..]).copied(),
-                    phase: self.phase(&study.id),
+                    phase: seen.map(|seen| seen.phase),
+                    step_end: seen.and_then(|seen| seen.step_end),
                     is_administrator,
                 });
             }
@@ -889,6 +920,7 @@ impl<T: Transport> Runtime<T> {
                 if own.contains(&id) {
                     continue;
                 }
+                let seen = self.seen(&id);
                 views.push(StudyView {
                     id,
                     group: group.id,
@@ -900,7 +932,8 @@ impl<T: Transport> Runtime<T> {
                     state: None,
                     participants: None,
                     sent: None,
-                    phase: self.phase(&id),
+                    phase: seen.map(|seen| seen.phase),
+                    step_end: seen.and_then(|seen| seen.step_end),
                     is_administrator,
                 });
             }
@@ -908,7 +941,7 @@ impl<T: Transport> Runtime<T> {
         Ok(views)
     }
 
-    fn phase(&self, study: &ProposalId) -> Option<Phase> {
+    fn seen(&self, study: &ProposalId) -> Option<Seen> {
         let phases = self.phases.lock().unwrap_or_else(PoisonError::into_inner);
         phases.get(study).copied()
     }
@@ -1297,7 +1330,8 @@ impl<T: Transport> Runtime<T> {
     fn remember(&self, study: &ProposalId, phase: Option<Phase>) {
         let mut phases = self.phases.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(phase) = phase {
-            phases.insert(*study, phase);
+            let last = phases.get(study).copied();
+            phases.insert(*study, Seen::new(phase, last, (self.clock)()));
         }
     }
 
@@ -1562,4 +1596,32 @@ async fn together<F: Future>(work: impl IntoIterator<Item = F>) -> Vec<F::Output
     })
     .await;
     results.into_iter().flatten().collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use guild_protocol::{Attempt, Exchange, Progress, Sum};
+
+    use super::*;
+
+    fn step(exchange: Exchange, seconds_left: u32) -> Phase {
+        Phase::Frozen(Progress {
+            sum: SumId::new(Sum::Counts, Attempt::First),
+            assumed_lost: 0,
+            exchange,
+            seconds_left,
+        })
+    }
+
+    #[test]
+    fn the_end_of_a_step_moves_only_with_a_new_step() {
+        let first = Seen::new(step(Exchange::Share, 100), None, 1000);
+        assert_eq!(first.step_end, Some(1100));
+        // A slow answer says more time than there is.
+        let same = Seen::new(step(Exchange::Share, 95), Some(first), 1010);
+        assert_eq!(same.step_end, Some(1100));
+        let next = Seen::new(step(Exchange::Contribute, 100), Some(same), 1020);
+        assert_eq!(next.step_end, Some(1120));
+        assert_eq!(Seen::new(Phase::Done, Some(next), 1030).step_end, None);
+    }
 }

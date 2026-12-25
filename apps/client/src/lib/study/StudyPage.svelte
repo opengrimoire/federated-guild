@@ -9,7 +9,7 @@
   import Button from "$lib/parts/Button.svelte";
   import TableShape from "$lib/parts/TableShape.svelte";
   import { words } from "$lib/texts/index.svelte";
-  import { reasonSentence, situationSentence, troubleSentence } from "$lib/texts/sentences";
+  import { reasonSentence, situationSentence, troubleSentence, waitSentences } from "$lib/texts/sentences";
   import Asked from "./Asked.svelte";
   import Management from "./Management.svelte";
   import Numbers from "./Numbers.svelte";
@@ -116,6 +116,9 @@
     {/if}
     <p class="mt-3 font-semibold">{situationSentence(line, words, app.desk.now)}</p>
     {#if reason !== undefined}<p class="max-w-prose">{reason}</p>{/if}
+    {#each waitSentences(line, words, app.desk.now) as sentence (sentence)}
+      <p class="mt-1 max-w-prose">{sentence}</p>
+    {/each}
     {#if line.fault}<p class="max-w-prose text-text-2">{troubleSentence(line.fault, words)}</p>{/if}
     <Management {app} {line} />
   {/if}

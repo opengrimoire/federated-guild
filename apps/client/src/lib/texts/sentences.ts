@@ -65,6 +65,23 @@ export function situationSentence(study: StudyLine, { t, format }: Words, now: n
   }
 }
 
+/** Says what happens next, while a person can only wait. */
+export function waitSentences(study: StudyLine, { t, format }: Words, now: number): readonly string[] {
+  const { situation, deadline, work } = study;
+  const texts = t.wait;
+  if (situation.state === "open" || situation.state === "approved") {
+    return [now < deadline ? texts.start(format.moment(deadline), format.count(study.required)) : texts.late];
+  }
+  if (situation.state !== "running") return [];
+  const distance = work && work.end > now ? format.distance(work.end, now) : undefined;
+  return [
+    ...(work ? [texts[work.sum]] : []),
+    ...(work?.attempt === "second" ? [texts.again] : []),
+    ...(work && distance !== undefined ? [texts.end(format.moment(work.end), distance)] : []),
+    ...(study.can_stop ? [texts.background] : []),
+  ];
+}
+
 /** Says why a study ended without a result for this organization. */
 export function reasonSentence({ situation }: StudyLine, { t }: Words): string | undefined {
   if (situation.state === "stopped") return t.stops[situation.reason];

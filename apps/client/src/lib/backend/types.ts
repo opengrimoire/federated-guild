@@ -131,6 +131,18 @@ const group = object({
 });
 export type Group = Infer<typeof group>;
 
+export const sum = oneOf("counts", "values");
+export const attempt = oneOf("first", "second");
+
+const work = object({
+  sum,
+  attempt,
+  exchange: oneOf("share", "contribute", "confirm", "reveal"),
+  end: integer,
+});
+/** How far the computers are, and when the step ends without the ones that are off. */
+export type Work = Infer<typeof work>;
+
 export const studyLine = object({
   id: identifier,
   group: identifier,
@@ -141,6 +153,7 @@ export const studyLine = object({
   required: integer,
   approvals: nullable(integer),
   participants: nullable(integer),
+  work: nullable(work),
   sent: nullable(integer),
   can_decide: boolean,
   can_stop: boolean,

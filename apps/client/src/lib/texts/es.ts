@@ -48,6 +48,17 @@ export const es: Texts = {
     failed: "No hay resultado",
     expired: "El resultado ya no está disponible. Tu computadora estuvo apagada demasiado tiempo",
   },
+  wait: {
+    start: (moment, required) =>
+      `Empieza cuando todas estén listas. Si no, empieza el ${moment} con las que estén listas, si son ${required} o más.`,
+    late: "El plazo para aprobar terminó. El estudio empieza cuando la computadora de quien administra el grupo esté encendida.",
+    counts: "Las computadoras cuentan cuántas organizaciones tienen datos en cada parte.",
+    values: "Las computadoras suman los números protegidos.",
+    again: "La primera vez no funcionó, así que lo hacen de nuevo.",
+    end: (moment, distance) =>
+      `Las computadoras apagadas tienen hasta el ${moment} para volver (${distance}).`,
+    background: "Puedes minimizar la ventana y usar la computadora para otras cosas.",
+  },
   stops: {
     person: "Tú lo detuviste.",
     few_members_differ:

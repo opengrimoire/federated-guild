@@ -28,14 +28,14 @@ The app has one signature, and it answers the only question that matters here: w
 
 | Screen          | What it is for                            | What it has                                                                                                                  |
 | --------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Start | Only while there is no group | "Join a group" with one field for the invitation, "Create a group", and "Go on from a copy" |
+| Start           | Only while there is no group              | "Join a group" with one field for the invitation, "Create a group", and "Go on from a copy"                                  |
 | Studies         | The first screen                          | The studies that need a decision, then those that run, then the results. Each one is a line with its state                   |
 | Study           | One page for the whole life of a study    | The question, the state and what to do now. Then the definition, who takes part, and what this computer sent                 |
 | Connect a file  | A step of the study before the approval   | The file, a guess for each field, a preview, and what needs an answer                                                        |
 | Groups          | Who is in each group                      | The organizations, the server, and for the administrator the invitations and "Propose a study"                               |
 | Propose a study | A step for the administrator              | A template, the question, the categories, the periods, and at the side what each organization will send and what it will get |
 | History         | A record that a legal department can read | Each study with the numbers that left this computer, and an export                                                           |
-| Settings | | Language, theme, copy, version and licenses |
+| Settings        |                                           | Language, theme, copy, version and licenses                                                                                  |
 
 The navigation has four words: Studies, Groups, History, Settings. The number of studies that need a decision stands beside "Studies".
 
@@ -95,6 +95,8 @@ The first column is the state in `guild-member`. Each state has one sentence and
 | Done                     | "Result with {n} organizations"                                                                                                  | Open                                                       |
 | Failed                   | "There is no result", with the reason of the next table                                                                          | None. For the administrator: propose it again              |
 | Expired                  | "The result is not available any more. Your computer was off for too long"                                                       | None                                                       |
+
+While a person can only wait, the page also says what happens next: when the study starts and with how many organizations, what the computers do now, and how long the computers that are off have to come back. It says how many organizations are ready and not which ones are missing, so that the page puts no pressure on anybody to take part.
 
 | Reason                      | Sentence                                                                                                                                                              |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

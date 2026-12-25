@@ -73,10 +73,6 @@ export function studyPage(line: StudyLine): StudyPage {
       "participation",
       "helpers",
     ],
-    work:
-      line.situation.state === "running"
-        ? { sum: "values", attempt: "first", exchange: "confirm", seconds_left: 11 * HOUR }
-        : null,
     sent:
       left === null
         ? []

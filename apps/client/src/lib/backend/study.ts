@@ -12,7 +12,7 @@ import {
   text,
   variant,
 } from "./schema";
-import { studyLine } from "./types";
+import { attempt, studyLine, sum } from "./types";
 
 /** A month, a quarter or a year. */
 export const period = text(/^\d{4}(?:-(?:0[1-9]|1[0-2]|Q[1-4]))?$/u, "a period");
@@ -85,18 +85,6 @@ export const EXPOSURES = [
 /** What the others can still find out. */
 export type Exposure = (typeof EXPOSURES)[number];
 
-const sum = oneOf("counts", "values");
-const attempt = oneOf("first", "second");
-
-const work = object({
-  sum,
-  attempt,
-  exchange: oneOf("share", "contribute", "confirm", "reveal"),
-  seconds_left: integer,
-});
-/** How far the computers are. */
-export type Work = Infer<typeof work>;
-
 export const study = object({
   line: studyLine,
   group_name: string,
@@ -107,7 +95,6 @@ export const study = object({
   participants: nullable(array(string)),
   approved: nullable(integer),
   exposures: array(oneOf(...EXPOSURES)),
-  work: nullable(work),
   sent: array(object({ sum, attempt, moment: integer, count: integer })),
 });
 /** Everything about one study, except its numbers. */
