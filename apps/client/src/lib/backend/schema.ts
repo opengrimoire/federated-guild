@@ -114,3 +114,19 @@ export function tagged<
     return names.some((known) => known === name) ? simple(value, path) : complex(value, path);
   };
 }
+
+/** A number that can have a fraction. */
+export const number: Schema<number> = (value, path) => {
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new SchemaError(path, "a number");
+  return value;
+};
+
+/** An object where the person or the study chose the names. */
+export function record<T>(schema: Schema<T>): Schema<Readonly<Record<string, T>>> {
+  return (value, path) => {
+    if (!isRecord(value)) throw new SchemaError(path, "an object");
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, schema(item, `${path}.${key}`)]),
+    );
+  };
+}

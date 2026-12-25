@@ -1,9 +1,10 @@
-import type { Fault, StudyLine } from "$lib/backend";
+import type { Fault, ReadError, StudyLine } from "$lib/backend";
 import type { Texts } from "./en";
 import type { Words } from "./index.svelte";
 
 /** Says what happened, what still works and what to do. `other` is a fault of the interface itself. */
-export function faultSentence(fault: Fault | "other", { t, format }: Words): string {
+export function faultSentence(fault: Fault | "other", words: Words): string {
+  const { t, format } = words;
   if (fault === "other") return t.otherFault;
   switch (fault.code) {
     case "changed_sources":
@@ -11,8 +12,21 @@ export function faultSentence(fault: Fault | "other", { t, format }: Words): str
       return t.stops[fault.reason];
     case "too_few":
       return t.tooFew(format.count(fault.found), format.count(fault.required));
+    case "file":
+      return readErrorSentence(fault.reason, words);
     default:
       return t.faults[fault.code];
+  }
+}
+
+function readErrorSentence(reason: ReadError, { t, format }: Words): string {
+  switch (reason.kind) {
+    case "unsupported":
+      return t.otherFormats[reason.format];
+    case "open_quote":
+      return t.openQuote(format.count(reason.line));
+    default:
+      return t.files[reason.kind];
   }
 }
 

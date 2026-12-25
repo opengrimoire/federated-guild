@@ -1,4 +1,4 @@
-import { ANSWERS, type Fault } from "./types";
+import { type Fault, fault as readFault } from "./types";
 
 /** The core could not do something. The interface has a sentence for each fault. */
 export class CoreError extends Error {
@@ -13,7 +13,7 @@ export class CoreError extends Error {
 export function readError(thrown: unknown): unknown {
   if (typeof thrown !== "object" || thrown === null || !("code" in thrown)) return thrown;
   try {
-    return new CoreError(ANSWERS.fault(thrown, "fault"));
+    return new CoreError(readFault(thrown, "fault"));
   } catch (error) {
     return error;
   }

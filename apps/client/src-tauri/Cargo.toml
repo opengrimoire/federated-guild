@@ -17,6 +17,7 @@ tauri-build.workspace = true
 [dependencies]
 guild-app.workspace = true
 tauri.workspace = true
+tauri-plugin-dialog.workspace = true
 
 [lints]
 workspace = true

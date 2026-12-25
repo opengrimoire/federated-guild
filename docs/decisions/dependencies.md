@@ -9,6 +9,7 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | Package | Use | Notes |
 | --- | --- | --- |
 | `tauri`, `tauri-build` | Desktop app | Checked 2026-12-25. Maintained by the Tauri program |
+| `tauri-plugin-dialog` | The dialogs of the system that choose a file | Checked 2026-12-25. Tauri project. It brings `rfd` and `tauri-plugin-fs`. The interface gets no permission for either one, so only the core opens a dialog and a file |
 | `svelte`, `tailwindcss` | Interface | Checked 2026-12-25 |
 | `serde`, `serde_json`, `thiserror` | Formats and errors | Checked 2026-12-25. Standard choices, already part of Tauri |
 | `url` | Reads and checks the address of a server | Checked 2026-12-25. Servo project, already part of Tauri |

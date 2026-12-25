@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import contract from "$lib/backend/contract.json" with { type: "json" };
-import { ANSWERS } from "$lib/backend/types";
+import { ANSWERS } from "$lib/backend/answers";
 import { Words } from "./index.svelte";
 import { faultSentence, reasonSentence, situationSentence, troubleSentence } from "./sentences";
 

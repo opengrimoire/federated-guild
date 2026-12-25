@@ -1,4 +1,8 @@
-import type { Failure, SimpleFault, Stop } from "$lib/backend/types";
+import type { Failure, ReadError, SimpleFault, Stop } from "$lib/backend/types";
+
+/** A reason why a file cannot be read that needs no other value. */
+type SimpleReadError = Exclude<ReadError["kind"], "unsupported" | "open_quote">;
+type OtherFormat = Extract<ReadError, { kind: "unsupported" }>["format"];
 
 /** English texts of the interface. */
 export const en = {
@@ -76,8 +80,11 @@ export const en = {
       "The key does not open the data on this computer. The app changed nothing. If you have a copy, you can go on from it.",
     storage: "The app could not read or write its data on this computer.",
     not_a_copy: "This file is not a copy of Federated Guild, or it is damaged.",
-    copy_file:
-      "The app could not read or write this file. Look if the disk is full and if the file is still there.",
+    wrong_copy_key: "This key does not open the copy. Look if it is complete and if it belongs to this file.",
+    has_groups: "This computer already has a group, so it cannot go on from a copy.",
+    file_access:
+      "The app could not read or write this file. Look if the file is still there, if the disk is full and if another program uses it.",
+    unknown_analysis: "This version of the app cannot do this kind of study.",
     unreachable: "The server does not answer. Look at your internet connection and try again.",
     untrusted:
       "The app cannot confirm that this is the right server. Do not continue, and tell the administrator.",
@@ -102,6 +109,25 @@ export const en = {
     not_administrator: "Only the administrator of the group can do this.",
     full_group: "The group has no place for another organization.",
   } satisfies Record<SimpleFault, string>,
+  files: {
+    too_large:
+      "The file is too large. Save only the months of the study in another file and choose that one.",
+    not_a_table: "The app found no table in this file.",
+    locked: "The file has a password. Save it without one and choose it again.",
+    damaged: "The app cannot read this file. Open it in Excel, save it again and choose the new one.",
+    wrong_encoding: "The letters of this file do not fit this choice. Choose another one.",
+    empty: "The file is empty.",
+  } satisfies Record<SimpleReadError, string>,
+  otherFormats: {
+    binary_excel:
+      "The app does not read this older format of Excel. Save the file as .xlsx and choose that one.",
+    open_document: "The app does not read this format. Save the file as .xlsx or CSV and choose that one.",
+    web_page:
+      "This file is a web page, also when its name says Excel. Open it in Excel, save it as .xlsx and choose that one.",
+    pdf: "This file is a PDF. The app needs the same table as Excel or CSV.",
+  } satisfies Record<OtherFormat, string>,
+  openQuote: (line: string): string =>
+    `A quotation mark in line ${line} has no end. Correct it in the file and choose it again.`,
   /** Problems that end without the person, while the app keeps trying. */
   passing: {
     unreachable: "The server does not answer. The app keeps trying.",

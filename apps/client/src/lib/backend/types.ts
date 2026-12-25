@@ -41,7 +41,10 @@ export const SIMPLE_FAULTS = [
   "wrong_key",
   "storage",
   "not_a_copy",
-  "copy_file",
+  "wrong_copy_key",
+  "has_groups",
+  "file_access",
+  "unknown_analysis",
   "unreachable",
   "untrusted",
   "setup",
@@ -67,12 +70,27 @@ export const SIMPLE_FAULTS = [
 export type SimpleFault = (typeof SIMPLE_FAULTS)[number];
 
 /** An identifier of a group or a study. */
-const identifier = text(/^[0-9a-f]{64}$/u, "an identifier");
-const reason = oneOf(...STOPS);
+export const identifier = text(/^[0-9a-f]{64}$/u, "an identifier");
+export const reason = oneOf(...STOPS);
+
+/** Why a file cannot be read as a table. */
+const readError = tagged(
+  "kind",
+  ["too_large", "not_a_table", "locked", "damaged", "wrong_encoding", "empty"],
+  {
+    unsupported: object({
+      kind: oneOf("unsupported"),
+      format: oneOf("binary_excel", "open_document", "web_page", "pdf"),
+    }),
+    open_quote: object({ kind: oneOf("open_quote"), line: integer }),
+  },
+);
+export type ReadError = Infer<typeof readError>;
 
 export const fault = tagged("code", SIMPLE_FAULTS, {
   changed_sources: object({ code: oneOf("changed_sources"), reason }),
   unsafe_group: object({ code: oneOf("unsafe_group"), reason }),
+  file: object({ code: oneOf("file"), reason: readError }),
   too_few: object({ code: oneOf("too_few"), found: integer, required: integer }),
 });
 /** Why the core could not do something. */
@@ -113,7 +131,7 @@ const group = object({
 });
 export type Group = Infer<typeof group>;
 
-const studyLine = object({
+export const studyLine = object({
   id: identifier,
   group: identifier,
   title: string,
@@ -123,6 +141,7 @@ const studyLine = object({
   required: integer,
   approvals: nullable(integer),
   participants: nullable(integer),
+  sent: nullable(integer),
   can_decide: boolean,
   can_stop: boolean,
   can_start: boolean,
@@ -131,23 +150,45 @@ const studyLine = object({
 });
 export type StudyLine = Infer<typeof studyLine>;
 
-const overview = object({
+const copyState = object({ made: nullable(integer), studies_after: integer });
+/** The last copy of the installation. */
+export type CopyState = Infer<typeof copyState>;
+
+export const overview = object({
   groups: array(group),
   studies: array(studyLine),
+  copy: copyState,
   fault: nullable(fault),
 });
 /** Everything that the lists show. The core sends it again after each change. */
 export type Overview = Infer<typeof overview>;
 
-const preferences = object({ language: nullable(oneOf(...LANGUAGES)), theme: oneOf(...THEMES) });
+export const preferences = object({ language: nullable(oneOf(...LANGUAGES)), theme: oneOf(...THEMES) });
 export type Preferences = Infer<typeof preferences>;
 
-const about = object({ version: string, folder: string, key: oneOf("keyring", "file") });
+export const about = object({ version: string, folder: string, key: oneOf("keyring", "file") });
 export type About = Infer<typeof about>;
 
 /** One choice of the person. */
 export type Setting =
   { readonly name: "language"; readonly value: Language } | { readonly name: "theme"; readonly value: Theme };
 
-/** What the core answers. The names are those of `contract.json`. */
-export const ANSWERS = { overview, preferences, about, fault };
+export const invited = object({
+  group: identifier,
+  name: string,
+  server: string,
+  organization: string,
+  membership: oneOf("outside", "waiting", "member"),
+});
+/** What an invitation says, before anybody joins. */
+export type Invited = Infer<typeof invited>;
+
+/** A group that the person wants to create. */
+export interface NewGroup {
+  readonly server: string;
+  readonly name: string;
+  /** Name of the own organization, when it takes part. */
+  readonly organization: string | null;
+  /** The code that some servers ask for. */
+  readonly code: string | null;
+}

@@ -78,8 +78,11 @@ export const es: Texts = {
       "La clave no abre los datos de esta computadora. La aplicación no cambió nada. Si tienes una copia, puedes continuar con ella.",
     storage: "La aplicación no pudo leer o escribir sus datos en esta computadora.",
     not_a_copy: "Este archivo no es una copia de Federated Guild, o está dañado.",
-    copy_file:
-      "La aplicación no pudo leer o escribir este archivo. Revisa si el disco está lleno y si el archivo sigue ahí.",
+    wrong_copy_key: "Esta clave no abre la copia. Revisa que esté completa y que sea la de este archivo.",
+    has_groups: "Esta computadora ya tiene un grupo, así que no puede continuar desde una copia.",
+    file_access:
+      "La aplicación no pudo leer o escribir este archivo. Revisa que el archivo siga ahí, que haya espacio en el disco y que otro programa no lo esté usando.",
+    unknown_analysis: "Esta versión de la aplicación no puede hacer este tipo de estudio.",
     unreachable: "El servidor no responde. Revisa tu conexión a internet e intenta de nuevo.",
     untrusted:
       "La aplicación no puede confirmar que este es el servidor correcto. No continúes y avisa a quien administra el grupo.",
@@ -104,6 +107,25 @@ export const es: Texts = {
     not_administrator: "Solo quien administra el grupo puede hacer esto.",
     full_group: "El grupo no tiene lugar para otra organización.",
   },
+  files: {
+    too_large:
+      "El archivo es demasiado grande. Guarda solo los meses del estudio en otro archivo y elige ese.",
+    not_a_table: "La aplicación no encontró una tabla en este archivo.",
+    locked: "El archivo tiene contraseña. Guárdalo sin ella y vuelve a elegirlo.",
+    damaged: "La aplicación no puede leer este archivo. Ábrelo en Excel, guárdalo otra vez y elige el nuevo.",
+    wrong_encoding: "Las letras de este archivo no corresponden a esta opción. Elige otra.",
+    empty: "El archivo está vacío.",
+  },
+  otherFormats: {
+    binary_excel:
+      "La aplicación no lee este formato antiguo de Excel. Guarda el archivo como .xlsx y elige ese.",
+    open_document: "La aplicación no lee este formato. Guarda el archivo como .xlsx o CSV y elige ese.",
+    web_page:
+      "Este archivo es una página web, aunque su nombre diga Excel. Ábrelo en Excel, guárdalo como .xlsx y elige ese.",
+    pdf: "Este archivo es un PDF. La aplicación necesita la misma tabla en Excel o CSV.",
+  },
+  openQuote: (line) =>
+    `Unas comillas en la línea ${line} no se cierran. Corrígelas en el archivo y vuelve a elegirlo.`,
   passing: {
     unreachable: "El servidor no responde. La aplicación lo sigue intentando.",
     busy: "El servidor tiene demasiado trabajo ahora. La aplicación lo sigue intentando.",
