@@ -369,6 +369,10 @@ export const es: Texts = {
     key: "Clave de los datos",
     keys: { keyring: "En el llavero del sistema", file: "En un archivo de la misma carpeta" },
     version: "Versión",
+    license: "Licencia",
+    apache: "Apache 2.0",
+    licenses: "Licencias de sus partes",
+    noLicenses: "La aplicación no pudo leer las licencias.",
     troubles: {
       read: "La aplicación no pudo leer tus preferencias, así que sigue las del sistema.",
       save: "La aplicación no pudo guardar esta elección. Funciona hasta que cierres la aplicación.",

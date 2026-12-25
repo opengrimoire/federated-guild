@@ -106,6 +106,7 @@ The old demo is only in the Git history. Commit `e54224c` is the last one that h
 | [docs/secure-sum.md](docs/secure-sum.md) | The protocol that adds values, its limits and its differences from the paper |
 | [docs/scenarios.md](docs/scenarios.md) | Synthetic organizations, planted effects, and how the usefulness is measured |
 | [docs/try-it.md](docs/try-it.md) | A demonstration for one person, with simulated organizations |
+| [docs/install.md](docs/install.md) | The packages, what Windows shows, and what an IT department needs |
 | [docs/ui.md](docs/ui.md) | The interface: screens, words, states, errors, colors and layout |
 | [docs/decisions/dependencies.md](docs/decisions/dependencies.md) | Why each dependency is here |
 

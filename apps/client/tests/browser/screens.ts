@@ -184,6 +184,14 @@ export const SCREENS: readonly Screen[] = [
   { name: "history-empty", core: "empty", open: (page) => openArea(page, HISTORY) },
   { name: "record", open: openRecord },
   { name: "settings", open: (page) => openArea(page, SETTINGS) },
+  {
+    name: "licenses",
+    open: async (page: Page): Promise<void> => {
+      await openArea(page, SETTINGS);
+      await page.getByRole("button", { name: /^(Licenses of its parts|Licencias de sus partes)$/u }).click();
+      await page.getByRole("button", { name: /^svelte /u }).waitFor();
+    },
+  },
   { name: "settings-large", isLarge: true, open: (page) => openArea(page, SETTINGS) },
   {
     name: "menu",

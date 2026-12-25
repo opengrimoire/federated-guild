@@ -1,6 +1,6 @@
 [package]
 name = "federated-guild"
-description = "Desktop app to compare organizations and train shared models without sharing raw data"
+description = "Desktop app to compare organizations without sharing raw data"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

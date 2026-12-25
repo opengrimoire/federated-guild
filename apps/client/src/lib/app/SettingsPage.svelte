@@ -8,11 +8,13 @@
     type Theme,
     THEMES,
   } from "$lib/backend";
+  import Button from "$lib/parts/Button.svelte";
   import Notice from "$lib/parts/Notice.svelte";
   import Segmented from "$lib/parts/Segmented.svelte";
   import { words } from "$lib/texts/index.svelte";
   import { faultSentence } from "$lib/texts/sentences";
   import MakeCopy from "$lib/copies/MakeCopy.svelte";
+  import LicenseList from "./LicenseList.svelte";
   import { preferences } from "./preferences.svelte";
   import type { Shell } from "./shell";
 
@@ -23,6 +25,7 @@
   const { app }: Props = $props();
 
   let about = $state.raw<About>();
+  let areLicensesOpen = $state(false);
   let problem = $state.raw<Fault | "other">();
 
   const t = $derived(words.t.settings);
@@ -75,8 +78,13 @@
       <dt class="text-text-2">{t.key}</dt>
       <dd class="max-sm:mb-4">{t.keys[about.key]}</dd>
       <dt class="text-text-2">{t.version}</dt>
-      <dd>{about.version}</dd>
+      <dd class="max-sm:mb-4">{about.version}</dd>
     {/if}
+    <dt class="text-text-2">{t.license}</dt>
+    <dd class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <span>{t.apache}</span>
+      <Button onclick={() => (areLicensesOpen = true)}>{t.licenses}</Button>
+    </dd>
   </dl>
   {#if problem}
     <div class="mt-8"><Notice>{faultSentence(problem, words)}</Notice></div>
@@ -84,4 +92,5 @@
   {#if preferences.trouble}
     <div class="mt-8"><Notice>{t.troubles[preferences.trouble]}</Notice></div>
   {/if}
+  {#if areLicensesOpen}<LicenseList onclose={() => (areLicensesOpen = false)} />{/if}
 </div>

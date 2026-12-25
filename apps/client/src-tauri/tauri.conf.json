@@ -49,11 +49,11 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["appimage", "deb", "nsis"],
+    "targets": ["deb", "rpm", "nsis"],
     "category": "Business",
     "copyright": "Apache-2.0",
-    "shortDescription": "Compare organizations and train shared models without sharing raw data",
-    "windows": { "nsis": { "installMode": "currentUser" } },
+    "shortDescription": "Compare organizations without sharing raw data",
+    "windows": { "nsis": { "installMode": "currentUser", "languages": ["English", "Spanish"] } },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
   }
 }

@@ -91,3 +91,16 @@ test("a server that does not answer does not hide what is already here", async (
   await expect(page.getByRole("status")).toContainText("Last answer:");
   await expect(page.getByText("Result with 21 organizations")).toBeVisible();
 });
+
+test("the app shows the license of each part", async ({ page }) => {
+  await page.goto("/");
+  await openArea(page, /^Settings/u);
+  await page.getByRole("button", { name: "Licenses of its parts" }).click();
+  const list = page.getByRole("dialog");
+  await list.getByRole("button", { name: /^svelte 5/u }).click();
+  await expect(list).toContainText("Permission is hereby granted, free of charge");
+  await list.getByRole("button", { name: "Back" }).click();
+  await expect(list.getByRole("button", { name: /^svelte 5/u })).toBeFocused();
+  await list.getByRole("button", { name: /^rustls /u }).click();
+  await expect(list).toContainText("Apache");
+});

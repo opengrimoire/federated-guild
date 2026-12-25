@@ -397,6 +397,10 @@ export const en = {
     key: "Key of the data",
     keys: { keyring: "In the keyring of the system", file: "In a file of the same folder" },
     version: "Version",
+    license: "License",
+    apache: "Apache 2.0",
+    licenses: "Licenses of its parts",
+    noLicenses: "The app could not read the licenses.",
     troubles: {
       read: "The app could not read your choices, so it follows the system.",
       save: "The app could not save this choice. It works until you close the app.",
