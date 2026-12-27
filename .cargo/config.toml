@@ -1,0 +1,4 @@
+[env]
+# Compile options for the SQLite library that sqlx includes. The defensive mode blocks writes that damage a
+# database on purpose. An untrusted schema cannot call functions with side effects.
+LIBSQLITE3_FLAGS = "-DSQLITE_DEFAULT_DEFENSIVE -DSQLITE_TRUSTED_SCHEMA=0 -DSQLITE_DEFAULT_MEMSTATUS=0"

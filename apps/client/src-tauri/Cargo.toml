@@ -1,0 +1,23 @@
+[package]
+name = "federated-guild"
+description = "Desktop app to compare organizations without sharing raw data"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "federated_guild_lib"
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+guild-app.workspace = true
+tauri.workspace = true
+tauri-plugin-dialog.workspace = true
+
+[lints]
+workspace = true

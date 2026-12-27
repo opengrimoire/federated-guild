@@ -1,0 +1,67 @@
+[workspace]
+resolver = "3"
+members = ["apps/client/src-tauri", "crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "Apache-2.0"
+repository = "https://github.com/opengrimoire/federated-guild"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+
+[workspace.dependencies]
+guild-app = { path = "crates/guild-app" }
+guild-compute = { path = "crates/guild-compute" }
+guild-data = { path = "crates/guild-data" }
+guild-member = { path = "crates/guild-member" }
+guild-protocol = { path = "crates/guild-protocol" }
+guild-secagg = { path = "crates/guild-secagg" }
+guild-server = { path = "crates/guild-server" }
+guild-study = { path = "crates/guild-study" }
+
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+chacha20 = { version = "0.10.2", default-features = false, features = ["cipher"] }
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc", "zeroize"] }
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast", "zeroize"] }
+getrandom = { version = "0.4.4", features = ["sys_rng"] }
+hkdf = "0.13.0"
+keyring = "4.2.0"
+jiff = { version = "1.1.1", default-features = false, features = ["serde", "std"] }
+nalgebra = { version = "0.35.0", default-features = false, features = ["std"] }
+calamine = { version = "0.40.0", default-features = false }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+rand_core = "0.10.1"
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled"] }
+thiserror = "2.0.19"
+tokio = { version = "1.55.0", default-features = false, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+vsss-rs = { version = "6.0.1", default-features = false, features = ["alloc"] }
+url = { version = "2.5.9", default-features = false, features = ["std"] }
+x25519-dalek = { version = "3.0.0", default-features = false, features = ["precomputed-tables", "static_secrets", "zeroize"] }
+zeroize = "1.9.2"
+
+tauri = "~2.12.5"
+tauri-build = "~2.7.4"
+tauri-plugin-dialog = { version = "~2.8.4", default-features = false, features = ["gtk3"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+# The arithmetic of many members is slow without optimization, also in tests.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false

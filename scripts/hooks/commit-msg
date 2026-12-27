@@ -1,0 +1,4 @@
+#!/bin/sh
+# Git writes the message of a merge.
+[ -f "$(git rev-parse --git-path MERGE_HEAD)" ] && exit 0
+exec node scripts/checks/commit-messages.ts "$1"

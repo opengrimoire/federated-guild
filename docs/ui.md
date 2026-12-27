@@ -1,0 +1,238 @@
+# Interface
+
+Labels such as **Decided** and **Proposed** are explained in [AGENTS.md](../AGENTS.md). Everything here is **Proposed** until the maintainer has judged the first version on a real screen.
+
+The person in front of the app is an administrator or an analyst in a hotel, a chamber of commerce or a public office. This person knows Excel and does not know cryptography. The app never makes them feel that they need it.
+
+## Idea
+
+A study is **an agreement on paper**. It has one page. The page says what is asked, who takes part and what leaves the computer. The same page changes with the state of the study: first it asks for a decision, then it waits, and at the end it has the result.
+
+The app has one signature, and it answers the only question that matters here: which of this is mine?
+
+- **Orange is your organization.** Your numbers in a table, your line in a chart, and your numbers in the history are orange. Nothing else in the app is. That is why there is no orange or yellow for warnings.
+- **The line of the computer.** Where data could leave, a strong line separates "Stays on this computer" from "Leaves this computer". Everything under the line is complete: if something leaves, it is there.
+
+## What we do not do
+
+- Locks, shields, green check marks and other pictures that promise security. The app says what happens instead.
+- The words "anonymous", "guaranteed", "secure" or "audited". `pnpm run check:rules` finds them in the catalogs.
+- Cards with one large number, cards inside cards, gradients, glows, colored shadows and large round corners. Space and a thin line are enough.
+- An icon beside each heading or menu entry. An icon is only for an action without room for a word.
+- Welcome messages, slogans, and pictures for an empty list.
+- Text that repeats what is visible, and a description under a heading.
+- Red and green for "worse" and "better". A higher number of days or a lower price is not good or bad by itself.
+- A box to confirm that a text was read. The approval of a study is a decision with one button.
+
+## Screens
+
+| Screen          | What it is for                            | What it has                                                                                                                  |
+| --------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Start           | Only while there is no group              | "Join a group" with one field for the invitation, "Create a group", and "Go on from a copy"                                  |
+| Studies         | The first screen                          | The studies that need a decision, then those that run, then the results. Each one is a line with its state                   |
+| Study           | One page for the whole life of a study    | The question, the state and what to do now. Then the definition, who takes part, and what this computer sent                 |
+| Connect a file  | A step of the study before the approval   | The file, a guess for each field, a preview, and what needs an answer                                                        |
+| Groups          | Who is in each group                      | The organizations, the server, and for the administrator the invitations and "Propose a study"                               |
+| Propose a study | A step for the administrator              | A template, the question, the categories, the periods, and at the side what each organization will send and what it will get |
+| History         | A record that a legal department can read | Each study with the numbers that left this computer, and an export                                                           |
+| Settings        |                                           | Language, theme, copy, version and licenses                                                                                  |
+
+The navigation has four words: Studies, Groups, History, Settings. The number of studies that need a decision stands beside "Studies".
+
+## The approval
+
+This is the most important screen. It answers these questions in this order, on one page without tabs:
+
+1. **What is asked?** The question, the periods and the categories, with the words of the study. Each number also says whether the administrator marked it as a price, a sale or a cost, because only these numbers have a delay.
+2. **Who asks and who takes part?** The administrator, the server and the name of each organization.
+3. **What do I use?** The file and the column for each field. This stands above the line: it stays on this computer.
+4. **What leaves this computer?** The line, and under it the own numbers for each period and category, in orange. They are the numbers before the protection. The protected ones do not exist yet, because each computer makes them when the group is complete.
+5. **Who sees what?** The server sees only totals and counts of the group. The members see the result.
+6. **What can others still find out?** The limits that fit this study, in plain sentences. The full list is in [privacy.md](privacy.md).
+
+The button says "Approve and take part". The other one says "Do not take part". The approval signs the exact definition. The page can show that definition as text, one step deeper, with its identifier.
+
+## Connecting a file
+
+- The app suggests the column of the date, of each field and of each category. The person sees each suggestion with examples from the file, and changes it with a list.
+- A question stands beside the thing that it is about, in one sentence with its possible answers. Questions about the whole file stand with the rows or with the way to read it.
+- "Go on to the decision" always works. While an answer is missing, it goes to the first open question, and the number of missing answers stands beside it.
+- The app never leaves out or changes a value without a sentence about it. The page also shows how it reads decimal marks, dashes and dates.
+- Each answer counts at once, so there is no "Save".
+- A list that joins the texts of the file with the categories of the study shows each text once, with the number of rows only when the app counted them.
+- The button goes back to the study, at the place with the exact numbers. Only that page has "Approve and take part".
+
+## Words
+
+| Say                                  | Do not say                         |
+| ------------------------------------ | ---------------------------------- |
+| group, organization, administrator   | federation, node, client, tenant   |
+| study                                | job, task, round, session          |
+| what will be sent, protected numbers | payload, masked vector, ciphertext |
+| too few participants                 | below threshold, k-anonymity       |
+| invitation                           | token, credential                  |
+| copy of the key                      | key material, seed                 |
+| the computers are working on it      | aggregating, round 3 of 5          |
+
+- Sentence case, short verbs, and the same word for the same thing.
+- A technical term appears only one step deeper, with its explanation.
+- Spanish is written as Spanish for a reader in Mexico: "estudio", "grupo", "organización", "invitación", "quien administra", "lo que se va a enviar". It is not translated word by word.
+- A date says the day and the hour of the computer of the person. A deadline also says how much time is left.
+
+## States of a study
+
+The first column is the state in `guild-member`. Each state has one sentence and at most one next action.
+
+| State                    | Sentence                                                                                                                         | Next action                                                |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Proposed                 | "Decide by {date} ({time left})"                                                                                                 | Connect a file and approve                                 |
+| Proposed, after the date | "The time to decide ended on {date}"                                                                                             | None                                                       |
+| Declined                 | "You do not take part"                                                                                                           | Decide again, while there is time                          |
+| Approved                 | "You approved. {n} of {invited} organizations are ready"                                                                         | None. For the administrator: "Start" when enough are ready |
+| Left out                 | "The study started without your organization"                                                                                    | None                                                       |
+| Elsewhere                | "Your organization took part from another computer, or before this one came back from a copy. This computer has no record of it" | None                                                       |
+| Running                  | "The computers are working on it. Keep the app open"                                                                             | Stop taking part                                           |
+| Stopped                  | "Your organization stopped", with the reason of the next table                                                                   | None                                                       |
+| Done                     | "Result with {n} organizations"                                                                                                  | Open                                                       |
+| Failed                   | "There is no result", with the reason of the next table                                                                          | None. For the administrator: propose it again              |
+| Expired                  | "The result is not available any more. Your computer was off for too long"                                                       | None                                                       |
+
+While a person can only wait, the page also says what happens next: when the study starts and with how many organizations, what the computers do now, and how long the computers that are off have to come back. A study that every organization approved starts by itself, and the page says so. It says how many organizations are ready and not which ones are missing, so that the page puts no pressure on anybody to take part.
+
+| Reason                      | Sentence                                                                                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stopped: person             | "You stopped it."                                                                                                                                                     |
+| Stopped: few members differ | "The group is almost the same as in an earlier study. The difference between both results could show the numbers of a few organizations."                             |
+| Stopped: combination        | "Together with earlier results, this one could show the numbers of a few organizations."                                                                              |
+| Stopped: other division     | "An earlier study divides the same data in another way, such as other categories, periods or minimums. Both together could show a part that was hidden."                                               |
+| Stopped: other numbers      | "An earlier study used another column, another unit or other limits for the same data."                                                                                             |
+| Stopped: missing record     | "Your organization took part in a study about the same months, and this computer has no record of it. So it cannot check if both results together show your numbers." |
+| Stopped: contradiction      | "The numbers of the group contradict each other, so your computer did not continue."                                                                                  |
+| Failed: withdrawn           | "The administrator withdrew it."                                                                                                                                      |
+| Failed: not started         | "The administrator did not start it in time."                                                                                                                         |
+| Failed: too few approvals   | "Too few organizations approved it."                                                                                                                                  |
+| Failed: too few members     | "Too many computers were off."                                                                                                                                        |
+| Failed: refused             | "Too many organizations stopped, for example because an earlier study asked for the same data. Another study can ask for other months or other numbers." |
+| Failed: nothing visible     | "No part of the result has enough organizations."                                                                                                                     |
+| Failed: damaged             | "An organization sent something that damaged the total."                                                                                                              |
+
+## Errors
+
+The core sends a code with its data, never a sentence. The catalog has the sentence. A test finds a code without a text in one of the languages.
+
+- An error says what happened, what still works and what to do.
+- An error of a field stands under the field. An error of an action stands beside its button. A problem that continues, such as a server without an answer, stands in one line at the top of the page.
+- To be without a connection is normal. The app keeps trying, and says when each server gave its last answer.
+- The same problem has two sentences: one for an action of the person, who can try again, and one for the work that the app does alone. A problem that ends without the person has a neutral mark, not a warning.
+
+| Problem                                                              | Sentence                                                                                                                                              |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server without an answer, after an action                            | "The server does not answer. Look at your internet connection and try again."                                                                         |
+| Server without an answer, while the app works alone                  | "The server does not answer. The app keeps trying."                                                                                                   |
+| Data without its key                                                 | "Your data is on this computer, but its key is not in the keyring of the system. The app changed nothing. If you have a copy, you can go on from it." |
+| Certificate that is not trusted                                      | "The app cannot confirm that this is the right server. Do not continue, and tell the administrator."                                                  |
+| Damaged data                                                         | "The data of the app on this computer is damaged. If you have a copy, you can go on from it."                                                         |
+| Data of a newer version                                              | "A newer version of the app wrote the data on this computer. Install that version again."                                                            |
+| Damaged invitation                                                   | "The invitation is not complete. Copy the whole text again."                                                                                          |
+| Used or withdrawn invitation                                         | "The server does not know this invitation. Ask for a new one."                                                                                        |
+| File that is not a copy                                              | "This file is not a copy of Federated Guild, or it is damaged."                                                                                       |
+| File that cannot be read or written                                  | "The app could not read or write this file. Look if the file is still there, if the disk is full and if another program uses it."                     |
+| Wrong key of a copy                                                  | "This key does not open the copy. Look if it is complete and if it belongs to this file."                                                             |
+| File that is not a table, or has a format that the app does not read | What the file is, and how to save it so that the app can read it                                                                                      |
+| Group with fewer than 20 organizations                               | "With {n} organizations, many parts of the result can stay hidden. A larger group shows more of them." This is a note, and never stops anybody.                                          |
+| Commercial numbers that are too recent                               | "Prices, sales and costs need to be at least 3 months old, because recent numbers between competitors can break the law."                             |
+| Too few organizations to start                                       | "{found} organizations are ready, and the study needs {required}."                                                                                    |
+
+## The history
+
+- The history has each study that got numbers from this computer, from the last one. The page of a study also leads there.
+- A record has the purpose, the approval, the identifier, and each time that numbers left, with the year.
+- Below are the numbers before their protection. A period where only the first sum left says "Only that you have enough data", because no number of it left.
+- Then it says who sees what, what others can still find out, and who took part.
+- The CSV file has one line for each period of each part. Each line also has the study, the group, the server and the times in universal time, so that nobody needs the app to understand it.
+
+## Results
+
+- Each number of the group stands beside the number of the person, in orange. The number of organizations is always visible.
+- The position of the organization is calculated on the device. The app shows the difference with the group, and does not show a rank, because the group does not know one.
+- A hidden cell says "Too few participants". It never shows how many there were.
+- A chart has one unit, one axis and at most two series: the group and the person. Several categories get several charts with the same axis, not more colors. The parts with numbers of the person come first, and the rest have their own title and their own axis. If not, a large part of others would make the line of the person flat.
+- The average of the group is a line or a mark. The spread is a soft band, and its name is "Most organizations". Its help says how it is calculated: one standard deviation below and above the average. The band ends at the bounds of the field.
+- Above each chart are the average of the person, the average of the group and the difference, only for the periods where both have a number. The difference comes from the numbers as the page shows them, so a person can check it. A share such as "15% less" does not appear for a percentage or for a number that can be negative. Next to them stands in how many periods the person is higher or lower.
+- When the average of the person is more than three times the one of the group, or less than a third, the page asks to check that the column means the same as in the study.
+- The pointer and the arrow keys show the numbers of one period.
+- Few points stay readable: each point has a mark, and a missing month is a gap. The app never joins its two sides.
+- Below each chart is a table with the same numbers, closed at the start. Copied cells work in a spreadsheet. One CSV file has the complete result.
+- The parts without any visible period have no chart. One line says how many they are, and opens their names.
+
+## Copy
+
+- The app offers a copy at once after the first group, and again when a study ended after the last copy. The offer is one sentence and one button, and it never stops the person.
+- The key of the copy is shown once. Its window belongs to the app and not to a page, so nothing behind it can close it. Escape does not close it. A person who closes it without a copy of the key gets one warning, and can then close it, because the key can also be on paper.
+- The app can go on from a copy at the start, and also when its data has no key any more.
+- The app writes text to the clipboard. Without permission for the clipboard it tries the older command of the page. If that fails too, it selects the text, and says which keys copy it.
+- The app can go on from a copy only when the data has no key, has another key or is damaged. It never replaces data that a newer version wrote.
+
+## Closing the window
+
+An approved study needs the computer. When the person closes the window during such a study, the app says so and offers two actions: "Keep it open in the background", which makes the window small, and "Close". Without such a study the window closes at once.
+
+## Color
+
+Components use the names and never a value. The values are in `apps/client/src/lib/styles/tokens.css`. A test checks their contrast.
+
+| Token                      | Use                                                          |
+| -------------------------- | ------------------------------------------------------------ |
+| `frame`                    | Navigation and the area around the page                      |
+| `surface`                  | The page                                                     |
+| `raised`                   | Menus, dialogs and fields                                    |
+| `hover`                    | The row or control under the pointer, never a selected state |
+| `scrim`                    | Over the page, behind a dialog                               |
+| `rule`, `rule-strong`      | Thin lines, and the borders of controls                      |
+| `text`, `text-2`, `text-3` | Main text, labels, notes                                     |
+| `accent`, `on-accent`      | Main button, links, focus, the current place                 |
+| `own`, `own-soft`          | Only the numbers of this organization                        |
+| `group`, `group-soft`      | The group in a chart: average and spread                     |
+| `problem`                  | The mark of an error, never a whole sentence                 |
+
+Text has a contrast of at least 4.5 with every background that it can have. Borders of controls, marks and lines of charts have at least 3. A color is never the only difference: the numbers of the person also have the name "You", and their mark in a chart has another shape.
+
+There is a light and a dark theme. The app follows the system until the person chooses one.
+
+## Type and space
+
+One family, Source Sans 3, is part of the app. Weight and space make the hierarchy. All sizes use `rem`, so the text size of the system works.
+
+| Role                       | Size and line in px | Weight |
+| -------------------------- | ------------------- | ------ |
+| Question of a study        | 24 / 31             | 600    |
+| Title of a page            | 20 / 26             | 600    |
+| Section                    | 16 / 22             | 600    |
+| Body, table, field, button | 15 / 22             | 400    |
+| Note, unit, axis           | 13 / 18             | 400    |
+
+- The body is a little larger than in a tool for professionals, because people read sentences here before they decide.
+- Prose is at most 68 characters wide.
+- Space has steps of 4 px. Related things are close, and separate things are clearly apart.
+- Controls are 34 px high, and 44 px for a finger. Corners are 4 px, and 6 px on floating surfaces. Only floating surfaces have a shadow.
+- Digits have equal width in a table and align right. A table says its unit once, above it.
+- Motion takes 120 ms, and does not exist when the system asks for less motion.
+
+## Window and behavior
+
+- The smallest window is 800 by 560. The layout works down to 480 px of width and with text at 200%. Without room for the navigation, a menu button opens it.
+- Everything works with the keyboard. A text field has no outline on focus, because the cursor shows it. Everything else has one of 2 px for the keyboard only.
+- Menus and dialogs close with Escape and give the focus back.
+- Loading shows nothing for 200 ms, and then the shape of the content. Each load ends: with content, with an empty state, or with an error and "Try again".
+- A pending button keeps its label and its width.
+- An action that cannot be undone asks once, in a dialog of the app that says what will happen. Its button has the verb, never "OK".
+- The window asks for attention in the list of the system only when a person has something to do: a new study to decide, or a result. There are no other notifications.
+- Text and numbers can be selected.
+
+## Looking at the result
+
+Nobody can judge a screen from its code.
+
+- `pnpm run shots` saves each screen of `apps/client/tests/browser/screens.ts` by width, theme and language, and with text at 200%.
+- `pnpm run shots:app` opens the real app on a virtual display and saves one image.
+- `pnpm run app` opens the app. `/src/dev/parts.html` of the development server shows all the controls.

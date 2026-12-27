@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "title": "Monthly income",
+  "purpose": "Compare the income of each shop with the group.",
+  "row": "month",
+  "first_period": "2025-01",
+  "last_period": "2025-06",
+  "fields": [
+    {
+      "id": "income",
+      "label": "Income",
+      "meaning": "All sales of the month, with taxes.",
+      "unit": "MXN",
+      "decimals": 2,
+      "min": 0,
+      "max": 100000000,
+      "combine": "sum",
+      "commercial": true
+    }
+  ],
+  "segments": [],
+  "analysis": {
+    "kind": "benchmark",
+    "measures": [{ "field": "income", "statistics": [{ "kind": "organizations" }] }]
+  },
+  "rules": { "min_organizations": 5, "min_rows": 1, "min_group": 5, "max_rows": 31 }
+}

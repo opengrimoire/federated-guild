@@ -1,0 +1,32 @@
+[project]
+name = "guild-oracle"
+version = "0.1.0"
+description = "Compares results of Federated Guild with statsmodels and scikit-learn. Development only."
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = ["numpy", "pandas", "scikit-learn", "statsmodels>=0.15.0"]
+
+[dependency-groups]
+dev = ["mypy", "ruff"]
+
+[tool.uv]
+package = false
+# Binary wheels only: a source package can run code while it installs.
+no-build = true
+exclude-newer = "3 days"
+
+[tool.mypy]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["pandas.*", "sklearn.*", "statsmodels.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "D", "ANN", "S", "PTH", "RUF"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
