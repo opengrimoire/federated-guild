@@ -35,6 +35,16 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | `d3-scale`, `d3-shape` | Axes and lines of the charts | Checked 2026-12-25. D3 project, used widely. Only calculations, so the app draws each chart itself |
 | `calamine` | Reads Excel files, `.xlsx` and `.xls` | Checked 2026-12-25. Used widely. Older versions had two advisories about memory (RUSTSEC-2026-0436 and RUSTSEC-2026-0628), so 0.39 is the minimum. The program checks the sizes in the file before, and a fault inside the library only refuses the file |
 
+## Approved for the new interface
+
+The maintainer chose GPUI on 2026-12-27. These packages are not part of the app yet. They replace the packages of Tauri, Svelte and the web view.
+
+| Package | Use | Notes |
+| --- | --- | --- |
+| `gpui`, `gpui_platform` | Window, drawing, keyboard and screen readers | Checked 2026-12-27. Zed Industries, Apache 2.0. Before 1.0, so both have the exact version 0.3.0 and change together. They bring `paste` and `ttf-parser`, which have no maintainer and no known vulnerability |
+
+`gpui-component` and `gpui-base` have many finished controls. They are not the first choice, because they are very large, have a new version almost each week, and bring parsers that this app does not need. `gpui-base` is the second choice if an own text field is not good enough.
+
 ## Development only
 
 | Package | Use |

@@ -27,7 +27,8 @@ The typical user is an administrator or analyst with an Excel file, not an engin
 - Organizations obtain insights and train models without sharing raw data.
 - Everything is as frictionless as possible.
 - The product is general, not only for tourism.
-- It is a desktop app for Linux and Windows, with Tauri v2, Rust and Svelte 5. Mobile and Apple systems are out of scope. Do not prepare code for them.
+- It is a desktop app for Linux and Windows, written completely in Rust with GPUI. Mobile and Apple systems are out of scope. Do not prepare code for them.
+- The GPUI interface replaces the current one (Tauri v2 and Svelte 5 in `apps/client`). The current one stays only until the new one does everything that it does. Do not add features to it. The app of Scriptorium, another project of the maintainer, is the reference for the look and the controls.
 - There is one central server. Do not build device synchronization or a network between equals, as in Ganbaru.
 - No real organization uses the project yet. The scenarios are realistic and synthetic, made by the project. It looks for real organizations when it is mature enough.
 
@@ -60,8 +61,8 @@ These rules are **Proposed**, but treat them as binding until the maintainer cha
 
 **Proposed:**
 
-- Everything that ships is Rust, except the interface. Python is only a development tool that checks results against `statsmodels` and `scikit-learn`.
-- Domain logic lives in crates that do not depend on Tauri. The app and a program without a screen share the same member runtime.
+- Everything that ships is Rust. Python is only a development tool that checks results against `statsmodels` and `scikit-learn`.
+- Domain logic lives in crates that do not depend on the interface library. The app and a program without a screen share the same member runtime.
 - The server is one program with one SQLite file. Members make only outgoing HTTPS requests.
 - Shared sums use fixed-point integers with declared bounds. Never clip or fill a value silently.
 
@@ -72,7 +73,7 @@ These rules are **Proposed**, but treat them as binding until the maintainer cha
 - Treat files, network messages, the server and other members as hostile. Validate at the boundary, with limits on size and count.
 - A process with states has one state type and one owner of its transitions. This matters most for studies and protocol steps.
 - There is no telemetry. Logs never contain values, secrets, file names or column names of a member.
-- Web code is plain Svelte 5 with runes, TypeScript and `pnpm`. Do not use SvelteKit. Rust uses edition 2024 and denies unsafe code.
+- Rust uses edition 2024 and denies unsafe code. `gpui` and `gpui_platform` have one exact version and change together, because GPUI is before 1.0. Until its removal, the code in `apps/client` is plain Svelte 5 with runes, TypeScript and `pnpm`.
 - Interface texts live in typed catalogs. Colors come from semantic tokens.
 - Tests sit next to the code and describe behavior. A privacy rule has a test with the attack that it stops.
 - Do not commit datasets, databases, models or results. Generate synthetic data from a seed.
@@ -112,6 +113,8 @@ The old demo is only in the Git history. Commit `e54224c` is the last one that h
 | [docs/decisions/dependencies.md](docs/decisions/dependencies.md) | Why each dependency is here |
 
 ## Commands
+
+These commands are for the current interface. They change when the GPUI one replaces it.
 
 You need Node, Rust, `uv`, `cargo-audit` and the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/). Run `pnpm install` and `pnpm run setup` once. The setup installs the Python packages, a browser for tests and a Git hook that checks commit messages.
 

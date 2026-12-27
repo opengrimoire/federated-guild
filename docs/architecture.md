@@ -28,6 +28,8 @@ A group has few organizations (5 to 30), one server, desktop computers that are 
 
 No crate under `crates/` depends on Tauri. `pnpm run check:rules` checks it.
 
+**Decided:** an interface in Rust with GPUI replaces `apps/client`. It calls `guild-app` in the same process, so every other part of this table stays. This document describes the current code until the change is complete.
+
 The interface never gets a path of a file. The core opens the dialog of the system, keeps the path, and sends only the name of the file and the values that the page shows. An approval names the revision of the connection that the person saw, so a page that is not current cannot approve something else.
 
 ## A study
