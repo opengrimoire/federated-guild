@@ -19,6 +19,7 @@ const ALLOWED = new Set([
   "MIT-0",
   "MIT-CMU",
   "MPL-2.0",
+  "NCSA",
   "OFL-1.1",
   "PSF-2.0",
   "Python-2.0",

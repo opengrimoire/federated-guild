@@ -1,11 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["apps/client/src-tauri", "crates/*"]
+members = ["apps/client/src-tauri", "apps/desktop", "crates/*"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.101"
 license = "Apache-2.0"
 repository = "https://github.com/opengrimoire/federated-guild"
 publish = false
@@ -21,6 +21,7 @@ unwrap_used = "warn"
 guild-app = { path = "crates/guild-app" }
 guild-compute = { path = "crates/guild-compute" }
 guild-data = { path = "crates/guild-data" }
+guild-lab = { path = "crates/guild-lab" }
 guild-member = { path = "crates/guild-member" }
 guild-protocol = { path = "crates/guild-protocol" }
 guild-secagg = { path = "crates/guild-secagg" }
@@ -30,10 +31,13 @@ guild-study = { path = "crates/guild-study" }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 chacha20 = { version = "0.10.2", default-features = false, features = ["cipher"] }
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc", "zeroize"] }
+dirs = "6.0.0"
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast", "zeroize"] }
 getrandom = { version = "0.4.4", features = ["sys_rng"] }
 hkdf = "0.13.0"
-keyring = "4.2.0"
+keyring-core = "1.1.0"
+windows-native-keyring-store = { version = "1.1.0", default-features = false }
+zbus-secret-service-keyring-store = { version = "2.0.0", features = ["crypto-rust"] }
 jiff = { version = "1.1.1", default-features = false, features = ["serde", "std"] }
 nalgebra = { version = "0.35.0", default-features = false, features = ["std"] }
 calamine = { version = "0.40.0", default-features = false }
@@ -53,6 +57,10 @@ vsss-rs = { version = "6.0.1", default-features = false, features = ["alloc"] }
 url = { version = "2.5.9", default-features = false, features = ["std"] }
 x25519-dalek = { version = "3.0.0", default-features = false, features = ["precomputed-tables", "static_secrets", "zeroize"] }
 zeroize = "1.9.2"
+
+# The versions of the interface change together, and each one can break the others.
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", default-features = false }
 
 tauri = "~2.12.5"
 tauri-build = "~2.7.4"

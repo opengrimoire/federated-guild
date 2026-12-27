@@ -27,7 +27,7 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | `sqlx` | SQLite files of the server and of a member | Checked 2026-12-25. Only the SQLite driver, with the library included |
 | `toml` | Settings of the server | Checked 2026-12-25. Same project as the parser of Cargo |
 | `reqwest` | Requests of a member | Checked 2026-12-25. Used widely. Only `rustls`, without cookies, compression or redirects |
-| `keyring` | Keeps the key of the local data in the keyring of the system | Checked 2026-12-25. Used widely. On Linux it asks the desktop through D-Bus, and a computer without a keyring gives an error that the app shows |
+| `keyring-core`, `zbus-secret-service-keyring-store`, `windows-native-keyring-store` | Keep the key of the local data in the keyring of the system | Checked 2026-12-27. The parts of `keyring`, used directly, because `keyring` 4.2.0 needs a `zbus` with an advisory (RUSTSEC-2026-0724). Both versions find the same entry. On Linux it asks the desktop through D-Bus, and a computer without a keyring gives an error that the app shows |
 | `@tauri-apps/api` | Calls from the interface to the core | Checked 2026-12-25. Tauri project. Only `core` is used |
 | `@floating-ui/dom` | Places of the lists, menus and explanations | Checked 2026-12-25. Used widely, without dependencies outside its project |
 | `@lucide/svelte` | Icons | Checked 2026-12-25. Used widely. Each icon is one file, so only the used ones ship |
@@ -37,11 +37,12 @@ Why each dependency is here. A new package that ships needs the approval of the 
 
 ## Approved for the new interface
 
-The maintainer chose GPUI on 2026-12-27. These packages are not part of the app yet. They replace the packages of Tauri, Svelte and the web view.
+The maintainer chose GPUI on 2026-12-27. Only the new app in `apps/desktop` uses these packages. They replace the packages of Tauri, Svelte and the web view.
 
 | Package | Use | Notes |
 | --- | --- | --- |
-| `gpui`, `gpui_platform` | Window, drawing, keyboard and screen readers | Checked 2026-12-27. Zed Industries, Apache 2.0. Before 1.0, so both have the exact version 0.3.0 and change together. They bring `paste` and `ttf-parser`, which have no maintainer and no known vulnerability |
+| `gpui`, `gpui_platform` | Window, drawing, keyboard and screen readers | Checked 2026-12-27. Zed Industries, Apache 2.0. Before 1.0, so both have the exact version 0.3.0 and change together. They bring `paste` and `ttf-parser`, which have no maintainer and no known vulnerability. On Linux they need `zbus` 5, which has an advisory without a fix in that version (RUSTSEC-2026-0724). Another program of the same person can use it to stop the dialogs and the screen reader, but not to read data |
+| `dirs` | The folder for the data of the app on each system | Checked 2026-12-27. Used widely and very small. GPUI already brings it |
 
 `gpui-component` and `gpui-base` have many finished controls. They are not the first choice, because they are very large, have a new version almost each week, and bring parsers that this app does not need. `gpui-base` is the second choice if an own text field is not good enough.
 

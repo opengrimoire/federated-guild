@@ -1,7 +1,11 @@
 use guild_member::{Folder, VaultKey};
 use guild_secagg::system_random;
-use keyring::{Entry, Error};
+use keyring_core::{Entry, Error, api::CredentialStoreApi};
 use serde::Serialize;
+#[cfg(target_os = "windows")]
+use windows_native_keyring_store::Store;
+#[cfg(target_os = "linux")]
+use zbus_secret_service_keyring_store::Store;
 use zeroize::Zeroizing;
 
 use crate::{Fault, Result};
@@ -41,6 +45,12 @@ impl Keeper for Entry {
     }
 }
 
+/// The place of the key in the keyring of the system.
+fn entry() -> Result<Entry> {
+    let store = Store::new().map_err(|_| Fault::Keyring)?;
+    store.build(SERVICE, NAME, None).map_err(|_| Fault::Keyring)
+}
+
 /// Reads the key of a folder, or makes one for a folder without a database.
 pub(crate) fn read(folder: &Folder, place: KeyPlace) -> Result<VaultKey> {
     match place {
@@ -48,7 +58,7 @@ pub(crate) fn read(folder: &Folder, place: KeyPlace) -> Result<VaultKey> {
             VaultKey::from_file(&folder.key(), &mut system_random()).map_err(|_| Fault::Folder)
         }
         KeyPlace::Keyring => {
-            let entry = Entry::new(SERVICE, NAME).map_err(|_| Fault::Keyring)?;
+            let entry = entry()?;
             from_keeper(folder, &entry)
         }
     }
@@ -59,7 +69,7 @@ pub(crate) fn for_restore(folder: &Folder, place: KeyPlace) -> Result<VaultKey> 
     match place {
         KeyPlace::File => read(folder, place),
         KeyPlace::Keyring => {
-            let entry = Entry::new(SERVICE, NAME).map_err(|_| Fault::Keyring)?;
+            let entry = entry()?;
             known_or_new(&entry)
         }
     }
