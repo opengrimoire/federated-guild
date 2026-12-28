@@ -9,6 +9,7 @@ use gpui::{
 };
 
 use crate::parts::field::{Field, FieldEvent, Lines};
+use crate::theme::theme;
 
 actions!(trial, [Next, Previous, Scroll]);
 
@@ -108,11 +109,13 @@ impl Render for Trial {
             .id("trial")
             .role(Role::Main)
             .size_full()
+            .font_family(crate::assets::FONT)
             .flex()
             .flex_col()
             .gap_4()
             .p_4()
-            .bg(gpui::white())
+            .bg(theme(cx).surface)
+            .text_color(theme(cx).text)
             .on_action(cx.listener(|_, _: &Next, window, cx| window.focus_next(cx)))
             .on_action(cx.listener(|_, _: &Previous, window, cx| window.focus_prev(cx)))
             .on_action(cx.listener(Self::start_scroll))

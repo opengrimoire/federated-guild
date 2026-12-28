@@ -63,9 +63,19 @@ function lineOf(id: string): StudyLine {
   return line;
 }
 
+const USUAL: Preferences = {
+  language: null,
+  theme: "system",
+  zoom: 100,
+  text_size: 100,
+  motion: true,
+  notifications: true,
+  window: null,
+};
+
 function preferencesNow(): Preferences {
   const stored = localStorage.getItem(PREFERENCES);
-  return stored === null ? { language: null, theme: "system" } : (JSON.parse(stored) as Preferences);
+  return stored === null ? USUAL : { ...USUAL, ...(JSON.parse(stored) as Partial<Preferences>) };
 }
 
 const INVITED: Invited = {

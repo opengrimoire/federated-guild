@@ -596,6 +596,17 @@ fn examples() -> Value {
     let chosen = Preferences {
         language: Some(Language::Es),
         theme: Theme::Dark,
+        zoom: Percent(125),
+        text_size: Percent(110),
+        motion: false,
+        notifications: false,
+        window: Some(WindowPlace {
+            x: -20,
+            y: 40,
+            width: 1280,
+            height: 800,
+            is_maximized: true,
+        }),
     };
     let about = |key| About {
         version: "0.1.0".to_owned(),

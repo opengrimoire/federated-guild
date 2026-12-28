@@ -23,6 +23,10 @@ pub fn show() -> bool {
 }
 
 fn open(cx: &mut App) {
+    if let Err(error) = crate::assets::load_fonts(cx) {
+        eprintln!("The font was not loaded: {error}");
+    }
+    crate::theme::apply(guild_app::Theme::System, cx.window_appearance(), cx);
     crate::parts::field::bind(cx);
     trial::bind(cx);
     let options = WindowOptions {

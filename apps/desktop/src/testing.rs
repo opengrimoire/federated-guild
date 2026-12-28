@@ -1,0 +1,72 @@
+//! What the tests of several modules use.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+
+use gpui::{App, TestAppContext, WindowAppearance};
+use guild_app::{KeyPlace, Options, Theme};
+
+use crate::work::Engine;
+
+/// The longest wait for something that really happens on other threads.
+const PATIENCE: Duration = Duration::from_secs(30);
+const PAUSE: Duration = Duration::from_millis(5);
+
+/// A folder that disappears after the test.
+pub struct Folder(PathBuf);
+
+impl Folder {
+    pub fn new() -> Self {
+        static LAST: AtomicUsize = AtomicUsize::new(0);
+        let number = LAST.fetch_add(1, Ordering::Relaxed);
+        let name = format!("guild-desktop-{}-{number}", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        std::fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+
+    /// The path of something in it.
+    pub fn join(&self, name: &str) -> PathBuf {
+        self.0.join(name)
+    }
+
+    /// The core with its data in this folder.
+    pub fn engine(&self) -> Engine {
+        Engine::new(Options {
+            folder: self.join("data"),
+            key: KeyPlace::File,
+            certificate: None,
+        })
+        .unwrap()
+    }
+
+    /// Makes the folder of the data impossible.
+    pub fn block(&self) {
+        std::fs::write(self.join("data"), "").unwrap();
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Lets the window work until something is true.
+pub fn until(cx: &mut TestAppContext, mut is_true: impl FnMut(&mut TestAppContext) -> bool) {
+    let start = Instant::now();
+    loop {
+        cx.run_until_parked();
+        if is_true(cx) {
+            return;
+        }
+        assert!(start.elapsed() < PATIENCE, "it did not happen in time");
+        std::thread::sleep(PAUSE);
+    }
+}
+
+/// What every control needs, without a core.
+pub fn dress(cx: &mut App) {
+    crate::theme::apply(Theme::Light, WindowAppearance::Light, cx);
+}

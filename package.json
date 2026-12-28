@@ -17,7 +17,7 @@
     "setup": "git config core.hooksPath scripts/hooks && uv sync --locked --project tools/oracle && pnpm --dir apps/client exec playwright install --only-shell chromium",
     "format": "cargo fmt && prettier --write . && uv run --locked --project tools/oracle ruff format tools/oracle",
     "check:format": "cargo fmt --check && prettier --check . && uv run --locked --project tools/oracle ruff format --check tools/oracle",
-    "check:rules": "node scripts/checks/repository-rules.ts && node scripts/checks/commit-messages.ts",
+    "check:rules": "cargo xtask rules && node scripts/checks/repository-rules.ts && node scripts/checks/commit-messages.ts",
     "check:lint": "cargo clippy --workspace --all-targets --locked -- -D warnings && eslint . --max-warnings 0 && uv run --locked --project tools/oracle ruff check tools/oracle",
     "check:types": "tsc && pnpm --dir apps/client check && uv run --locked --project tools/oracle mypy --config-file tools/oracle/pyproject.toml tools/oracle",
     "test:rust": "cargo test --workspace --locked",

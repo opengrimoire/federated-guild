@@ -1,7 +1,11 @@
 //! The window and what is always in it.
 
+pub mod choices;
+
 use gpui::{Context, Entity, IntoElement, Render, Subscription, Window, div, prelude::*};
 
+use crate::assets::FONT;
+use crate::theme::theme;
 use crate::work::{Desk, Loaded};
 
 /// The content of the window.
@@ -12,7 +16,8 @@ pub struct Shell {
 
 impl Shell {
     /// Opens the data and shows it when it is here.
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        choices::follow_system(window);
         let desk = cx.new(Desk::new);
         let changes = cx.observe(&desk, |_, _, cx| cx.notify());
         Self {
@@ -23,7 +28,8 @@ impl Shell {
 }
 
 impl Render for Shell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        choices::set_sizes(window, cx);
         let overview = self.desk.read(cx).overview();
         let groups = overview.ready().map(|overview| {
             let groups = overview.groups.iter();
@@ -35,7 +41,9 @@ impl Render for Shell {
         };
         div()
             .size_full()
-            .bg(gpui::white())
+            .font_family(FONT)
+            .bg(theme(cx).surface)
+            .text_color(theme(cx).text)
             .children(groups)
             .children(fault.map(|fault| {
                 div()

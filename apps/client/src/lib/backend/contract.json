@@ -2535,11 +2535,27 @@
   "preferences": [
     {
       "language": null,
-      "theme": "system"
+      "motion": true,
+      "notifications": true,
+      "text_size": 100,
+      "theme": "system",
+      "window": null,
+      "zoom": 100
     },
     {
       "language": "es",
-      "theme": "dark"
+      "motion": false,
+      "notifications": false,
+      "text_size": 110,
+      "theme": "dark",
+      "window": {
+        "height": 800,
+        "is_maximized": true,
+        "width": 1280,
+        "x": -20,
+        "y": 40
+      },
+      "zoom": 125
     }
   ],
   "result": [

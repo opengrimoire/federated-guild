@@ -32,7 +32,7 @@ pub use numbers::{
     ResultPage, ResultPart, SumView, ValuesView,
 };
 pub use options::Options;
-pub use preferences::{Language, Preferences, Setting, Theme};
+pub use preferences::{Language, Percent, Preferences, Setting, Theme, WindowPlace};
 pub use study::{Exposure, StudyPage};
 pub use view::{About, CopyState, GroupView, Overview, Situation, StudyLine, Work};
 

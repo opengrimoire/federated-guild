@@ -183,7 +183,17 @@ export const overview = object({
 /** Everything that the lists show. The core sends it again after each change. */
 export type Overview = Infer<typeof overview>;
 
-export const preferences = object({ language: nullable(oneOf(...LANGUAGES)), theme: oneOf(...THEMES) });
+export const preferences = object({
+  language: nullable(oneOf(...LANGUAGES)),
+  theme: oneOf(...THEMES),
+  zoom: integer,
+  text_size: integer,
+  motion: boolean,
+  notifications: boolean,
+  window: nullable(
+    object({ x: integer, y: integer, width: integer, height: integer, is_maximized: boolean }),
+  ),
+});
 export type Preferences = Infer<typeof preferences>;
 
 export const about = object({ version: string, folder: string, key: oneOf("keyring", "file") });

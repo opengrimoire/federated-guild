@@ -40,7 +40,10 @@ impl<'a> Desk<'a> {
         longest: Option<usize>,
         finish: impl FnOnce(Field) -> Field,
     ) -> Self {
-        cx.update(bind);
+        cx.update(|cx| {
+            crate::testing::dress(cx);
+            bind(cx);
+        });
         let (page, cx) = cx.add_window_view(|window, cx| Page {
             field: cx.new(|cx| finish(Field::new("Pregunta", lines, longest, window, cx))),
         });

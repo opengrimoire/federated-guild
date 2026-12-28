@@ -19,8 +19,8 @@ use gpui::accesskit::{Action as Request, ActionData, Invalid};
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, EntityInputHandler, EventEmitter,
     FocusHandle, Focusable, IntoElement, KeyContext, MouseButton, MouseDownEvent, Pixels, Point,
-    Render, Role, ScrollEvent, SharedString, Subscription, Task, UTF16Selection, Window, div, hsla,
-    point, prelude::*, px,
+    Render, Role, ScrollEvent, SharedString, Subscription, Task, UTF16Selection, Window, div,
+    point, prelude::*,
 };
 
 pub use keys::bind;
@@ -32,6 +32,8 @@ use keys::{
 use letters::{Colors, Letters, Shown};
 use spoken::Spoken;
 use writing::{Writing, from_utf16, to_utf16};
+
+use crate::theme::{theme, u};
 
 /// How long the cursor stays visible or hidden.
 const BLINK: Duration = Duration::from_millis(530);
@@ -623,12 +625,12 @@ impl Render for Field {
         if is_several {
             keys.add(SEVERAL);
         }
-        // The colors come from the theme when it exists.
+        let theme = theme(cx);
         let colors = Colors {
-            text: hsla(0.0, 0.0, 0.1, 1.0),
-            placeholder: hsla(0.0, 0.0, 0.45, 1.0),
-            selection: hsla(0.6, 0.8, 0.5, 0.25),
-            cursor: hsla(0.0, 0.0, 0.1, 1.0),
+            text: theme.text,
+            placeholder: theme.text_3,
+            selection: theme.selection,
+            cursor: theme.text,
         };
         let role = if is_several {
             Role::MultilineTextInput
@@ -652,11 +654,11 @@ impl Render for Field {
                     .a11y_synthetic_children(self.describe())
             })
             .w_full()
-            .px(px(10.0))
-            .py(px(5.0))
-            .rounded(px(6.0))
+            .px(u(10.0))
+            .py(u(5.0))
+            .rounded(u(6.0))
             .border_1()
-            .border_color(hsla(0.0, 0.0, 0.8, 1.0))
+            .border_color(theme.rule_strong)
             .cursor(CursorStyle::IBeam)
             .on_action(cx.listener(Self::on_move))
             .on_action(cx.listener(Self::on_select))
@@ -691,7 +693,7 @@ impl Render for Field {
         div()
             .flex()
             .flex_col()
-            .gap(px(4.0))
+            .gap(u(4.0))
             .w_full()
             .child(area)
             .children(self.error.clone())

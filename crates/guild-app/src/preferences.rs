@@ -27,14 +27,65 @@ pub enum Theme {
     Dark,
 }
 
+/// A size compared with the usual one, in percent. The interface decides which sizes it offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Percent(pub u16);
+
+impl Default for Percent {
+    fn default() -> Self {
+        Self(100)
+    }
+}
+
+/// Where the window was, in pixels of the interface. The screens can be different the next time, so the interface checks it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WindowPlace {
+    /// Distance from the left side.
+    pub x: i32,
+    /// Distance from the top.
+    pub y: i32,
+    /// Width.
+    pub width: u32,
+    /// Height.
+    pub height: u32,
+    /// The window fills the screen. The other numbers are its place before that.
+    pub is_maximized: bool,
+}
+
 /// The choices of the person.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
     /// Without a choice, the interface follows the system.
     pub language: Option<Language>,
     /// The colors.
     pub theme: Theme,
+    /// Size of everything.
+    pub zoom: Percent,
+    /// Size of the text only.
+    pub text_size: Percent,
+    /// Changes move, in place of being there at once.
+    pub motion: bool,
+    /// The system tells the person when a study needs something.
+    pub notifications: bool,
+    /// Where the window was the last time.
+    pub window: Option<WindowPlace>,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            language: None,
+            theme: Theme::default(),
+            zoom: Percent::default(),
+            text_size: Percent::default(),
+            motion: true,
+            notifications: true,
+            window: None,
+        }
+    }
 }
 
 /// One choice.
@@ -50,6 +101,31 @@ pub enum Setting {
     Language(Language),
     /// The colors.
     Theme(Theme),
+    /// The size of everything.
+    Zoom(Percent),
+    /// The size of the text.
+    TextSize(Percent),
+    /// Whether changes move.
+    Motion(bool),
+    /// Whether the system tells about studies.
+    Notifications(bool),
+    /// Where the window is.
+    Window(WindowPlace),
+}
+
+impl Preferences {
+    /// Changes one choice.
+    pub fn choose(&mut self, setting: Setting) {
+        match setting {
+            Setting::Language(language) => self.language = Some(language),
+            Setting::Theme(theme) => self.theme = theme,
+            Setting::Zoom(zoom) => self.zoom = zoom,
+            Setting::TextSize(size) => self.text_size = size,
+            Setting::Motion(motion) => self.motion = motion,
+            Setting::Notifications(notifications) => self.notifications = notifications,
+            Setting::Window(place) => self.window = Some(place),
+        }
+    }
 }
 
 /// The file with the choices. They are not secret, and the interface needs them before the database is open.
@@ -89,10 +165,7 @@ impl PreferenceFile {
     /// Changes one choice and writes the file. A crash leaves the old file or the new one.
     pub fn save(&self, setting: Setting) -> io::Result<()> {
         let mut current = self.lock();
-        match setting {
-            Setting::Language(language) => current.language = Some(language),
-            Setting::Theme(theme) => current.theme = theme,
-        }
+        current.choose(setting);
         let draft = self.path.with_extension("draft");
         let mut file = std::fs::File::create(&draft)?;
         file.write_all(&serde_json::to_vec_pretty(&*current)?)?;
@@ -111,15 +184,49 @@ mod tests {
         let folder = Folder::new();
         let file = PreferenceFile::open(&folder.0);
         assert_eq!(file.current(), Preferences::default());
-        file.save(Setting::Theme(Theme::Dark)).unwrap();
-        file.save(Setting::Language(Language::Es)).unwrap();
+        let window = WindowPlace {
+            x: -20,
+            y: 40,
+            width: 1280,
+            height: 800,
+            is_maximized: true,
+        };
+        for setting in [
+            Setting::Theme(Theme::Dark),
+            Setting::Language(Language::Es),
+            Setting::Zoom(Percent(125)),
+            Setting::TextSize(Percent(110)),
+            Setting::Motion(false),
+            Setting::Notifications(false),
+            Setting::Window(window),
+        ] {
+            file.save(setting).unwrap();
+        }
         let expected = Preferences {
             language: Some(Language::Es),
             theme: Theme::Dark,
+            zoom: Percent(125),
+            text_size: Percent(110),
+            motion: false,
+            notifications: false,
+            window: Some(window),
         };
         assert_eq!(PreferenceFile::open(&folder.0).current(), expected);
         std::fs::write(folder.0.join("preferences.json"), "{\"theme\": 3").unwrap();
         let file = PreferenceFile::open(&folder.0);
         assert_eq!(file.current(), Preferences::default());
+    }
+
+    #[test]
+    fn a_file_from_before_a_setting_existed_still_opens() {
+        let folder = Folder::new();
+        let old = r#"{ "language": "es", "theme": "dark" }"#;
+        std::fs::write(folder.0.join("preferences.json"), old).unwrap();
+        let expected = Preferences {
+            language: Some(Language::Es),
+            theme: Theme::Dark,
+            ..Preferences::default()
+        };
+        assert_eq!(PreferenceFile::open(&folder.0).current(), expected);
     }
 }

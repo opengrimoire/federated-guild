@@ -2,12 +2,16 @@
 
 // On Windows, no console opens next to the window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![allow(dead_code, reason = "the screens that use every part are not all here")]
 
 mod app;
-#[cfg(any(test, feature = "scenes"))]
+mod assets;
 mod parts;
 #[cfg(feature = "scenes")]
 mod scenes;
+#[cfg(test)]
+mod testing;
+mod theme;
 mod work;
 
 use std::process::ExitCode;
@@ -16,6 +20,7 @@ use gpui::{App, AppContext, WindowOptions};
 use guild_app::Options;
 
 use app::Shell;
+use assets::{Assets, load_fonts};
 use work::{Engine, Work};
 
 /// Identifier of the app for the system. It is also the name of its data folder.
@@ -46,7 +51,9 @@ fn main() -> ExitCode {
     };
     let work = engine.work();
     // It returns when the last window is closed.
-    gpui_platform::application().run(move |cx| start(work, cx));
+    gpui_platform::application()
+        .with_assets(Assets)
+        .run(move |cx| start(work, cx));
     engine.close();
     ExitCode::SUCCESS
 }
@@ -60,11 +67,18 @@ fn options() -> Result<Options, String> {
 fn start(work: Work, cx: &mut App) {
     cx.set_app_identity(APP_ID, APP_NAME);
     cx.set_global(work);
+    if let Err(error) = load_fonts(cx) {
+        eprintln!("The font was not loaded: {error}");
+    }
+    app::choices::start(cx);
+    parts::field::bind(cx);
+    cx.on_text_scale_factor_change(App::refresh_windows)
+        .detach();
     let options = WindowOptions {
         app_id: Some(APP_ID.to_owned()),
         ..WindowOptions::default()
     };
-    let window = cx.open_window(options, |_, cx| cx.new(Shell::new));
+    let window = cx.open_window(options, |window, cx| cx.new(|cx| Shell::new(window, cx)));
     cx.spawn(async move |cx| {
         if let Err(error) = window.await {
             eprintln!("The window did not open: {error}");

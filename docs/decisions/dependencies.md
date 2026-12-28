@@ -32,6 +32,7 @@ Why each dependency is here. A new package that ships needs the approval of the 
 | `@floating-ui/dom` | Places of the lists, menus and explanations | Checked 2026-12-25. Used widely, without dependencies outside its project |
 | `@lucide/svelte` | Icons | Checked 2026-12-25. Used widely. Each icon is one file, so only the used ones ship |
 | `@fontsource-variable/source-sans-3` | Font of the interface | Checked 2026-12-25. Adobe, under the OFL 1.1. The app never loads a font from the network |
+| Icons of [Lucide](https://lucide.dev) and Source Sans 3, as files in `apps/desktop/assets` | Icons and font of the GPUI app | Checked 2026-12-27. Copied from Scriptorium, another project of the maintainer. ISC and OFL 1.1, each with its text next to the files. The program contains them, so nothing comes from the network |
 | `d3-scale`, `d3-shape` | Axes and lines of the charts | Checked 2026-12-25. D3 project, used widely. Only calculations, so the app draws each chart itself |
 | `calamine` | Reads Excel files, `.xlsx` and `.xls` | Checked 2026-12-25. Used widely. Older versions had two advisories about memory (RUSTSEC-2026-0436 and RUSTSEC-2026-0628), so 0.39 is the minimum. The program checks the sizes in the file before, and a fault inside the library only refuses the file |
 

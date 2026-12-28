@@ -1,63 +1,18 @@
 //! The bridge with the real core and, where it says so, a real server.
 
-use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use gpui::{
     Entity, IntoElement, Modifiers, Render, TestAppContext, Window, div, point, prelude::*, px,
 };
-use guild_app::{Fault, KeyPlace, NewGroup, Options, Overview};
+use guild_app::{Fault, NewGroup, Overview};
 use guild_lab::town::{CODE, Town};
 use tokio::sync::oneshot;
 
-use super::{Desk, Engine, Loaded, Work};
-
-/// The longest wait for something that really happens on other threads.
-const PATIENCE: Duration = Duration::from_secs(30);
-const PAUSE: Duration = Duration::from_millis(5);
-
-struct Folder(PathBuf);
-
-impl Folder {
-    fn new() -> Self {
-        static LAST: AtomicUsize = AtomicUsize::new(0);
-        let number = LAST.fetch_add(1, Ordering::Relaxed);
-        let name = format!("guild-desktop-{}-{number}", std::process::id());
-        let path = std::env::temp_dir().join(name);
-        std::fs::create_dir(&path).unwrap();
-        Self(path)
-    }
-
-    fn engine(&self) -> Engine {
-        Engine::new(Options {
-            folder: self.0.join("data"),
-            key: KeyPlace::File,
-            certificate: None,
-        })
-        .unwrap()
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-/// Lets the window work until something is true.
-fn until(cx: &mut TestAppContext, mut is_true: impl FnMut(&mut TestAppContext) -> bool) {
-    let start = Instant::now();
-    loop {
-        cx.run_until_parked();
-        if is_true(cx) {
-            return;
-        }
-        assert!(start.elapsed() < PATIENCE, "it did not happen in time");
-        std::thread::sleep(PAUSE);
-    }
-}
+use super::{Desk, Loaded, Work};
+use crate::testing::{Folder, until};
 
 fn desk(work: Work, cx: &mut TestAppContext) -> Entity<Desk> {
     // The answers come from the threads of the runtime.
@@ -149,7 +104,10 @@ fn the_desk_shows_every_change(cx: &mut TestAppContext) {
     let folder = Folder::new();
     let engine = folder.engine();
     let work = engine.work();
-    let town = engine.runtime.block_on(Town::start(&folder.0)).unwrap();
+    let town = engine
+        .runtime
+        .block_on(Town::start(&folder.join("")))
+        .unwrap();
     let desk = desk(work.clone(), cx);
     assert_eq!(overview(&desk, cx), Loaded::Waiting);
     until(cx, |cx| {
