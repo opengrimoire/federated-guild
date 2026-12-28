@@ -75,7 +75,21 @@ pub(super) fn column_of<'a>(file: &'a FileView, field: &str) -> Option<&'a Numbe
     matches!(source, NumberSource::Column { .. }).then_some(source)
 }
 
+/// The column of a field. A choice about its reading is for the column that the person sees, and for no other one.
+pub(super) fn number_column<'a>(file: &'a FileView, field: &str) -> Option<&'a ColumnRef> {
+    match column_of(file, field)? {
+        NumberSource::Column { column, .. } => Some(column),
+        NumberSource::Rows => None,
+    }
+}
+
 impl FilePage {
+    /// The column that a field has on the page now.
+    fn seen_column(&self, field: &str) -> Option<ColumnRef> {
+        let file = self.file()?;
+        number_column(file, field).cloned()
+    }
+
     /// Gives each field that has a column a place for its factor, with the factor that the core has.
     pub(super) fn arrange_factors(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let known: Vec<(String, Factor)> = self
@@ -110,6 +124,7 @@ impl FilePage {
             return;
         }
         let id = id.to_owned();
+        let seen = self.seen_column(&id);
         let choice = move |file: &FileView| {
             let NumberSource::Column {
                 column, mark, dash, ..
@@ -117,6 +132,9 @@ impl FilePage {
             else {
                 return None;
             };
+            if Some(column) != seen.as_ref() {
+                return None;
+            }
             let source = NumberSource::Column {
                 column: column.clone(),
                 mark: *mark,
@@ -155,14 +173,18 @@ impl FilePage {
     }
 
     /// Changes how the app reads the column of a field.
-    fn read_number(
+    pub(super) fn read_number(
         &mut self,
         id: String,
         change: impl FnOnce(&mut Option<Mark>, &mut Option<Dash>) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let seen = self.seen_column(&id);
         let choice = move |file: &FileView| {
+            if number_column(file, &id) != seen.as_ref() {
+                return None;
+            }
             let mut source = column_of(file, &id)?.clone();
             if let NumberSource::Column { mark, dash, .. } = &mut source {
                 change(mark, dash);

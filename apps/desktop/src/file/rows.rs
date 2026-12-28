@@ -10,7 +10,7 @@ use guild_data::{ColumnRef, Filter, Keep, Report};
 
 use super::FilePage;
 use super::columns::{Columns, has};
-use super::findings::{Found, Place};
+use super::findings::{Found, Place, about_table};
 use super::joins::{Of, WIDTH, joined};
 use crate::assets::Icon;
 use crate::format::count;
@@ -89,7 +89,10 @@ fn keep(
     Select::new(id, name, choices, Some(value)).on_choose(move |keep: &Keep, window, cx| {
         let keep = *keep;
         page.update(cx, |page, cx| {
-            page.answer(move |_| Some(answer(keep)), window, cx);
+            if let Some(file) = page.file() {
+                let choice = about_table(file, answer(keep));
+                page.answer(choice, window, cx);
+            }
         });
     })
 }

@@ -7,14 +7,13 @@ use std::str::FromStr;
 use gpui::{App, Div, Entity, FocusHandle, Role, SharedString, Stateful, div, prelude::*};
 use guild_app::{Answer, FileView, FindingView};
 use guild_data::{
-    ColumnRef, Dash, DateSource, Factor, Filter, Finding, Keep, Mapping, Mark, Need, NumberSource,
-    SegmentLink,
+    ColumnRef, Dash, Factor, Filter, Finding, Keep, Mapping, Mark, Need, NumberSource, SegmentLink,
 };
 use guild_study::Study;
 
 use super::FilePage;
-use super::date::{orders, source_column};
-use super::number::column_of;
+use super::date::{in_order, orders};
+use super::number::{column_of, number_column};
 use crate::assets::Icon;
 use crate::parts::button::Button;
 use crate::parts::focus::place_of;
@@ -143,13 +142,27 @@ pub fn is_open(view: &FindingView) -> bool {
 /// An answer of the person to a finding. It gets the file as it is when its turn comes.
 type Change = Rc<dyn Fn(&FileView) -> Option<Answer>>;
 
-/// Changes how the app reads the column of a field.
+/// An answer about the rows of the table that the person sees now. Another sheet or another way to read the file gives another table, and then the answer changes nothing.
+pub(super) fn about_table(
+    seen: &FileView,
+    answer: Answer,
+) -> impl Fn(&FileView) -> Option<Answer> + use<> {
+    let seen = seen.mapping.choices.clone();
+    move |file| (file.mapping.choices == seen).then(|| answer.clone())
+}
+
+/// Changes how the app reads the column of a field. The finding is about the column that the person sees now. When its turn comes and the field has another column, the answer changes nothing.
 fn read(
+    seen: &FileView,
     field: &str,
     change: impl Fn(&mut Option<Mark>, &mut Option<Dash>, &mut Factor) + 'static,
 ) -> Change {
     let field = field.to_owned();
+    let seen = number_column(seen, &field).cloned();
     Rc::new(move |file| {
+        if number_column(file, &field) != seen.as_ref() {
+            return None;
+        }
         let mut source = column_of(file, &field)?.clone();
         if let NumberSource::Column {
             mark, dash, factor, ..
@@ -165,14 +178,14 @@ fn read(
 }
 
 /// The answers that a finding offers, each with its name.
-fn answers(language: Language, view: &FindingView) -> Vec<(SharedString, Change)> {
+fn answers(language: Language, file: &FileView, view: &FindingView) -> Vec<(SharedString, Change)> {
     let keeps = |answer: fn(Keep) -> Answer| {
         let keeps = [
             (Keep::Keep, file::keep(language)),
             (Keep::LeaveOut, file::leave_out(language)),
         ];
         let keeps = keeps.map(|(keep, name)| {
-            let change: Change = Rc::new(move |_| Some(answer(keep)));
+            let change: Change = Rc::new(about_table(file, answer(keep)));
             (name.into(), change)
         });
         Vec::from(keeps)
@@ -182,7 +195,7 @@ fn answers(language: Language, view: &FindingView) -> Vec<(SharedString, Change)
         Finding::MixedNumbers { point, comma, .. } if !can_choose_mark(point, comma) => Vec::new(),
         Finding::MixedNumbers { field, .. } | Finding::UnclearNumbers { field, .. } => {
             let marks = [Mark::Point, Mark::Comma].map(|mark| {
-                let change = read(field, move |known, _, _| *known = Some(mark));
+                let change = read(file, field, move |known, _, _| *known = Some(mark));
                 (file::marks(language, mark).into(), change)
             });
             Vec::from(marks)
@@ -193,7 +206,7 @@ fn answers(language: Language, view: &FindingView) -> Vec<(SharedString, Change)
                 (Dash::Missing, file::missing_value(language)),
             ];
             let dashes = dashes.map(|(dash, name)| {
-                let change = read(field, move |_, known, _| *known = Some(dash));
+                let change = read(file, field, move |_, known, _| *known = Some(dash));
                 (name.into(), change)
             });
             Vec::from(dashes)
@@ -202,22 +215,15 @@ fn answers(language: Language, view: &FindingView) -> Vec<(SharedString, Change)
             let name = file::multiply(language, factor).into();
             let factor = Factor::from_str(factor).ok();
             let change = factor.map(|factor| {
-                let change = read(field, move |_, _, known| *known = factor.clone());
+                let change = read(file, field, move |_, _, known| *known = factor.clone());
                 (name, change)
             });
             change.into_iter().collect()
         }
         Finding::UnclearDates { example } => {
             let orders = orders(Some(&example.text)).iter().map(|order| {
-                let order = *order;
-                let change: Change = Rc::new(move |file| {
-                    let column = source_column(file.mapping.date.as_ref()?)?.clone();
-                    let order = Some(order);
-                    Some(Answer::Date {
-                        source: Some(DateSource::Column { column, order }),
-                    })
-                });
-                (file::orders(language, order).into(), change)
+                let change: Change = Rc::new(in_order(file, *order));
+                (file::orders(language, *order).into(), change)
             });
             orders.collect()
         }
@@ -332,7 +338,7 @@ impl<'a> Found<'a> {
             (Icon::Check, spoken, Vec::new())
         } else {
             let picture = if is_open { Icon::Warning } else { Icon::Info };
-            (picture, text.clone(), answers(language, view))
+            (picture, text.clone(), answers(language, self.file, view))
         };
         let picture = icon(picture).text_color(if is_open {
             colors.problem

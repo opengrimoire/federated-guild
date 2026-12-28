@@ -341,6 +341,8 @@ fn columns(grid: &Grid, header: Option<usize>) -> Vec<ColumnRef> {
             Cell::Date(date) => Some(date.to_string()),
             Cell::Empty | Cell::Error => None,
         });
+        // A longer text is no name, so the app shows the column by its number.
+        let name = name.filter(|name| name.len() <= limits::NAME);
         let number = match &name {
             Some(_) => 1 + columns.iter().filter(|column| column.name == name).count(),
             None => place + 1,

@@ -7,8 +7,10 @@ use serde_json::Value;
 use super::file::file;
 use super::sources::{with_sales, with_text};
 use super::*;
+use crate::scenes::SALES;
 use crate::texts::file as texts;
 use crate::texts::findings::finding as sentence;
+use crate::work::Chosen;
 
 const SPEND: &str = "Gasto por cliente";
 const KIND: &str = "Tipo de tienda";
@@ -195,6 +197,25 @@ fn the_button_to_go_on_waits_for_the_answers_that_the_app_still_sends(cx: &mut T
     assert_eq!(view_of(&shell, cx), View::File(Example::undecided()));
     cx.run_until_parked();
     assert_eq!(view_of(&shell, cx), View::Study(Example::undecided()));
+}
+
+#[gpui::test]
+fn the_button_to_go_on_does_not_leave_with_a_file_that_nobody_saw(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = with_text(&folder, &table(NAMES, &TWO_DAYS), cx);
+    answer(CONFIRM, cx);
+    answer(CONFIRM, cx);
+    assert!(file(&shell, cx).unwrap().is_ready);
+    let page = shell.read_with(cx, |shell, _| shell.forms.file.clone());
+    let page = page.unwrap().1;
+    page.update_in(cx, |page, window, cx| {
+        // The page still shows the file before, and that one is ready.
+        page.open(&Chosen::example(SALES), window, cx);
+        page.next(window, cx);
+    });
+    cx.run_until_parked();
+    assert!(!file(&shell, cx).unwrap().is_ready);
+    assert_eq!(view_of(&shell, cx), View::File(Example::undecided()));
 }
 
 #[gpui::test]

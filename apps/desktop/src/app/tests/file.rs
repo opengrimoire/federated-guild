@@ -45,7 +45,7 @@ pub(super) fn choose(path: Option<PathBuf>, cx: &mut VisualTestContext) {
 }
 
 /// Drops files in the middle of the page.
-fn drop_files(paths: &[PathBuf], cx: &mut VisualTestContext) {
+pub(super) fn drop_files(paths: &[PathBuf], cx: &mut VisualTestContext) {
     let position = point(px(640.0), px(500.0));
     let paths = ExternalPaths(paths.iter().cloned().collect());
     cx.simulate_event(FileDropEvent::Entered { position, paths });

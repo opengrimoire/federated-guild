@@ -30,6 +30,7 @@ use crate::app::settings::{Section, Settings, settings_dialog};
 use crate::assets::FONT;
 use crate::copies::{Copies, key_dialog};
 use crate::groups::start as start_page;
+use crate::parts::drop::{Held, takes_files};
 use crate::parts::focus::{Borrowed, focus_next, focus_previous};
 use crate::parts::frame::frame;
 use crate::parts::scroll::{Scroll, keys_scroll, smooth_wheel, stop_scrolling};
@@ -57,7 +58,9 @@ pub struct Shell {
     /// The question before the window closes, while it is open.
     closing: Option<Borrowed>,
     unseen: Unseen,
-    _changes: [Subscription; 7],
+    /// The files that a person holds over the page of a file.
+    dragged: Held,
+    _changes: [Subscription; 8],
 }
 
 impl Shell {
@@ -69,7 +72,9 @@ impl Shell {
         let desk = cx.new(Desk::new);
         let copies = cx.new(|_| Copies::new(desk.clone()));
         let settings = cx.new(|_| Settings::new(desk.clone(), copies.clone()));
+        let dragged = cx.new(|_| None);
         let changes = [
+            cx.observe(&dragged, |_, _, cx| cx.notify()),
             cx.observe(&desk, |_, _, cx| cx.notify()),
             cx.observe(&copies, |_, _, cx| cx.notify()),
             cx.observe(&settings, |_, _, cx| cx.notify()),
@@ -110,6 +115,7 @@ impl Shell {
             keeping: None,
             closing: None,
             unseen: Unseen::default(),
+            dragged,
             _changes: changes,
         }
     }
@@ -290,15 +296,16 @@ impl Shell {
         // A file can fall anywhere on the page of the connection.
         let file = self.forms.file.as_ref().map(|(_, page)| page.clone());
         let over = theme(cx).hover;
-        div()
-            .size_full()
-            .when_some(file, |area, page| {
-                area.drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(over))
-                    .on_drop(move |files: &ExternalPaths, window, cx| {
-                        page.update(cx, |page, cx| page.dropped(files, window, cx));
-                    })
-            })
-            .child(scroll)
+        let area = match file {
+            Some(page) => {
+                let take = move |files: &ExternalPaths, window: &mut Window, cx: &mut App| {
+                    page.update(cx, |page, cx| page.dropped(files, window, cx));
+                };
+                takes_files(&self.dragged, over, take, cx)
+            }
+            None => div(),
+        };
+        area.size_full().child(scroll)
     }
 }
 

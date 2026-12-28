@@ -7,6 +7,7 @@ pub mod cut;
 pub mod dialog;
 pub mod disabled;
 pub mod doing;
+pub mod drop;
 pub mod facts;
 pub mod field;
 pub mod focus;

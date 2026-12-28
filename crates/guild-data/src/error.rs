@@ -11,6 +11,8 @@ pub mod limits {
     pub const ROWS: usize = 1_048_576;
     /// Columns with content.
     pub const COLUMNS: usize = 512;
+    /// Bytes of the name of a column. A longer text in the row of the names is no name.
+    pub const NAME: usize = 1024;
     /// Cells of a sheet, with the empty ones between others.
     pub const CELLS: usize = 8_000_000;
     /// Cells of all the sheets of an old Excel file.

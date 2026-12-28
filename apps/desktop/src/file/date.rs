@@ -125,15 +125,33 @@ impl FilePage {
         cx.notify();
     }
 
-    fn choose_order(&mut self, order: DateOrder, window: &mut Window, cx: &mut Context<Self>) {
-        let choice = move |file: &FileView| {
-            let column = source_column(file.mapping.date.as_ref()?)?.clone();
-            let order = Some(order);
-            Some(Answer::Date {
-                source: Some(DateSource::Column { column, order }),
-            })
-        };
-        self.answer(choice, window, cx);
+    pub(super) fn choose_order(
+        &mut self,
+        order: DateOrder,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(file) = self.file() {
+            let choice = in_order(file, order);
+            self.answer(choice, window, cx);
+        }
+    }
+}
+
+/// The answer that reads the column of the date in an order. It is for the column that the person sees now. When its turn comes and the date has another column, it changes nothing.
+pub(super) fn in_order(
+    seen: &FileView,
+    order: DateOrder,
+) -> impl Fn(&FileView) -> Option<Answer> + use<> {
+    let seen = seen.mapping.date.as_ref().and_then(source_column).cloned();
+    move |file| {
+        let column = source_column(file.mapping.date.as_ref()?)?;
+        (Some(column) == seen.as_ref()).then(|| Answer::Date {
+            source: Some(DateSource::Column {
+                column: column.clone(),
+                order: Some(order),
+            }),
+        })
     }
 }
 

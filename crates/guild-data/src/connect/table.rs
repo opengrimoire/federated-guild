@@ -9,7 +9,7 @@ use crate::decimal::NumberText;
 use crate::file::{DataFile, Format, SheetInfo};
 use crate::finding::Finding;
 use crate::grid::Cell;
-use crate::mapping::{DateSource, Filter, Keep, SegmentLink, TEXTS};
+use crate::mapping::{DateSource, Filter, Keep, SegmentLink, TEXT_BYTES, TEXTS};
 use crate::survey::{Example, cell_text, read_date};
 use crate::words::{self, Total};
 
@@ -263,14 +263,19 @@ impl Work<'_> {
         }
     }
 
-    /// The different texts of a column with their rows. `None` when there are too many.
+    /// The different texts of a column with their rows. `None` when there are too many, or when they are too long together.
     pub(super) fn texts(&self, rows: &[usize], place: usize) -> Option<BTreeMap<String, usize>> {
         let mut texts = BTreeMap::new();
+        let mut bytes = 0;
         for &row in rows {
-            *texts
-                .entry(cell_text(self.file.cell(row, place)))
-                .or_default() += 1;
-            if texts.len() > TEXTS {
+            let text = cell_text(self.file.cell(row, place));
+            let length = text.len();
+            let count: &mut usize = texts.entry(text).or_default();
+            if *count == 0 {
+                bytes += length;
+            }
+            *count += 1;
+            if texts.len() > TEXTS || bytes > TEXT_BYTES {
                 return None;
             }
         }

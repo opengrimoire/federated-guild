@@ -228,6 +228,8 @@ impl FilePage {
 
     /// Reads a file. A file that the core cannot read leaves the one before in its place.
     pub fn open(&mut self, file: &Chosen, window: &mut Window, cx: &mut Context<Self>) {
+        // The person found a way to give a file, so what the dialog could not do is old.
+        self.has_no_dialog = false;
         self.has_too_many = false;
         if !self.opening.begin() {
             return;
@@ -240,6 +242,8 @@ impl FilePage {
                 page.choices.clear();
                 page.goes_on = false;
                 page.parts = None;
+                // A factor that the person wrote was for the file before.
+                page.factors.clear();
                 page.fault = None;
                 page.lists = Lists::default();
                 page.leaving = None;
@@ -301,7 +305,8 @@ impl FilePage {
     pub fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The choices that wait can change what is open.
         self.goes_on = self.is_answering || !self.choices.is_empty();
-        if self.goes_on {
+        // The page still shows the file before, and nobody saw the new one.
+        if self.goes_on || self.opening.is_running() {
             return;
         }
         let Some(file) = self.file() else {
@@ -365,6 +370,8 @@ impl FilePage {
             .run(move |core| async move { core.answer(&study, revision, answer).await });
         self.is_answering = true;
         self.fault = None;
+        // The person went on with the file that is here, so why another one did not open is old.
+        self.opening.forget();
         cx.spawn_in(window, async move |page, cx| {
             let answer = answer.await;
             let _ = page.update_in(cx, |page, window, cx| {
@@ -393,8 +400,9 @@ impl FilePage {
                 }
             }
             // The core has another state than the page, so the choices that wait are about something old.
-            Err(Fault::Changed) => {
+            Err(Fault::Changed) if opened == self.opened => {
                 self.choices.clear();
+                self.goes_on = false;
                 self.load(window, cx);
             }
             Err(fault) if opened == self.opened => {
@@ -526,11 +534,15 @@ impl Render for FilePage {
 
 #[cfg(test)]
 mod tests {
-    use gpui::TestAppContext;
+    use gpui::{Entity, TestAppContext, VisualTestContext};
     use guild_app::Preferences;
+    use guild_data::{Dash, DateOrder, DateSource, Header, Keep, Mark, NumberSource};
 
     use super::*;
-    use crate::scenes::{Example, Start};
+    use crate::file::date::source_column;
+    use crate::file::findings::about_table;
+    use crate::file::number::{column_of, number_column};
+    use crate::scenes::{Example, PICTURE, SALES, Start};
     use crate::testing::dress;
 
     #[gpui::test]
@@ -553,5 +565,101 @@ mod tests {
             page.chosen(Ok(None), window, cx);
             assert_eq!(page.trouble(cx), None);
         });
+    }
+
+    /// The page alone in a window, with the invented file of a shop.
+    fn with_sales(cx: &mut TestAppContext) -> (Entity<FilePage>, &mut VisualTestContext) {
+        cx.update(|cx| {
+            dress(cx);
+            cx.set_global(
+                Work::example(Example::new(Start::Usual, Preferences::default())).unwrap(),
+            );
+        });
+        let (page, cx) =
+            cx.add_window_view(|window, cx| FilePage::new(Example::undecided(), window, cx));
+        cx.run_until_parked();
+        open(&page, SALES, cx);
+        (page, cx)
+    }
+
+    fn open(page: &Entity<FilePage>, name: &str, cx: &mut VisualTestContext) {
+        page.update_in(cx, |page, window, cx| {
+            page.open(&Chosen::example(name), window, cx);
+        });
+        cx.run_until_parked();
+    }
+
+    fn file(page: &Entity<FilePage>, cx: &VisualTestContext) -> FileView {
+        page.read_with(cx, |page, _| page.file().cloned()).unwrap()
+    }
+
+    #[gpui::test]
+    fn the_problem_of_a_new_file_takes_the_place_of_the_one_of_the_dialog(cx: &mut TestAppContext) {
+        let (page, cx) = with_sales(cx);
+        page.update_in(cx, |page, window, cx| {
+            page.chosen(Err(NoDialog), window, cx);
+        });
+        // The person drops a file that is no table.
+        open(&page, PICTURE, cx);
+        page.update_in(cx, |page, _, cx| {
+            let trouble = page.trouble(cx);
+            assert!(trouble.is_some());
+            assert_ne!(trouble.as_deref(), Some(file::no_dialog(language(cx))));
+        });
+    }
+
+    #[gpui::test]
+    fn a_choice_about_a_number_is_only_for_the_column_that_the_person_saw(cx: &mut TestAppContext) {
+        let (page, cx) = with_sales(cx);
+        let seen = file(&page, cx);
+        let before = number_column(&seen, "clients").cloned().unwrap();
+        let columns = seen.columns.iter().map(|view| &view.column);
+        let other = columns.clone().find(|column| **column != before);
+        let other = NumberSource::column(other.unwrap().clone());
+        let source = Some(other.clone());
+        page.update_in(cx, |page, window, cx| {
+            // The first choice is still on its way when the person makes the second one.
+            let field = "clients".to_owned();
+            page.answer(move |_| Some(Answer::Field { field, source }), window, cx);
+            let comma = |mark: &mut Option<Mark>, _: &mut Option<Dash>| *mark = Some(Mark::Comma);
+            page.read_number("clients".to_owned(), comma, window, cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(column_of(&file(&page, cx), "clients"), Some(&other));
+    }
+
+    #[gpui::test]
+    fn a_choice_about_the_date_is_only_for_the_column_that_the_person_saw(cx: &mut TestAppContext) {
+        let (page, cx) = with_sales(cx);
+        let seen = file(&page, cx);
+        let before = seen.mapping.date.as_ref().and_then(source_column).cloned();
+        let columns = seen.columns.iter().map(|view| &view.column);
+        let other = columns
+            .clone()
+            .find(|column| Some(*column) != before.as_ref());
+        let other = DateSource::Column {
+            column: other.unwrap().clone(),
+            order: None,
+        };
+        let source = Some(other.clone());
+        page.update_in(cx, |page, window, cx| {
+            page.answer(move |_| Some(Answer::Date { source }), window, cx);
+            page.choose_order(DateOrder::YearFirst, window, cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(file(&page, cx).mapping.date, Some(other));
+    }
+
+    #[gpui::test]
+    fn a_choice_about_rows_is_only_for_the_table_that_the_person_saw(cx: &mut TestAppContext) {
+        let (page, cx) = with_sales(cx);
+        let seen = file(&page, cx);
+        let answer = Answer::EqualRows { keep: Keep::Keep };
+        let choice = about_table(&seen, answer.clone());
+        assert_eq!(choice(&seen), Some(answer));
+        // The person chose another way to read the file, and it has other rows.
+        let mut other = seen.clone();
+        other.mapping.choices.header = Some(Header::None);
+        assert_eq!(choice(&other), None);
     }
 }

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use guild_app::Answer;
 use guild_data::{ColumnRef, Dash, DateOrder, DateSource, Mark, NumberSource, SegmentLink};
 
-use super::file::{choose, file, file_page, written};
+use super::file::{choose, drop_files, file, file_page, written};
 use super::*;
 use crate::scenes::SALES;
 
@@ -264,5 +264,29 @@ fn columns_with_the_same_name_or_without_one_say_their_number(cx: &mut TestAppCo
     let spoken = spoken(cx);
     for name in ["Ventas (1)", "Ventas (2)", "Column 3", "Giro"] {
         assert!(spoken.contains(name), "{name} in {spoken}");
+    }
+}
+
+#[gpui::test]
+fn attack_a_factor_written_for_one_file_is_not_sent_for_the_next_file(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = with_sales(cx);
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    go_to(FACTOR, cx);
+    write("1000", cx);
+
+    // The person drops another file while the number waits in its field.
+    let other = "Fecha;Gasto por cliente;Clientes;Giro\n2025-01-05;120.50;30;Comida\n";
+    drop_files(&[written(&folder, "otra.csv", other.as_bytes())], cx);
+    // The last thing that the person did was a key, and the file opens all the same.
+    assert_eq!(file(&shell, cx).unwrap().name, "otra.csv");
+    // Leaving a field sends its number.
+    press_keys("shift-tab", cx);
+    for field in ["spend", "clients"] {
+        match number(&shell, field, cx) {
+            Some(NumberSource::Column { factor, .. }) => assert_eq!(factor.to_string(), "1"),
+            other => panic!("no column: {other:?}"),
+        }
     }
 }

@@ -738,3 +738,30 @@ fn a_narrow_cell_of_excel_is_not_an_empty_cell() {
     let (findings, _, _) = result(&text, &study(), |_| {});
     assert_eq!(kinds(&findings), ["not_numbers"]);
 }
+
+#[test]
+fn attack_a_name_as_long_as_a_file_is_no_name_of_a_column() {
+    let long = "n".repeat(crate::error::limits::NAME + 1);
+    let text = format!("Fecha;{long};Ingresos\n03/01/2025;Norte;1.200,50\n15/02/2025;Sur;800,00\n");
+    let file = open(&text);
+    let names: Vec<Option<&str>> = file
+        .columns
+        .iter()
+        .map(|column| column.name.as_deref())
+        .collect();
+    assert_eq!(names, [Some("Fecha"), None, Some("Ingresos")]);
+    assert_eq!(file.columns[1].number, 2);
+}
+
+#[test]
+fn attack_a_text_as_long_as_a_file_is_no_category() {
+    let long = "x".repeat(crate::mapping::TEXT_BYTES + 1);
+    let text = format!("{NORMAL}29/03/2025;{long};100,00\n");
+    let (findings, _, prepared) = result(&text, &study(), |_| {});
+    assert!(
+        matches!(&findings[..], [Finding::TooManyTexts { .. }]),
+        "{:?}",
+        kinds(&findings)
+    );
+    assert!(prepared.is_err());
+}
