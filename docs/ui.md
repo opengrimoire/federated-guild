@@ -64,8 +64,11 @@ The button says "Approve and take part". The other one says "Do not take part". 
 - A column of numbers has "Multiply by" for a column in another unit. The number counts when the person presses Enter or leaves the box. A text that is no positive number shows a sentence and changes nothing.
 - Only a field that the study adds can count each row as one. A category can also be the same for all rows.
 - A column without a name is "Column 3". Two columns with the same name show their number.
-- A question stands beside the thing that it is about, in one sentence with its possible answers. Questions about the whole file stand with the rows or with the way to read it.
-- "Go on to the decision" always works. While an answer is missing, it goes to the first open question, and the number of missing answers stands beside it.
+- A finding stands beside the thing that it is about, in one sentence with its possible answers as buttons. A finding about the date, a field or a list of categories stands in its row. A finding about the rows stands under "Rows of your file", and one about the sheets or the shape of the table stands under "How the app reads it". A finding about something that the study does not ask stands with the rows, so no finding is hidden.
+- A finding that waits for the person has a warning sign. One that needs nothing has a quiet sign and quiet letters. One that the person confirmed has a check, and a screen reader says "You said that it is right".
+- After an answer, the finding usually disappears with its buttons. The focus then stays in the part of the page of that finding, so the next Tab goes on from there.
+- "Rows of your file" has the choices that the person made about totals and equal rows, so each one can be changed. It also has the columns by which the person leaves out rows, at most 10. Below, it counts the rows of the file, each reason to leave rows out, and the rows that the app uses.
+- "Go on to the decision" always works. While an answer is missing, it goes to the first open finding from the top of the page, and the number of missing answers stands beside it. A press while the app still sends an answer counts when the answer is back.
 - The app never leaves out or changes a value without a sentence about it. The page also shows how it reads decimal marks, dashes and dates.
 - Each answer counts at once, so there is no "Save".
 - A list that joins the texts of the file with the categories of the study shows each text once, with the number of rows only when the app counted them.

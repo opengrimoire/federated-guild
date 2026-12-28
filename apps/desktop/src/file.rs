@@ -3,10 +3,12 @@
 mod asked;
 mod columns;
 mod date;
+mod findings;
 mod number;
 mod page;
 mod reading;
+mod rows;
 mod segment;
 mod sources;
 
-pub use page::FilePage;
+pub use page::{Connected, FilePage};

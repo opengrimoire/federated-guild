@@ -10,6 +10,7 @@ mod closing;
 mod copies;
 mod entering;
 mod file;
+mod findings;
 mod groups;
 mod news;
 mod settings;

@@ -41,6 +41,7 @@ icons! {
     Groups = "users.svg",
     Help = "circle-question-mark.svg",
     History = "history.svg",
+    Info = "info.svg",
     Maximize = "square.svg",
     Menu = "menu.svg",
     Minimize = "minus.svg",

@@ -16,6 +16,8 @@ const FOLDER: &str = "GUILD_SHOTS";
 const ONLY: &str = "GUILD_SCENE";
 const WIDTHS: [f32; 3] = [480.0, 800.0, 1280.0];
 const HEIGHT: f32 = 900.0;
+/// Another height for the window, to see the end of a long page.
+const OTHER_HEIGHT: &str = "GUILD_SHOT_HEIGHT";
 /// Everything twice as large, as with the largest text of the system.
 const LARGE: Percent = Percent(200);
 
@@ -55,7 +57,11 @@ fn save(
         gpui_platform::current_headless_renderer()
     });
     cx.update(|cx| scene.prepare(look, cx))?;
-    let window = cx.open_window(size(px(width), px(HEIGHT)), |window, cx| {
+    let height = match std::env::var(OTHER_HEIGHT) {
+        Ok(height) => height.parse()?,
+        Err(_) => HEIGHT,
+    };
+    let window = cx.open_window(size(px(width), px(height)), |window, cx| {
         let stage = Stage::new(scene, window, cx);
         cx.new(|_| stage)
     })?;

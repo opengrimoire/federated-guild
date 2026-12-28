@@ -1,6 +1,6 @@
 //! Where the file has the date of a row: one column, or one column for each part of the date.
 
-use gpui::{App, Context, Div, Entity, IntoElement, SharedString, Window};
+use gpui::{App, Context, Div, Entity, IntoElement, Window};
 use guild_app::{Answer, FileView};
 use guild_data::{ColumnRef, DateOrder, DateSource};
 
@@ -138,7 +138,7 @@ impl FilePage {
 }
 
 /// The column of a date that is in one column.
-fn source_column(source: &DateSource) -> Option<&ColumnRef> {
+pub(super) fn source_column(source: &DateSource) -> Option<&ColumnRef> {
     match source {
         DateSource::Column { column, .. } => Some(column),
         DateSource::Parts { .. } => None,
@@ -146,7 +146,7 @@ fn source_column(source: &DateSource) -> Option<&ColumnRef> {
 }
 
 /// The orders that the dates of a column can have, by its examples.
-fn orders(examples: Option<&SharedString>) -> &'static [DateOrder] {
+pub(super) fn orders(examples: Option<&str>) -> &'static [DateOrder] {
     let has_long_year = examples.is_some_and(|text| {
         let digits = text.split(|letter: char| !letter.is_ascii_digit());
         digits.into_iter().any(|digits| digits.len() >= LONG_YEAR)
@@ -218,7 +218,7 @@ pub fn date(
     };
     let examples = examples(file, column);
     let order = order.map(|order| {
-        let choices = orders(examples.as_ref()).iter();
+        let choices = orders(examples.as_deref()).iter();
         let choices = choices.map(|order| Choice::new(*order, file::orders(language, *order)));
         let page = page.clone();
         Select::new(
@@ -242,12 +242,10 @@ mod tests {
 
     #[test]
     fn a_year_with_four_digits_cannot_be_the_first_part_by_choice() {
-        let short = SharedString::from("03/04/25 · 05/06/25");
-        assert_eq!(orders(Some(&short)), ORDERS);
+        assert_eq!(orders(Some("03/04/25 · 05/06/25")), ORDERS);
         assert_eq!(orders(None), ORDERS);
-        let long = SharedString::from("03/04/2025 · 05/06/2025");
         assert_eq!(
-            orders(Some(&long)),
+            orders(Some("03/04/2025 · 05/06/2025")),
             [DateOrder::DayFirst, DateOrder::MonthFirst]
         );
     }

@@ -70,7 +70,7 @@ impl FactorField {
 }
 
 /// The column of a field with everything about its reading.
-fn column_of<'a>(file: &'a FileView, field: &str) -> Option<&'a NumberSource> {
+pub(super) fn column_of<'a>(file: &'a FileView, field: &str) -> Option<&'a NumberSource> {
     let source = &file.mapping.fields.get(field)?.source;
     matches!(source, NumberSource::Column { .. }).then_some(source)
 }

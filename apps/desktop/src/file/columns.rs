@@ -17,6 +17,7 @@ const BETWEEN: &str = " · ";
 pub struct Columns<'a> {
     names: Vec<(&'a ColumnRef, SharedString)>,
     places: HashMap<&'a ColumnRef, usize>,
+    language: Language,
 }
 
 impl<'a> Columns<'a> {
@@ -47,7 +48,32 @@ impl<'a> Columns<'a> {
         let places = places
             .map(|(place, (column, _))| (*column, place))
             .collect();
-        Self { names, places }
+        Self {
+            names,
+            places,
+            language,
+        }
+    }
+
+    /// The name of a column for the person. A column that the file no longer has keeps the name that it had.
+    pub fn name(&self, column: &ColumnRef) -> SharedString {
+        let known = self
+            .places
+            .get(column)
+            .and_then(|place| self.names.get(*place));
+        match (known, &column.name) {
+            (Some((_, name)), _) => name.clone(),
+            (None, Some(name)) => name.into(),
+            (None, None) => file::unnamed(self.language, count(column.number)).into(),
+        }
+    }
+
+    /// The columns that nothing in a list uses, as choices.
+    pub fn others(&self, used: &[&ColumnRef]) -> Vec<Choice<ColumnRef>> {
+        let free = self.names.iter();
+        let free = free.filter(|(column, _)| !used.contains(column));
+        free.map(|(column, name)| Choice::new((*column).clone(), name.clone()))
+            .collect()
     }
 
     /// The columns as choices, with the ones that fit best first.

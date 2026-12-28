@@ -184,3 +184,11 @@ pub fn sales() -> Vec<u8> {
         .map(|letter| u8::try_from(u32::from(letter)).expect("a letter of western Europe"))
         .collect()
 }
+
+impl super::Example {
+    /// What every study of the example asks for.
+    #[cfg(test)]
+    pub fn asked() -> Study {
+        content("")
+    }
+}

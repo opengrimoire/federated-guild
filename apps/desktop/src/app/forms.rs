@@ -10,7 +10,7 @@ use crate::app::settings::Settings;
 #[cfg(any(test, feature = "scenes"))]
 use crate::copies::Copies;
 use crate::copies::RestoreForm;
-use crate::file::FilePage;
+use crate::file::{Connected, FilePage};
 use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm};
 use crate::work::Loaded;
 
@@ -23,6 +23,7 @@ pub struct Forms {
     pub groups: Option<Entity<GroupsPage>>,
     /// The page of the file for one study.
     pub file: Option<(ProposalId, Entity<FilePage>)>,
+    connected: Option<Subscription>,
     entered: Option<Subscription>,
     created: Option<Subscription>,
     opens: Option<Subscription>,
@@ -66,7 +67,7 @@ impl Shell {
             View::File(study) => {
                 self.file_page(study, window, cx);
             }
-            _ => self.forms.file = None,
+            _ => (self.forms.file, self.forms.connected) = (None, None),
         }
         let (is_lost, is_known) = match self.desk.read(cx).overview() {
             Loaded::Fault(fault) => (can_restore(fault), true),
@@ -121,6 +122,14 @@ impl Shell {
             return page.clone();
         }
         let page = cx.new(|cx| FilePage::new(study, window, cx));
+        let connected =
+            cx.subscribe_in(&page, window, move |shell, _, _: &Connected, window, cx| {
+                shell.route.finish(View::Study(study));
+                window.focus(&shell.focus, cx);
+                super::moved(cx);
+                cx.notify();
+            });
+        self.forms.connected = Some(connected);
         self.forms.file = Some((study, page.clone()));
         page
     }

@@ -3,20 +3,25 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use gpui::{
-    Context, ExternalPaths, FontWeight, IntoElement, ParentElement, Render, SharedString, Styled,
-    Task, Window, div, prelude::*,
+    App, Context, Div, EventEmitter, ExternalPaths, FocusHandle, FontWeight, IntoElement,
+    ParentElement, Render, Role, SharedString, Stateful, Styled, Task, Window, div, prelude::*,
 };
 use guild_app::{Answer, Fault, FileView, ProposalId, StudyPage};
 
+use super::columns::Columns;
 use super::date::Parts;
+use super::findings::{Found, Place, is_open};
 use super::number::FactorField;
 use super::reading::reading;
+use super::rows::rows;
 use super::sources::sources;
 use crate::parts::button::{Button, Look};
 use crate::parts::cut::cut;
 use crate::parts::doing::Doing;
+use crate::parts::focus::reveal;
 use crate::parts::heading::section;
 use crate::parts::late::Late;
+use crate::parts::news::news;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
 use crate::parts::style::TextStyles;
@@ -26,6 +31,9 @@ use crate::work::{Chosen, Loaded, NoDialog, Work, choose_file};
 
 /// One choice of the person. It gets the file as it is when its turn comes, because the choice before can change everything.
 type Choice = Box<dyn FnOnce(&FileView) -> Option<Answer>>;
+
+/// The file has everything that the study asks for, and the person goes on to the decision.
+pub struct Connected;
 
 /// The page of the connection for one study.
 pub struct FilePage {
@@ -51,7 +59,15 @@ pub struct FilePage {
     pub(super) parts: Option<Parts>,
     /// The place for the factor of each field that has a column, by the identifier of the field.
     pub(super) factors: BTreeMap<String, FactorField>,
+    /// The focus of the first finding that waits for the person.
+    pub(super) open: FocusHandle,
+    /// The focus of each part of the page. An answer can remove the control that gave it, and then the focus stays in its part.
+    places: BTreeMap<Place, FocusHandle>,
+    /// The person wants to go on, and some choices still wait for the core.
+    goes_on: bool,
 }
+
+impl EventEmitter<Connected> for FilePage {}
 
 impl FilePage {
     pub fn new(study: ProposalId, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -69,6 +85,9 @@ impl FilePage {
             opened: 0,
             parts: None,
             factors: BTreeMap::new(),
+            open: cx.focus_handle(),
+            places: BTreeMap::new(),
+            goes_on: false,
         };
         page.load(window, cx);
         page.ask(window, cx);
@@ -118,6 +137,10 @@ impl FilePage {
             let answer = answer.await;
             let _ = page.update(cx, |page, cx| {
                 page.asked = answer.into();
+                if let Loaded::Ready(asked) = &page.asked {
+                    let places = Place::all(&asked.content).into_iter();
+                    page.places = places.map(|place| (place, cx.focus_handle())).collect();
+                }
                 cx.notify();
             });
         })
@@ -189,6 +212,7 @@ impl FilePage {
             |page, file, window, cx| {
                 // The choices were about the file before.
                 page.choices.clear();
+                page.goes_on = false;
                 page.parts = None;
                 page.fault = None;
                 page.opened += 1;
@@ -208,6 +232,62 @@ impl FilePage {
     ) {
         self.choices.push_back(Box::new(choice));
         self.send(window, cx);
+    }
+
+    /// Sends a choice that a control of one part of the page gave. The answer can remove that control, so the focus goes to the part.
+    pub(super) fn answer_at(
+        &mut self,
+        place: &Place,
+        choice: impl FnOnce(&FileView) -> Option<Answer> + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(focus) = self.places.get(place) {
+            window.focus(focus, cx);
+        }
+        self.answer(choice, window, cx);
+    }
+
+    /// Goes on to the decision, or to the first finding that waits for the person.
+    pub fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The choices that wait can change what is open.
+        self.goes_on = self.is_answering || !self.choices.is_empty();
+        if self.goes_on {
+            return;
+        }
+        let Some(file) = self.file() else {
+            return;
+        };
+        if file.is_ready {
+            cx.emit(Connected);
+        } else if file.findings.iter().any(is_open) {
+            window.focus(&self.open, cx);
+            reveal(cx);
+        }
+    }
+
+    /// A part of the page below the first one, with its name.
+    pub(super) fn part(
+        &self,
+        id: &'static str,
+        name: &'static str,
+        place: &Place,
+        cx: &App,
+    ) -> Stateful<Div> {
+        div()
+            .id(id)
+            .role(Role::Group)
+            .aria_label(name)
+            .mt(u(32.0))
+            .when_some(self.places.get(place), |part, focus| {
+                part.track_focus(focus)
+            })
+            .child(section(name, cx))
+    }
+
+    /// The focus of one part of the page.
+    pub(super) fn place(&self, place: &Place) -> Option<&FocusHandle> {
+        self.places.get(place)
     }
 
     /// Sends the next choice, if the core does not work on one.
@@ -261,12 +341,16 @@ impl FilePage {
             }
             Err(fault) if opened == self.opened => {
                 self.choices.clear();
+                self.goes_on = false;
                 self.fault = Some(fault);
             }
             // The fault is about the file before.
             Err(_) => {}
         }
         self.send(window, cx);
+        if self.goes_on {
+            self.next(window, cx);
+        }
     }
 
     /// The sentence about what went wrong, if something did.
@@ -331,13 +415,35 @@ impl Render for FilePage {
         let asked = file.zip(self.asked.ready());
         let content = asked.map(|(file, asked)| {
             let this = cx.entity();
-            let sources = sources(file, &asked.content, self, &this, window, cx);
+            let found = Found::new(file, &asked.content);
+            let columns = Columns::new(file, language);
+            let sources = sources(&found, &columns, self, &this, window, cx);
+            let read = found.show(&Place::Reading, self, &this, cx);
+            let open = found.open();
+            let missing = (open > 0).then(|| file::missing(language, open).into());
+            let next = Button::new("next", file::next(language))
+                .look(Look::Main)
+                .on_press(cx.listener(|page, _, window, cx| page.next(window, cx)));
+            let end = div()
+                .mt(u(32.0))
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap_x(u(16.0))
+                .gap_y(u(8.0))
+                .child(next)
+                .child(news("missing", missing).text_color(colors.text_2));
             div()
                 .mt(u(16.0))
                 .child(section(file::connection(language), cx))
                 .child(sources)
-                .child(section(file::reading(language), cx).mt(u(32.0)))
-                .child(reading(file, &this, cx))
+                .child(rows(file, &found, &columns, self, &this, cx))
+                .child(
+                    self.part("reading", file::reading(language), &Place::Reading, cx)
+                        .children(read.map(|read| read.mb(u(16.0))))
+                        .child(reading(file, &this, cx)),
+                )
+                .child(end)
         });
         // The study can come after the file.
         let is_late = file.is_some() && matches!(self.asked, Loaded::Waiting);

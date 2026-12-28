@@ -26,14 +26,14 @@ fn column(name: &str) -> ColumnRef {
 }
 
 /// The page with the invented file of a shop.
-fn with_sales(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
+pub(super) fn with_sales(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     let (shell, cx) = file_page(cx);
     choose(Some(PathBuf::from(SALES)), cx);
     (shell, cx)
 }
 
 /// The page with a file that has this text.
-fn with_text<'a>(
+pub(super) fn with_text<'a>(
     folder: &Folder,
     text: &str,
     cx: &'a mut TestAppContext,
