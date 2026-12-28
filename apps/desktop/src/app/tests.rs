@@ -6,6 +6,7 @@ use crate::scenes::{Example, Start};
 use crate::testing::{Folder, frames, keys as press_keys};
 use crate::work::{Engine, Work};
 
+mod cases;
 mod closing;
 mod copies;
 mod entering;
@@ -86,8 +87,13 @@ fn the_keys_change_the_zoom_and_the_theme(cx: &mut TestAppContext) {
 
 /// The window with an example.
 fn example(start: Start, cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
+    let example = Example::new(start, guild_app::Preferences::default());
+    with_core(example, cx)
+}
+
+/// The window with this example core.
+fn with_core(example: Example, cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     cx.update(|cx| {
-        let example = Example::new(start, guild_app::Preferences::default());
         cx.set_global(Work::example(example).unwrap());
         choices::start(cx);
         keys::bind(cx);

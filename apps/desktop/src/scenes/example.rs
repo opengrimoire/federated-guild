@@ -13,6 +13,7 @@ use guild_app::{
     About, Answer, Fault, FileView, GroupId, GroupView, Invited, KeyPlace, NewGroup, Overview,
     Preferences, ProposalId, Setting, Situation, StudyLine, StudyPage,
 };
+use guild_study::Study;
 use tokio::sync::watch;
 
 /// Where the data of the example would be.
@@ -57,6 +58,8 @@ pub struct Example {
     file: Mutex<Option<OpenFile>>,
     /// The last revision of a file.
     revision: AtomicU32,
+    /// What every study asks for, when it is not the invented content.
+    asked: Option<Study>,
 }
 
 impl Example {
@@ -91,7 +94,21 @@ impl Example {
             preferences: Mutex::new(preferences),
             file: Mutex::new(None),
             revision: AtomicU32::new(0),
+            asked: None,
         }
+    }
+
+    /// The same core, with studies that ask for this content.
+    #[cfg(test)]
+    pub fn asking(mut self, study: Study) -> Self {
+        self.asked = Some(study);
+        self
+    }
+
+    /// What a study with this title asks for.
+    fn content(&self, title: &str) -> Study {
+        let asked = self.asked.clone();
+        asked.unwrap_or_else(|| file::content(title))
     }
 
     fn locked(&self) -> MutexGuard<'_, Preferences> {
@@ -239,7 +256,8 @@ impl Example {
         let line = self.line(id)?;
         let overview = self.overview.borrow();
         let group = overview.groups.iter().find(|group| group.id == line.group);
-        Ok(file::page(line, group.ok_or(Fault::Unknown)?))
+        let content = self.content(&line.title);
+        Ok(file::page(line, group.ok_or(Fault::Unknown)?, content))
     }
 
     /// Reads an invented file by its name, and every other file from the disk.
@@ -249,7 +267,7 @@ impl Example {
         if !matches!(line.situation, Situation::Proposed | Situation::Declined) {
             return Err(Fault::Changed);
         }
-        let content = file::content(&line.title);
+        let content = self.content(&line.title);
         let revision = self.next_revision();
         let file = match file::invented(path) {
             Some((name, bytes)) => OpenFile::open(*study, content, name, bytes, revision),

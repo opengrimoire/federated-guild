@@ -74,6 +74,12 @@ pub struct Outcome {
 pub struct WrongNumbers;
 
 impl Case {
+    /// The bytes of the file, as a person has it on the disk.
+    #[must_use]
+    pub fn file(&self) -> &[u8] {
+        &self.file
+    }
+
     /// Reads the file as the app does, with an answer only when the program asks for something.
     ///
     /// # Errors
@@ -231,7 +237,8 @@ fn rows(sales: &[Sale]) -> Vec<Row> {
 }
 
 /// The study of all the cases. Its words are in English and most files are in Spanish.
-fn study() -> Study {
+#[must_use]
+pub fn study() -> Study {
     let field = |id: &str, label: &str, meaning: &str, unit: &str, decimals, max| Field {
         id: id.into(),
         label: label.into(),

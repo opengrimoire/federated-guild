@@ -148,8 +148,7 @@ pub fn content(title: &str) -> Study {
 }
 
 /// Everything about one study of the example.
-pub fn page(line: StudyLine, group: &GroupView) -> StudyPage {
-    let content = content(&line.title);
+pub fn page(line: StudyLine, group: &GroupView, content: Study) -> StudyPage {
     let definition = String::from_utf8_lossy(&content.canonical_bytes()).into_owned();
     StudyPage {
         line,
