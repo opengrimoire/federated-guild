@@ -5,7 +5,10 @@ use gpui::{
     ScrollHandle, SharedString, Stateful, Window, anchored, deferred, div, prelude::*,
 };
 
-use crate::app::keys::{Back, CloseApp, NextControl, PreviousControl};
+use crate::app::keys::{
+    Back, CloseApp, GoBack, GoForward, GoToArea, NextArea, NextControl, PreviousArea,
+    PreviousControl,
+};
 use crate::assets::Icon;
 use crate::parts::button::{Button, Look};
 use crate::parts::focus::{focus_next_inside, focus_previous_inside};
@@ -210,6 +213,12 @@ fn layer(
                             focus_previous_inside(&previous, window, cx);
                         })
                         .on_action(move |_: &Back, window, cx| back(window, cx))
+                        // The page below stays as it is.
+                        .on_action(|_: &GoToArea, _, _| {})
+                        .on_action(|_: &NextArea, _, _| {})
+                        .on_action(|_: &PreviousArea, _, _| {})
+                        .on_action(|_: &GoBack, _, _| {})
+                        .on_action(|_: &GoForward, _, _| {})
                         .max_w(inside.size.width * LARGEST_PART)
                         .max_h(inside.size.height * LARGEST_PART)
                         .rounded(u(RADIUS))

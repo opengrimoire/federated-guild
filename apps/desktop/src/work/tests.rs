@@ -145,7 +145,9 @@ fn a_person_can_try_again_after_a_fault(cx: &mut TestAppContext) {
     // The end of a program gives its data free.
     other.close();
     desk.update(cx, Desk::try_again);
-    assert_eq!(overview(&desk, cx), Loaded::Waiting);
+    // The person can still read what went wrong.
+    assert_eq!(overview(&desk, cx), Loaded::Fault(Fault::AlreadyOpen));
+    assert!(desk.read_with(cx, |desk, _| desk.is_opening()));
     until(cx, |cx| overview(&desk, cx).ready().is_some());
     engine.close();
 }

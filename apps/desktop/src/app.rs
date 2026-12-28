@@ -4,22 +4,27 @@ mod bar;
 pub mod choices;
 pub mod keys;
 pub mod place;
+pub mod route;
+mod start;
+mod tabs;
 
 use std::time::Duration;
 
 use gpui::{
-    App, Context, Entity, FocusHandle, IntoElement, Render, Role, Subscription, Task, Window, div,
-    prelude::*,
+    App, Context, Div, Entity, FocusHandle, IntoElement, MouseButton, NavigationDirection, Render,
+    Role, Subscription, Task, Window, div, prelude::*,
 };
-use guild_app::{Percent, Setting, Theme, WindowPlace};
+use guild_app::{Overview, Percent, Setting, Theme, WindowPlace};
 
 use crate::APP_NAME;
+use crate::app::route::{Area, Route, View};
 use crate::assets::FONT;
 use crate::parts::focus::{focus_next, focus_previous};
 use crate::parts::frame::frame;
-use crate::parts::scroll::smooth_wheel;
+use crate::parts::scroll::{Scroll, keys_scroll, smooth_wheel, stop_scrolling};
 use crate::parts::style::TextStyles;
-use crate::theme::{ZOOMS, is_dark, larger, nearest, smaller, theme};
+use crate::texts::language;
+use crate::theme::{ZOOMS, is_dark, larger, nearest, smaller, theme, u};
 use crate::work::{Desk, Loaded};
 
 /// How long the window stays still before the app keeps its place.
@@ -28,11 +33,14 @@ const STILL: Duration = Duration::from_millis(500);
 /// The content of the window.
 pub struct Shell {
     desk: Entity<Desk>,
+    route: Route,
+    /// The tab under the pointer.
+    pointed: Option<Area>,
     focus: FocusHandle,
     /// Where the window is, or was before it filled the screen.
     place: WindowPlace,
     keeping: Option<Task<()>>,
-    _changes: [Subscription; 3],
+    _changes: [Subscription; 4],
 }
 
 impl Shell {
@@ -44,6 +52,11 @@ impl Shell {
         let desk = cx.new(Desk::new);
         let changes = [
             cx.observe(&desk, |_, _, cx| cx.notify()),
+            cx.observe_window_activation(window, |shell, window, cx| {
+                if window.is_window_active() {
+                    shell.desk.update(cx, |desk, cx| desk.look(cx));
+                }
+            }),
             cx.observe_window_bounds(window, Self::keep_place_later),
             // The part with the focus can disappear, but the keys of the app still work.
             cx.on_focus_lost(window, |shell, window, cx| {
@@ -60,6 +73,8 @@ impl Shell {
         let saved = choices::choices(cx).window;
         Self {
             desk,
+            route: Route::new(View::Studies),
+            pointed: None,
             focus,
             place: saved.unwrap_or_else(|| place::now(window.window_bounds(), None)),
             keeping: None,
@@ -110,27 +125,10 @@ fn toggle_theme(window: &Window, cx: &mut App) {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         choices::set_sizes(window, cx);
-        let overview = self.desk.read(cx).overview();
-        let groups = overview.ready().map(|overview| {
-            let groups = overview.groups.iter();
-            div().children(groups.map(|group| div().child(group.name.clone())))
-        });
-        let fault = match overview {
-            Loaded::Fault(fault) => Some(format!("{fault:?}")),
-            Loaded::Waiting | Loaded::Ready(_) => None,
-        };
-        let content = div()
-            .id("main")
-            .role(Role::Main)
-            .children(groups)
-            .children(fault.map(|fault| {
-                div()
-                    .id("fault")
-                    .child(fault)
-                    .on_click(cx.listener(|shell, _, _, cx| {
-                        shell.desk.update(cx, Desk::try_again);
-                    }))
-            }));
+        let undecided = self.desk.read(cx).undecided();
+        let area = self.route.view().area();
+        let tabs = tabs::tabs(area, self.pointed, undecided, window, cx);
+        let page = self.page(cx);
         let inside = div()
             .id("app")
             .role(Role::Window)
@@ -147,6 +145,38 @@ impl Render for Shell {
             .on_action(|_: &keys::ZoomReset, window, cx| {
                 zoom(|_, _| Percent::default(), window, cx);
             })
+            .on_action(cx.listener(|shell, go: &keys::GoToArea, window, cx| {
+                if let Some(area) = Area::ALL.get(go.0) {
+                    shell.go_to_area(*area, window, cx);
+                }
+            }))
+            .on_action(cx.listener(|shell, _: &keys::NextArea, window, cx| {
+                shell.go_to_area(shell.route.view().area().after(1), window, cx);
+            }))
+            .on_action(cx.listener(|shell, _: &keys::PreviousArea, window, cx| {
+                let last = Area::ALL.len() - 1;
+                shell.go_to_area(shell.route.view().area().after(last), window, cx);
+            }))
+            .on_action(cx.listener(|shell, _: &keys::Back, window, cx| {
+                // The first page of an area has nothing to leave.
+                if shell.route.view().is_step() {
+                    shell.back(window, cx);
+                }
+            }))
+            .on_action(cx.listener(|shell, _: &keys::GoBack, window, cx| shell.back(window, cx)))
+            .on_action(cx.listener(|shell, _: &keys::GoForward, window, cx| {
+                shell.forward(window, cx);
+            }))
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|shell, _, window, cx| shell.back(window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|shell, _, window, cx| shell.forward(window, cx)),
+            );
+        // The keys also scroll the page while the focus is on the title bar.
+        let inside = keys_scroll(inside, self.route.scroll(), cx.entity_id())
             .size_full()
             .flex()
             .flex_col()
@@ -154,10 +184,82 @@ impl Render for Shell {
             .body()
             .text_color(theme(cx).text)
             .child(smooth_wheel())
-            .child(bar::bar(window, cx))
-            .child(bar::page(content, window, cx));
+            .child(bar::bar(tabs, window, cx))
+            .child(bar::page(page, window, cx));
         frame(inside, window, cx)
     }
+}
+
+/// The places of the person.
+impl Shell {
+    /// Opens a view.
+    pub fn open(&mut self, view: View, cx: &mut Context<Self>) {
+        if self.route.open(view) {
+            moved(cx);
+        }
+    }
+
+    /// Opens an area with a key. The next key then works in the page.
+    fn go_to_area(&mut self, area: Area, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+        self.open(area.first(), cx);
+    }
+
+    fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.route.back() {
+            window.focus(&self.focus, cx);
+            moved(cx);
+        }
+    }
+
+    fn forward(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.route.forward() {
+            window.focus(&self.focus, cx);
+            moved(cx);
+        }
+    }
+
+    /// The page below the title bar.
+    fn page(&self, cx: &App) -> impl IntoElement + use<> {
+        let area = self.route.view().area();
+        let content = div()
+            .id("main")
+            .role(Role::Main)
+            .aria_label(area.name(language(cx)));
+        let content = match self.desk.read(cx).overview() {
+            Loaded::Ready(overview) => content
+                .children(start::troubles(overview, cx))
+                .child(view(self.route.view(), overview)),
+            Loaded::Waiting | Loaded::Fault(_) => content.child(
+                div()
+                    .min_h_full()
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .child(start::without_data(&self.desk, cx)),
+            ),
+        };
+        Scroll::new("page", content)
+            .track(self.route.scroll())
+            .size_full()
+    }
+}
+
+/// After another view is open.
+fn moved(cx: &mut Context<Shell>) {
+    // The wheel can still turn, but not on the new page.
+    stop_scrolling(cx);
+    cx.notify();
+}
+
+fn view(view: View, overview: &Overview) -> Div {
+    let names: Vec<&String> = match view.area() {
+        Area::Studies => overview.studies.iter().map(|study| &study.title).collect(),
+        Area::Groups => overview.groups.iter().map(|group| &group.name).collect(),
+        Area::History => Vec::new(),
+    };
+    let names = names.into_iter().map(|name| div().child(name.clone()));
+    div().px(u(20.0)).pt(u(12.0)).pb(u(24.0)).children(names)
 }
 
 #[cfg(test)]

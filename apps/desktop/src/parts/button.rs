@@ -190,8 +190,10 @@ impl RenderOnce for Button {
         // A form can switch off the button that the person just pressed. It keeps the focus, so that the next tab goes on from there.
         let keeps_focus = self.is_disabled && focus.is_focused(window);
         let focus = focus.tab_stop(!self.is_disabled);
+        let selector = self.id.clone();
         let button = div()
             .id(self.id)
+            .debug_selector(move || selector.to_string())
             .relative()
             .role(Role::Button)
             .aria_label(spoken)

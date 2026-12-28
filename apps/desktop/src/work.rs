@@ -11,6 +11,7 @@ mod tests;
 use std::collections::VecDeque;
 use std::future::{Future, pending};
 use std::io;
+use std::mem;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -119,12 +120,14 @@ impl Work {
             .settings
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
+        // Quick changes, as with a zoom key that stays down, need only the last one. A slow disk would not finish all of them before the end.
+        settings.retain(|older| mem::discriminant(older) != mem::discriminant(&setting));
         settings.push_back(setting);
         drop(settings);
         self.run(move |core| async move {
             // A slow disk must not hold up the other actions of this thread.
             tokio::task::block_in_place(|| {
-                // Each action saves the oldest one, whatever action the system starts first.
+                // Each action saves the oldest one, whatever action the system starts first. Nothing is left for an action when a newer choice took its place.
                 let _turn = unsaved.turn.lock().unwrap_or_else(PoisonError::into_inner);
                 first(&unsaved.settings).map_or(Ok(()), |setting| core.save_setting(setting))
             })

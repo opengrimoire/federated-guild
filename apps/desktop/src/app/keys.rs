@@ -13,6 +13,10 @@ actions!(
         ZoomReset,
         CloseApp,
         Back,
+        GoBack,
+        GoForward,
+        NextArea,
+        PreviousArea,
     ]
 );
 
@@ -34,6 +38,11 @@ pub enum Step {
 #[action(namespace = guild, no_json)]
 pub struct ScrollBy(pub Step);
 
+/// Goes to the area of a tab, counted from zero.
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = guild, no_json)]
+pub struct GoToArea(pub usize);
+
 /// Connects the keys with their actions.
 pub fn bind(cx: &mut App) {
     cx.bind_keys([
@@ -48,6 +57,15 @@ pub fn bind(cx: &mut App) {
         KeyBinding::new("ctrl-w", CloseApp, None),
         KeyBinding::new("ctrl-q", CloseApp, None),
         KeyBinding::new("escape", Back, None),
+        KeyBinding::new("alt-left", GoBack, None),
+        KeyBinding::new("alt-right", GoForward, None),
+        KeyBinding::new("ctrl-tab", NextArea, None),
+        KeyBinding::new("ctrl-pagedown", NextArea, None),
+        KeyBinding::new("ctrl-shift-tab", PreviousArea, None),
+        KeyBinding::new("ctrl-pageup", PreviousArea, None),
+        KeyBinding::new("alt-1", GoToArea(0), None),
+        KeyBinding::new("alt-2", GoToArea(1), None),
+        KeyBinding::new("alt-3", GoToArea(2), None),
         KeyBinding::new("up", ScrollBy(Step::Up), None),
         KeyBinding::new("down", ScrollBy(Step::Down), None),
         KeyBinding::new("left", ScrollBy(Step::Left), None),

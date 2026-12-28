@@ -132,6 +132,11 @@ impl Render for Sample {
             .track_focus(&self.focus)
             .on_action(|_: &keys::NextControl, window, cx| focus_next(window, cx))
             .on_action(|_: &keys::PreviousControl, window, cx| focus_previous(window, cx))
+            .on_action(cx.listener(|sample, _: &keys::GoBack, _, _| sample.press("back")))
+            .on_action(cx.listener(|sample, _: &keys::GoForward, _, _| sample.press("forward")))
+            .on_action(cx.listener(|sample, _: &keys::NextArea, _, _| sample.press("next")))
+            .on_action(cx.listener(|sample, _: &keys::PreviousArea, _, _| sample.press("previous")))
+            .on_action(cx.listener(|sample, _: &keys::GoToArea, _, _| sample.press("area")))
             .child(smooth_wheel())
             .child(
                 div().debug_selector(|| "opener".into()).child(
@@ -518,4 +523,27 @@ fn only_a_name_that_is_cut_has_a_tooltip(cx: &mut TestAppContext) {
     };
     assert!(!has_tooltip("short"));
     assert!(has_tooltip("long"));
+}
+
+#[gpui::test]
+fn the_page_below_a_dialog_stays_as_it_is(cx: &mut TestAppContext) {
+    const KEYS: &str = "alt-left alt-right ctrl-tab ctrl-shift-tab alt-2";
+    let (sample, cx) = show(cx);
+    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes(KEYS);
+    sample.update(cx, |sample, _| {
+        assert_eq!(
+            std::mem::take(&mut sample.pressed),
+            ["back", "forward", "next", "previous", "area"]
+        );
+    });
+    for over in [Over::Dialog, Over::Question] {
+        sample.update_in(cx, |sample, window, cx| sample.open(over, window, cx));
+        cx.run_until_parked();
+        cx.simulate_keystrokes(KEYS);
+        sample.update_in(cx, |sample, window, cx| {
+            assert!(sample.pressed.is_empty());
+            sample.close(window, cx);
+        });
+    }
 }

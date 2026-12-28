@@ -14,8 +14,12 @@ use gpui::{AnyView, App, AppContext, Context, IntoElement, Render, Window};
 use guild_app::{Fault, Language, Percent, Preferences, Theme};
 
 pub use example::Example;
+#[cfg(test)]
+pub use example::Start;
+#[cfg(not(test))]
 use example::Start;
 
+use crate::app::route::View;
 use crate::app::{Shell, choices};
 use crate::assets::Assets;
 use crate::work::Work;
@@ -40,6 +44,21 @@ const fn app(name: &'static str, start: fn() -> Start) -> Scene {
     }
 }
 
+/// The whole app with a view on the page.
+macro_rules! at {
+    ($name:literal, $start:expr, $view:expr) => {
+        Scene {
+            name: $name,
+            start: || $start,
+            open: |window, cx| {
+                let shell = cx.new(|cx| Shell::new(window, cx));
+                shell.update(cx, |shell, cx| shell.open($view, cx));
+                shell.into()
+            },
+        }
+    };
+}
+
 /// All scenes. The name is the one of the image.
 const SCENES: &[Scene] = &[
     Scene {
@@ -53,6 +72,11 @@ const SCENES: &[Scene] = &[
     app("studies-loading", || Start::Loading),
     app("studies-lost", || Start::Fault(Fault::KeyMissing)),
     app("studies-locked", || Start::FaultOnce(Fault::Keyring)),
+    app("studies-damaged", || Start::Fault(Fault::DamagedData)),
+    app("studies-newer", || Start::Fault(Fault::OtherVersion)),
+    app("studies-open-twice", || Start::Fault(Fault::AlreadyOpen)),
+    at!("groups", Start::Usual, View::Groups),
+    at!("history", Start::Usual, View::History),
 ];
 
 impl Scene {

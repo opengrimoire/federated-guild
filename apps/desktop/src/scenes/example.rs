@@ -37,6 +37,18 @@ pub struct Example {
 }
 
 impl Example {
+    /// Groups without a problem.
+    #[cfg(test)]
+    pub fn groups() -> Vec<guild_app::GroupView> {
+        groups::usual().groups
+    }
+
+    /// Studies in many situations. The first one waits for a decision.
+    #[cfg(test)]
+    pub fn studies() -> Vec<guild_app::StudyLine> {
+        groups::usual().studies
+    }
+
     pub fn new(start: Start, preferences: Preferences) -> Self {
         let overview = match &start {
             Start::Usual | Start::FaultOnce(_) => groups::usual(),
@@ -78,6 +90,9 @@ impl Example {
             Start::Fault(fault) => Err(fault.clone()),
         }
     }
+
+    #[expect(clippy::unused_async, reason = "the real core wakes its loop")]
+    pub async fn look(&self) {}
 
     #[expect(clippy::unused_async, reason = "the real core asks the server")]
     pub async fn create_group(&self, _: NewGroup) -> Result<GroupId, Fault> {

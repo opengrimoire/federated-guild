@@ -9,8 +9,6 @@ texts! {
     loading: "Loading", "Cargando";
 
     areas: "Areas", "Áreas";
-    menu: "Menu", "Menú";
-    menu_with(undecided): "Menu, {undecided}", "Menú, {undecided}";
     studies: "Studies", "Estudios";
     groups: "Groups", "Grupos";
     history: "History", "Historial";

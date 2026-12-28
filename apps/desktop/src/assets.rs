@@ -36,10 +36,13 @@ icons! {
     Check = "check.svg",
     Close = "x.svg",
     Down = "chevron-down.svg",
+    Groups = "users.svg",
     Help = "circle-question-mark.svg",
+    History = "history.svg",
     Maximize = "square.svg",
     Menu = "menu.svg",
     Minimize = "minus.svg",
+    Moon = "moon.svg",
     Next = "chevron-right.svg",
     Plus = "plus.svg",
     Previous = "chevron-left.svg",
@@ -47,6 +50,8 @@ icons! {
     Restore = "minimize-2.svg",
     Search = "search.svg",
     Settings = "settings.svg",
+    Studies = "file-text.svg",
+    Sun = "sun.svg",
     Warning = "triangle-alert.svg",
 }
 

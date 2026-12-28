@@ -51,6 +51,8 @@ actions! {
     save_setting(setting: Setting) -> Result<(), Fault>;
     /// Opens the data and follows its changes.
     (async) follow() -> Result<watch::Receiver<Overview>, Fault>;
+    /// Asks the servers now.
+    (async) look();
     /// Creates a group on a server.
     (async) create_group(group: NewGroup) -> Result<GroupId, Fault>;
     /// Closes the data for good.
