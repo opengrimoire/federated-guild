@@ -15,17 +15,26 @@ use crate::parts::problem::problem;
 use crate::parts::said::said;
 use crate::parts::style::{PROSE, TextStyles};
 use crate::parts::table::{Cell, Table};
-use crate::texts::{Language, common, faults, language, study as words};
+use crate::texts::{Language, common, faults, history, language, study as words};
 use crate::theme::{theme, u};
 use crate::work::Work;
 
 /// The numbers are about a file that is not open any more.
 pub struct Outdated;
 
-/// The numbers of one revision of the open file. Another revision needs another value of this type, so no number of an old file stays in sight.
+/// Where the numbers come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Source {
+    /// The open file, at this revision. Another revision needs another value of `Numbers`, so no number of an old file stays in sight.
+    File(u32),
+    /// The record of what left this computer.
+    Record,
+}
+
+/// The numbers that would leave this computer, or that left it.
 pub struct Numbers {
     study: ProposalId,
-    revision: u32,
+    source: Source,
     content: Study,
     pages: Vec<NumbersPage>,
     asking: Doing,
@@ -36,16 +45,37 @@ pub struct Numbers {
 impl EventEmitter<Outdated> for Numbers {}
 
 impl Numbers {
-    pub fn new(
+    /// The numbers of the open file, as they would leave.
+    pub fn planned(
         study: ProposalId,
         revision: u32,
         content: Study,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        Self::new(study, Source::File(revision), content, window, cx)
+    }
+
+    /// The numbers that left.
+    pub fn sent(
+        study: ProposalId,
+        content: Study,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::new(study, Source::Record, content, window, cx)
+    }
+
+    fn new(
+        study: ProposalId,
+        source: Source,
+        content: Study,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut numbers = Self {
             study,
-            revision,
+            source,
             content,
             pages: Vec::new(),
             asking: Doing::default(),
@@ -56,8 +86,11 @@ impl Numbers {
     }
 
     /// The revision of the file that these numbers come from.
-    pub fn revision(&self) -> u32 {
-        self.revision
+    pub fn revision(&self) -> Option<u32> {
+        match self.source {
+            Source::File(revision) => Some(revision),
+            Source::Record => None,
+        }
     }
 
     /// Whether the person can see the numbers.
@@ -70,10 +103,13 @@ impl Numbers {
         if !self.asking.begin() {
             return;
         }
-        let (study, revision, page) = (self.study, self.revision, self.pages.len());
-        let answer = cx
-            .global::<Work>()
-            .run(move |core| async move { core.planned_numbers(&study, revision, page).await });
+        let (study, source, page) = (self.study, self.source, self.pages.len());
+        let answer = cx.global::<Work>().run(move |core| async move {
+            match source {
+                Source::File(revision) => core.planned_numbers(&study, revision, page).await,
+                Source::Record => core.sent_numbers(&study, page).await,
+            }
+        });
         cx.spawn_in(window, async move |numbers, cx| {
             let answer = answer.await;
             // The page or the window can be closed.
@@ -102,7 +138,11 @@ impl Numbers {
     fn rest(&self, language: Language) -> Option<SharedString> {
         let page = self.pages.first()?;
         if page.with_data == 0 {
-            return Some(words::no_parts(language).into());
+            let none = match self.source {
+                Source::File(_) => words::no_parts(language),
+                Source::Record => history::no_parts(language),
+            };
+            return Some(none.into());
         }
         let others = page.total.saturating_sub(page.with_data);
         (others > 0).then(|| words::other_parts(language, others).into())
@@ -185,10 +225,11 @@ impl Render for Numbers {
         let first = self.pages.first();
         let has_more = first.is_some_and(|page| index < page.with_data);
         let has_squares = first.is_some_and(|page| page.with_data > 0);
+        // The page of the study takes other numbers when the file changed.
         let fault = self
             .asking
             .fault()
-            .filter(|fault| **fault != Fault::Changed);
+            .filter(|fault| !(**fault == Fault::Changed && self.revision().is_some()));
         let is_stuck = fault.is_some_and(faults::is_passing);
         let more = (has_more || is_stuck).then(|| {
             let label = if self.is_here() {

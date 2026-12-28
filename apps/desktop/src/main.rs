@@ -10,6 +10,7 @@ mod copies;
 mod file;
 mod format;
 mod groups;
+mod history;
 mod parts;
 mod propose;
 mod result;

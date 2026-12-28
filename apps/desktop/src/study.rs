@@ -11,7 +11,10 @@ mod state;
 
 #[cfg(any(test, feature = "scenes"))]
 pub(crate) use manage::Act;
+pub use numbers::Numbers;
 pub use page::{Decided, StudyView};
+pub use people::people;
+pub use seen::{exposed, sees};
 
 use gpui::{App, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
 
@@ -34,7 +37,11 @@ pub(crate) fn part(
 }
 
 /// The part with what leaves this computer. A strong line is the edge of the computer: above it everything stays.
-fn border(id: &'static str, name: impl Into<SharedString>, cx: &App) -> Stateful<gpui::Div> {
+pub(crate) fn border(
+    id: &'static str,
+    name: impl Into<SharedString>,
+    cx: &App,
+) -> Stateful<gpui::Div> {
     let name = name.into();
     let heading = section(name.clone(), cx)
         .border_b(px(0.0))

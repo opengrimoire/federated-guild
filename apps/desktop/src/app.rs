@@ -19,7 +19,9 @@ use gpui::{
     App, Context, Div, Entity, ExternalPaths, FocusHandle, IntoElement, MouseButton,
     NavigationDirection, Render, Role, Subscription, Task, Window, div, prelude::*,
 };
-use guild_app::{GroupId, News, Overview, Percent, Setting, Template, Theme, WindowPlace};
+use guild_app::{
+    GroupId, News, Overview, Percent, ProposalId, Setting, Template, Theme, WindowPlace,
+};
 
 use crate::APP_NAME;
 use crate::app::forms::Forms;
@@ -323,10 +325,15 @@ impl Shell {
         if let Some((_, file)) = &self.forms.file {
             return step(file_texts::title(language), file.clone(), cx);
         }
-        if let (View::Study(_), Some((study, page, _))) = (self.route.view(), &self.forms.study) {
+        let question = |study: &ProposalId| {
             let known = overview.studies.iter().find(|known| known.id == *study);
-            let question = known.map(|known| known.title.clone());
-            return asks(question.unwrap_or_default(), page.clone(), cx);
+            known.map(|known| known.title.clone()).unwrap_or_default()
+        };
+        if let (View::Study(_), Some((study, page, _))) = (self.route.view(), &self.forms.study) {
+            return asks(question(study), page.clone(), cx);
+        }
+        if let (View::Record(_), Some((study, page, _))) = (self.route.view(), &self.forms.record) {
+            return asks(question(study), page.clone(), cx);
         }
         if let View::Propose { group, template } = self.route.view() {
             return self.propose_view(group, template, cx);
@@ -349,7 +356,12 @@ impl Shell {
                 let studies = self.forms.studies.as_ref();
                 page(div().children(studies.map(|(studies, _)| studies.clone())))
             }
-            (view, ..) => names(view, overview),
+            (View::History, ..) => {
+                let history = self.forms.history.as_ref();
+                page(div().children(history.map(|(history, _)| history.clone())))
+            }
+            // The page of this view comes with the next frame.
+            _ => page(div()),
         }
     }
 
@@ -379,16 +391,6 @@ fn moved(cx: &mut Context<Shell>) {
     // The wheel can still turn, but not on the new page.
     stop_scrolling(cx);
     cx.notify();
-}
-
-fn names(view: View, overview: &Overview) -> Div {
-    let names: Vec<&String> = match view.area() {
-        Area::Studies => overview.studies.iter().map(|study| &study.title).collect(),
-        Area::Groups => overview.groups.iter().map(|group| &group.name).collect(),
-        Area::History => Vec::new(),
-    };
-    let names = names.into_iter().map(|name| div().child(name.clone()));
-    page(div().children(names))
 }
 
 #[cfg(test)]

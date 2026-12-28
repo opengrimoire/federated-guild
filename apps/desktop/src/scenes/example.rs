@@ -4,6 +4,7 @@ mod draft;
 mod file;
 mod groups;
 mod result;
+mod sent;
 
 use std::future::pending;
 use std::path::Path;
@@ -13,10 +14,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use guild_app::examples::OpenFile;
 use guild_app::{
     About, Answer, Fault, FileView, GroupId, GroupView, Invited, KeyPlace, NewGroup, NumbersPage,
-    Overview, Preferences, ProposalId, ResultPage, ResultWords, Setting, Situation, StudyLine,
-    StudyPage,
+    NumbersWords, Overview, Preferences, ProposalId, ResultPage, ResultWords, Setting, Situation,
+    StudyLine, StudyPage,
 };
-use guild_member::Stop;
+use guild_member::{SentSum, Stop};
 use guild_protocol::Failure;
 use guild_study::Study;
 use tokio::sync::watch;
@@ -71,6 +72,9 @@ pub struct Example {
     /// The pages of a result, when it is not the invented one.
     #[cfg(test)]
     results: Option<Vec<ResultPage>>,
+    /// What left for a study that got numbers, when it is not the invented list.
+    #[cfg(test)]
+    sums: Option<Vec<SentSum>>,
     /// Why the next decision about a study does not work.
     #[cfg(test)]
     refusal: Mutex<Option<Fault>>,
@@ -124,6 +128,8 @@ impl Example {
             #[cfg(test)]
             results: None,
             #[cfg(test)]
+            sums: None,
+            #[cfg(test)]
             refusal: Mutex::new(None),
         }
     }
@@ -132,6 +138,13 @@ impl Example {
     #[cfg(test)]
     pub fn whole_result(&self) -> ResultPage {
         result::result(&self.content(""))
+    }
+
+    /// The same core, where these sums left for each study that got numbers.
+    #[cfg(test)]
+    pub fn having_sent(mut self, sums: Vec<SentSum>) -> Self {
+        self.sums = Some(sums);
+        self
     }
 
     /// The same core, with these pages of a result.
@@ -300,7 +313,43 @@ impl Example {
         let overview = self.overview.borrow();
         let group = overview.groups.iter().find(|group| group.id == line.group);
         let content = self.content(&line.title);
-        Ok(file::page(line, group.ok_or(Fault::Unknown)?, content))
+        let sent = self.sums(&line);
+        Ok(file::page(
+            line,
+            group.ok_or(Fault::Unknown)?,
+            content,
+            sent,
+        ))
+    }
+
+    /// What left this computer for a study.
+    fn sums(&self, line: &StudyLine) -> Vec<SentSum> {
+        #[cfg(test)]
+        if let Some(sums) = self.sums.as_ref().filter(|_| line.sent.is_some()) {
+            return sums.clone();
+        }
+        sent::sums(line)
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core reads its database")]
+    pub async fn sent_numbers(
+        &self,
+        study: &ProposalId,
+        page: usize,
+    ) -> Result<NumbersPage, Fault> {
+        let line = self.line(study)?;
+        sent::numbers(study, self.content(&line.title), &self.sums(&line), page)
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core writes the file")]
+    pub async fn export_numbers(
+        &self,
+        study: &ProposalId,
+        _: &Path,
+        _: NumbersWords,
+    ) -> Result<(), Fault> {
+        self.refused()?;
+        self.line(study).map(|_| ())
     }
 
     /// Reads an invented file by its name, and every other file from the disk.

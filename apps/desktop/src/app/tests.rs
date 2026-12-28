@@ -13,6 +13,7 @@ mod entering;
 mod file;
 mod findings;
 mod groups;
+mod history;
 mod joins;
 mod manage;
 mod news;

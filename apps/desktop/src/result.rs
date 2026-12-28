@@ -8,3 +8,4 @@ mod scale;
 mod view;
 
 pub use page::ResultView;
+pub use save::{Contents, SaveTable};

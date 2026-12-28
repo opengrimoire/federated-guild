@@ -374,6 +374,17 @@ const SCENES: &[Scene] = &[
         open: |window, cx| with_shell(window, cx, with_question),
     },
     at!("history", Start::Usual, View::History),
+    at!("history-empty", Start::Quiet, View::History),
+    at!(
+        "record",
+        Start::Usual,
+        View::Record(Example::numbered(DONE))
+    ),
+    at!(
+        "record-counts",
+        Start::Usual,
+        View::Record(Example::numbered(RUNNING))
+    ),
     Scene {
         name: "closing",
         start: || Start::Usual,

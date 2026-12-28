@@ -239,11 +239,11 @@ impl StudyView {
             return;
         };
         let shown = self.numbers.as_ref();
-        if shown.is_some_and(|(numbers, _)| numbers.read(cx).revision() == revision) {
+        if shown.is_some_and(|(numbers, _)| numbers.read(cx).revision() == Some(revision)) {
             return;
         }
         let (study, content) = (self.id, asked.content.clone());
-        let numbers = cx.new(|cx| Numbers::new(study, revision, content, window, cx));
+        let numbers = cx.new(|cx| Numbers::planned(study, revision, content, window, cx));
         let changes = [
             cx.observe_in(&numbers, window, |page, _, window, cx| {
                 page.arrive(window, cx);
@@ -285,7 +285,7 @@ impl StudyView {
     fn seen(&self, cx: &App) -> Option<u32> {
         let (numbers, _) = self.numbers.as_ref()?;
         let numbers = numbers.read(cx);
-        numbers.is_here().then(|| numbers.revision())
+        numbers.revision().filter(|_| numbers.is_here())
     }
 
     /// Opens the dialog of the system.

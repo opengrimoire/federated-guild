@@ -12,6 +12,7 @@ use crate::copies::Copies;
 use crate::copies::RestoreForm;
 use crate::file::{Connected, FilePage};
 use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm};
+use crate::history::{HistoryPage, RecordView};
 use crate::propose::{ProposePage, Proposed};
 use crate::studies::StudiesPage;
 use crate::study::{Decided, StudyView};
@@ -30,6 +31,10 @@ pub struct Forms {
     pub file: Option<(ProposalId, Entity<FilePage>)>,
     /// The page of the study that the person is in, or whose step the person is in.
     pub study: Option<(ProposalId, Entity<StudyView>, [Subscription; 2])>,
+    /// The list of the studies that got numbers, with what it opens.
+    pub history: Option<(Entity<HistoryPage>, Subscription)>,
+    /// The record of the study that the person is in.
+    pub record: Option<(ProposalId, Entity<RecordView>, Subscription)>,
     /// The studies that the person writes. Each group has one for each template.
     proposals: Vec<(Entity<ProposePage>, Subscription)>,
     connected: Option<Subscription>,
@@ -113,11 +118,33 @@ impl Shell {
         if known != here {
             self.forms.study = None;
         }
+        self.prepare_record(here, window, cx);
         match self.route.view() {
             View::File(study) => {
                 self.file_page(study, window, cx);
             }
             _ => (self.forms.file, self.forms.connected) = (None, None),
+        }
+    }
+
+    /// Makes the record of a study, and keeps it while the person looks at the study itself.
+    fn prepare_record(
+        &mut self,
+        here: Option<ProposalId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let known = self.forms.record.as_ref().map(|(study, ..)| *study);
+        if known != here {
+            self.forms.record = None;
+        }
+        if let View::Record(study) = self.route.view()
+            && self.forms.record.is_none()
+        {
+            let desk = self.desk.clone();
+            let record = cx.new(|cx| RecordView::new(study, &desk, window, cx));
+            let opens = cx.subscribe(&record, |shell, _, Opens(view), cx| shell.open(*view, cx));
+            self.forms.record = Some((study, record, opens));
         }
     }
 
@@ -179,6 +206,14 @@ impl Shell {
             let page = cx.new(|_| StudiesPage::new(desk, copies));
             let opens = cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx));
             self.forms.studies = Some((page, opens));
+        }
+        if self.route.view() != View::History {
+            self.forms.history = None;
+        } else if self.forms.history.is_none() {
+            let desk = self.desk.clone();
+            let page = cx.new(|_| HistoryPage::new(desk));
+            let opens = cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx));
+            self.forms.history = Some((page, opens));
         }
     }
 

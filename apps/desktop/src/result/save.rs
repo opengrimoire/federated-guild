@@ -1,7 +1,9 @@
 //! The button that saves a table as a file.
 
+use std::pin::Pin;
+
 use gpui::{Context, IntoElement, Render, SharedString, Task, Window, div, prelude::*};
-use guild_app::ProposalId;
+use guild_app::{Fault, ProposalId};
 use guild_study::RowUnit;
 
 use crate::format::table_name;
@@ -9,7 +11,7 @@ use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
 use crate::parts::problem::problem;
 use crate::parts::recent::Recent;
-use crate::texts::{Language, common, faults, file, language, result as words};
+use crate::texts::{Language, common, faults, file, history, language, result as words, study};
 use crate::theme::u;
 use crate::work::{Chosen, NoDialog, Work, choose_place};
 
@@ -18,6 +20,8 @@ use crate::work::{Chosen, NoDialog, Work, choose_place};
 pub enum Contents {
     /// The complete result of a study with this kind of rows.
     Result(RowUnit),
+    /// The numbers of a study that left this computer.
+    Sent,
 }
 
 impl Contents {
@@ -25,6 +29,7 @@ impl Contents {
     fn name(self, language: Language) -> &'static str {
         match self {
             Self::Result(_) => words::title(language),
+            Self::Sent => common::history(language),
         }
     }
 }
@@ -62,8 +67,13 @@ impl SaveTable {
         self.writing.forget();
         self.has_no_dialog = false;
         self.saved.ends();
-        let other = self.contents.name(language(cx));
-        let answer = choose_place(&table_name(&self.title, other), cx);
+        let language = language(cx);
+        let title = match self.contents {
+            Contents::Result(_) => self.title.clone(),
+            Contents::Sent => history::file_name(language, &self.title),
+        };
+        let name = table_name(&title, self.contents.name(language));
+        let answer = choose_place(&name, cx);
         self.choosing = Some(cx.spawn_in(window, async move |this, cx| {
             let answer = answer.await;
             // The window can be closed.
@@ -87,14 +97,19 @@ impl SaveTable {
         {
             let language = language(cx);
             let work = cx.global::<Work>();
-            let written = match self.contents {
+            let write: Pin<Box<dyn Future<Output = Result<(), Fault>>>> = match self.contents {
                 Contents::Result(row) => {
-                    work.export_result(self.study, &target, words::file_words(language, row))
+                    let words = words::file_words(language, row);
+                    Box::pin(work.export_result(self.study, &target, words))
+                }
+                Contents::Sent => {
+                    let words = study::file_words(language);
+                    Box::pin(work.export_numbers(self.study, &target, words))
                 }
             };
             Doing::waits(
                 |this: &mut Self| &mut this.writing,
-                written,
+                write,
                 |this, (), _, cx| this.saved.starts(|this| &mut this.saved, cx),
                 window,
                 cx,

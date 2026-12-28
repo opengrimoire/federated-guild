@@ -3,9 +3,13 @@
 use std::path::Path;
 
 use guild_app::{Exposure, GroupView, StudyLine, StudyPage};
+use guild_member::SentSum;
 use guild_study::{
     Analysis, Combine, FORMAT, Field, Level, Measure, RowUnit, Rules, Segment, Statistic, Study,
 };
+
+/// Seconds between the approval of the person and the first sum, in the example.
+const TIME_TO_DECIDE: i64 = 2 * 86_400;
 
 /// The name of the invented file. A scene opens it by this name, without a disk.
 pub const SALES: &str = "ventas 2025.csv";
@@ -153,7 +157,7 @@ pub fn content(title: &str) -> Study {
 }
 
 /// Everything about one study of the example.
-pub fn page(line: StudyLine, group: &GroupView, content: Study) -> StudyPage {
+pub fn page(line: StudyLine, group: &GroupView, content: Study, sent: Vec<SentSum>) -> StudyPage {
     let definition = String::from_utf8_lossy(&content.canonical_bytes()).into_owned();
     StudyPage {
         line,
@@ -163,7 +167,7 @@ pub fn page(line: StudyLine, group: &GroupView, content: Study) -> StudyPage {
         definition,
         asked: Some(group.members.clone()),
         participants: None,
-        approved: None,
+        approved: sent.first().map(|sum| sum.moment - TIME_TO_DECIDE),
         exposures: vec![
             Exposure::OthersTogether,
             Exposure::MemberList,
@@ -173,7 +177,7 @@ pub fn page(line: StudyLine, group: &GroupView, content: Study) -> StudyPage {
             Exposure::Participation,
             Exposure::Helpers,
         ],
-        sent: Vec::new(),
+        sent,
     }
 }
 
@@ -254,18 +258,33 @@ pub fn market() -> Vec<u8> {
 
 /// The file of a shop with the names that the study uses, one row for each day. The shop writes its jewels every second day, and none in one month.
 fn shop() -> Vec<u8> {
+    days(|month, day| {
+        let has_jewels = month != CLOSED && day % 2 == 0;
+        if has_jewels {
+            ("Joyería", 52_000)
+        } else {
+            ("Artesanías", 16_000)
+        }
+    })
+}
+
+/// The numbers of a restaurant. In the month when it was closed it only sold crafts.
+pub fn restaurant() -> Vec<u8> {
+    days(|month, _| match month {
+        CLOSED => ("Artesanías", 16_000),
+        _ => ("Alimentos y bebidas", 16_000),
+    })
+}
+
+/// A table with the names of the study and one row for each day, with the kind of shop and the usual cents of a day.
+fn days(kind_of: impl Fn(usize, u32) -> (&'static str, u32)) -> Vec<u8> {
     let mut lines = vec!["Fecha;Gasto por cliente;Clientes;Tipo de tienda".to_owned()];
     let mut day_of_year = 0_u32;
     for (month, days) in DAYS.iter().enumerate() {
         let month = month + 1;
         for day in 1..=*days {
             day_of_year += 1;
-            let has_jewels = month != CLOSED && day % 2 == 0;
-            let (kind, usual) = if has_jewels {
-                ("Joyería", 52_000)
-            } else {
-                ("Artesanías", 16_000)
-            };
+            let (kind, usual) = kind_of(month, day);
             let cents = usual + day_of_year * 137 % 4_000;
             let clients = 36 + day_of_year * 7 % 19;
             lines.push(format!(
