@@ -555,3 +555,59 @@ fn a_screen_reader_reads_the_example_of_an_empty_field(cx: &mut TestAppContext) 
     assert!(tree.unwrap().contains("Noches por mes"));
     assert_eq!(desk.text(), "", "the example is not a value");
 }
+
+#[gpui::test]
+fn a_click_on_old_letters_does_not_stop_the_app(cx: &mut TestAppContext) {
+    let mut desk = Desk::one(cx, "niños y niñas");
+    let end = desk.point_of("s y") + point(px(300.0), px(0.0));
+    desk.with(|field, window, cx| {
+        // No frame comes between the new text and the mouse.
+        field.set_text("añ", cx);
+        let press = |place, count| MouseDownEvent {
+            button: MouseButton::Left,
+            position: place,
+            modifiers: Modifiers::default(),
+            click_count: count,
+            first_mouse: false,
+        };
+        for count in 1..=3 {
+            field.on_press(&press(end, count), window, cx);
+            field.drag_to(end, window, cx);
+        }
+        assert_eq!(field.writing.selected(), "añ");
+        assert_eq!(field.character_index_for_point(end, window, cx), Some(2));
+        field.on_move(&Move(To::RowEnd), window, cx);
+        field.on_remove(&Remove(To::RowStart), window, cx);
+        assert_eq!(field.text(), "");
+    });
+}
+
+#[gpui::test]
+fn an_input_method_without_a_text_keeps_the_selection(cx: &mut TestAppContext) {
+    let mut desk = Desk::one(cx, "uno");
+    desk.press("ctrl-a");
+    desk.with(|field, window, cx| {
+        field.replace_and_mark_text_in_range(None, "", None, window, cx);
+        field.replace_text_in_range(None, "", window, cx);
+    });
+    assert_eq!(desk.selected(), "uno");
+}
+
+#[gpui::test]
+fn the_form_learns_that_a_part_did_not_fit(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx, Lines::One, Some(2));
+    let seen = Rc::new(RefCell::new(String::new()));
+    let last = seen.clone();
+    let field = desk.field.clone();
+    let _listener = desk.cx.update(|_, cx| {
+        cx.subscribe(&field, move |field, _: &FieldEvent, cx| {
+            field.read(cx).text().clone_into(&mut last.borrow_mut());
+        })
+    });
+    desk.with(|field, window, cx| {
+        field.replace_and_mark_text_in_range(None, "にほん", None, window, cx);
+    });
+    assert_eq!(*seen.borrow(), "にほん");
+    desk.press("home");
+    assert_eq!(*seen.borrow(), "にほ");
+}

@@ -172,7 +172,7 @@ impl Field {
 
     fn on_blur(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.is_window_away = !window.is_window_active();
-        self.writing.finish();
+        self.finish(window, cx);
         self.drag = None;
         self.blink = None;
         cx.notify();
@@ -223,11 +223,23 @@ impl Field {
         cx.emit(FieldEvent::Changed);
     }
 
+    /// Ends the text of an input method. The part that does not fit goes away, and that is a change.
+    fn finish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.writing.finish() {
+            self.changed(window, cx);
+        }
+    }
+
+    /// The position in the text of a point in the window. The letters on the screen can be older than the text.
+    fn position_at(&self, place: Point<Pixels>) -> usize {
+        self.writing.letter_at(self.shown.borrow().position(place))
+    }
+
     /// The position of a place, counted from the cursor.
     fn position(&self, to: To) -> usize {
         let head = self.writing.head();
         let shown = self.shown.borrow();
-        match to {
+        let position = match to {
             To::PreviousLetter => self.writing.previous_letter(head),
             To::NextLetter => self.writing.next_letter(head),
             To::PreviousWord => self.writing.previous_word(head),
@@ -246,11 +258,12 @@ impl Field {
             }
             To::Start => 0,
             To::End => self.text().len(),
-        }
+        };
+        self.writing.letter_at(position)
     }
 
     fn go(&mut self, to: To, selects: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.writing.finish();
+        self.finish(window, cx);
         let selection = self.writing.selection();
         let column = matches!(to, To::Above | To::Below).then(|| {
             let shown = self.shown.borrow();
@@ -282,7 +295,7 @@ impl Field {
     }
 
     fn on_select_all(&mut self, _: &SelectAll, window: &mut Window, cx: &mut Context<Self>) {
-        self.writing.finish();
+        self.finish(window, cx);
         self.writing.select_all();
         self.settle(window, cx);
         self.offer_selection(cx);
@@ -339,8 +352,8 @@ impl Field {
         window.focus(&self.focus, cx);
         window.request_virtual_keyboard();
         cx.stop_propagation();
-        self.writing.finish();
-        let position = self.shown.borrow().position(event.position);
+        self.finish(window, cx);
+        let position = self.position_at(event.position);
         let (grain, first) = match event.click_count {
             0 | 1 => (Grain::Letter, position..position),
             2 => (Grain::Word, self.writing.word_around(position)),
@@ -375,7 +388,7 @@ impl Field {
         let Some(drag) = &self.drag else {
             return;
         };
-        let position = self.shown.borrow().position(place);
+        let position = self.position_at(place);
         let part = match drag.grain {
             Grain::Letter => position..position,
             Grain::Word => self.writing.word_around(position),
@@ -421,8 +434,8 @@ impl Field {
         if self.is_read_only {
             return;
         }
-        self.writing.finish();
-        let position = self.shown.borrow().position(event.position);
+        self.finish(window, cx);
+        let position = self.position_at(event.position);
         self.writing.move_to(position, false);
         let item = cx.read_from_primary();
         if let Some(text) = item.and_then(|item| item.text()) {
@@ -455,14 +468,14 @@ impl Field {
             (Request::SetTextSelection, Some(ActionData::SetTextSelection(selection))) => {
                 let positions = self.spoken.borrow().positions(selection);
                 if let Some((anchor, head)) = positions {
-                    self.writing.finish();
+                    self.finish(window, cx);
                     self.writing.select(anchor, head);
                     self.settle(window, cx);
                 }
             }
             (Request::SetValue, Some(ActionData::Value(value))) => {
+                self.finish(window, cx);
                 self.change(window, cx, |writing| {
-                    writing.finish();
                     writing.select_all();
                     writing.write(None, value)
                 });
@@ -516,8 +529,8 @@ impl EntityInputHandler for Field {
         self.writing.unfinished().map(|part| self.count(&part))
     }
 
-    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        self.writing.finish();
+    fn unmark_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.finish(window, cx);
         cx.notify();
     }
 
@@ -530,6 +543,10 @@ impl EntityInputHandler for Field {
     ) {
         // Tab and enter belong to the form. Some systems also send them as text.
         if !text.is_empty() && text.chars().all(char::is_control) {
+            return;
+        }
+        // An input method that ends without a text does not remove the selection.
+        if text.is_empty() && range.is_none() && self.writing.unfinished().is_none() {
             return;
         }
         let range = range.map(|range| self.part(&range));
@@ -549,8 +566,7 @@ impl EntityInputHandler for Field {
             from_utf16(new_text, selected.start)..from_utf16(new_text, selected.end)
         });
         self.change(window, cx, |writing| {
-            writing.write_unfinished(range, new_text, selected);
-            true
+            writing.write_unfinished(range, new_text, selected)
         });
     }
 
@@ -593,7 +609,7 @@ impl EntityInputHandler for Field {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<usize> {
-        let position = self.shown.borrow().position(place);
+        let position = self.position_at(place);
         Some(to_utf16(&self.writing.text()[..position]))
     }
 

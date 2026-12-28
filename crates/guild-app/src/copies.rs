@@ -160,6 +160,7 @@ mod tests {
         let second = app(&place, "second");
         assert!(second.follow().await.is_ok());
         second.close().await;
+        let second = app(&place, "second");
         let folder = Folder::open(place.0.join("second")).unwrap();
         for part in &PARTS[1..] {
             let _ = std::fs::remove_file(with_end(&folder.database(), part));

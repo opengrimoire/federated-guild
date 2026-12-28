@@ -71,14 +71,15 @@ texts! {
     busy_yet:
         "The server has too much work now. The app keeps trying.",
         "El servidor tiene demasiado trabajo ahora. La aplicación lo sigue intentando.";
-    own_fault:
-        "The app has a fault. Close it and open it again.",
-        "La aplicación tiene una falla. Ciérrala y ábrela de nuevo.";
 }
 
 /// Says a fault after something that the person asked for.
 pub fn fault(language: Language, fault: &Fault) -> String {
     let [en, es] = match fault {
+        Fault::Broken => [
+            "The app has a fault. Close it and open it again.",
+            "La aplicación tiene una falla. Ciérrala y ábrela de nuevo.",
+        ],
         Fault::AlreadyOpen => [
             "The app is already open, or another program uses its folder. Close it and try again.",
             "La aplicación ya está abierta, u otro programa usa su carpeta. Ciérralo e intenta de nuevo.",

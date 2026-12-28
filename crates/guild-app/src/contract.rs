@@ -82,7 +82,7 @@ fn read_errors() -> Vec<ReadError> {
 
 fn faults() -> Vec<Fault> {
     let simple = every!(
-        Fault: AlreadyOpen, Folder, Keyring, KeyMissing, WrongKey, Storage, DamagedData, OtherVersion, NotACopy, WrongCopyKey, HasGroups, FileAccess, UnknownAnalysis, Unreachable, Untrusted, Setup, BadAnswer, Refused, UnknownToServer, UnknownInvitation, Changed, Busy, ServerFull, ServerFault, DamagedInvitation, BadAddress, BadName, TooRecent, Future, UnfitStudy, UnfitData, Unknown, NotAdministrator, FullGroup;
+        Fault: Broken, AlreadyOpen, Folder, Keyring, KeyMissing, WrongKey, Storage, DamagedData, OtherVersion, NotACopy, WrongCopyKey, HasGroups, FileAccess, UnknownAnalysis, Unreachable, Untrusted, Setup, BadAnswer, Refused, UnknownToServer, UnknownInvitation, Changed, Busy, ServerFull, ServerFault, DamagedInvitation, BadAddress, BadName, TooRecent, Future, UnfitStudy, UnfitData, Unknown, NotAdministrator, FullGroup;
         Fault::File { .. }, Fault::TooFew { .. }, Fault::ChangedSources { .. }, Fault::UnsafeGroup { .. }
     );
     let too_few = Fault::TooFew {

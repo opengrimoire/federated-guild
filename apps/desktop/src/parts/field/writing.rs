@@ -40,6 +40,8 @@ pub struct Writing {
     now: Content,
     /// The part that an input method can still change, for example an accent that waits for its letter.
     unfinished: Option<Range<usize>>,
+    /// The text before the unfinished part came.
+    before: Option<String>,
     past: Vec<Content>,
     future: Vec<Content>,
     /// The last change, when the next one can belong to the same step.
@@ -53,6 +55,7 @@ impl Writing {
             longest,
             now: Content::default(),
             unfinished: None,
+            before: None,
             past: Vec::new(),
             future: Vec::new(),
             last: None,
@@ -127,6 +130,7 @@ impl Writing {
             if new.is_empty() && (range.is_empty() || !text.is_empty()) {
                 return false;
             }
+            self.future.clear();
             if new.is_empty() {
                 self.step(Kind::Removed, true);
             } else {
@@ -135,42 +139,61 @@ impl Writing {
             }
         }
         self.put(&range, &new);
+        self.end_unfinished();
         true
     }
 
-    /// Shows a text that an input method did not finish. `selected` counts from its start.
+    /// Shows a text that an input method did not finish. `selected` counts from its start. Tells whether something changed.
     pub fn write_unfinished(
         &mut self,
         range: Option<Range<usize>>,
         text: &str,
         selected: Option<Range<usize>>,
-    ) {
+    ) -> bool {
+        let text = self.clean(text);
+        // Some systems also say that nothing is unfinished when nothing was.
+        if text.is_empty() && self.unfinished.is_none() {
+            return false;
+        }
         let was_unfinished = self.unfinished.take();
         let range = self.part(range.or_else(|| was_unfinished.clone()));
-        let text = self.clean(text);
         if was_unfinished.is_none() {
+            self.before = Some(self.now.text.clone());
             let joins = range.is_empty() && self.continues_word(range.start, &text);
             self.step(Kind::Typed, joins);
         }
         self.put(&range, &text);
-        if !text.is_empty() {
+        if text.is_empty() {
+            self.end_unfinished();
+        } else {
             self.unfinished = Some(range.start..range.start + text.len());
         }
         if let Some(selected) = selected {
             self.now.anchor = self.letter_at(range.start + selected.start);
             self.now.head = self.letter_at(range.start + selected.end);
         }
+        true
     }
 
-    /// Keeps the unfinished text, as much as fits.
-    pub fn finish(&mut self) {
+    /// Keeps the unfinished text, as much as fits. Tells whether a part did not fit.
+    pub fn finish(&mut self) -> bool {
         let Some(range) = self.unfinished.take() else {
-            return;
+            return false;
         };
         let text = &self.now.text[range.clone()];
         let end = range.start + self.shortened(text, &range).len();
-        if end < range.end {
+        let is_shorter = end < range.end;
+        if is_shorter {
             self.put(&(end..range.end), "");
+        }
+        self.end_unfinished();
+        is_shorter
+    }
+
+    /// A cancelled accent leaves the text as it was, so the steps that a person took back can still come again.
+    fn end_unfinished(&mut self) {
+        if self.before.take().is_some_and(|text| text != self.now.text) {
+            self.future.clear();
         }
     }
 
@@ -245,7 +268,7 @@ impl Writing {
     }
 
     /// The start of the letter that contains a position.
-    fn letter_at(&self, position: usize) -> usize {
+    pub fn letter_at(&self, position: usize) -> usize {
         let text = &self.now.text;
         if position >= text.len() {
             return text.len();
@@ -276,7 +299,6 @@ impl Writing {
 
     /// Keeps the text before a change, except when the change belongs to the last step.
     fn step(&mut self, kind: Kind, joins: bool) {
-        self.future.clear();
         if !(joins && self.last == Some(kind)) {
             if self.past.len() == STEPS {
                 self.past.remove(0);
@@ -299,6 +321,7 @@ impl Writing {
         ways: impl Fn(&mut Self) -> (&mut Vec<Content>, &mut Vec<Content>),
     ) -> bool {
         self.unfinished = None;
+        self.end_unfinished();
         self.last = None;
         // A cancelled input method leaves a step without a difference.
         while let Some(next) = ways(self).0.pop() {
@@ -568,6 +591,47 @@ mod tests {
     }
 
     #[test]
+    fn a_cancelled_accent_changes_nothing() {
+        let mut writing = one("");
+        type_letters(&mut writing, "uno dos");
+        writing.undo();
+        assert_eq!(writing.text(), "uno ");
+        writing.select_all();
+        assert!(!writing.write_unfinished(None, "", None));
+        assert_eq!(writing.selected(), "uno ");
+        writing.select(4, 4);
+        assert!(writing.write_unfinished(None, "´", None));
+        assert!(writing.write_unfinished(None, "", None));
+        assert!(writing.redo(), "the step that was taken back still comes");
+        assert_eq!(writing.text(), "uno dos");
+    }
+
+    #[test]
+    fn a_finished_accent_ends_the_steps_that_were_taken_back() {
+        for ends_with_write in [true, false] {
+            let mut writing = one("");
+            type_letters(&mut writing, "uno dos");
+            writing.undo();
+            writing.write_unfinished(None, "é", None);
+            if ends_with_write {
+                writing.write(None, "é");
+            } else {
+                writing.finish();
+            }
+            assert!(!writing.redo());
+            assert_eq!(writing.text(), "uno é");
+        }
+        let mut writing = one("");
+        type_letters(&mut writing, "uno dos");
+        writing.undo();
+        writing.write_unfinished(None, "´", None);
+        writing.undo();
+        assert!(!writing.text().contains("dos"));
+        assert!(writing.redo());
+        assert_eq!(writing.text(), "uno ´");
+    }
+
+    #[test]
     fn a_pasted_text_loses_what_nobody_sees() {
         let mut writing = one("");
         writing.write(None, "\u{0}uno\r\ndos\ttres\u{1b}[31m\u{2028}cuatro\r\n");
@@ -597,7 +661,8 @@ mod tests {
         let mut writing = Writing::new(Lines::One, Some(3));
         writing.replace_all("ab");
         writing.write_unfinished(None, "にほん", None);
-        writing.finish();
+        assert!(writing.finish());
+        assert!(!writing.finish());
         assert_eq!(writing.text(), "abに");
     }
 

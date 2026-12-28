@@ -76,27 +76,16 @@ impl Rows {
                 let letter = &whole.runs[place.run_ix].glyphs[place.glyph_ix];
                 (start + letter.index, letter.position.x)
             });
-            let mut from = (start, Pixels::ZERO);
-            for (next, left) in breaks {
-                let last = text[from.0..next].char_indices().next_back();
+            let end = start + line.len();
+            for (part, end, left) in parts(text, start..end, breaks) {
                 rows.push(Row {
-                    part: from.0..next,
-                    // The position after the last letter belongs to the next row.
-                    end: from.0 + last.map_or(0, |(place, _)| place),
+                    part,
+                    end,
                     line: number,
                     start,
-                    left: from.1,
+                    left,
                 });
-                from = (next, left);
             }
-            let end = start + line.len();
-            rows.push(Row {
-                part: from.0..end,
-                end,
-                line: number,
-                start,
-                left: from.1,
-            });
             start = end + 1;
         }
         Self {
@@ -203,5 +192,66 @@ impl Rows {
     fn x_in(&self, row: &Row, position: usize) -> Pixels {
         let line = &self.lines[row.line].unwrapped_layout;
         line.x_for_index(position - row.start) - row.left
+    }
+}
+
+/// Divides a line into rows. Gives the part of each row, the last position of the cursor in it, and what is before it.
+///
+/// The letters of Arabic and Hebrew come from right to left, so a row can start before the row above. Such a row has no part of its own: the cursor is then not at its letter, but no letter is lost.
+fn parts(
+    text: &str,
+    line: Range<usize>,
+    breaks: impl Iterator<Item = (usize, Pixels)>,
+) -> Vec<(Range<usize>, usize, Pixels)> {
+    let mut rows = Vec::new();
+    let mut from = (line.start, Pixels::ZERO);
+    for (next, left) in breaks {
+        let next = text.floor_char_boundary(next).clamp(from.0, line.end);
+        let last = text[from.0..next].char_indices().next_back();
+        // The position after the last letter belongs to the next row.
+        let end = from.0 + last.map_or(0, |(place, _)| place);
+        rows.push((from.0..next, end, from.1));
+        from = (next, left);
+    }
+    rows.push((from.0..line.end, line.end, from.1));
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rows(text: &str, breaks: &[(usize, f32)]) -> Vec<(Range<usize>, usize)> {
+        let breaks = breaks.iter().map(|&(place, left)| (place, px(left)));
+        let rows = parts(text, 0..text.len(), breaks).into_iter();
+        rows.map(|(part, end, _)| (part, end)).collect()
+    }
+
+    #[test]
+    fn the_cursor_stays_before_the_last_space_of_a_row() {
+        let rows = rows("el año pasado", &[(3, 20.0), (8, 60.0)]);
+        assert_eq!(rows, [(0..3, 2), (3..8, 7), (8..14, 14)]);
+    }
+
+    #[test]
+    fn letters_from_right_to_left_do_not_stop_the_app() {
+        // "Annual sales" in Arabic. The first row on the screen has the end of the text.
+        let text = "المبيعات السنوية";
+        for breaks in [&[(17, 40.0), (5, 80.0)][..], &[(99, 40.0), (0, 80.0)]] {
+            let rows = rows(text, breaks);
+            assert_eq!(
+                rows.len(),
+                breaks.len() + 1,
+                "one for each row on the screen"
+            );
+            assert_eq!((rows[0].0.start, rows[2].0.end), (0, text.len()));
+            for pair in rows.windows(2) {
+                assert_eq!(pair[0].0.end, pair[1].0.start);
+            }
+            for (part, end) in rows {
+                assert!(part.start <= end && end <= part.end);
+                assert!(text.is_char_boundary(end) && text.is_char_boundary(part.start));
+            }
+        }
     }
 }

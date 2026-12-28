@@ -90,6 +90,7 @@ export const es: Texts = {
     damaged: "Una organización envió algo que dañó el total.",
   },
   faults: {
+    broken: "La aplicación tiene una falla. Ciérrala y ábrela de nuevo.",
     already_open:
       "La aplicación ya está abierta, u otro programa usa su carpeta. Ciérralo e intenta de nuevo.",
     folder:

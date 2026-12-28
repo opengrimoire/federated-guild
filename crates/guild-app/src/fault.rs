@@ -9,6 +9,8 @@ use serde::Serialize;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "code", rename_all = "snake_case")]
 pub enum Fault {
+    /// The app itself has a fault.
+    Broken,
     /// Another program works with the same folder.
     AlreadyOpen,
     /// The folder of the app cannot be used.

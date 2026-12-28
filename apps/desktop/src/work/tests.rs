@@ -53,9 +53,9 @@ fn the_window_stays_free_while_the_core_is_slow(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     let (finish, finished) = oneshot::channel();
     let (screen, window) = cx.add_window_view(|_, cx| {
-        let answer = work.run(|_| finished);
+        let answer = work.run(|_| async move { finished.await.map_err(|_| Fault::Folder) });
         cx.spawn(async move |screen, cx| {
-            let answer = answer.await.map_err(|_| Fault::Folder);
+            let answer = answer.await;
             screen
                 .update(cx, |screen: &mut Screen, cx| {
                     screen.answer = answer.into();
@@ -92,6 +92,7 @@ fn a_screen_that_closes_does_not_stop_its_action() {
     drop(engine.work().run(|_| async move {
         tokio::time::sleep(Duration::from_millis(100)).await;
         action.store(true, Ordering::SeqCst);
+        Ok(())
     }));
     assert!(!done.load(Ordering::SeqCst));
     // The end of the program waits for it.
@@ -146,5 +147,20 @@ fn a_person_can_try_again_after_a_fault(cx: &mut TestAppContext) {
     desk.update(cx, Desk::try_again);
     assert_eq!(overview(&desk, cx), Loaded::Waiting);
     until(cx, |cx| overview(&desk, cx).ready().is_some());
+    engine.close();
+}
+
+#[test]
+fn a_fault_of_the_app_does_not_end_the_window() {
+    let folder = Folder::new();
+    let engine = folder.engine();
+    let (start, started) = oneshot::channel::<()>();
+    let answer = engine.work().run(|_| async move {
+        started.await.expect("nobody started the action");
+        Ok(())
+    });
+    drop(start);
+    assert_eq!(engine.runtime.block_on(answer), Err(Fault::Broken));
+    // The lock of a broken action is free, so the end does not wait for it.
     engine.close();
 }

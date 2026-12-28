@@ -34,6 +34,7 @@ export type Failure = (typeof FAILURES)[number];
 
 /** Problems that have only a name. */
 export const SIMPLE_FAULTS = [
+  "broken",
   "already_open",
   "folder",
   "keyring",

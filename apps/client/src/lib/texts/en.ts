@@ -116,6 +116,7 @@ export const en = {
     damaged: "An organization sent something that damaged the total.",
   } satisfies Record<Failure, string>,
   faults: {
+    broken: "The app has a fault. Close it and open it again.",
     already_open: "The app is already open, or another program uses its folder. Close it and try again.",
     folder: "The app cannot use its folder. Look if the disk is full and if your account can write there.",
     keyring:

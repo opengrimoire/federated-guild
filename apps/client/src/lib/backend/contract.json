@@ -601,6 +601,9 @@
   ],
   "fault": [
     {
+      "code": "broken"
+    },
+    {
       "code": "already_open"
     },
     {

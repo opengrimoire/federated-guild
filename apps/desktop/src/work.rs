@@ -8,7 +8,6 @@ mod tests;
 use std::collections::VecDeque;
 use std::future::{Future, pending};
 use std::io;
-use std::panic::resume_unwind;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -115,11 +114,14 @@ impl Work {
         })
     }
 
-    /// Starts an action and gives its answer. Who drops the answer stops only the wait and never the action, because half an approval must not exist.
-    pub fn run<T, F>(&self, action: impl FnOnce(Arc<App>) -> F) -> impl Future<Output = T> + 'static
+    /// Starts an action and gives its answer. Who drops the answer stops only the wait and never the action, because half an approval must not exist. An action with a fault of its own answers [`Fault::Broken`], so the window stays and the data can close.
+    pub fn run<T, F>(
+        &self,
+        action: impl FnOnce(Arc<App>) -> F,
+    ) -> impl Future<Output = Result<T, Fault>> + 'static
     where
         T: Send + 'static,
-        F: Future<Output = T> + Send + 'static,
+        F: Future<Output = Result<T, Fault>> + Send + 'static,
     {
         let started = Arc::clone(&self.busy).try_read_owned().ok().map(|busy| {
             let action = action(Arc::clone(&self.app));
@@ -132,7 +134,7 @@ impl Work {
             match started {
                 Some(action) => match action.await {
                     Ok(answer) => answer,
-                    Err(error) if error.is_panic() => resume_unwind(error.into_panic()),
+                    Err(error) if error.is_panic() => Err(Fault::Broken),
                     Err(_) => pending().await,
                 },
                 // The program ends, so nobody reads the answer.

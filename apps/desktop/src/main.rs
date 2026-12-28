@@ -16,7 +16,9 @@ mod texts;
 mod theme;
 mod work;
 
+use std::cell::Cell;
 use std::process::ExitCode;
+use std::rc::Rc;
 
 use gpui::{App, AppContext, WindowOptions};
 use guild_app::Options;
@@ -52,12 +54,14 @@ fn main() -> ExitCode {
         }
     };
     let work = engine.work();
+    let end = Rc::new(Cell::new(ExitCode::SUCCESS));
+    let at_end = end.clone();
     // It returns when the last window is closed.
     gpui_platform::application()
         .with_assets(Assets)
-        .run(move |cx| start(work, cx));
+        .run(move |cx| start(work, at_end, cx));
     engine.close();
-    ExitCode::SUCCESS
+    end.get()
 }
 
 /// The options of the command line, with the usual data folder of this system.
@@ -66,7 +70,8 @@ fn options() -> Result<Options, String> {
     Options::from_arguments(folder.join(APP_ID), std::env::args_os().skip(1))
 }
 
-fn start(work: Work, cx: &mut App) {
+/// Opens the window. `end` gets the exit code of a program without one.
+fn start(work: Work, end: Rc<Cell<ExitCode>>, cx: &mut App) {
     cx.set_app_identity(APP_ID, APP_NAME);
     cx.set_global(work);
     if let Err(error) = load_fonts(cx) {
@@ -84,6 +89,7 @@ fn start(work: Work, cx: &mut App) {
     cx.spawn(async move |cx| {
         if let Err(error) = window.await {
             eprintln!("The window did not open: {error}");
+            end.set(ExitCode::FAILURE);
             cx.update(|cx| cx.quit());
         }
     })

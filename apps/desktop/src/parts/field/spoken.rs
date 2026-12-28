@@ -63,6 +63,9 @@ impl Spoken {
         let mut pieces = Vec::new();
         for row in 0..shown.rows.count() {
             let part = shown.rows.part_with_break(row);
+            if part.is_empty() && row + 1 < shown.rows.count() {
+                continue;
+            }
             let letters = lengths(&text[part.clone()]);
             let mut start = part.start;
             // An empty text also has one node, where the cursor is.
