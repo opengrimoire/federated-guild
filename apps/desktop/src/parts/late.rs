@@ -2,12 +2,12 @@
 
 use std::time::Duration;
 
-use gpui::accesskit::Live;
 use gpui::{
-    AnyElement, App, Div, ElementId, IntoElement, ParentElement, RenderOnce, Role, SharedString,
-    Styled, Window, div, prelude::*,
+    AnyElement, App, Div, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
+    Window, div, prelude::*,
 };
 
+use crate::parts::news::news;
 use crate::parts::style::TextStyles;
 use crate::theme::{theme, u};
 
@@ -60,14 +60,9 @@ impl RenderOnce for Late {
             false
         });
         in_the_middle(is_late.read(cx).then(|| {
-            div()
-                .id("late")
+            news("late", Some(self.text))
                 .debug_selector(|| "late".into())
-                .role(Role::Status)
-                .aria_label(self.text.clone())
-                .a11y_synthetic_children(|builder| builder.parent_node().set_live(Live::Polite))
                 .text_color(theme(cx).text_2)
-                .child(self.text)
                 .into_any_element()
         }))
     }

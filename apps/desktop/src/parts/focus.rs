@@ -32,6 +32,10 @@ pub fn place_of(focus: &FocusHandle) -> impl IntoElement + use<> {
     let focus = focus.clone();
     canvas(
         move |place: Bounds<gpui::Pixels>, window, cx| {
+            #[cfg(test)]
+            if focus.is_focused(window) {
+                cx.set_global(Place(place));
+            }
             if focus.is_focused(window) && std::mem::take(&mut cx.default_global::<Reveal>().0) {
                 window.request_autoscroll(place);
             }
@@ -40,6 +44,19 @@ pub fn place_of(focus: &FocusHandle) -> impl IntoElement + use<> {
     )
     .absolute()
     .inset_0()
+}
+
+/// Where the control with the focus is.
+#[cfg(test)]
+struct Place(Bounds<gpui::Pixels>);
+
+#[cfg(test)]
+impl Global for Place {}
+
+/// Where the control with the focus was in the last frame.
+#[cfg(test)]
+pub fn focused_place(cx: &App) -> Option<Bounds<gpui::Pixels>> {
+    cx.try_global::<Place>().map(|place| place.0)
 }
 
 /// Moves the focus to the next control.

@@ -1,0 +1,160 @@
+//! Goes through each scene as a person with only a keyboard and as a screen reader.
+
+use std::collections::HashMap;
+
+use gpui::{Bounds, Pixels, Size, TestAppContext, VisualTestContext, px, size};
+use guild_app::{Language, Percent, Preferences};
+use serde_json::Value;
+
+use super::{SCENES, Scene, Stage};
+use crate::parts::focus::focused_place;
+use crate::testing::{frames, keys};
+
+/// The smallest window and the usual one.
+const SIZES: [(f32, f32); 2] = [(800.0, 560.0), (1280.0, 800.0)];
+/// The usual size, and twice as large as with the largest text of the system.
+const ZOOMS: [Percent; 2] = [Percent(100), Percent(200)];
+/// Controls that a person uses, by the name of their role. Each one needs a name.
+const CONTROLS: [&str; 14] = [
+    "Button",
+    "CheckBox",
+    "ComboBox",
+    "EditableComboBox",
+    "ListBoxOption",
+    "MenuItem",
+    "MultilineTextInput",
+    "RadioButton",
+    "RadioGroup",
+    "SearchInput",
+    "Switch",
+    "Tab",
+    "Table",
+    "TextInput",
+];
+/// Parts that need a name too, so that a screen reader can tell them from others.
+const NAMED: [&str; 5] = ["Dialog", "Image", "ListBox", "Menu", "TabList"];
+
+/// What a screen reader gets.
+struct Tree(Value);
+
+impl Tree {
+    fn of(cx: &mut VisualTestContext) -> Self {
+        let text = cx.update(|window, _| window.debug_a11y_tree_json());
+        Self(serde_json::from_str(&text.unwrap()).unwrap())
+    }
+
+    fn node(&self, id: &str) -> &Value {
+        &self.0["nodes"][id]
+    }
+
+    /// The nodes in the order of reading.
+    fn order(&self) -> Vec<&str> {
+        let mut order = Vec::new();
+        let mut next = vec![self.0["root"].as_str().unwrap()];
+        while let Some(id) = next.pop() {
+            order.push(id);
+            let children = self.node(id)["children"].as_array();
+            let children = children.into_iter().flatten().rev();
+            next.extend(children.map(|child| child.as_str().unwrap()));
+        }
+        order
+    }
+
+    fn focus(&self) -> Option<&str> {
+        self.0["gpui_focus"].as_str()
+    }
+
+    fn stops(&self) -> u64 {
+        self.0["frame"]["tab_stop_count"].as_u64().unwrap()
+    }
+}
+
+fn role(node: &Value) -> &str {
+    node["aria"]["role"].as_str().unwrap_or_default()
+}
+
+fn has_name(node: &Value) -> bool {
+    let label = node["aria"]["label"].as_str();
+    label.is_some_and(|label| !label.trim().is_empty())
+}
+
+fn open<'a>(
+    scene: &Scene,
+    zoom: Percent,
+    window: Size<Pixels>,
+    cx: &'a mut TestAppContext,
+) -> &'a mut VisualTestContext {
+    let look = Preferences {
+        language: Some(Language::Es),
+        zoom,
+        ..Preferences::default()
+    };
+    cx.update(|cx| scene.prepare(look, cx)).unwrap();
+    let (_, cx) = cx.add_window_view(|window, cx| Stage::new(scene, window, cx));
+    cx.simulate_accessibility_activation();
+    cx.simulate_resize(window);
+    frames(cx);
+    cx
+}
+
+/// Every part that needs a name has one, and everything that takes the keyboard is a known control.
+fn check_names(tree: &Tree, at: &str) {
+    for id in tree.order() {
+        let node = tree.node(id);
+        let role = role(node);
+        if CONTROLS.contains(&role) || NAMED.contains(&role) {
+            assert!(has_name(node), "{at}: a {role} has no name: {node}");
+        }
+    }
+}
+
+/// The tab key visits each control once, in the order of reading, and each one is visible then.
+fn check_keyboard(window: Size<Pixels>, at: &str, cx: &mut VisualTestContext) {
+    let stops = Tree::of(cx).stops();
+    let inside = Bounds::new(gpui::point(px(0.0), px(0.0)), window);
+    let mut seen = HashMap::new();
+    let mut before = None;
+    for stop in 0..stops {
+        keys("tab", cx);
+        frames(cx);
+        let tree = Tree::of(cx);
+        let id = tree
+            .focus()
+            .unwrap_or_else(|| panic!("{at}: stop {stop} is not in the tree of a screen reader"));
+        let node = tree.node(id);
+        let place = tree.order().iter().position(|&other| other == id);
+        assert!(
+            CONTROLS.contains(&role(node)),
+            "{at}: the keyboard stops at something that is not a control: {node}"
+        );
+        assert_eq!(
+            seen.insert(id.to_owned(), ()),
+            None,
+            "{at}: twice at {node}"
+        );
+        assert!(place > before, "{at}: not in the order of reading: {node}");
+        before = place;
+        let bounds = cx.update(|_, cx| focused_place(cx));
+        let bounds = bounds.unwrap_or_else(|| panic!("{at}: no place for {node}"));
+        assert!(
+            inside.contains(&bounds.origin) && inside.contains(&bounds.bottom_right()),
+            "{at}: outside of the window at {bounds:?}: {node}"
+        );
+    }
+}
+
+#[gpui::test]
+fn every_scene_works_with_a_keyboard_and_a_screen_reader(cx: &mut TestAppContext) {
+    for scene in SCENES {
+        for zoom in ZOOMS {
+            for (width, height) in SIZES {
+                let at = format!("{} at {width} with {zoom:?}", scene.name);
+                let window = size(px(width), px(height));
+                let mut cx = cx.new_app();
+                let cx = open(scene, zoom, window, &mut cx);
+                check_names(&Tree::of(cx), &at);
+                check_keyboard(window, &at, cx);
+            }
+        }
+    }
+}

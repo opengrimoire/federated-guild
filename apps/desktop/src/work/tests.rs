@@ -120,7 +120,7 @@ fn the_desk_shows_every_change(cx: &mut TestAppContext) {
         organization: Some("Shop 0".to_owned()),
         code: Some(CODE.to_owned()),
     };
-    drop(work.run(|app| async move { app.create_group(group).await }));
+    drop(work.run(|core| async move { core.create_group(group).await }));
     until(cx, |cx| {
         let overview = overview(&desk, cx);
         overview.ready().is_some_and(|overview| {
@@ -135,7 +135,7 @@ fn the_desk_shows_every_change(cx: &mut TestAppContext) {
 fn a_person_can_try_again_after_a_fault(cx: &mut TestAppContext) {
     let folder = Folder::new();
     let other = folder.engine();
-    let opened = other.work().run(|app| async move { app.follow().await });
+    let opened = other.work().run(|core| async move { core.follow().await });
     other.runtime.block_on(opened).unwrap();
     let engine = folder.engine();
     let desk = desk(engine.work(), cx);

@@ -32,6 +32,10 @@ gpui_platform = { workspace = true, features = ["wayland", "x11"] }
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
 guild-lab.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_platform = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

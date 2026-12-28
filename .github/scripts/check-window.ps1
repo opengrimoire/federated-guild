@@ -92,12 +92,11 @@ Measure-Idle $app
 Save-Image 'app'
 Close-Program $app
 
-# The trial page.
-$log = Join-Path $Output 'trial'
-$trial = Open-Program @('--scene', 'trial') $log
-Measure-Idle $trial
-Save-Image 'trial'
-$window = [System.Windows.Automation.AutomationElement]::FromHandle($trial.MainWindowHandle)
+# The page with all controls.
+$page = Open-Program @('--scene', 'controls') (Join-Path $Output 'controls')
+Measure-Idle $page
+Save-Image 'controls'
+$window = [System.Windows.Automation.AutomationElement]::FromHandle($page.MainWindowHandle)
 $question = Find-Part $window 'Question'
 $window.FindAll($scope, [System.Windows.Automation.Condition]::TrueCondition) | Select-Object -First 40 | ForEach-Object {
     Write-Output "part: $($_.Current.ControlType.ProgrammaticName) '$($_.Current.Name)'"
@@ -112,17 +111,17 @@ $word = $letters.DocumentRange.Clone()
 $word.ExpandToEnclosingUnit([System.Windows.Automation.Text.TextUnit]::Word)
 Write-Output "first word: '$($word.GetText(-1))'"
 Assert 'the place of the letters' ($letters.DocumentRange.GetBoundingRectangles().Count -gt 0)
-$cell = Find-Part $window 'January'
+$cell = Find-Part $window 'January 2025'
 Assert 'the table' ($null -ne (Find-Part $window 'Nights by month') -and $null -ne $cell)
-$null = Find-Part $window 'Waiting'
-(Find-Part $window 'Send').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-$null = Find-Part $window 'Sent'
-Write-Output 'ok: the button changes the status'
-Save-Image 'trial-sent'
+$null = Find-Part $window 'Nothing'
+(Find-Part $window 'Approve').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+$null = Find-Part $window 'main'
+Write-Output 'ok: a button works from outside'
+Save-Image 'controls-after'
 
 # The keyboard needs the focus of the system, so it comes last.
 $question.SetFocus()
-[System.Windows.Forms.SendKeys]::SendWait('{F5}')
-$null = Wait-Until 'the measured scroll' { (Get-Content "$log.out.txt" -Raw) -match 'frames per second' }
-Get-Content "$log.out.txt"
-Close-Program $trial
+[System.Windows.Forms.SendKeys]::SendWait("{END}{!}")
+$null = Wait-Until 'the key' { $value.Current.Value -eq '¿Cuántos niños?!' }
+Write-Output 'ok: the keyboard writes'
+Close-Program $page

@@ -12,14 +12,16 @@ const QUESTION: &str = "¿Cuántos niños vinieron el último año?";
 /// A page with one field that is narrower than its texts.
 struct Page {
     field: Entity<Field>,
+    show: fn(TextField) -> TextField,
 }
 
 impl Render for Page {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let field = (self.show)(TextField::new(&self.field, "Pregunta").without_label());
         div()
             .size_full()
             .p(px(20.0))
-            .child(div().w(px(240.0)).child(self.field.clone()))
+            .child(div().w(px(240.0)).child(field))
     }
 }
 
@@ -31,7 +33,7 @@ struct Desk<'a> {
 
 impl<'a> Desk<'a> {
     fn new(cx: &'a mut TestAppContext, lines: Lines, longest: Option<usize>) -> Self {
-        Self::made(cx, lines, longest, |field| field)
+        Self::made(cx, lines, longest, |field| field, |field| field)
     }
 
     fn made(
@@ -39,13 +41,15 @@ impl<'a> Desk<'a> {
         lines: Lines,
         longest: Option<usize>,
         finish: impl FnOnce(Field) -> Field,
+        show: fn(TextField) -> TextField,
     ) -> Self {
         cx.update(|cx| {
             crate::testing::dress(cx);
             bind(cx);
         });
         let (page, cx) = cx.add_window_view(|window, cx| Page {
-            field: cx.new(|cx| finish(Field::new("Pregunta", lines, longest, window, cx))),
+            field: cx.new(|cx| finish(Field::new(lines, longest, window, cx))),
+            show,
         });
         let field = page.read_with(cx, |page, _| page.field.clone());
         let mut desk = Self { field, cx };
@@ -424,7 +428,8 @@ fn an_input_method_changes_its_text(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_text_that_nobody_can_change(cx: &mut TestAppContext) {
-    let mut desk = Desk::made(cx, Lines::One, None, Field::read_only).write("clave larga");
+    let mut desk =
+        Desk::made(cx, Lines::One, None, Field::read_only, |field| field).write("clave larga");
     desk.cx.simulate_input("x");
     desk.press("backspace delete ctrl-shift-left ctrl-x ctrl-v ctrl-z");
     assert_eq!(desk.text(), "clave larga");
@@ -445,9 +450,11 @@ fn only_a_person_makes_a_change(cx: &mut TestAppContext) {
     let changes = Rc::new(RefCell::new(0));
     let count = changes.clone();
     let field = desk.field.clone();
-    let _listener = desk
-        .cx
-        .update(|_, cx| cx.subscribe(&field, move |_, _: &FieldEvent, _| *count.borrow_mut() += 1));
+    let _listener = desk.cx.update(|_, cx| {
+        cx.subscribe(&field, move |_, event: &FieldEvent, _| {
+            *count.borrow_mut() += usize::from(*event == FieldEvent::Changed);
+        })
+    });
     desk.with(|field, _, cx| field.set_text("uno", cx));
     desk.press("left ctrl-a ctrl-c");
     assert_eq!(*changes.borrow(), 0);
@@ -475,8 +482,9 @@ fn the_cursor_rests_when_nobody_writes(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_screen_reader_reads_the_field(cx: &mut TestAppContext) {
-    let mut desk = Desk::several(cx, "Año nuevo\nen la playa");
-    desk.with(|field, _, cx| field.set_error(Some("Falta el mes".into()), cx));
+    let error = |field: TextField| field.error(Some("Falta el mes".into()));
+    let mut desk =
+        Desk::made(cx, Lines::Several, None, |field| field, error).write("Año nuevo\nen la playa");
     desk.cx.simulate_accessibility_activation();
     desk.press("shift-left");
     let tree = desk
@@ -547,8 +555,8 @@ fn a_screen_reader_learns_where_the_letters_are(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_screen_reader_reads_the_example_of_an_empty_field(cx: &mut TestAppContext) {
-    let example = |field: Field| field.with_placeholder("Noches por mes");
-    let mut desk = Desk::made(cx, Lines::One, None, example);
+    let example = |field: TextField| field.placeholder("Noches por mes");
+    let mut desk = Desk::made(cx, Lines::One, None, |field| field, example);
     desk.cx.simulate_accessibility_activation();
     desk.press("home");
     let tree = desk.cx.update(|window, _| window.debug_a11y_tree_json());

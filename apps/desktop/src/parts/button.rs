@@ -57,6 +57,7 @@ pub struct Button {
     label: SharedString,
     icon: Option<Icon>,
     has_only_icon: bool,
+    has_arrow: bool,
     look: Look,
     is_selected: Option<bool>,
     is_open: Option<bool>,
@@ -74,6 +75,7 @@ impl Button {
             label: label.into(),
             icon: None,
             has_only_icon: false,
+            has_arrow: false,
             look: Look::Quiet,
             is_selected: None,
             is_open: None,
@@ -126,6 +128,17 @@ impl Button {
     /// Shows how its action goes, in the button itself.
     pub fn status(mut self, status: Option<Status>) -> Self {
         self.status = status;
+        self
+    }
+
+    /// Whether nobody can press it.
+    pub fn is_disabled(&self) -> bool {
+        self.is_disabled
+    }
+
+    /// Puts an arrow at the end, for a button that opens a list.
+    pub fn arrow(mut self) -> Self {
+        self.has_arrow = true;
         self
     }
 
@@ -264,7 +277,13 @@ impl RenderOnce for Button {
                         .children(picture.map(|picture| icon(picture).size(u(picture_size))))
                         .children(text)
                 };
-                let usual = content(self.icon, (!self.has_only_icon).then_some(self.label));
+                let usual = content(self.icon, (!self.has_only_icon).then_some(self.label))
+                    .children(self.has_arrow.then(|| {
+                        icon(Icon::Down)
+                            .size(u(13.0))
+                            .turned(is_open)
+                            .text_color(colors.text_2)
+                    }));
                 match status {
                     None => button.child(usual),
                     // The usual text still gives the width.

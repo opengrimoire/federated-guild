@@ -1,0 +1,41 @@
+//! Saves an image of each example state of the app, for a person to look at.
+
+use std::process::Command;
+
+use crate::files;
+
+/// The folder of the images. Git ignores it.
+const FOLDER: &str = "target/shots";
+const TEST: &str = "scenes::images::save_the_images";
+
+/// Saves the images of all scenes, or of one.
+///
+/// # Errors
+///
+/// Fails when the folder cannot be made or the app cannot draw the images.
+pub fn run(scene: Option<&str>) -> Result<(), String> {
+    if !cfg!(target_os = "linux") {
+        return Err(
+            "Images need Linux, because GPUI draws without a window only there.".to_owned(),
+        );
+    }
+    let folder = files::root().join(FOLDER);
+    std::fs::create_dir_all(&folder).map_err(|error| format!("No folder for images: {error}"))?;
+    let mut tests = Command::new(env!("CARGO"));
+    tests
+        .args(["test", "--locked", "--package", "guild-desktop", "--"])
+        .args(["--ignored", "--exact", TEST])
+        .current_dir(files::root())
+        .env("GUILD_SHOTS", &folder);
+    if let Some(scene) = scene {
+        tests.env("GUILD_SCENE", scene);
+    }
+    let status = tests
+        .status()
+        .map_err(|error| format!("The images did not start: {error}"))?;
+    if !status.success() {
+        return Err("Some images were not saved.".to_owned());
+    }
+    println!("The images are in {}", folder.display());
+    Ok(())
+}

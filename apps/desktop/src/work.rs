@@ -1,6 +1,9 @@
-//! The bridge to `guild-app`. It owns the only `tokio` runtime, so no other module uses `tokio`.
+//! The bridge to the core. It owns the only `tokio` runtime, so no other module uses `tokio`.
 
+mod core;
 mod desk;
+#[cfg(any(test, feature = "scenes"))]
+mod example;
 mod loaded;
 #[cfg(test)]
 mod tests;
@@ -15,7 +18,9 @@ use gpui::Global;
 use guild_app::{App, Fault, Options, Preferences, Setting};
 use tokio::runtime::{Builder, Handle, Runtime};
 use tokio::sync::RwLock;
+use tokio::task::JoinHandle;
 
+pub use core::Core;
 pub use desk::Desk;
 pub use loaded::Loaded;
 
@@ -30,11 +35,11 @@ pub struct Engine {
     work: Work,
 }
 
-/// Starts the actions of `guild-app`.
+/// Starts the actions of the core.
 #[derive(Clone)]
 pub struct Work {
     handle: Handle,
-    app: Arc<App>,
+    core: Arc<Core>,
     /// Each action holds it for reading, so the end of the program can wait for all of them.
     busy: Arc<RwLock<()>>,
     unsaved: Arc<Unsaved>,
@@ -57,13 +62,22 @@ impl Engine {
     ///
     /// Fails when the system does not give the threads.
     pub fn new(options: Options) -> io::Result<Self> {
+        Self::with(Core::App(Box::new(App::new(options))))
+    }
+
+    /// Starts the runtime with a core.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the system does not give the threads.
+    pub fn with(core: Core) -> io::Result<Self> {
         let runtime = Builder::new_multi_thread()
             .worker_threads(THREADS)
             .enable_all()
             .build()?;
         let work = Work {
             handle: runtime.handle().clone(),
-            app: Arc::new(App::new(options)),
+            core: Arc::new(core),
             busy: Arc::default(),
             unsaved: Arc::default(),
         };
@@ -82,7 +96,7 @@ impl Engine {
             let finished = tokio::time::timeout(LONGEST_END, work.busy.write()).await;
             // No action starts while this is held.
             let _end = finished.ok();
-            let _ = tokio::time::timeout(LONGEST_END, work.app.close()).await;
+            let _ = tokio::time::timeout(LONGEST_END, work.core.close()).await;
         });
         runtime.shutdown_background();
     }
@@ -91,7 +105,7 @@ impl Engine {
 impl Work {
     /// The choices of the person, as the file has them.
     pub fn preferences(&self) -> Preferences {
-        self.app.preferences()
+        self.core.preferences()
     }
 
     /// Saves one choice. An older choice never replaces a newer one, and the end of the program waits for all of them.
@@ -107,39 +121,63 @@ impl Work {
             .unwrap_or_else(PoisonError::into_inner);
         settings.push_back(setting);
         drop(settings);
-        self.run(move |app| async move {
+        self.run(move |core| async move {
             // Each action saves the oldest one, whatever action the system starts first.
             let _turn = unsaved.turn.lock().unwrap_or_else(PoisonError::into_inner);
-            first(&unsaved.settings).map_or(Ok(()), |setting| app.save_setting(setting))
+            first(&unsaved.settings).map_or(Ok(()), |setting| core.save_setting(setting))
         })
     }
 
     /// Starts an action and gives its answer. Who drops the answer stops only the wait and never the action, because half an approval must not exist. An action with a fault of its own answers [`Fault::Broken`], so the window stays and the data can close.
     pub fn run<T, F>(
         &self,
-        action: impl FnOnce(Arc<App>) -> F,
+        action: impl FnOnce(Arc<Core>) -> F,
     ) -> impl Future<Output = Result<T, Fault>> + 'static
     where
         T: Send + 'static,
         F: Future<Output = Result<T, Fault>> + Send + 'static,
     {
-        let started = Arc::clone(&self.busy).try_read_owned().ok().map(|busy| {
-            let action = action(Arc::clone(&self.app));
-            self.handle.spawn(async move {
-                let _busy = busy;
-                action.await
-            })
-        });
+        let action = action(Arc::clone(&self.core));
+        let started = match &*self.core {
+            Core::App(_) => self.start(action),
+            #[cfg(any(test, feature = "scenes"))]
+            Core::Example(_) => example::answer(action),
+        };
         async move {
             match started {
-                Some(action) => match action.await {
+                Started::Thread(action) => match action.await {
                     Ok(answer) => answer,
                     Err(error) if error.is_panic() => Err(Fault::Broken),
                     Err(_) => pending().await,
                 },
                 // The program ends, so nobody reads the answer.
-                None => pending().await,
+                Started::Never => pending().await,
+                #[cfg(any(test, feature = "scenes"))]
+                Started::Example(answer) => answer,
             }
         }
     }
+
+    /// Starts an action on the threads of the runtime.
+    fn start<T: Send + 'static>(
+        &self,
+        action: impl Future<Output = Result<T, Fault>> + Send + 'static,
+    ) -> Started<T> {
+        let Ok(busy) = Arc::clone(&self.busy).try_read_owned() else {
+            return Started::Never;
+        };
+        Started::Thread(self.handle.spawn(async move {
+            let _busy = busy;
+            action.await
+        }))
+    }
+}
+
+/// An action that began.
+enum Started<T> {
+    Thread(JoinHandle<Result<T, Fault>>),
+    /// The program ends, so the action does not start.
+    Never,
+    #[cfg(any(test, feature = "scenes"))]
+    Example(Result<T, Fault>),
 }

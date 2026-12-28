@@ -271,6 +271,11 @@ pub fn compare(language: Language, one: &str, other: &str) -> Ordering {
     order::compare(language, one, other)
 }
 
+/// The letters of a text without accents and capital letters, to look for it.
+pub fn fold(text: &str) -> String {
+    order::fold(text)
+}
+
 /// Makes a name for a CSV file from the title of a study.
 pub fn table_name(title: &str, other: &str) -> String {
     let clean: String = title

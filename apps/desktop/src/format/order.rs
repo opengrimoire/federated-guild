@@ -49,6 +49,21 @@ fn parts(language: Language, text: &str) -> Vec<Part> {
     parts
 }
 
+/// The letters of a text without accents and capital letters, to look for it.
+pub(super) fn fold(text: &str) -> String {
+    let letters = text.chars().flat_map(char::to_lowercase);
+    letters
+        .filter(|letter| !is_accent(*letter))
+        .map(|letter| {
+            if letter == 'ñ' {
+                "n".to_owned()
+            } else {
+                base(letter)
+            }
+        })
+        .collect()
+}
+
 /// Accents that are their own characters.
 fn is_accent(letter: char) -> bool {
     matches!(letter, '\u{300}'..='\u{36f}')

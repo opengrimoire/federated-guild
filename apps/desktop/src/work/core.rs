@@ -1,0 +1,58 @@
+//! The core that answers the screens: the real one, or an example for images and tests.
+
+use guild_app::{App, Fault, GroupId, NewGroup, Overview, Preferences, Setting};
+use tokio::sync::watch;
+
+#[cfg(any(test, feature = "scenes"))]
+use crate::scenes::Example;
+
+/// What answers the actions of the screens. The app that ships has only the real core.
+pub enum Core {
+    App(Box<App>),
+    #[cfg(any(test, feature = "scenes"))]
+    Example(Example),
+}
+
+/// Both cores answer each action with the same types.
+macro_rules! actions {
+    ($(
+        $(#[$comment:meta])*
+        $(($wait:ident))? $name:ident($($argument:ident: $kind:ty),*) $(-> $answer:ty)?;
+    )*) => {
+        impl Core {
+            $(
+                $(#[$comment])*
+                pub $($wait)? fn $name(&self $(, $argument: $kind)*) $(-> $answer)? {
+                    match self {
+                        Self::App(core) => answer!($($wait)? core.$name($($argument),*)),
+                        #[cfg(any(test, feature = "scenes"))]
+                        Self::Example(core) => answer!($($wait)? core.$name($($argument),*)),
+                    }
+                }
+            )*
+        }
+    };
+}
+
+/// Waits for an answer that comes later.
+macro_rules! answer {
+    (async $answer:expr) => {
+        $answer.await
+    };
+    ($answer:expr) => {
+        $answer
+    };
+}
+
+actions! {
+    /// The choices of the person.
+    preferences() -> Preferences;
+    /// Saves one choice.
+    save_setting(setting: Setting) -> Result<(), Fault>;
+    /// Opens the data and follows its changes.
+    (async) follow() -> Result<watch::Receiver<Overview>, Fault>;
+    /// Creates a group on a server.
+    (async) create_group(group: NewGroup) -> Result<GroupId, Fault>;
+    /// Closes the data for good.
+    (async) close();
+}

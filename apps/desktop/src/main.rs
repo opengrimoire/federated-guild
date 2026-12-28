@@ -8,7 +8,7 @@ mod app;
 mod assets;
 mod format;
 mod parts;
-#[cfg(feature = "scenes")]
+#[cfg(any(test, feature = "scenes"))]
 mod scenes;
 #[cfg(test)]
 mod testing;
@@ -79,7 +79,7 @@ fn start(work: Work, end: Rc<Cell<ExitCode>>, cx: &mut App) {
     }
     app::choices::start(cx);
     app::keys::bind(cx);
-    parts::field::bind(cx);
+    parts::bind(cx);
     cx.on_text_scale_factor_change(App::refresh_windows)
         .detach();
     let options = app::place::options(app::choices::choices(cx).window, cx);

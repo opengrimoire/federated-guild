@@ -8,6 +8,7 @@ mod rows;
 mod spoken;
 #[cfg(test)]
 mod tests;
+mod text_field;
 mod writing;
 
 use std::cell::RefCell;
@@ -24,6 +25,7 @@ use gpui::{
 };
 
 pub use keys::bind;
+pub use text_field::TextField;
 pub use writing::Lines;
 
 use keys::{
@@ -31,9 +33,11 @@ use keys::{
 };
 use letters::{Colors, Letters, Shown};
 use spoken::Spoken;
+use text_field::Face;
 use writing::{Writing, from_utf16, to_utf16};
 
 use crate::parts::focus::place_of;
+use crate::parts::style::{CONTROL, TextStyles};
 use crate::theme::{theme, u};
 
 /// How long the cursor stays visible or hidden.
@@ -48,6 +52,8 @@ const ROWS: RangeInclusive<u16> = 3..=8;
 pub enum FieldEvent {
     /// A person changed the text.
     Changed,
+    /// A person copied the whole text.
+    Copied,
 }
 
 /// How much text one step of the mouse selects.
@@ -68,10 +74,8 @@ struct Drag {
 /// A field where a person writes.
 pub struct Field {
     writing: Writing,
-    /// What the field asks for. A screen reader says it.
-    name: SharedString,
-    placeholder: SharedString,
-    error: Option<SharedString>,
+    /// What the page says around the text. It changes with the language.
+    face: Face,
     is_read_only: bool,
     visible_rows: RangeInclusive<u16>,
     focus: FocusHandle,
@@ -100,7 +104,6 @@ impl Focusable for Field {
 impl Field {
     /// An empty field. `longest` is the largest number of characters.
     pub fn new(
-        name: impl Into<SharedString>,
         lines: Lines,
         longest: Option<usize>,
         window: &mut Window,
@@ -113,9 +116,7 @@ impl Field {
         ];
         Self {
             writing: Writing::new(lines, longest),
-            name: name.into(),
-            placeholder: SharedString::default(),
-            error: None,
+            face: Face::default(),
             is_read_only: false,
             visible_rows: ROWS,
             focus,
@@ -131,15 +132,15 @@ impl Field {
         }
     }
 
-    /// An example of what to write, for an empty field.
-    pub fn with_placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
-        self.placeholder = placeholder.into();
-        self
-    }
-
     /// A person can select and copy the text, but not change it.
     pub fn read_only(mut self) -> Self {
         self.is_read_only = true;
+        self
+    }
+
+    /// Changes how many rows are visible before the text scrolls inside.
+    pub fn rows(mut self, rows: RangeInclusive<u16>) -> Self {
+        self.visible_rows = rows;
         self
     }
 
@@ -152,14 +153,6 @@ impl Field {
         self.writing.replace_all(text);
         self.reveals = true;
         cx.notify();
-    }
-
-    /// Shows what is wrong with the text, or nothing.
-    pub fn set_error(&mut self, error: Option<SharedString>, cx: &mut Context<Self>) {
-        if self.error != error {
-            self.error = error;
-            cx.notify();
-        }
     }
 
     fn on_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -322,7 +315,11 @@ impl Field {
     fn on_copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
         let selected = self.writing.selected();
         if !selected.is_empty() {
+            let is_whole = selected.len() == self.text().len();
             cx.write_to_clipboard(ClipboardItem::new_string(selected.to_owned()));
+            if is_whole {
+                cx.emit(FieldEvent::Copied);
+            }
         }
     }
 
@@ -643,6 +640,7 @@ impl Render for Field {
             keys.add(SEVERAL);
         }
         let theme = theme(cx);
+        let face = self.face.clone();
         let colors = Colors {
             text: theme.text,
             placeholder: theme.text_3,
@@ -661,23 +659,38 @@ impl Render for Field {
             .relative()
             .child(place_of(&self.focus))
             .role(role)
-            .aria_label(self.name.clone())
-            .when(!self.placeholder.is_empty(), |area| {
-                area.aria_placeholder(self.placeholder.clone())
+            .aria_label(face.label)
+            .when(!face.placeholder.is_empty(), |area| {
+                area.aria_placeholder(face.placeholder)
             })
-            .when_some(self.error.clone(), |area, error| {
-                area.aria_description(error)
-            })
+            .when_some(face.description, |area, text| area.aria_description(text))
             .when(window.is_a11y_active(), |area| {
                 area.aria_value(SharedString::new(self.text()))
                     .a11y_synthetic_children(self.describe())
             })
             .w_full()
-            .px(u(10.0))
-            .py(u(5.0))
-            .rounded(u(6.0))
-            .border_1()
-            .border_color(theme.rule_strong)
+            .flex()
+            .items_center()
+            .gap(u(8.0))
+            .when(!face.is_plain, |area| {
+                let edge = if face.is_wrong {
+                    theme.problem
+                } else {
+                    theme.rule_strong
+                };
+                area.px(u(10.0))
+                    .map(|area| {
+                        if is_several {
+                            area.py(u(5.0))
+                        } else {
+                            // As high as a list or a button, also with large text.
+                            area.min_h(u(CONTROL)).py(u(2.0))
+                        }
+                    })
+                    .rounded(u(6.0))
+                    .border_1()
+                    .border_color(edge)
+            })
             .cursor(CursorStyle::IBeam)
             .on_action(cx.listener(Self::on_move))
             .on_action(cx.listener(Self::on_select))
@@ -691,10 +704,17 @@ impl Render for Field {
             .on_action(cx.listener(Self::on_paste))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_press))
             .on_scroll(cx.listener(Self::on_scroll))
-            .child(Letters {
+            .child(div().flex_1().min_w_0().child(Letters {
                 field: cx.entity(),
                 colors,
-            });
+            }))
+            .children(face.unit.map(|unit| {
+                div()
+                    .flex_none()
+                    .note()
+                    .text_color(theme.text_2)
+                    .child(unit)
+            }));
         #[cfg(target_os = "linux")]
         let area = area.on_mouse_down(MouseButton::Middle, cx.listener(Self::on_middle_press));
         let requests = [
@@ -702,20 +722,13 @@ impl Render for Field {
             Request::SetValue,
             Request::ReplaceSelectedText,
         ];
-        let area = requests.into_iter().fold(area, |area, request| {
+        requests.into_iter().fold(area, |area, request| {
             let field = cx.weak_entity();
             area.on_a11y_action(request, move |data, window, cx| {
                 // The field can close before the request comes.
                 let _ = field.update(cx, |field, cx| field.on_request(request, data, window, cx));
             })
-        });
-        div()
-            .flex()
-            .flex_col()
-            .gap(u(4.0))
-            .w_full()
-            .child(area)
-            .children(self.error.clone())
+        })
     }
 }
 
@@ -727,13 +740,13 @@ impl Field {
         let text = self.writing.text().to_owned();
         let ends = (self.anchor(), self.writing.head());
         let is_read_only = self.is_read_only;
-        let has_error = self.error.is_some();
+        let is_wrong = self.face.is_wrong;
         move |builder| {
             let node = builder.parent_node();
             if is_read_only {
                 node.set_read_only();
             }
-            if has_error {
+            if is_wrong {
                 node.set_invalid(Invalid::True);
             }
             *spoken.borrow_mut() = Spoken::describe(&shown.borrow(), &text, ends, builder);

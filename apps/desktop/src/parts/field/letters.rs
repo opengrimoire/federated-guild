@@ -57,6 +57,9 @@ impl Element for Letters {
         let text = field.writing.text().to_owned();
         let visible = field.visible_rows.clone();
         let color = self.colors.text;
+        // The layout is measured later, when the text style of the parents is not there.
+        let text_style = window.text_style();
+        let height = window.line_height();
         let layout = window.request_measured_layout(style, move |known, available, window, _| {
             let width = known.width.or(match available.width {
                 AvailableSpace::Definite(width) => Some(width),
@@ -67,12 +70,13 @@ impl Element for Letters {
                 None,
                 color,
                 width.map(|width| width - CURSOR),
+                &text_style,
                 window,
             );
-            let height = rows.size().height;
-            let least = window.line_height() * f32::from(*visible.start());
-            let most = window.line_height() * f32::from(*visible.end());
-            size(width.unwrap_or_default(), height.max(least).min(most))
+            let whole = rows.size().height;
+            let least = height * f32::from(*visible.start());
+            let most = height * f32::from(*visible.end());
+            size(width.unwrap_or_default(), whole.max(least).min(most))
         });
         (layout, ())
     }
@@ -86,6 +90,7 @@ impl Element for Letters {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<Rows> {
+        let text_style = window.text_style();
         self.field.update(cx, |field, _| {
             let width = match field.writing.lines() {
                 Lines::One => None,
@@ -98,14 +103,16 @@ impl Element for Letters {
                 unfinished.as_ref(),
                 self.colors.text,
                 width,
+                &text_style,
                 window,
             );
             let help = writing.text().is_empty().then(|| {
                 Rows::new(
-                    &field.placeholder,
+                    &field.face.placeholder,
                     None,
                     self.colors.placeholder,
                     width,
+                    &text_style,
                     window,
                 )
             });

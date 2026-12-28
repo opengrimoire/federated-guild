@@ -8,7 +8,7 @@ use gpui::{
 use crate::assets::Icon;
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::icon::icon;
-use crate::parts::style::TextStyles;
+use crate::parts::style::{TextStyles, on_first_line};
 use crate::theme::{theme, u};
 
 /// A choice of yes or no, with its text.
@@ -45,13 +45,12 @@ pub fn checkbox(
         .border_color(gpui::transparent_black())
         .focus_visible(move |style| style.border_color(colors.select))
         .on_click(press)
-        .child(
+        .child(on_first_line(
             div()
                 .flex()
                 .flex_none()
                 .items_center()
                 .justify_center()
-                .mt(u(1.0))
                 .size(u(18.0))
                 .rounded(u(4.0))
                 .border_1()
@@ -65,6 +64,6 @@ pub fn checkbox(
                         mark.border_color(colors.rule_strong)
                     }
                 }),
-        )
+        ))
         .child(div().min_w_0().child(label))
 }

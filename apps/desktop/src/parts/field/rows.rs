@@ -3,8 +3,8 @@
 use std::ops::Range;
 
 use gpui::{
-    App, Bounds, Hsla, Pixels, Point, SharedString, Size, TextAlign, TextRun, UnderlineStyle,
-    Window, WrappedLine, point, px, size,
+    App, Bounds, Hsla, Pixels, Point, SharedString, Size, TextAlign, TextRun, TextStyle,
+    UnderlineStyle, Window, WrappedLine, point, px, size,
 };
 
 /// Width of the cursor.
@@ -39,9 +39,9 @@ impl Rows {
         unfinished: Option<&Range<usize>>,
         color: Hsla,
         width: Option<Pixels>,
+        style: &TextStyle,
         window: &Window,
     ) -> Self {
-        let style = window.text_style();
         let run = |len: usize, is_unfinished: bool| TextRun {
             len,
             font: style.font(),
@@ -91,7 +91,7 @@ impl Rows {
         Self {
             lines,
             rows,
-            height: window.line_height(),
+            height: style.line_height_in_pixels(window.rem_size()),
         }
     }
 

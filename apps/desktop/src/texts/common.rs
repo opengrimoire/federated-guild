@@ -31,6 +31,8 @@ texts! {
     last_answer(moment): "Last answer: {moment}", "Última respuesta: {moment}";
     problem_of(group, problem): "{group}: {problem}", "{group}: {problem}";
 
+    search: "Search", "Buscar";
+    nothing_found: "Nothing found", "Sin resultados";
     copy: "Copy", "Copiar";
     copied: "Copied", "Copiado";
     save_table: "Save as CSV", "Guardar como CSV";

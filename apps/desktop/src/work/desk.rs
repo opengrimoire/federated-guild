@@ -43,7 +43,7 @@ fn follow(cx: &mut Context<Desk>) -> Task<()> {
     cx.spawn(async move |desk, cx| {
         // A copy that takes the place of the data closes the old data. Then the new one is followed.
         loop {
-            let mut changes = match work.run(|app| async move { app.follow().await }).await {
+            let mut changes = match work.run(|core| async move { core.follow().await }).await {
                 Ok(changes) => changes,
                 Err(fault) => {
                     // Without the entity, nobody needs the answer.

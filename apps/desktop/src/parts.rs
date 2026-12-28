@@ -2,18 +2,34 @@
 
 pub mod button;
 pub mod checkbox;
+pub mod copy_field;
 pub mod dialog;
 pub mod field;
 pub mod focus;
 pub mod frame;
 pub mod help;
 pub mod icon;
+pub mod labelled;
 pub mod late;
+pub mod list;
+pub mod menu;
+pub mod news;
+pub mod options;
+pub mod period;
 pub mod popup;
 pub mod problem;
 pub mod scroll;
+pub mod segmented;
+pub mod select;
 pub mod style;
+pub mod table;
 pub mod tooltip;
 
 #[cfg(test)]
 mod tests;
+
+/// Gives the controls their own keys.
+pub fn bind(cx: &mut gpui::App) {
+    field::bind(cx);
+    table::bind(cx);
+}

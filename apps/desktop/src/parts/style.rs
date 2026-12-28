@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui::{FontFeatures, FontWeight, Styled};
+use gpui::{Div, FontFeatures, FontWeight, IntoElement, ParentElement, Styled, div};
 
 use crate::theme::t;
 
@@ -10,6 +10,24 @@ use crate::theme::t;
 pub const CONTROL: f32 = 32.0;
 /// Height of a control of the title bar.
 pub const SMALL_CONTROL: f32 = 28.0;
+
+/// Size of usual text.
+pub const BODY: f32 = 14.0;
+/// Size of small text.
+pub const NOTE: f32 = 12.5;
+
+/// Height of a line of usual text.
+const LINE: f32 = 20.0;
+
+/// A small thing in the middle of the first line of the usual text beside it.
+pub fn on_first_line(thing: impl IntoElement) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .h(t(LINE))
+        .child(thing)
+}
 
 /// Digits with the same width, so that the numbers of a column line up.
 pub fn same_width_digits() -> FontFeatures {
@@ -41,12 +59,12 @@ pub trait TextStyles: Styled + Sized {
 
     /// Usual text.
     fn body(self) -> Self {
-        self.text_size(t(14.0)).line_height(t(20.0))
+        self.text_size(t(BODY)).line_height(t(LINE))
     }
 
     /// Small text.
     fn note(self) -> Self {
-        self.text_size(t(12.5)).line_height(t(16.0))
+        self.text_size(t(NOTE)).line_height(t(16.0))
     }
 
     /// Text for columns of numbers.

@@ -13,6 +13,7 @@ use crate::parts::focus::{Borrowed, focus_next, focus_previous};
 use crate::parts::help::help;
 use crate::parts::late::{Late, PATIENCE};
 use crate::parts::scroll::{Scroll, smooth_wheel};
+use crate::parts::tooltip::tooltip_text;
 use crate::testing::{dress, frames, keys as press};
 
 /// Buttons in the long area, more than what is visible.
@@ -361,4 +362,36 @@ fn an_explanation_opens_with_the_keyboard(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.focus_next(cx));
     cx.run_until_parked();
     assert!(cx.debug_bounds("explanation").is_some());
+}
+
+/// A tooltip with one line and one that wraps.
+struct Tooltips;
+
+impl Render for Tooltips {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tooltip = |name: &'static str, text: String, cx: &gpui::App| {
+            div().absolute().child(
+                tooltip_text(Some("A title".into()), text.into(), cx)
+                    .debug_selector(|| name.into()),
+            )
+        };
+        div()
+            .size_full()
+            .child(tooltip("short", "word".to_owned(), cx))
+            .child(tooltip("long", "word ".repeat(40), cx))
+    }
+}
+
+#[gpui::test]
+fn the_box_of_a_tooltip_holds_all_its_lines(cx: &mut TestAppContext) {
+    cx.update(dress);
+    let (_, cx) = cx.add_window_view(|_, _| Tooltips);
+    let height =
+        |name, cx: &mut VisualTestContext| f32::from(cx.debug_bounds(name).unwrap().size.height);
+    let line = 16.0;
+    let (short, long) = (height("short", cx), height("long", cx));
+    // Two lines, the space inside and the edge.
+    assert_eq!(short, 2.0 * line + 14.0);
+    let more = (long - short) / line;
+    assert!(more >= 4.0 && more.fract() == 0.0, "{more} lines more");
 }
