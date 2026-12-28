@@ -11,6 +11,7 @@ use guild_app::{Answer, Fault, FileView, ProposalId, StudyPage};
 use super::columns::Columns;
 use super::date::Parts;
 use super::findings::{Found, Place, is_open};
+use super::joins::{Lists, Of};
 use super::number::FactorField;
 use super::reading::reading;
 use super::rows::rows;
@@ -29,8 +30,15 @@ use crate::texts::{common, faults, file, language};
 use crate::theme::{theme, u};
 use crate::work::{Chosen, Loaded, NoDialog, Work, choose_file};
 
-/// One choice of the person. It gets the file as it is when its turn comes, because the choice before can change everything.
-type Choice = Box<dyn FnOnce(&FileView) -> Option<Answer>>;
+/// The answer for the core. It gets the file as it is when its turn comes, because the choice before can change everything.
+type Make = Box<dyn FnOnce(&FileView) -> Option<Answer>>;
+
+/// One choice of the person.
+struct Choice {
+    answer: Make,
+    /// The list whose texts without an answer the choice leaves out. The core names only the first ones of many, so the choice comes again for the next ones.
+    again: Option<Of>,
+}
 
 /// The file has everything that the study asks for, and the person goes on to the decision.
 pub struct Connected;
@@ -65,6 +73,21 @@ pub struct FilePage {
     places: BTreeMap<Place, FocusHandle>,
     /// The person wants to go on, and some choices still wait for the core.
     goes_on: bool,
+    /// What the page remembers about each list of texts of the file.
+    pub(super) lists: Lists,
+    /// The list whose texts the answer that the core works on leaves out, and the first of these texts.
+    leaving: Option<(Of, String)>,
+}
+
+impl Choice {
+    /// The choice that leaves out the texts of a list that have no answer.
+    fn leaves(of: Of) -> Self {
+        let list = of.clone();
+        Self {
+            answer: Box::new(move |file| list.leave_out(file)),
+            again: Some(of),
+        }
+    }
 }
 
 impl EventEmitter<Connected> for FilePage {}
@@ -88,6 +111,8 @@ impl FilePage {
             open: cx.focus_handle(),
             places: BTreeMap::new(),
             goes_on: false,
+            lists: Lists::default(),
+            leaving: None,
         };
         page.load(window, cx);
         page.ask(window, cx);
@@ -157,6 +182,7 @@ impl FilePage {
         if chosen.is_some() && chosen == file.mapping.date {
             self.parts = None;
         }
+        self.lists.follow(&file, cx);
         self.file = Loaded::Ready(Some(file));
         self.arrange_factors(window, cx);
     }
@@ -215,6 +241,8 @@ impl FilePage {
                 page.goes_on = false;
                 page.parts = None;
                 page.fault = None;
+                page.lists = Lists::default();
+                page.leaving = None;
                 page.opened += 1;
                 page.take(file, window, cx);
             },
@@ -230,8 +258,29 @@ impl FilePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.choices.push_back(Box::new(choice));
+        self.choices.push_back(Choice {
+            answer: Box::new(choice),
+            again: None,
+        });
         self.send(window, cx);
+    }
+
+    /// Leaves out every text of a list that has no answer.
+    pub(super) fn leave_others(&mut self, of: Of, window: &mut Window, cx: &mut Context<Self>) {
+        // The button goes away with the last text.
+        if let Some(focus) = self.places.get(&of.place()) {
+            window.focus(focus, cx);
+        }
+        self.choices.push_back(Choice::leaves(of));
+        self.send(window, cx);
+    }
+
+    /// Leaves out the next texts of a list, if the answer before brought other ones. The same first text means that the answer changed nothing.
+    fn leave_next(&mut self, of: Of, last: &str) {
+        let first = self.file().and_then(|file| of.first_open(file));
+        if first.is_some_and(|first| first != last) {
+            self.choices.push_front(Choice::leaves(of));
+        }
     }
 
     /// Sends a choice that a control of one part of the page gave. The answer can remove that control, so the focus goes to the part.
@@ -295,7 +344,7 @@ impl FilePage {
         if self.is_answering {
             return;
         }
-        let (revision, answer) = loop {
+        let (revision, answer, leaving) = loop {
             let Some(choice) = self.choices.pop_front() else {
                 return;
             };
@@ -303,10 +352,13 @@ impl FilePage {
                 self.choices.clear();
                 return;
             };
-            if let Some(answer) = choice(file) {
-                break (file.revision, answer);
+            if let Some(answer) = (choice.answer)(file) {
+                let first = |of: Of| Some((of.first_open(file)?, of));
+                let leaving = choice.again.and_then(first);
+                break (file.revision, answer, leaving);
             }
         };
+        self.leaving = leaving.map(|(first, of)| (of, first));
         let (study, opened) = (self.study, self.opened);
         let answer = cx
             .global::<Work>()
@@ -332,8 +384,14 @@ impl FilePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let leaving = self.leaving.take();
         match answer {
-            Ok(file) => self.take(file, window, cx),
+            Ok(file) => {
+                self.take(file, window, cx);
+                if let Some((of, last)) = leaving {
+                    self.leave_next(of, &last);
+                }
+            }
             // The core has another state than the page, so the choices that wait are about something old.
             Err(Fault::Changed) => {
                 self.choices.clear();

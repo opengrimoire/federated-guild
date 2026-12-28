@@ -21,16 +21,16 @@ const NAMES: &str = "Fecha;Gasto por cliente;Clientes;Giro";
 /// Two days of sales. The file has nothing for the rest of the year.
 const TWO_DAYS: [&str; 2] = ["2025-01-05;120.50;30;Comida", "2025-01-06;99.00;21;Ropa"];
 
-fn table(names: &str, rows: &[&str]) -> String {
+pub(super) fn table(names: &str, rows: &[&str]) -> String {
     format!("{names}\n{}\n", rows.join("\n"))
 }
 
-fn tree(cx: &mut VisualTestContext) -> Value {
+pub(super) fn tree(cx: &mut VisualTestContext) -> Value {
     serde_json::from_str(&spoken(cx)).unwrap()
 }
 
 /// Everything that a screen reader says inside the part with this name.
-fn inside(tree: &Value, part: &str) -> String {
+pub(super) fn inside(tree: &Value, part: &str) -> String {
     let nodes = tree["nodes"].as_object().unwrap();
     let is_part = |node: &&Value| node["aria"]["role"] == "Group" && node["aria"]["label"] == part;
     let found = nodes.values().find(is_part);
@@ -46,7 +46,7 @@ fn inside(tree: &Value, part: &str) -> String {
 }
 
 /// The name of what has the focus.
-fn focused(cx: &mut VisualTestContext) -> String {
+pub(super) fn focused(cx: &mut VisualTestContext) -> String {
     let tree = tree(cx);
     let focus = tree["gpui_focus"].as_str().unwrap_or_default();
     let name = tree["nodes"][focus]["aria"]["label"].as_str();
@@ -54,7 +54,7 @@ fn focused(cx: &mut VisualTestContext) -> String {
 }
 
 /// Goes to a button with the keyboard and presses it.
-fn answer(name: &str, cx: &mut VisualTestContext) {
+pub(super) fn answer(name: &str, cx: &mut VisualTestContext) {
     go_to(name, cx);
     press_keys("enter", cx);
 }
@@ -67,7 +67,7 @@ fn said(file: &FileView, is_it: impl Fn(&Finding) -> bool) -> String {
     sentence(Language::En, &found.finding, &study, &file.columns)
 }
 
-fn has(file: &FileView, is_it: impl Fn(&Finding) -> bool) -> bool {
+pub(super) fn has(file: &FileView, is_it: impl Fn(&Finding) -> bool) -> bool {
     file.findings.iter().any(|view| is_it(&view.finding))
 }
 

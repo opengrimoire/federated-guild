@@ -65,7 +65,7 @@ pub fn sources(
     });
     let segments = study.segments.iter().enumerate().map(|(number_of, list)| {
         let place = Place::Segment(list.id.clone());
-        let answer = segment(file, columns, list, entity, cx);
+        let answer = segment(found, columns, list, page, entity, cx);
         let row = asked(
             ("segment", number_of),
             list.label.clone(),

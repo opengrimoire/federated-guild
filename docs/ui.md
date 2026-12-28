@@ -71,7 +71,12 @@ The button says "Approve and take part". The other one says "Do not take part". 
 - "Go on to the decision" always works. While an answer is missing, it goes to the first open finding from the top of the page, and the number of missing answers stands beside it. A press while the app still sends an answer counts when the answer is back.
 - The app never leaves out or changes a value without a sentence about it. The page also shows how it reads decimal marks, dashes and dates.
 - Each answer counts at once, so there is no "Save".
-- A list that joins the texts of the file with the categories of the study shows each text once, with the number of rows only when the app counted them.
+- A list that joins the texts of the file with the categories of the study shows each text once, with the number of rows only when the app counted them. A column that leaves out rows has the same list, with "Use" and "Leave out".
+- A text keeps its line after its answer, so the person can change the answer. A new text goes to the end of the list.
+- The list shows 20 texts. "Show more" adds 20, and the focus goes to the first new line.
+- The app names at most 50 texts without an answer at a time. The others come when these have their answers.
+- "Leave out the ones without an answer" is there while more than one text has no answer. It also leaves out the texts that the app did not name yet.
+- In a place that is too narrow for the columns, the choice of a text stands below it.
 - The button goes back to the study, at the place with the exact numbers. Only that page has "Approve and take part".
 
 ## Words

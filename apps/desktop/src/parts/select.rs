@@ -21,7 +21,7 @@ use crate::parts::style::{CONTROL, SMALL_CONTROL, TextStyles};
 use crate::theme::{theme, u};
 
 /// Width of a small one, which stands at the end of a row of the settings.
-const SMALL_WIDTH: f32 = 176.0;
+pub const SMALL_WIDTH: f32 = 176.0;
 /// From this number of values on, the list has a place to search.
 const MANY: usize = 12;
 

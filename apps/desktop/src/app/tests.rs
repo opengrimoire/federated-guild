@@ -12,6 +12,7 @@ mod entering;
 mod file;
 mod findings;
 mod groups;
+mod joins;
 mod news;
 mod settings;
 mod sources;

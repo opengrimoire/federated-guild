@@ -11,6 +11,7 @@ use guild_data::{ColumnRef, Filter, Keep, Report};
 use super::FilePage;
 use super::columns::{Columns, has};
 use super::findings::{Found, Place};
+use super::joins::{Of, WIDTH, joined};
 use crate::assets::Icon;
 use crate::format::count;
 use crate::parts::button::Button;
@@ -93,16 +94,20 @@ fn keep(
     })
 }
 
-/// One column by which the person leaves out rows.
+/// One column by which the person leaves out rows, with what happens to the rows of each of its texts.
 fn filter(
     place: usize,
     filter: &Filter,
+    found: &Found,
     columns: &Columns,
-    page: &Entity<FilePage>,
+    page: &FilePage,
+    entity: &Entity<FilePage>,
     cx: &App,
 ) -> Stateful<Div> {
     let name = columns.name(&filter.column);
-    let (page, column) = (page.clone(), filter.column.clone());
+    let of = Of::Filter(filter.column.clone());
+    let texts = joined(&of, name.clone(), found, page, entity, cx);
+    let (page, column) = (entity.clone(), filter.column.clone());
     let remove = Button::icon(
         "remove",
         Icon::Close,
@@ -118,9 +123,14 @@ fn filter(
         .justify_between()
         .gap(u(8.0))
         .min_w_0()
+        .max_w(u(WIDTH))
         .child(div().min_w_0().child(small(name)))
         .child(remove);
-    div().id(("filter", place)).mt(u(20.0)).child(top)
+    div()
+        .id(("filter", place))
+        .mt(u(20.0))
+        .child(top)
+        .children(texts.map(|texts| texts.mt(u(8.0))))
 }
 
 /// How many rows the file has, and why the app does not use some of them.
@@ -183,7 +193,8 @@ pub fn rows(
     let language = language(cx);
     let mapping = &file.mapping;
     let filters = mapping.filters.iter().enumerate();
-    let filters = filters.map(|(place, known)| filter(place, known, columns, entity, cx));
+    let filters =
+        filters.map(|(place, known)| filter(place, known, found, columns, page, entity, cx));
     let totals = mapping.totals.map(|value| {
         let answer = |keep| Answer::Totals { keep };
         keep(

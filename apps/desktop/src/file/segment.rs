@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use gpui::{App, Context, Div, Entity, Window};
+use gpui::{App, Context, Div, Entity, ParentElement, Styled, Window};
 use guild_app::{Answer, FileView};
 use guild_data::{ColumnRef, SegmentLink};
 use guild_study::Segment;
@@ -10,9 +10,12 @@ use guild_study::Segment;
 use super::FilePage;
 use super::asked::answer;
 use super::columns::{Columns, examples, has};
+use super::findings::Found;
+use super::joins::{Of, joined};
 use crate::parts::options::Choice;
 use crate::parts::select::Select;
 use crate::texts::{file, language};
+use crate::theme::u;
 
 /// What the person can choose for a list of categories.
 #[derive(Clone, PartialEq)]
@@ -50,14 +53,16 @@ impl FilePage {
     }
 }
 
-/// The choice of the categories of one list, with what the file has in its column.
+/// The choice of the categories of one list, with what the file has in its column and what each of its texts is in the study.
 pub fn segment(
-    file: &FileView,
+    found: &Found,
     columns: &Columns,
     asked: &Segment,
-    page: &Entity<FilePage>,
+    page: &FilePage,
+    entity: &Entity<FilePage>,
     cx: &App,
 ) -> Div {
+    let file = found.file;
     let language = language(cx);
     let id = &asked.id;
     let source = file.mapping.segments.get(id);
@@ -79,7 +84,7 @@ pub fn segment(
         .without_label()
         .empty(file::choose_column(language))
         .on_choose({
-            let (page, id) = (page.clone(), id.clone());
+            let (page, id) = (entity.clone(), id.clone());
             move |place: &Place, window, cx| {
                 let id = id.clone();
                 page.update(cx, |page, cx| page.choose_segment(id, place, window, cx));
@@ -89,5 +94,15 @@ pub fn segment(
         Some(SegmentLink::Column { column, .. }) => examples(file, column),
         Some(SegmentLink::Constant { .. }) | None => None,
     };
-    answer(main, examples, Vec::new(), cx)
+    let texts = match source {
+        Some(SegmentLink::Column { column, .. }) => {
+            let of = Of::Segment {
+                segment: id.clone(),
+                column: column.clone(),
+            };
+            joined(&of, asked.label.clone(), found, page, entity, cx)
+        }
+        Some(SegmentLink::Constant { .. }) | None => None,
+    };
+    answer(main, examples, Vec::new(), cx).children(texts.map(|texts| texts.mt(u(12.0))))
 }

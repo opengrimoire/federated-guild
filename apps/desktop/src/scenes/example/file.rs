@@ -15,10 +15,46 @@ pub const PICTURE: &str = "recibo.png";
 /// How a picture of this kind starts.
 const PICTURE_START: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
 
+/// The name of the invented file of a market, with more kinds of shops than the study has.
+pub const MARKET: &str = "puestos del mercado.csv";
+/// What the stands of the market sell, as the market writes it. A later one has fewer rows.
+const STANDS: [&str; 26] = [
+    "Frutas y verduras",
+    "Panadería",
+    "Tortillería",
+    "Carnicería",
+    "Abarrotes",
+    "Jugos y licuados",
+    "Antojitos",
+    "Comida corrida",
+    "Dulces típicos",
+    "Café de la sierra, tostado y molido en el puesto",
+    "Hierbas y especias",
+    "Mezcal",
+    "Flores",
+    "Cerámica",
+    "Textiles bordados",
+    "Ropa de manta",
+    "Sombreros",
+    "Huaraches",
+    "Bolsas y cinturones de piel",
+    "Platería",
+    "Joyería de ámbar",
+    "Juguetes de madera",
+    "Papelería",
+    "Reparación de calzado",
+    "Artículos religiosos",
+    "Otros",
+];
+/// The months that the file of the market has.
+const MARKET_MONTHS: usize = 4;
+
 /// The invented file with this name, if the example has one. A scene opens it without a disk.
 pub fn invented(path: &Path) -> Option<(&'static str, Vec<u8>)> {
     if path == Path::new(SALES) {
         Some((SALES, sales()))
+    } else if path == Path::new(MARKET) {
+        Some((MARKET, market()))
     } else if path == Path::new(PICTURE) {
         Some((PICTURE, PICTURE_START.to_vec()))
     } else {
@@ -183,6 +219,33 @@ pub fn sales() -> Vec<u8> {
     text.chars()
         .map(|letter| u8::try_from(u32::from(letter)).expect("a letter of western Europe"))
         .collect()
+}
+
+/// The file of a market, with the names that the study uses and one row for each stand that opened on a day. The market has many more kinds of stands than the study has kinds of shops.
+pub fn market() -> Vec<u8> {
+    let mut lines = vec!["Fecha;Gasto por cliente;Clientes;Tipo de tienda".to_owned()];
+    let mut day_of_year = 0_usize;
+    for (month, days) in DAYS.iter().take(MARKET_MONTHS).enumerate() {
+        let month = month + 1;
+        for day in 1..=*days {
+            // A stand that is later in the list opens on fewer days.
+            let open = STANDS
+                .iter()
+                .enumerate()
+                .filter(|(stand, _)| day_of_year.is_multiple_of(stand + 1));
+            for (stand, name) in open {
+                let cents = 4_000 + (day_of_year * 137 + stand * 911) % 30_000;
+                let clients = 8 + (day_of_year * 7 + stand * 3) % 40;
+                lines.push(format!(
+                    "2025-{month:02}-{day:02};{}.{:02};{clients};{name}",
+                    cents / 100,
+                    cents % 100
+                ));
+            }
+            day_of_year += 1;
+        }
+    }
+    lines.join("\n").into_bytes()
 }
 
 impl super::Example {

@@ -13,11 +13,13 @@ use std::str::FromStr;
 use gpui::{AnyView, App, AppContext, Context, IntoElement, Render, Window};
 use guild_app::{Fault, Language, Percent, Preferences, Theme};
 
+#[cfg(test)]
+pub use example::sales;
 #[cfg(not(test))]
 use example::{COPY_KEY, Start};
 #[cfg(test)]
 pub use example::{COPY_KEY, Start};
-pub use example::{Example, INVITATION, PICTURE, SALES};
+pub use example::{Example, INVITATION, MARKET, PICTURE, SALES};
 
 use crate::app::route::View;
 use crate::app::settings::Section;
@@ -98,21 +100,26 @@ fn invitation(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
 
 /// A person opened the invented file of a shop for the study that waits.
 fn with_file(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
-    let study = Example::undecided();
-    shell.open(View::File(study), cx);
-    let page = shell.file_page(study, window, cx);
-    page.update(cx, |page, cx| {
-        page.open(&Chosen::example(SALES), window, cx);
-    });
+    with_invented(SALES, shell, window, cx);
+}
+
+/// A person opened a file with more kinds of shops than the study has.
+fn with_many_texts(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_invented(MARKET, shell, window, cx);
 }
 
 /// A person chose a file that is no table.
 fn with_wrong_file(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_invented(PICTURE, shell, window, cx);
+}
+
+/// A person chose an invented file for the study that waits.
+fn with_invented(name: &str, shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
     let study = Example::undecided();
     shell.open(View::File(study), cx);
     let page = shell.file_page(study, window, cx);
     page.update(cx, |page, cx| {
-        page.open(&Chosen::example(PICTURE), window, cx);
+        page.open(&Chosen::example(name), window, cx);
     });
 }
 
@@ -190,6 +197,11 @@ const SCENES: &[Scene] = &[
         name: "file-read",
         start: || Start::Usual,
         open: |window, cx| with_shell(window, cx, with_file),
+    },
+    Scene {
+        name: "file-texts",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_many_texts),
     },
     Scene {
         name: "file-fault",

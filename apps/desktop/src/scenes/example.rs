@@ -22,7 +22,9 @@ pub const INVITATION: &str = "guild1-6f0a";
 /// The only key that opens a copy in the example.
 pub const COPY_KEY: &str = "4f1c2a9be07d35886a1f0c3d7e92b45514c08fd6a37be2901c5d6f7a8b9c0d1e";
 
-pub use file::{PICTURE, SALES};
+#[cfg(test)]
+pub use file::sales;
+pub use file::{MARKET, PICTURE, SALES};
 
 /// How an example starts.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
