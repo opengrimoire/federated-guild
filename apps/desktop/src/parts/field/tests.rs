@@ -31,9 +31,18 @@ struct Desk<'a> {
 
 impl<'a> Desk<'a> {
     fn new(cx: &'a mut TestAppContext, lines: Lines, longest: Option<usize>) -> Self {
+        Self::made(cx, lines, longest, |field| field)
+    }
+
+    fn made(
+        cx: &'a mut TestAppContext,
+        lines: Lines,
+        longest: Option<usize>,
+        finish: impl FnOnce(Field) -> Field,
+    ) -> Self {
         cx.update(bind);
         let (page, cx) = cx.add_window_view(|window, cx| Page {
-            field: cx.new(|cx| Field::new("Pregunta", lines, longest, window, cx)),
+            field: cx.new(|cx| finish(Field::new("Pregunta", lines, longest, window, cx))),
         });
         let field = page.read_with(cx, |page, _| page.field.clone());
         let mut desk = Self { field, cx };
@@ -412,11 +421,7 @@ fn an_input_method_changes_its_text(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_text_that_nobody_can_change(cx: &mut TestAppContext) {
-    let mut desk = Desk::one(cx, "clave larga");
-    desk.with(|field, _, cx| {
-        field.is_read_only = true;
-        cx.notify();
-    });
+    let mut desk = Desk::made(cx, Lines::One, None, Field::read_only).write("clave larga");
     desk.cx.simulate_input("x");
     desk.press("backspace delete ctrl-shift-left ctrl-x ctrl-v ctrl-z");
     assert_eq!(desk.text(), "clave larga");
@@ -516,4 +521,34 @@ fn a_screen_reader_moves_the_selection(cx: &mut TestAppContext) {
         field.on_request(Request::SetValue, Some(&data), window, cx);
     });
     assert_eq!(desk.text(), "nuevo");
+}
+
+#[gpui::test]
+fn a_screen_reader_learns_where_the_letters_are(cx: &mut TestAppContext) {
+    let mut desk = Desk::several(cx, "año\nmes");
+    desk.cx.simulate_accessibility_activation();
+    desk.press("left");
+    desk.with(|field, _, _| {
+        let (spoken, shown) = (field.spoken.borrow(), field.shown.borrow());
+        let node = |position| spoken.node_at(position, &shown, field.text()).unwrap();
+        let (first, second) = (node(0), node(5));
+        // A reader ignores the places of a text without a direction.
+        assert!(first.text_direction().is_some());
+        let (places, widths) = (first.character_positions(), first.character_widths());
+        let (places, widths) = (places.unwrap(), widths.unwrap());
+        assert_eq!(places[0], 0.0);
+        assert_eq!(places[1], widths[0]);
+        assert_eq!(first.bounds().unwrap().y1, second.bounds().unwrap().y0);
+    });
+}
+
+#[gpui::test]
+fn a_screen_reader_reads_the_example_of_an_empty_field(cx: &mut TestAppContext) {
+    let example = |field: Field| field.with_placeholder("Noches por mes");
+    let mut desk = Desk::made(cx, Lines::One, None, example);
+    desk.cx.simulate_accessibility_activation();
+    desk.press("home");
+    let tree = desk.cx.update(|window, _| window.debug_a11y_tree_json());
+    assert!(tree.unwrap().contains("Noches por mes"));
+    assert_eq!(desk.text(), "", "the example is not a value");
 }

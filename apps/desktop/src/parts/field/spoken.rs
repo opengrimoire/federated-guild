@@ -1,6 +1,8 @@
 //! Describes the text of a field to a screen reader, row by row.
 
-use gpui::accesskit::{Action, Node, NodeId, Rect, Role, TextPosition, TextSelection};
+use gpui::accesskit::{
+    Action, Node, NodeId, Rect, Role, TextDirection, TextPosition, TextSelection,
+};
 use gpui::{A11ySubtreeBuilder, Bounds, Pixels, point, size};
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -118,6 +120,14 @@ impl Spoken {
             character_index: piece.letter(position),
         })
     }
+
+    /// What a screen reader learns about the row at a position.
+    #[cfg(test)]
+    pub fn node_at(&self, position: usize, shown: &Shown, text: &str) -> Option<Node> {
+        let id = self.place(position)?.node;
+        let piece = self.pieces.iter().find(|piece| piece.node == id)?;
+        Some(node(piece, shown, text))
+    }
 }
 
 /// The bytes of each letter. A letter that is too long for the interface goes sign by sign.
@@ -174,6 +184,8 @@ fn node(piece: &Piece, shown: &Shown, text: &str) -> Node {
             .collect::<Vec<f32>>(),
     );
     node.set_character_lengths(piece.letters.clone());
+    // Without a direction, a screen reader does not learn where the letters are.
+    node.set_text_direction(TextDirection::LeftToRight);
     node.set_bounds(Rect {
         x0: scaled(area.left()),
         y0: scaled(area.top()),
