@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use crate::app::keys;
-use crate::parts::button::{Button, Status};
+use crate::parts::button::Button;
 use crate::parts::checkbox::checkbox;
 use crate::parts::cut::cut;
 use crate::parts::dialog::{Question, modal, question};
@@ -152,7 +152,7 @@ impl Render for Sample {
                 div().debug_selector(|| "state".into()).child(
                     Self::button("a longer text", cx)
                         .disabled(self.is_disabled)
-                        .status(self.is_busy.then(|| Status::Busy("busy".into()))),
+                        .busy("a text that is even longer", self.is_busy),
                 ),
             )
             .child(checkbox(

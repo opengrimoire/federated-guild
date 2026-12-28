@@ -25,6 +25,8 @@ pub enum Look {
     Main,
     /// Another action.
     Quiet,
+    /// An action that leads away and does nothing. It has no edge.
+    Plain,
     /// An action in the settings, which is smaller. It has no tooltip.
     Small,
     /// A small action beside a control, with an edge. It has no tooltip.
@@ -37,17 +39,23 @@ pub enum Look {
     MainAnswer,
 }
 
-/// What a button shows for a while in place of its text. Its width stays the same, so each text has to be shorter than the usual one.
-#[derive(Clone)]
-pub enum Status {
-    /// It works, and nobody can press it again.
-    Busy(SharedString),
-    /// It is done.
-    Done(SharedString),
-}
-
 /// What a control does when it is pressed.
 type Press = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
+
+/// A text that takes the place of the usual one for a while.
+struct Moment {
+    text: SharedString,
+    is_now: bool,
+}
+
+impl Moment {
+    fn new(text: impl Into<SharedString>, is_now: bool) -> Self {
+        Self {
+            text: text.into(),
+            is_now,
+        }
+    }
+}
 
 /// A button with an icon, a text, or both.
 #[derive(IntoElement)]
@@ -61,7 +69,8 @@ pub struct Button {
     is_selected: Option<bool>,
     is_open: Option<bool>,
     is_disabled: bool,
-    status: Option<Status>,
+    busy: Option<Moment>,
+    done: Option<Moment>,
     focus: Option<FocusHandle>,
     press: Option<Press>,
 }
@@ -79,7 +88,8 @@ impl Button {
             is_selected: None,
             is_open: None,
             is_disabled: false,
-            status: None,
+            busy: None,
+            done: None,
             focus: None,
             press: None,
         }
@@ -124,9 +134,15 @@ impl Button {
         self
     }
 
-    /// Shows how its action goes, in the button itself.
-    pub fn status(mut self, status: Option<Status>) -> Self {
-        self.status = status;
+    /// While its action works, it shows this text and nobody can press it again. It always has room for the text, so its width never changes.
+    pub fn busy(mut self, text: impl Into<SharedString>, is_now: bool) -> Self {
+        self.busy = Some(Moment::new(text, is_now));
+        self
+    }
+
+    /// For a while after its action, it shows this text. It always has room for it.
+    pub fn done(mut self, text: impl Into<SharedString>, is_now: bool) -> Self {
+        self.done = Some(Moment::new(text, is_now));
         self
     }
 
@@ -164,13 +180,13 @@ impl RenderOnce for Button {
         let is_selected = is_open || self.is_selected == Some(true);
         let hover = match self.look {
             Look::Frame => colors.frame_hover,
-            Look::Quiet | Look::Small | Look::Beside | Look::Answer => colors.hover,
+            Look::Quiet | Look::Plain | Look::Small | Look::Beside | Look::Answer => colors.hover,
             Look::Main | Look::MainAnswer => colors.accent.opacity(MAIN_HOVER),
         };
         let (size, picture_size) = match self.look {
             Look::Frame | Look::Small => (SMALL_CONTROL, 14.0),
             Look::Beside => (SMALL_CONTROL, 12.0),
-            Look::Main | Look::Quiet => (CONTROL, 16.0),
+            Look::Main | Look::Quiet | Look::Plain => (CONTROL, 16.0),
             Look::Answer | Look::MainAnswer => (ANSWER, 16.0),
         };
         let focus = self
@@ -179,11 +195,15 @@ impl RenderOnce for Button {
         let label = self.label.clone();
         let has_tooltip =
             self.has_only_icon && !is_open && !matches!(self.look, Look::Small | Look::Beside);
-        let is_busy = matches!(self.status, Some(Status::Busy(_)));
-        let status = self.status.map(|status| match status {
-            Status::Busy(text) => (self.icon, text),
-            Status::Done(text) => (Some(Icon::Check), text),
-        });
+        let is_busy = self.busy.as_ref().is_some_and(|busy| busy.is_now);
+        // The texts for a while, each with its picture.
+        let texts = [(self.busy, self.icon), (self.done, Some(Icon::Check))];
+        let texts = texts
+            .into_iter()
+            .filter_map(|(text, picture)| Some((text?, picture)));
+        let texts: Vec<_> = texts.collect();
+        let status = texts.iter().find(|(text, _)| text.is_now);
+        let status = status.map(|(text, picture)| (*picture, text.text.clone()));
         let spoken = status
             .as_ref()
             .map_or_else(|| self.label.clone(), |(_, text)| text.clone());
@@ -228,7 +248,8 @@ impl RenderOnce for Button {
                         .py(u(4.0))
                         .font_weight(FontWeight::SEMIBOLD)
                 } else {
-                    button.h(u(size)).px(u(12.0)).whitespace_nowrap()
+                    let side = if self.look == Look::Plain { 8.0 } else { 12.0 };
+                    button.h(u(size)).px(u(side)).whitespace_nowrap()
                 }
             })
             .map(|button| match self.look {
@@ -248,7 +269,7 @@ impl RenderOnce for Button {
                     .border_color(colors.rule)
                     .bg(colors.button)
                     .text_color(colors.text),
-                Look::Small => button.text_color(colors.text_2),
+                Look::Small | Look::Plain => button.text_color(colors.text_2),
                 Look::Quiet | Look::Frame => button.text_color(if is_selected {
                     colors.text
                 } else {
@@ -292,9 +313,20 @@ impl RenderOnce for Button {
                             .turned(is_open)
                             .text_color(colors.text_2)
                     }));
+                let button = if texts.is_empty() {
+                    button
+                } else {
+                    button
+                        .flex_col()
+                        .gap_0()
+                        .children(texts.into_iter().map(|(text, picture)| {
+                            // It takes only its width.
+                            content(picture, Some(text.text)).h_0().invisible()
+                        }))
+                };
                 match status {
                     None => button.child(usual),
-                    // The usual text still gives the width.
+                    // The usual text still gives the size.
                     Some((picture, text)) => button
                         .child(usual.invisible())
                         .child(content(picture, Some(text)).absolute().inset_0()),

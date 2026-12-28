@@ -1,10 +1,11 @@
 //! The text above a control, and the note or the problem below it.
 
 use gpui::{
-    App, Div, FocusHandle, IntoElement, MouseButton, ParentElement, SharedString, Styled, div,
-    prelude::*,
+    App, Div, ElementId, FocusHandle, IntoElement, MouseButton, ParentElement, SharedString,
+    Styled, div, prelude::*,
 };
 
+use crate::parts::news::silent_news;
 use crate::parts::style::TextStyles;
 use crate::theme::{theme, u};
 
@@ -34,8 +35,22 @@ impl Around {
         let colors = theme(cx);
         let focus = self.focus;
         let below = match (self.error, self.note) {
-            (Some(error), _) => Some((error, colors.problem)),
-            (None, Some(note)) => Some((note, colors.text_3)),
+            (Some(error), _) => {
+                let shown = div().text_color(colors.problem).child(error.clone());
+                // The person can be at another control when the problem appears.
+                Some(match &focus {
+                    Some(focus) => silent_news((ElementId::from(focus), "error"), error)
+                        .child(shown)
+                        .into_any_element(),
+                    None => shown.into_any_element(),
+                })
+            }
+            (None, Some(note)) => Some(
+                div()
+                    .text_color(colors.text_3)
+                    .child(note)
+                    .into_any_element(),
+            ),
             (None, None) => None,
         };
         div()
@@ -60,6 +75,6 @@ impl Around {
                 )
             })
             .child(control)
-            .children(below.map(|(text, color)| div().note().text_color(color).child(text)))
+            .children(below.map(|below| div().note().child(below)))
     }
 }

@@ -33,6 +33,7 @@ pub fn in_the_middle(children: impl IntoIterator<Item = AnyElement>) -> Div {
 pub struct Late {
     id: ElementId,
     text: SharedString,
+    is_in_line: bool,
 }
 
 impl Late {
@@ -41,7 +42,14 @@ impl Late {
         Self {
             id: id.into(),
             text: text.into(),
+            is_in_line: false,
         }
+    }
+
+    /// The text stands where it is and not in the middle.
+    pub fn in_line(mut self) -> Self {
+        self.is_in_line = true;
+        self
     }
 }
 
@@ -59,11 +67,16 @@ impl RenderOnce for Late {
             .detach();
             false
         });
-        in_the_middle(is_late.read(cx).then(|| {
+        let text = is_late.read(cx).then(|| {
             news("late", Some(self.text))
                 .debug_selector(|| "late".into())
                 .text_color(theme(cx).text_2)
                 .into_any_element()
-        }))
+        });
+        if self.is_in_line {
+            div().children(text)
+        } else {
+            in_the_middle(text)
+        }
     }
 }

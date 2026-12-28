@@ -25,6 +25,7 @@ jiff = { workspace = true, features = ["tz-system", "tzdb-bundle-platform", "tzd
 sys-locale.workspace = true
 tokio.workspace = true
 unicode-segmentation.workspace = true
+zeroize.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { workspace = true, features = ["wayland", "x11"] }

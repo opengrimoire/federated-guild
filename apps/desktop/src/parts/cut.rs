@@ -1,8 +1,8 @@
 //! A text in one line that can be too long for its place, such as a name that somebody else wrote.
 
 use gpui::{
-    App, ElementId, IntoElement, Pixels, RenderOnce, SharedString, TextRun, Window, canvas, div,
-    prelude::*,
+    App, ElementId, IntoElement, Pixels, RenderOnce, Role, SharedString, TextRun, Window, canvas,
+    div, prelude::*,
 };
 
 use crate::parts::tooltip::{TOOLTIP_DELAY, tooltip};
@@ -52,6 +52,8 @@ impl RenderOnce for Cut {
         let needed = width_of(&self.text, window);
         div()
             .id(self.id)
+            .role(Role::Label)
+            .aria_value(self.text.clone())
             .relative()
             .min_w_0()
             .truncate()

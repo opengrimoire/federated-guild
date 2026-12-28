@@ -2,7 +2,9 @@
 
 mod bar;
 pub mod choices;
+mod forms;
 pub mod keys;
+mod page;
 pub mod place;
 pub mod route;
 mod start;
@@ -17,14 +19,17 @@ use gpui::{
 use guild_app::{Overview, Percent, Setting, Theme, WindowPlace};
 
 use crate::APP_NAME;
+use crate::app::forms::Forms;
+use crate::app::page::{page, step};
 use crate::app::route::{Area, Route, View};
 use crate::assets::FONT;
+use crate::groups::start as start_page;
 use crate::parts::focus::{focus_next, focus_previous};
 use crate::parts::frame::frame;
 use crate::parts::scroll::{Scroll, keys_scroll, smooth_wheel, stop_scrolling};
 use crate::parts::style::TextStyles;
-use crate::texts::language;
-use crate::theme::{ZOOMS, is_dark, larger, nearest, smaller, theme, u};
+use crate::texts::{groups as group_texts, language};
+use crate::theme::{ZOOMS, is_dark, larger, nearest, smaller, theme};
 use crate::work::{Desk, Loaded};
 
 /// How long the window stays still before the app keeps its place.
@@ -34,6 +39,7 @@ const STILL: Duration = Duration::from_millis(500);
 pub struct Shell {
     desk: Entity<Desk>,
     route: Route,
+    forms: Forms,
     /// The tab under the pointer.
     pointed: Option<Area>,
     focus: FocusHandle,
@@ -74,6 +80,7 @@ impl Shell {
         Self {
             desk,
             route: Route::new(View::Studies),
+            forms: Forms::default(),
             pointed: None,
             focus,
             place: saved.unwrap_or_else(|| place::now(window.window_bounds(), None)),
@@ -128,6 +135,7 @@ impl Render for Shell {
         let undecided = self.desk.read(cx).undecided();
         let area = self.route.view().area();
         let tabs = tabs::tabs(area, self.pointed, undecided, window, cx);
+        self.prepare_forms(window, cx);
         let page = self.page(cx);
         let inside = div()
             .id("app")
@@ -220,7 +228,7 @@ impl Shell {
     }
 
     /// The page below the title bar.
-    fn page(&self, cx: &App) -> impl IntoElement + use<> {
+    fn page(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let area = self.route.view().area();
         let content = div()
             .id("main")
@@ -229,19 +237,42 @@ impl Shell {
         let content = match self.desk.read(cx).overview() {
             Loaded::Ready(overview) => content
                 .children(start::troubles(overview, cx))
-                .child(view(self.route.view(), overview)),
-            Loaded::Waiting | Loaded::Fault(_) => content.child(
-                div()
-                    .min_h_full()
-                    .flex()
-                    .flex_col()
-                    .justify_center()
-                    .child(start::without_data(&self.desk, cx)),
-            ),
+                .child(self.view(overview, cx)),
+            Loaded::Waiting | Loaded::Fault(_) => {
+                content.child(div().min_h_full().flex().flex_col().justify_center().child(
+                    start::without_data(&self.desk, self.forms.restore.as_ref(), cx),
+                ))
+            }
         };
         Scroll::new("page", content)
             .track(self.route.scroll())
             .size_full()
+    }
+}
+
+impl Shell {
+    /// The view that the person opened.
+    fn view(&self, overview: &Overview, cx: &Context<Self>) -> Div {
+        let language = language(cx);
+        let Forms {
+            join,
+            create,
+            restore,
+            ..
+        } = &self.forms;
+        match (self.route.view(), join, create, restore) {
+            (View::Join, Some(form), ..) => {
+                step(group_texts::join_title(language), form.clone(), cx)
+            }
+            (View::Create, _, Some(form), _) => {
+                step(group_texts::create_title(language), form.clone(), cx)
+            }
+            (_, Some(join), _, Some(restore)) if self.is_at_start(cx) => {
+                let create = cx.listener(|shell, _, _, cx| shell.open(View::Create, cx));
+                page(start_page(join.clone(), restore.clone(), create, cx))
+            }
+            (view, ..) => names(view, overview),
+        }
     }
 }
 
@@ -252,14 +283,14 @@ fn moved(cx: &mut Context<Shell>) {
     cx.notify();
 }
 
-fn view(view: View, overview: &Overview) -> Div {
+fn names(view: View, overview: &Overview) -> Div {
     let names: Vec<&String> = match view.area() {
         Area::Studies => overview.studies.iter().map(|study| &study.title).collect(),
         Area::Groups => overview.groups.iter().map(|group| &group.name).collect(),
         Area::History => Vec::new(),
     };
     let names = names.into_iter().map(|name| div().child(name.clone()));
-    div().px(u(20.0)).pt(u(12.0)).pb(u(24.0)).children(names)
+    page(div().children(names))
 }
 
 #[cfg(test)]

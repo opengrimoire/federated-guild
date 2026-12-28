@@ -6,7 +6,9 @@
 
 mod app;
 mod assets;
+mod copies;
 mod format;
+mod groups;
 mod parts;
 #[cfg(any(test, feature = "scenes"))]
 mod scenes;

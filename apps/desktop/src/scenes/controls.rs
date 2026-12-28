@@ -8,7 +8,7 @@ use guild_study::Period;
 
 use crate::app::keys::{NextControl, PreviousControl};
 use crate::assets::{FONT, Icon};
-use crate::parts::button::{Button, Look, Status};
+use crate::parts::button::{Button, Look};
 use crate::parts::checkbox::checkbox;
 use crate::parts::copy_field::CopyField;
 use crate::parts::field::{Field, Lines, TextField};
@@ -229,12 +229,9 @@ impl Controls {
                     .child(
                         Button::new("busy", "Send the numbers")
                             .look(Look::Main)
-                            .status(Some(Status::Busy("Sending".into()))),
+                            .busy("Sending", true),
                     )
-                    .child(
-                        Button::new("done", "Save the table")
-                            .status(Some(Status::Done("Saved".into()))),
-                    ),
+                    .child(Button::new("done", "Save the table").done("Saved", true)),
             )
             .child(
                 line()

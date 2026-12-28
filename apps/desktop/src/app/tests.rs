@@ -6,6 +6,8 @@ use crate::scenes::{Example, Start};
 use crate::testing::{Folder, keys as press_keys};
 use crate::work::{Engine, Work};
 
+mod entering;
+
 /// The window with a real core.
 fn open<'a>(
     folder: &Folder,
@@ -18,6 +20,7 @@ fn open<'a>(
         cx.set_global(engine.work());
         choices::start(cx);
         keys::bind(cx);
+        crate::parts::bind(cx);
     });
     let (shell, cx) = cx.add_window_view(Shell::new);
     (engine, shell, cx)
@@ -79,6 +82,7 @@ fn example(start: Start, cx: &mut TestAppContext) -> (Entity<Shell>, &mut Visual
         cx.set_global(Work::example(example).unwrap());
         choices::start(cx);
         keys::bind(cx);
+        crate::parts::bind(cx);
     });
     let (shell, cx) = cx.add_window_view(Shell::new);
     cx.simulate_resize(size(px(1280.0), px(800.0)));

@@ -3,11 +3,17 @@
 mod groups;
 
 use std::future::pending;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use guild_app::{Fault, GroupId, NewGroup, Overview, Preferences, Setting};
+use guild_app::{Fault, GroupId, GroupView, Invited, NewGroup, Overview, Preferences, Setting};
 use tokio::sync::watch;
+
+/// The only invitation that the example accepts.
+pub const INVITATION: &str = "guild1-6f0a";
+/// The only key that opens a copy in the example.
+pub const COPY_KEY: &str = "4f1c2a9be07d35886a1f0c3d7e92b45514c08fd6a37be2901c5d6f7a8b9c0d1e";
 
 /// How an example starts.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -32,6 +38,8 @@ pub struct Example {
     start: Start,
     /// Somebody tried to open the data already.
     is_tried: AtomicBool,
+    /// A copy took the place of the data.
+    is_restored: AtomicBool,
     overview: watch::Sender<Overview>,
     preferences: Mutex<Preferences>,
 }
@@ -58,6 +66,7 @@ impl Example {
         Self {
             start,
             is_tried: AtomicBool::new(false),
+            is_restored: AtomicBool::new(false),
             overview: watch::Sender::new(overview),
             preferences: Mutex::new(preferences),
         }
@@ -81,6 +90,9 @@ impl Example {
 
     pub async fn follow(&self) -> Result<watch::Receiver<Overview>, Fault> {
         let is_tried = self.is_tried.swap(true, Ordering::Relaxed);
+        if self.is_restored.load(Ordering::Relaxed) {
+            return Ok(self.overview.subscribe());
+        }
         match &self.start {
             Start::FaultOnce(fault) if !is_tried => Err(fault.clone()),
             Start::Usual | Start::Empty | Start::Offline | Start::FaultOnce(_) => {
@@ -95,8 +107,43 @@ impl Example {
     pub async fn look(&self) {}
 
     #[expect(clippy::unused_async, reason = "the real core asks the server")]
-    pub async fn create_group(&self, _: NewGroup) -> Result<GroupId, Fault> {
-        Ok(groups::new())
+    pub async fn read_invitation(&self, text: &str) -> Result<Invited, Fault> {
+        if text == INVITATION {
+            Ok(groups::invited())
+        } else {
+            Err(Fault::DamagedInvitation)
+        }
+    }
+
+    pub async fn join(&self, text: &str) -> Result<GroupId, Fault> {
+        self.read_invitation(text).await?;
+        Ok(self.enter(groups::joined()))
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core asks the server")]
+    pub async fn create_group(&self, group: NewGroup) -> Result<GroupId, Fault> {
+        if !group.server.starts_with("https://") {
+            return Err(Fault::BadAddress);
+        }
+        Ok(self.enter(groups::created(group)))
+    }
+
+    /// Adds a group.
+    fn enter(&self, group: GroupView) -> GroupId {
+        let id = group.id;
+        self.overview
+            .send_modify(|overview| overview.groups.push(group));
+        id
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core reads the copy")]
+    pub async fn restore(&self, _: &Path, key: &str) -> Result<(), Fault> {
+        if key != COPY_KEY {
+            return Err(Fault::WrongCopyKey);
+        }
+        self.overview.send_replace(groups::usual());
+        self.is_restored.store(true, Ordering::Relaxed);
+        Ok(())
     }
 
     #[expect(clippy::unused_async, reason = "the real core waits for its database")]

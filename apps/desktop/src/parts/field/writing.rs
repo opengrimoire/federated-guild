@@ -5,6 +5,7 @@
 use std::ops::Range;
 
 use unicode_segmentation::UnicodeSegmentation;
+use zeroize::Zeroizing;
 
 /// How many changes a person can undo.
 const STEPS: usize = 200;
@@ -24,7 +25,8 @@ enum Kind {
 
 #[derive(Clone, Default, PartialEq, Eq)]
 struct Content {
-    text: String,
+    /// The memory is erased at the end, because it can be a secret.
+    text: Zeroizing<String>,
     /// Where the selection started.
     anchor: usize,
     /// Where the cursor is.
@@ -36,11 +38,13 @@ pub struct Writing {
     lines: Lines,
     /// The largest number of characters.
     longest: Option<usize>,
+    /// The text keeps no history.
+    is_secret: bool,
     now: Content,
     /// The part that an input method can still change, for example an accent that waits for its letter.
     unfinished: Option<Range<usize>>,
     /// The text before the unfinished part came.
-    before: Option<String>,
+    before: Option<Zeroizing<String>>,
     past: Vec<Content>,
     future: Vec<Content>,
     /// The last change, when the next one can belong to the same step.
@@ -52,6 +56,7 @@ impl Writing {
         Self {
             lines,
             longest,
+            is_secret: false,
             now: Content::default(),
             unfinished: None,
             before: None,
@@ -59,6 +64,19 @@ impl Writing {
             future: Vec::new(),
             last: None,
         }
+    }
+
+    /// A secret of at most `longest` characters. It keeps no history, and its memory never moves, so no old part of it stays behind.
+    pub fn secret(lines: Lines, longest: usize) -> Self {
+        let mut writing = Self::new(lines, Some(longest));
+        writing.is_secret = true;
+        let bytes = longest * char::MAX_LEN_UTF8;
+        writing.now.text = Zeroizing::new(String::with_capacity(bytes));
+        writing
+    }
+
+    pub fn is_secret(&self) -> bool {
+        self.is_secret
     }
 
     pub fn lines(&self) -> Lines {
@@ -94,7 +112,11 @@ impl Writing {
 
     /// Takes another text from outside and forgets the history.
     pub fn replace_all(&mut self, text: &str) {
-        let mut new = Self::new(self.lines, self.longest);
+        let mut new = if self.is_secret {
+            Self::secret(self.lines, self.longest.unwrap_or_default())
+        } else {
+            Self::new(self.lines, self.longest)
+        };
         new.write(None, text);
         new.past.clear();
         new.last = None;
@@ -123,7 +145,7 @@ impl Writing {
         let was_unfinished = self.unfinished.take();
         let range = self.part(range.or_else(|| was_unfinished.clone()));
         let clean = self.clean(text);
-        let new = self.shortened(&clean, &range).to_owned();
+        let new = self.shortened(&clean, &range);
         if was_unfinished.is_none() {
             // A text that has nothing to write does not remove the selection.
             if new.is_empty() && (range.is_empty() || !text.is_empty()) {
@@ -133,11 +155,11 @@ impl Writing {
             if new.is_empty() {
                 self.step(Kind::Removed, true);
             } else {
-                let joins = range.is_empty() && self.continues_word(range.start, &new);
+                let joins = range.is_empty() && self.continues_word(range.start, new);
                 self.step(Kind::Typed, joins);
             }
         }
-        self.put(&range, &new);
+        self.put(&range, new);
         self.end_unfinished();
         true
     }
@@ -149,19 +171,26 @@ impl Writing {
         text: &str,
         selected: Option<Range<usize>>,
     ) -> bool {
-        let text = self.clean(text);
+        let clean = self.clean(text);
+        let text = clean.as_str();
         // Some systems also say that nothing is unfinished when nothing was.
         if text.is_empty() && self.unfinished.is_none() {
             return false;
         }
         let was_unfinished = self.unfinished.take();
         let range = self.part(range.or_else(|| was_unfinished.clone()));
+        // Another text can be too long until it is finished. The memory of a secret has no room for that.
+        let text = if self.is_secret {
+            self.shortened(text, &range)
+        } else {
+            text
+        };
         if was_unfinished.is_none() {
-            self.before = Some(self.now.text.clone());
-            let joins = range.is_empty() && self.continues_word(range.start, &text);
+            self.before = (!self.is_secret).then(|| self.now.text.clone());
+            let joins = range.is_empty() && self.continues_word(range.start, text);
             self.step(Kind::Typed, joins);
         }
-        self.put(&range, &text);
+        self.put(&range, text);
         if text.is_empty() {
             self.end_unfinished();
         } else {
@@ -298,6 +327,9 @@ impl Writing {
 
     /// Keeps the text before a change, except when the change belongs to the last step.
     fn step(&mut self, kind: Kind, joins: bool) {
+        if self.is_secret {
+            return;
+        }
         if !(joins && self.last == Some(kind)) {
             if self.past.len() == STEPS {
                 self.past.remove(0);
@@ -334,17 +366,29 @@ impl Writing {
     }
 
     /// A pasted text can have signs that nobody sees. A field with one line has no line breaks, and the one at the end of a copied cell is not a space.
-    fn clean(&self, text: &str) -> String {
-        let text = text.replace("\r\n", "\n");
-        let text = text.replace(['\r', '\u{85}', '\u{2028}', '\u{2029}'], "\n");
-        let text = match self.lines {
-            Lines::One => text.trim_matches('\n').replace('\n', " "),
-            Lines::Several => text,
+    fn clean(&self, text: &str) -> Zeroizing<String> {
+        let is_break =
+            |letter: char| matches!(letter, '\n' | '\r' | '\u{85}' | '\u{2028}' | '\u{2029}');
+        let (text, line_break) = match self.lines {
+            Lines::One => (text.trim_matches(is_break), ' '),
+            Lines::Several => (text, '\n'),
         };
-        text.replace('\t', " ")
-            .chars()
-            .filter(|&letter| letter == '\n' || !letter.is_control())
-            .collect()
+        // No sign becomes longer, so the memory never moves.
+        let mut clean = Zeroizing::new(String::with_capacity(text.len()));
+        let mut letters = text.chars().peekable();
+        while let Some(letter) = letters.next() {
+            if is_break(letter) {
+                if letter == '\r' {
+                    letters.next_if_eq(&'\n');
+                }
+                clean.push(line_break);
+            } else if letter == '\t' {
+                clean.push(' ');
+            } else if !letter.is_control() {
+                clean.push(letter);
+            }
+        }
+        clean
     }
 
     /// The part of a new text that fits.
@@ -417,6 +461,22 @@ mod tests {
         }
         back.reverse();
         assert_eq!(places, back);
+    }
+
+    #[test]
+    fn the_memory_of_a_secret_never_moves() {
+        const LONGEST: usize = 8;
+        let mut writing = Writing::secret(Lines::One, LONGEST);
+        let place = writing.text().as_ptr();
+        writing.write(None, "clave\u{1F511}\u{1F511}\u{1F511}\u{1F511}");
+        assert_eq!(writing.text().chars().count(), LONGEST);
+        writing.select_all();
+        writing.write_unfinished(None, &"\u{1F511}".repeat(LONGEST * 2), None);
+        assert_eq!(writing.text().chars().count(), LONGEST);
+        assert_eq!(writing.text().as_ptr(), place);
+        assert!(writing.past.is_empty() && writing.before.is_none());
+        writing.finish();
+        assert!(!writing.undo());
     }
 
     #[test]

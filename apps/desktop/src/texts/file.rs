@@ -10,6 +10,9 @@ texts! {
     title: "Connect a file", "Conectar un archivo";
     open: "Choose a file", "Elegir un archivo";
     other: "Choose another file", "Elegir otro archivo";
+    no_dialog:
+        "The system did not open its window for files. On Linux, this window comes from the package xdg-desktop-portal.",
+        "El sistema no abrió su ventana para archivos. En Linux, esa ventana viene del paquete xdg-desktop-portal.";
     reading: "How the app reads it", "Cómo lo lee la aplicación";
     encoding: "Letters", "Letras";
     encodings[Encoding]: {

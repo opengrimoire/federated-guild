@@ -109,13 +109,27 @@ impl Field {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        Self::with(Writing::new(lines, longest), window, cx)
+    }
+
+    /// An empty field for a secret of at most `longest` characters. It has no history, other programs do not get the selected part, and a screen reader does not say the text. GPUI keeps the letters that it draws, so only the memory of this field is erased.
+    pub fn secret(
+        lines: Lines,
+        longest: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::with(Writing::secret(lines, longest), window, cx)
+    }
+
+    fn with(writing: Writing, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle().tab_stop(true);
         let changes = [
             cx.on_focus(&focus, window, Self::on_focus),
             cx.on_blur(&focus, window, Self::on_blur),
         ];
         Self {
-            writing: Writing::new(lines, longest),
+            writing,
             face: Face::default(),
             is_read_only: false,
             visible_rows: ROWS,
@@ -446,7 +460,7 @@ impl Field {
     #[cfg_attr(not(target_os = "linux"), expect(clippy::unused_self))]
     fn offer_selection(&self, cx: &mut Context<Self>) {
         #[cfg(target_os = "linux")]
-        if !self.writing.selection().is_empty() {
+        if !self.writing.is_secret() && !self.writing.selection().is_empty() {
             let selected = self.writing.selected().to_owned();
             cx.write_to_primary(ClipboardItem::new_string(selected));
         }
@@ -506,6 +520,9 @@ impl EntityInputHandler for Field {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<String> {
+        if self.writing.is_secret() {
+            return None;
+        }
         let part = self.part(&range);
         *adjusted = Some(self.count(&part));
         self.writing.text().get(part).map(str::to_owned)
@@ -647,7 +664,9 @@ impl Render for Field {
             selection: theme.selection,
             cursor: theme.text,
         };
-        let role = if is_several {
+        let role = if self.writing.is_secret() {
+            Role::PasswordInput
+        } else if is_several {
             Role::MultilineTextInput
         } else {
             Role::TextInput
@@ -665,8 +684,12 @@ impl Render for Field {
             })
             .when_some(face.description, |area, text| area.aria_description(text))
             .when(window.is_a11y_active(), |area| {
-                area.aria_value(SharedString::new(self.text()))
-                    .a11y_synthetic_children(self.describe())
+                let area = area.a11y_synthetic_children(self.describe());
+                if self.writing.is_secret() {
+                    area
+                } else {
+                    area.aria_value(SharedString::new(self.text()))
+                }
             })
             .w_full()
             .flex()
@@ -737,7 +760,7 @@ impl Field {
     fn describe(&self) -> impl FnOnce(&mut gpui::A11ySubtreeBuilder) + 'static {
         let shown = self.shown.clone();
         let spoken = self.spoken.clone();
-        let text = self.writing.text().to_owned();
+        let text = (!self.writing.is_secret()).then(|| self.writing.text().to_owned());
         let ends = (self.anchor(), self.writing.head());
         let is_read_only = self.is_read_only;
         let is_wrong = self.face.is_wrong;
@@ -749,7 +772,9 @@ impl Field {
             if is_wrong {
                 node.set_invalid(Invalid::True);
             }
-            *spoken.borrow_mut() = Spoken::describe(&shown.borrow(), &text, ends, builder);
+            if let Some(text) = text {
+                *spoken.borrow_mut() = Spoken::describe(&shown.borrow(), &text, ends, builder);
+            }
         }
     }
 }

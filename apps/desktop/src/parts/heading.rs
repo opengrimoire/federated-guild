@@ -1,0 +1,31 @@
+//! The names of a page and of its parts.
+
+use gpui::{App, Div, ElementId, Role, SharedString, Stateful, div, prelude::*};
+
+use crate::parts::style::TextStyles;
+use crate::theme::{theme, u};
+
+fn heading(text: SharedString, level: usize) -> Stateful<Div> {
+    div()
+        .id(ElementId::Name(text.clone()))
+        .role(Role::Heading)
+        .aria_level(level)
+        .aria_label(text.clone())
+        .min_w_0()
+        .child(text)
+}
+
+/// The name of a page.
+pub fn title(text: impl Into<SharedString>) -> Stateful<Div> {
+    heading(text.into(), 1).title()
+}
+
+/// The name of a part of a page, with a line below it.
+pub fn section(text: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
+    heading(text.into(), 2)
+        .section()
+        .mb(u(12.0))
+        .pb(u(6.0))
+        .border_b_1()
+        .border_color(theme(cx).rule_strong)
+}

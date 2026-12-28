@@ -1,6 +1,8 @@
 //! The core that answers the screens: the real one, or an example for images and tests.
 
-use guild_app::{App, Fault, GroupId, NewGroup, Overview, Preferences, Setting};
+use std::path::Path;
+
+use guild_app::{App, Fault, GroupId, Invited, NewGroup, Overview, Preferences, Setting};
 use tokio::sync::watch;
 
 #[cfg(any(test, feature = "scenes"))]
@@ -53,8 +55,14 @@ actions! {
     (async) follow() -> Result<watch::Receiver<Overview>, Fault>;
     /// Asks the servers now.
     (async) look();
+    /// Asks the server of an invitation what it is for. It writes nothing.
+    (async) read_invitation(text: &str) -> Result<Invited, Fault>;
+    /// Joins the group of an invitation.
+    (async) join(text: &str) -> Result<GroupId, Fault>;
     /// Creates a group on a server.
     (async) create_group(group: NewGroup) -> Result<GroupId, Fault>;
+    /// Puts a copy in the place of the data.
+    (async) restore(copy: &Path, key: &str) -> Result<(), Fault>;
     /// Closes the data for good.
     (async) close();
 }

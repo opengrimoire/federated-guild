@@ -1,58 +1,68 @@
 //! What the page shows while the data is not open, and the problems that the app meets while it works.
 
-use gpui::{
-    AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, div, prelude::*,
-};
+use gpui::{AnyElement, App, Div, Entity, IntoElement, ParentElement, Styled, div, prelude::*};
 use guild_app::{Fault, GroupView, Overview};
 
 use crate::assets::Icon;
+use crate::copies::RestoreForm;
 use crate::format::{list, moment};
-use crate::parts::button::{Button, Status};
+use crate::parts::button::Button;
 use crate::parts::icon::icon;
 use crate::parts::late::{Late, in_the_middle};
 use crate::parts::news::{news, silent_news};
 use crate::parts::problem::problem;
-use crate::parts::style::TextStyles;
+use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{common, faults, language};
 use crate::theme::{theme, u};
 use crate::work::{Desk, Loaded};
 
-/// Largest width of a problem in the middle of the page.
-const PROBLEM: f32 = 480.0;
+/// Texts and controls one below the other, never wider than the window.
+fn column() -> Div {
+    div()
+        .w_full()
+        .max_w(u(PROSE))
+        .flex()
+        .flex_col()
+        .gap(u(12.0))
+}
 
 /// The page while there is no data: nothing, a wait, or why the data did not open.
-pub fn without_data(desk: &Entity<Desk>, cx: &App) -> AnyElement {
+pub fn without_data(
+    desk: &Entity<Desk>,
+    restore: Option<&Entity<RestoreForm>>,
+    cx: &App,
+) -> AnyElement {
     let language = language(cx);
     let state = desk.read(cx);
     let slow = state.is_slow().then(|| {
         news("slow", Some(common::slow_keyring(language).into()))
-            .max_w(u(PROBLEM))
+            .max_w_full()
             .text_color(theme(cx).text_2)
             .into_any_element()
     });
     match state.overview() {
         Loaded::Fault(fault) => {
-            let text = SharedString::from(faults::fault(language, fault));
+            let text = faults::fault(language, fault);
             let desk = desk.clone();
             let again = Button::new("try-again", common::try_again(language))
-                .status(
-                    state
-                        .is_opening()
-                        .then(|| Status::Busy(common::loading(language).into())),
-                )
+                .busy(common::loading(language), state.is_opening())
                 .on_press(move |_, _, cx| desk.update(cx, Desk::try_again));
-            let problem = silent_news("fault", text.clone())
-                .max_w(u(PROBLEM))
-                .child(problem(text, cx));
-            in_the_middle(
-                [problem.into_any_element(), again.into_any_element()]
-                    .into_iter()
-                    .chain(slow),
-            )
-            .into_any_element()
+            let problem = problem(text, cx);
+            let parts = [problem.into_any_element(), again.into_any_element()];
+            let parts = parts.into_iter().chain(slow);
+            let column = column().children(parts);
+            let column = match restore {
+                None => column.items_center(),
+                // A copy can take the place of some lost data.
+                Some(restore) => column
+                    .items_start()
+                    .child(div().w_full().mt(u(12.0)).child(restore.clone())),
+            };
+            in_the_middle([column.into_any_element()]).into_any_element()
         }
         Loaded::Waiting | Loaded::Ready(_) => match slow {
-            Some(slow) => in_the_middle([slow]).into_any_element(),
+            Some(slow) => in_the_middle([column().items_center().child(slow).into_any_element()])
+                .into_any_element(),
             None => Late::new("opening", common::opening(language)).into_any_element(),
         },
     }

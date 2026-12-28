@@ -619,3 +619,58 @@ fn the_form_learns_that_a_part_did_not_fit(cx: &mut TestAppContext) {
     desk.press("home");
     assert_eq!(*seen.borrow(), "にほ");
 }
+
+const SECRET: &str = "4f1c 88a0 5d2e";
+
+fn a_secret(cx: &mut TestAppContext) -> Desk<'_> {
+    cx.update(|cx| {
+        crate::testing::dress(cx);
+        bind(cx);
+    });
+    let (page, cx) = cx.add_window_view(|window, cx| Page {
+        field: cx.new(|cx| Field::secret(Lines::One, 40, window, cx)),
+        show: |field| field,
+    });
+    let field = page.read_with(cx, |page, _| page.field.clone());
+    let mut desk = Desk { field, cx };
+    desk.with(|field, window, cx| window.focus(&field.focus.clone(), cx));
+    desk
+}
+
+#[gpui::test]
+fn a_secret_reaches_no_screen_reader_and_no_input_method(cx: &mut TestAppContext) {
+    let mut desk = a_secret(cx);
+    desk.cx.simulate_accessibility_activation();
+    desk.cx.simulate_input(SECRET);
+    desk.cx.run_until_parked();
+    let tree = desk.cx.update(|window, _| window.debug_a11y_tree_json());
+    let tree = tree.unwrap();
+    assert!(tree.contains("PasswordInput"));
+    assert!(!tree.contains("4f1c") && !tree.contains("5d2e"), "{tree}");
+    desk.with(|field, window, cx| {
+        assert_eq!(field.text(), SECRET);
+        let text = field.text_for_range(0..4, &mut None, window, cx);
+        assert_eq!(text, None);
+    });
+}
+
+#[gpui::test]
+fn a_secret_has_no_history_and_does_not_go_to_other_programs(cx: &mut TestAppContext) {
+    let mut desk = a_secret(cx);
+    #[cfg(target_os = "linux")]
+    desk.cx.update(|_, cx| {
+        cx.write_to_primary(ClipboardItem::new_string("before".to_owned()));
+    });
+    desk.cx.simulate_input(SECRET);
+    desk.press("ctrl-a");
+    #[cfg(target_os = "linux")]
+    assert_eq!(
+        desk.cx
+            .update(|_, cx| cx.read_from_primary())
+            .and_then(|item| item.text()),
+        Some("before".to_owned())
+    );
+    desk.press("backspace");
+    desk.press("ctrl-z");
+    desk.with(|field, _, _| assert_eq!(field.text(), ""));
+}

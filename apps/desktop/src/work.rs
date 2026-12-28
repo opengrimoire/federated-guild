@@ -4,6 +4,7 @@ mod core;
 mod desk;
 #[cfg(any(test, feature = "scenes"))]
 mod example;
+mod files;
 mod loaded;
 #[cfg(test)]
 mod tests;
@@ -23,6 +24,7 @@ use tokio::task::JoinHandle;
 
 pub use core::Core;
 pub use desk::Desk;
+pub use files::{Chosen, NoDialog, choose_file};
 pub use loaded::Loaded;
 
 /// Threads for the network, the database and the timers. The interface has its own.

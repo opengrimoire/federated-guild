@@ -1,6 +1,10 @@
 //! A field with what a page says around it.
 
-use gpui::{App, Entity, Focusable, IntoElement, RenderOnce, SharedString, Window};
+use std::rc::Rc;
+
+use gpui::{
+    App, Entity, Focusable, KeyDownEvent, RenderOnce, SharedString, Window, div, prelude::*,
+};
 
 use super::Field;
 use crate::parts::labelled::Around;
@@ -20,6 +24,8 @@ pub struct Face {
     pub unit: Option<SharedString>,
 }
 
+type OnEnter = Rc<dyn Fn(&mut Window, &mut App)>;
+
 /// Shows a field with its label, its note and its problem. The view gives the texts each time, so they follow the language.
 #[derive(IntoElement)]
 pub struct TextField {
@@ -28,6 +34,7 @@ pub struct TextField {
     placeholder: SharedString,
     unit: Option<SharedString>,
     is_plain: bool,
+    on_enter: Option<OnEnter>,
 }
 
 impl TextField {
@@ -41,6 +48,7 @@ impl TextField {
             placeholder: SharedString::default(),
             unit: None,
             is_plain: false,
+            on_enter: None,
         }
     }
 
@@ -59,6 +67,12 @@ impl TextField {
     /// An example of what to write, for an empty field.
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = placeholder.into();
+        self
+    }
+
+    /// What Enter does in a field with one line, such as sending its form.
+    pub fn on_enter(mut self, act: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_enter = Some(Rc::new(act));
         self
     }
 
@@ -98,6 +112,18 @@ impl RenderOnce for TextField {
         // The field is drawn after this, so it needs no notice.
         self.field.update(cx, |field, _| field.face = face);
         self.around.focus = Some(self.field.focus_handle(cx));
-        self.around.show(self.field, cx)
+        let field = div()
+            .when_some(self.on_enter, |area, act| {
+                area.on_key_down(move |event: &KeyDownEvent, window, cx| {
+                    let is_enter =
+                        event.keystroke.key == "enter" && !event.keystroke.modifiers.modified();
+                    if is_enter && !event.is_held {
+                        cx.stop_propagation();
+                        act(window, cx);
+                    }
+                })
+            })
+            .child(self.field);
+        self.around.show(field, cx)
     }
 }

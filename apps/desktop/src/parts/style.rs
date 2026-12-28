@@ -11,6 +11,8 @@ pub const CONTROL: f32 = 32.0;
 /// Height of a control of the title bar.
 pub const SMALL_CONTROL: f32 = 28.0;
 
+/// Largest width of a text that a person reads.
+pub const PROSE: f32 = 480.0;
 /// Size of usual text.
 pub const BODY: f32 = 14.0;
 /// Size of small text.

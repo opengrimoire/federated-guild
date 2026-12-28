@@ -13,16 +13,16 @@ use std::str::FromStr;
 use gpui::{AnyView, App, AppContext, Context, IntoElement, Render, Window};
 use guild_app::{Fault, Language, Percent, Preferences, Theme};
 
-pub use example::Example;
-#[cfg(test)]
-pub use example::Start;
 #[cfg(not(test))]
 use example::Start;
+#[cfg(test)]
+pub use example::{COPY_KEY, Start};
+pub use example::{Example, INVITATION};
 
 use crate::app::route::View;
 use crate::app::{Shell, choices};
 use crate::assets::Assets;
-use crate::work::Work;
+use crate::work::{Chosen, Work};
 
 /// The option that asks for a scene in place of the app.
 const OPTION: &str = "--scene";
@@ -42,6 +42,30 @@ const fn app(name: &'static str, start: fn() -> Start) -> Scene {
         start,
         open: |window, cx| cx.new(|cx| Shell::new(window, cx)).into(),
     }
+}
+
+/// The whole app after something happened in it.
+fn with_shell(
+    window: &mut Window,
+    cx: &mut App,
+    then: fn(&mut Shell, &mut Window, &mut Context<Shell>),
+) -> AnyView {
+    let shell = cx.new(|cx| Shell::new(window, cx));
+    shell.update(cx, |shell, cx| then(shell, window, cx));
+    shell.into()
+}
+
+/// A person pasted an invitation.
+fn invited(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    let form = shell.join_form(window, cx);
+    form.update(cx, |form, cx| form.write(INVITATION, cx));
+}
+
+/// A person chose the file of a copy.
+fn with_copy(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    let copy = Chosen::example("Federated Guild 2026-03-02.guildcopy");
+    let form = shell.restore_form(window, cx);
+    form.update(cx, |form, cx| form.show(copy, cx));
 }
 
 /// The whole app with a view on the page.
@@ -75,6 +99,27 @@ const SCENES: &[Scene] = &[
     app("studies-damaged", || Start::Fault(Fault::DamagedData)),
     app("studies-newer", || Start::Fault(Fault::OtherVersion)),
     app("studies-open-twice", || Start::Fault(Fault::AlreadyOpen)),
+    Scene {
+        name: "start-join",
+        start: || Start::Empty,
+        open: |window, cx| with_shell(window, cx, invited),
+    },
+    Scene {
+        name: "join",
+        start: || Start::Usual,
+        open: |window, cx| {
+            with_shell(window, cx, |shell, window, cx| {
+                shell.open(View::Join, cx);
+                invited(shell, window, cx);
+            })
+        },
+    },
+    at!("create", Start::Usual, View::Create),
+    Scene {
+        name: "restore",
+        start: || Start::Fault(Fault::DamagedData),
+        open: |window, cx| with_shell(window, cx, with_copy),
+    },
     at!("groups", Start::Usual, View::Groups),
     at!("history", Start::Usual, View::History),
 ];

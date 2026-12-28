@@ -2,7 +2,9 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use guild_app::{CopyState, Fault, GroupId, GroupView, Overview, Situation, StudyLine, Work};
+use guild_app::{
+    CopyState, Fault, GroupId, GroupView, Invited, NewGroup, Overview, Situation, StudyLine, Work,
+};
 use guild_member::{Membership, Stop};
 use guild_protocol::{Attempt, Exchange, Failure, Sum};
 
@@ -48,9 +50,56 @@ fn identifier<T: From<[u8; 32]>>(number: u8) -> T {
     bytes.into()
 }
 
-/// The identifier of a group that the person makes or joins.
-pub fn new() -> GroupId {
-    identifier(NEW_GROUP)
+/// What the invitation of the example is for.
+pub fn invited() -> Invited {
+    Invited {
+        group: identifier(NEW_GROUP),
+        name: "Hoteles de la costa".to_owned(),
+        server: "https://hoteles.example/".to_owned(),
+        organization: "Hotel Aurora".to_owned(),
+        membership: Membership::Outside,
+    }
+}
+
+/// The group after the person joined it.
+pub fn joined() -> GroupView {
+    let Invited {
+        group,
+        name,
+        server,
+        ..
+    } = invited();
+    GroupView {
+        id: group,
+        name,
+        server,
+        is_administrator: false,
+        membership: Membership::Waiting,
+        members: Vec::new(),
+        invited: Vec::new(),
+        answered: Some(now()),
+        fault: None,
+    }
+}
+
+/// A group that the person just created.
+pub fn created(group: NewGroup) -> GroupView {
+    let members: Vec<String> = group.organization.into_iter().collect();
+    GroupView {
+        id: identifier(NEW_GROUP),
+        name: group.name,
+        server: group.server,
+        is_administrator: true,
+        membership: if members.is_empty() {
+            Membership::Outside
+        } else {
+            Membership::Member
+        },
+        members,
+        invited: Vec::new(),
+        answered: Some(now()),
+        fault: None,
+    }
 }
 
 fn now() -> i64 {
