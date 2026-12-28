@@ -4,9 +4,9 @@ use gpui::{AppContext, Context, Entity, Subscription, Window};
 use guild_app::Fault;
 
 use super::Shell;
-use super::route::View;
+use super::route::{Opens, View};
 use crate::copies::RestoreForm;
-use crate::groups::{CreateForm, Entered, JoinForm};
+use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm};
 use crate::work::Loaded;
 
 /// Each form begins when the page shows it for the first time.
@@ -15,8 +15,10 @@ pub struct Forms {
     pub join: Option<Entity<JoinForm>>,
     pub create: Option<Entity<CreateForm>>,
     pub restore: Option<Entity<RestoreForm>>,
+    pub groups: Option<Entity<GroupsPage>>,
     entered: Option<Subscription>,
     created: Option<Subscription>,
+    opens: Option<Subscription>,
 }
 
 /// Whether a copy can take the place of data with this fault.
@@ -31,7 +33,7 @@ impl Shell {
     /// Whether the page shows the three ways to begin.
     pub(super) fn is_at_start(&self, cx: &Context<Self>) -> bool {
         let overview = self.desk.read(cx).overview().ready();
-        self.route.view() == View::Studies
+        matches!(self.route.view(), View::Studies | View::Groups)
             && overview.is_some_and(|overview| overview.groups.is_empty())
     }
 
@@ -52,6 +54,7 @@ impl Shell {
                 );
             self.forms.create = Some(form);
         }
+        self.prepare_groups(cx);
         let (is_lost, is_known) = match self.desk.read(cx).overview() {
             Loaded::Fault(fault) => (can_restore(fault), true),
             Loaded::Ready(_) => (false, true),
@@ -65,6 +68,33 @@ impl Shell {
         {
             self.forms.restore = None;
         }
+    }
+
+    /// Makes the page of the groups when the person opens it, and drops it when the person leaves.
+    fn prepare_groups(&mut self, cx: &mut Context<Self>) {
+        let has_groups = match self.desk.read(cx).overview() {
+            Loaded::Ready(overview) => !overview.groups.is_empty(),
+            Loaded::Waiting => self.forms.groups.is_some(),
+            Loaded::Fault(_) => false,
+        };
+        if self.route.view() != View::Groups || !has_groups {
+            (self.forms.groups, self.forms.opens) = (None, None);
+        } else if self.forms.groups.is_none() {
+            self.groups_page(cx);
+        }
+    }
+
+    /// The page of the groups.
+    pub fn groups_page(&mut self, cx: &mut Context<Self>) -> Entity<GroupsPage> {
+        if let Some(page) = &self.forms.groups {
+            return page.clone();
+        }
+        let desk = self.desk.clone();
+        let page = cx.new(|_| GroupsPage::new(desk));
+        let opens = cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx));
+        self.forms.opens = Some(opens);
+        self.forms.groups = Some(page.clone());
+        page
     }
 
     /// The form of an invitation.
@@ -105,6 +135,7 @@ impl Shell {
             View::Studies => {
                 self.route.open(View::Groups);
             }
+            View::Groups => {}
             _ => return,
         }
         window.focus(&self.focus, cx);

@@ -115,7 +115,7 @@ impl JoinForm {
         }));
     }
 
-    fn join(&mut self, cx: &mut Context<Self>) {
+    fn join(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Reading::Found { text, .. } = &self.reading else {
             return;
         };
@@ -123,7 +123,8 @@ impl JoinForm {
         self.joining.starts(
             |form: &mut Self| &mut form.joining,
             |core| async move { core.join(&text).await },
-            |_, _, cx| cx.emit(Entered),
+            |_, _, _, cx| cx.emit(Entered),
+            window,
             cx,
         );
     }
@@ -143,7 +144,7 @@ impl JoinForm {
             Button::new("join", groups::join(language))
                 .look(Look::Main)
                 .busy(common::loading(language), self.joining.is_running())
-                .on_press(cx.listener(|form, _, _, cx| form.join(cx)))
+                .on_press(cx.listener(|form, _, window, cx| form.join(window, cx)))
                 .into_any_element()
         } else {
             div()

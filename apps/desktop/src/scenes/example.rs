@@ -46,7 +46,6 @@ pub struct Example {
 
 impl Example {
     /// Groups without a problem.
-    #[cfg(test)]
     pub fn groups() -> Vec<guild_app::GroupView> {
         groups::usual().groups
     }
@@ -134,6 +133,35 @@ impl Example {
         self.overview
             .send_modify(|overview| overview.groups.push(group));
         id
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core asks the server")]
+    pub async fn invite(&self, group: &GroupId, organization: &str) -> Result<String, Fault> {
+        let mut answer = Err(Fault::Unknown);
+        self.overview.send_modify(|overview| {
+            let group = overview.groups.iter_mut().find(|known| known.id == *group);
+            let Some(group) = group else {
+                return;
+            };
+            let mut names = group.members.iter().chain(&group.invited);
+            answer = if names.any(|name| name == organization) {
+                Err(Fault::BadName)
+            } else {
+                group.invited.push(organization.to_owned());
+                Ok(INVITATION.to_owned())
+            };
+        });
+        answer
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core reads its database")]
+    pub async fn invitation(&self, group: &GroupId, organization: &str) -> Result<String, Fault> {
+        let overview = self.overview.borrow();
+        let group = overview.groups.iter().find(|known| known.id == *group);
+        group
+            .filter(|group| group.invited.iter().any(|name| name == organization))
+            .map(|_| INVITATION.to_owned())
+            .ok_or(Fault::Unknown)
     }
 
     #[expect(clippy::unused_async, reason = "the real core reads the copy")]

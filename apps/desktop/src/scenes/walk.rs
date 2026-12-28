@@ -50,8 +50,13 @@ impl Tree {
 
     /// The nodes in the order of reading.
     fn order(&self) -> Vec<&str> {
+        self.inside(self.0["root"].as_str().unwrap())
+    }
+
+    /// A node and what is inside it, in the order of reading.
+    fn inside<'a>(&'a self, id: &'a str) -> Vec<&'a str> {
         let mut order = Vec::new();
-        let mut next = vec![self.0["root"].as_str().unwrap()];
+        let mut next = vec![id];
         while let Some(id) = next.pop() {
             order.push(id);
             let children = self.node(id)["children"].as_array();
@@ -65,8 +70,20 @@ impl Tree {
         self.0["gpui_focus"].as_str()
     }
 
+    /// The open dialog.
+    fn dialog(&self) -> Option<&str> {
+        let mut order = self.order().into_iter();
+        order.find(|id| role(self.node(id)) == "Dialog")
+    }
+
+    /// How many controls the tab key visits. An open dialog keeps the focus, so then only its own controls count.
     fn stops(&self) -> u64 {
-        self.0["frame"]["tab_stop_count"].as_u64().unwrap()
+        let Some(dialog) = self.dialog() else {
+            return self.0["frame"]["tab_stop_count"].as_u64().unwrap();
+        };
+        let controls = self.inside(dialog).into_iter();
+        let controls = controls.filter(|id| CONTROLS.contains(&role(self.node(id))));
+        controls.count().try_into().unwrap()
     }
 }
 
@@ -109,7 +126,7 @@ fn check_names(tree: &Tree, at: &str) {
     }
 }
 
-/// The tab key visits each control once, in the order of reading, and each one is visible then. It stops at nothing else.
+/// The tab key visits each control once, in the order of reading, and each one is visible then. It stops at nothing else. An open dialog does not let the focus out.
 fn check_keyboard(window: Size<Pixels>, at: &str, cx: &mut VisualTestContext) {
     let stops = Tree::of(cx).stops();
     let inside = Bounds::new(gpui::point(px(0.0), px(0.0)), window);
@@ -132,6 +149,11 @@ fn check_keyboard(window: Size<Pixels>, at: &str, cx: &mut VisualTestContext) {
             seen.insert(id.to_owned(), ()),
             None,
             "{at}: twice at {node}"
+        );
+        assert!(
+            tree.dialog()
+                .is_none_or(|dialog| tree.inside(dialog).contains(&id)),
+            "{at}: behind the dialog: {node}"
         );
         assert!(place > before, "{at}: not in the order of reading: {node}");
         before = place;

@@ -2,7 +2,6 @@
 
 use std::path::PathBuf;
 
-use gpui::ClipboardItem;
 use guild_app::{App as Guild, KeyPlace, NewGroup, Options};
 use guild_lab::town::{CODE, Town};
 
@@ -13,46 +12,12 @@ use crate::testing::until;
 /// Longer than the pause after a change.
 const PAUSE: Duration = Duration::from_millis(300);
 
-/// Puts a text in the control with the focus, as a person does with a message.
-fn paste(text: &str, cx: &mut VisualTestContext) {
-    cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
-    press_keys("ctrl-v", cx);
-}
-
-fn press(button: &'static str, cx: &mut VisualTestContext) {
-    let place = cx.debug_bounds(button);
-    let place = place.unwrap_or_else(|| panic!("no button {button}"));
-    cx.simulate_click(place.center(), Modifiers::default());
-}
-
-/// Everything that a screen reader gets now, and with it all texts of the controls.
-fn spoken(cx: &mut VisualTestContext) -> String {
-    cx.simulate_accessibility_activation();
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
-    cx.update(|window, _| window.debug_a11y_tree_json())
-        .unwrap()
-}
-
 fn groups_of(shell: &Entity<Shell>, cx: &VisualTestContext) -> Vec<String> {
     shell.read_with(cx, |shell, cx| {
         let overview = shell.desk.read(cx).overview().ready();
         let groups = overview.into_iter().flat_map(|overview| &overview.groups);
         groups.map(|group| group.name.clone()).collect()
     })
-}
-
-/// Goes to a control with the keyboard, by the name that a screen reader says.
-fn go_to(name: &str, cx: &mut VisualTestContext) {
-    for _ in 0..40 {
-        press_keys("tab", cx);
-        let tree: serde_json::Value = serde_json::from_str(&spoken(cx)).unwrap();
-        let focus = tree["gpui_focus"].as_str().unwrap_or_default();
-        if tree["nodes"][focus]["aria"]["label"] == name {
-            return;
-        }
-    }
-    panic!("no way to {name}: {}", spoken(cx));
 }
 
 /// Opens the page for a new group and writes its name.

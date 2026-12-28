@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui::Context;
+use gpui::{Context, Window};
 use guild_app::Fault;
 
 use crate::work::{Core, Work};
@@ -59,7 +59,8 @@ impl Doing {
         &mut self,
         of: fn(&mut V) -> &mut Self,
         action: impl FnOnce(Arc<Core>) -> F,
-        then: impl FnOnce(&mut V, T, &mut Context<V>) + 'static,
+        then: impl FnOnce(&mut V, T, &mut Window, &mut Context<V>) + 'static,
+        window: &mut Window,
         cx: &mut Context<V>,
     ) where
         V: 'static,
@@ -70,12 +71,12 @@ impl Doing {
             return;
         }
         let answer = cx.global::<Work>().run(action);
-        cx.spawn(async move |view, cx| {
+        cx.spawn_in(window, async move |view, cx| {
             let answer = answer.await;
-            // The view can be closed.
-            let _ = view.update(cx, |view, cx| {
+            // The view or the window can be closed.
+            let _ = view.update_in(cx, |view, window, cx| {
                 if let Some(answer) = of(view).end(answer) {
-                    then(view, answer, cx);
+                    then(view, answer, window, cx);
                 }
                 cx.notify();
             });

@@ -271,6 +271,9 @@ impl Shell {
                 let create = cx.listener(|shell, _, _, cx| shell.open(View::Create, cx));
                 page(start_page(join.clone(), restore.clone(), create, cx))
             }
+            (View::Groups, ..) if self.forms.groups.is_some() => {
+                page(div().children(self.forms.groups.clone()))
+            }
             (view, ..) => names(view, overview),
         }
     }

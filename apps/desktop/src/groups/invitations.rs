@@ -1,0 +1,243 @@
+//! The organizations that the administrator invited, and the text for each one.
+
+use gpui::{
+    AnyElement, AppContext, Context, Entity, Focusable, IntoElement, ParentElement, Render, Role,
+    SharedString, Styled, Subscription, Window, div, prelude::*,
+};
+use guild_app::GroupId;
+use guild_protocol::limits;
+
+use crate::parts::button::{Button, Look};
+use crate::parts::copy_field::CopyField;
+use crate::parts::cut::cut;
+use crate::parts::dialog::text_dialog;
+use crate::parts::doing::Doing;
+use crate::parts::field::{Field, FieldEvent, Lines, TextField};
+use crate::parts::focus::Borrowed;
+use crate::parts::problem::problem;
+use crate::parts::said::said;
+use crate::parts::style::TextStyles;
+use crate::texts::{Language, common, faults, groups, language};
+use crate::theme::{theme, u};
+use crate::work::Desk;
+
+/// Width of the form and of the list.
+const WIDTH: f32 = 448.0;
+
+/// The invitations of one group.
+pub struct Invitations {
+    group: GroupId,
+    desk: Entity<Desk>,
+    name: Entity<Field>,
+    asking: Doing,
+    /// The text on the screen. The overview never has it, so the app asks for it each time.
+    shown: Option<Shown>,
+    _change: Subscription,
+}
+
+/// The dialog with the text for one organization.
+struct Shown {
+    organization: SharedString,
+    text: Entity<CopyField>,
+    focus: Borrowed,
+}
+
+impl Invitations {
+    pub fn new(
+        group: GroupId,
+        desk: Entity<Desk>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let name = cx.new(|cx| Field::new(Lines::One, Some(limits::NAME), window, cx));
+        let change = cx.subscribe(&name, |this, _, event, cx| {
+            if matches!(event, FieldEvent::Changed) {
+                this.asking.forget();
+                cx.notify();
+            }
+        });
+        Self {
+            group,
+            desk,
+            name,
+            asking: Doing::default(),
+            shown: None,
+            _change: change,
+        }
+    }
+
+    /// The name in the field, without the spaces around it.
+    fn written(&self, cx: &Context<Self>) -> String {
+        self.name.read(cx).text().trim().to_owned()
+    }
+
+    /// Makes an invitation for the organization in the field.
+    fn invite(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let organization = self.written(cx);
+        if organization.is_empty() {
+            return;
+        }
+        let (group, name) = (self.group, organization.clone());
+        self.asking.starts(
+            |this: &mut Self| &mut this.asking,
+            |core| async move { core.invite(&group, &name).await },
+            |this, text, window, cx| {
+                this.name.update(cx, |name, cx| name.set_text("", cx));
+                // After the dialog, the person can write the next name.
+                window.focus(&this.name.focus_handle(cx), cx);
+                this.show(organization, &text, window, cx);
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Asks for the text of an invitation that nobody used yet, and shows it.
+    pub fn ask(&mut self, organization: String, window: &mut Window, cx: &mut Context<Self>) {
+        let (group, name) = (self.group, organization.clone());
+        self.asking.starts(
+            |this: &mut Self| &mut this.asking,
+            |core| async move { core.invitation(&group, &name).await },
+            |this, text, window, cx| this.show(organization, &text, window, cx),
+            window,
+            cx,
+        );
+    }
+
+    fn show(
+        &mut self,
+        organization: String,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let focus = Borrowed::take(window, cx);
+        let organization = SharedString::from(organization);
+        let name = organization.clone();
+        let label = move |language| groups::invitation_for(language, &name).into();
+        self.shown = Some(Shown {
+            organization,
+            text: cx.new(|cx| CopyField::new(label, text, window, cx)),
+            focus,
+        });
+        cx.notify();
+    }
+
+    fn hide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(shown) = self.shown.take() {
+            shown.focus.give_back(window, cx);
+            cx.notify();
+        }
+    }
+
+    fn dialog(
+        &self,
+        language: Language,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let shown = self.shown.as_ref()?;
+        let organization = &shown.organization;
+        let content = div()
+            .flex()
+            .flex_col()
+            .gap(u(16.0))
+            .child(shown.text.clone())
+            .child(said(groups::send_note(language, organization)));
+        let done = Button::new("done", common::done(language))
+            .look(Look::Main)
+            .on_press(cx.listener(|this, _, window, cx| this.hide(window, cx)));
+        let this = cx.weak_entity();
+        let hide = move |window: &mut Window, cx: &mut gpui::App| {
+            // The dialog is on the page, so the view is there.
+            let _ = this.update(cx, |this, cx| this.hide(window, cx));
+        };
+        Some(text_dialog(
+            groups::invitation_for(language, organization),
+            shown.focus.handle(),
+            content,
+            done,
+            hide,
+            window,
+            cx,
+        ))
+    }
+
+    /// The organizations that did not use their invitation yet.
+    fn waiting(&self, language: Language, cx: &Context<Self>) -> Option<AnyElement> {
+        let group = self.desk.read(cx).group(&self.group)?;
+        if group.invited.is_empty() {
+            return None;
+        }
+        let colors = theme(cx);
+        let lines = group.invited.iter().enumerate().map(|(index, name)| {
+            let organization = name.clone();
+            let show = groups::show(language);
+            let spoken = format!("{show}: {}", groups::invitation_for(language, name));
+            div()
+                .id(("invited", index))
+                .role(Role::ListItem)
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(u(16.0))
+                .py(u(4.0))
+                .border_b_1()
+                .border_color(colors.rule)
+                .child(cut("name", name.clone()))
+                .child(
+                    Button::new(("show", index), show)
+                        .look(Look::Plain)
+                        .spoken(spoken)
+                        .on_press(cx.listener(move |this, _, window, cx| {
+                            this.ask(organization.clone(), window, cx);
+                        })),
+                )
+        });
+        let list = div()
+            .id("not-yet")
+            .role(Role::List)
+            .aria_label(groups::not_yet(language))
+            .children(lines);
+        let label = div()
+            .text_color(colors.text_2)
+            .child(groups::not_yet(language));
+        Some(div().child(label).child(list).into_any_element())
+    }
+}
+
+impl Render for Invitations {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let language = language(cx);
+        let this = cx.weak_entity();
+        let name = TextField::new(&self.name, groups::organization_name(language)).on_enter(
+            move |window, cx| {
+                // The view is there, because its field has the focus.
+                let _ = this.update(cx, |this, cx| this.invite(window, cx));
+            },
+        );
+        let invite = Button::new("invite", groups::invite(language))
+            .disabled(self.written(cx).is_empty())
+            .busy(common::loading(language), self.asking.is_running())
+            .on_press(cx.listener(|this, _, window, cx| this.invite(window, cx)));
+        let fault = self.asking.fault();
+        let fault = fault.map(|fault| problem(faults::fault(language, fault), cx));
+        let form = div()
+            .flex()
+            .items_end()
+            .gap(u(8.0))
+            .child(div().flex_1().min_w_0().child(name))
+            .child(invite);
+        div()
+            .body()
+            .flex()
+            .flex_col()
+            .gap(u(12.0))
+            .w_full()
+            .max_w(u(WIDTH))
+            .child(form)
+            .children(fault)
+            .children(self.waiting(language, cx))
+            .children(self.dialog(language, window, cx))
+    }
+}

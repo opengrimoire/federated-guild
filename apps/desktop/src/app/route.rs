@@ -98,6 +98,9 @@ impl View {
     }
 }
 
+/// A page asks the window to open another view.
+pub struct Opens(pub View);
+
 /// A view and how far down the person was in it.
 #[derive(Clone, Debug)]
 struct Place {

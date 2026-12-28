@@ -1,4 +1,4 @@
-use gpui::{Modifiers, TestAppContext, VisualTestContext, point, px, size};
+use gpui::{ClipboardItem, Modifiers, TestAppContext, VisualTestContext, point, px, size};
 use guild_app::Fault;
 
 use super::*;
@@ -7,6 +7,7 @@ use crate::testing::{Folder, keys as press_keys};
 use crate::work::{Engine, Work};
 
 mod entering;
+mod groups;
 
 /// The window with a real core.
 fn open<'a>(
@@ -87,6 +88,40 @@ fn example(start: Start, cx: &mut TestAppContext) -> (Entity<Shell>, &mut Visual
     let (shell, cx) = cx.add_window_view(Shell::new);
     cx.simulate_resize(size(px(1280.0), px(800.0)));
     (shell, cx)
+}
+
+/// Puts a text in the control with the focus, as a person does with a message.
+fn paste(text: &str, cx: &mut VisualTestContext) {
+    cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
+    press_keys("ctrl-v", cx);
+}
+
+fn press(button: &'static str, cx: &mut VisualTestContext) {
+    let place = cx.debug_bounds(button);
+    let place = place.unwrap_or_else(|| panic!("no button {button}"));
+    cx.simulate_click(place.center(), Modifiers::default());
+}
+
+/// Everything that a screen reader gets now, and with it all texts of the controls.
+fn spoken(cx: &mut VisualTestContext) -> String {
+    cx.simulate_accessibility_activation();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    cx.update(|window, _| window.debug_a11y_tree_json())
+        .unwrap()
+}
+
+/// Goes to a control with the keyboard, by the name that a screen reader says.
+fn go_to(name: &str, cx: &mut VisualTestContext) {
+    for _ in 0..40 {
+        press_keys("tab", cx);
+        let tree: serde_json::Value = serde_json::from_str(&spoken(cx)).unwrap();
+        let focus = tree["gpui_focus"].as_str().unwrap_or_default();
+        if tree["nodes"][focus]["aria"]["label"] == name {
+            return;
+        }
+    }
+    panic!("no way to {name}: {}", spoken(cx));
 }
 
 fn view_of(shell: &Entity<Shell>, cx: &VisualTestContext) -> View {

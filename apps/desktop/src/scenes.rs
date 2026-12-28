@@ -68,6 +68,24 @@ fn with_copy(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
     form.update(cx, |form, cx| form.show(copy, cx));
 }
 
+/// The administrator asked for the text of an invitation.
+fn invitation(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    shell.open(View::Groups, cx);
+    let invited = Example::groups()
+        .into_iter()
+        .find(|group| group.is_administrator);
+    let Some(group) = invited else {
+        return;
+    };
+    let page = shell.groups_page(cx);
+    let invitations = page.update(cx, |page, cx| page.invitations(group.id, window, cx));
+    for organization in group.invited.into_iter().take(1) {
+        invitations.update(cx, |invitations, cx| {
+            invitations.ask(organization, window, cx);
+        });
+    }
+}
+
 /// The whole app with a view on the page.
 macro_rules! at {
     ($name:literal, $start:expr, $view:expr) => {
@@ -121,6 +139,11 @@ const SCENES: &[Scene] = &[
         open: |window, cx| with_shell(window, cx, with_copy),
     },
     at!("groups", Start::Usual, View::Groups),
+    Scene {
+        name: "invitation",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, invitation),
+    },
     at!("history", Start::Usual, View::History),
 ];
 

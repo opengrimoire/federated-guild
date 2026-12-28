@@ -61,6 +61,10 @@ actions! {
     (async) join(text: &str) -> Result<GroupId, Fault>;
     /// Creates a group on a server.
     (async) create_group(group: NewGroup) -> Result<GroupId, Fault>;
+    /// Invites an organization to a group that this computer administers, and gives the text for it.
+    (async) invite(group: &GroupId, organization: &str) -> Result<String, Fault>;
+    /// The text of an invitation that nobody used yet.
+    (async) invitation(group: &GroupId, organization: &str) -> Result<String, Fault>;
     /// Puts a copy in the place of the data.
     (async) restore(copy: &Path, key: &str) -> Result<(), Fault>;
     /// Closes the data for good.

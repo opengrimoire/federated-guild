@@ -20,6 +20,7 @@ pub use connection::{Answer, ColumnView, FileView, FindingView, LineView};
 pub use desk::App;
 pub use draft::{
     DraftCheck, DraftProblem, Flaw, MeasureDraft, SegmentDraft, Spot, StudyDraft, Template,
+    USEFUL_GROUP,
 };
 pub use export::{NumbersWords, ResultWords};
 pub use fault::Fault;

@@ -62,6 +62,7 @@ impl Moment {
 pub struct Button {
     id: ElementId,
     label: SharedString,
+    spoken: Option<SharedString>,
     icon: Option<Icon>,
     has_only_icon: bool,
     has_arrow: bool,
@@ -81,6 +82,7 @@ impl Button {
         Self {
             id: id.into(),
             label: label.into(),
+            spoken: None,
             icon: None,
             has_only_icon: false,
             has_arrow: false,
@@ -107,6 +109,12 @@ impl Button {
     /// Adds an icon before the text.
     pub fn with_icon(mut self, icon: Icon) -> Self {
         self.icon = Some(icon);
+        self
+    }
+
+    /// What a screen reader says in place of the text, when the text needs what is around it. It begins with the text.
+    pub fn spoken(mut self, name: impl Into<SharedString>) -> Self {
+        self.spoken = Some(name.into());
         self
     }
 
@@ -204,9 +212,10 @@ impl RenderOnce for Button {
         let texts: Vec<_> = texts.collect();
         let status = texts.iter().find(|(text, _)| text.is_now);
         let status = status.map(|(text, picture)| (*picture, text.text.clone()));
-        let spoken = status
-            .as_ref()
-            .map_or_else(|| self.label.clone(), |(_, text)| text.clone());
+        let spoken = status.as_ref().map_or_else(
+            || self.spoken.unwrap_or_else(|| self.label.clone()),
+            |(_, text)| text.clone(),
+        );
         // A form can switch off the button that the person just pressed. It keeps the focus, so that the next tab goes on from there.
         let keeps_focus = self.is_disabled && focus.is_focused(window);
         let focus = focus.tab_stop(!self.is_disabled);

@@ -29,6 +29,10 @@ const QUESTION: usize = POPUP + 2;
 const QUESTION_WIDTH: f32 = 448.0;
 /// Space at each side of the texts of a question.
 const TEXTS_SIDE: f32 = 32.0;
+/// Width of a dialog with texts.
+const TEXT_WIDTH: f32 = 512.0;
+/// Space at each side of a dialog with texts.
+const TEXT_SIDE: f32 = 24.0;
 /// Width of a large dialog.
 const LARGE: f32 = 1280.0;
 /// Part of the height of the window that a large dialog uses.
@@ -68,6 +72,51 @@ pub fn large_dialog(
             ),
         );
     modal(label, focus, panel, close, window, cx)
+}
+
+/// A dialog with a title, something to read or to copy, and what to do next. With large text the actions stay visible and the content scrolls.
+pub fn text_dialog(
+    title: impl Into<SharedString>,
+    focus: &FocusHandle,
+    content: impl IntoElement,
+    actions: impl IntoElement,
+    close: impl Fn(&mut Window, &mut App) + Clone + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let title = title.into();
+    let scroll = window
+        .use_keyed_state("dialog-scroll", cx, |_, _| ScrollHandle::new())
+        .read(cx)
+        .clone();
+    let content = div()
+        .id("dialog-content")
+        .child(div().section().child(title.clone()))
+        .child(div().pt(u(12.0)).child(content));
+    let panel = keys_scroll(div().id("dialog"), &scroll, window.current_view())
+        .w(u(TEXT_WIDTH))
+        .p(u(TEXT_SIDE))
+        .flex()
+        .flex_col()
+        .gap(u(24.0))
+        .body()
+        .child(
+            Scroll::new("dialog-texts", content)
+                .track(&scroll)
+                .outside(TEXT_SIDE)
+                .without_focus()
+                .floating(),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .flex_wrap()
+                .justify_end()
+                .gap(u(8.0))
+                .child(actions),
+        );
+    modal(title, focus, panel, close, window, cx)
 }
 
 /// What a question says.

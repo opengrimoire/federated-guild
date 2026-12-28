@@ -72,14 +72,15 @@ impl CreateForm {
         })
     }
 
-    fn create(&mut self, cx: &mut Context<Self>) {
+    fn create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(group) = self.group(cx) else {
             return;
         };
         self.creating.starts(
             |form: &mut Self| &mut form.creating,
             |core| async move { core.create_group(group).await },
-            |_, _, cx| cx.emit(Entered),
+            |_, _, _, cx| cx.emit(Entered),
+            window,
             cx,
         );
     }
@@ -93,9 +94,9 @@ impl Render for CreateForm {
             let form = form.clone();
             TextField::new(field, label)
                 .note(note.map(Into::into))
-                .on_enter(move |_, cx| {
+                .on_enter(move |window, cx| {
                     // The form is there, because its field has the focus.
-                    let _ = form.update(cx, Self::create);
+                    let _ = form.update(cx, |form, cx| form.create(window, cx));
                 })
         };
         let fault = self.creating.fault();
@@ -109,7 +110,7 @@ impl Render for CreateForm {
             .look(Look::Main)
             .disabled(self.group(cx).is_none())
             .busy(common::loading(language), self.creating.is_running())
-            .on_press(cx.listener(|form, _, _, cx| form.create(cx)));
+            .on_press(cx.listener(|form, _, window, cx| form.create(window, cx)));
         div()
             .body()
             .flex()
