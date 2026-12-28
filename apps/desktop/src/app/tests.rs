@@ -17,6 +17,7 @@ mod joins;
 mod manage;
 mod news;
 mod propose;
+mod result;
 mod settings;
 mod sources;
 mod studies;

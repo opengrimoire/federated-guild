@@ -49,6 +49,8 @@ pub const RUNNING: u8 = 2;
 pub const APPROVED: u8 = 3;
 /// The number of a study of the group that the person administers. It waits for more organizations.
 pub const WAITING: u8 = 4;
+/// The number of a study with a result.
+pub const DONE: u8 = 5;
 /// The number of a study that this computer stopped.
 pub const STOPPED: u8 = 6;
 /// The number of a study that ended without a result.
@@ -221,7 +223,7 @@ fn studies(now: i64) -> Vec<StudyLine> {
         StudyLine {
             participants: Some(21),
             sent: Some(now - 12 * DAY),
-            ..study(5, "Ventas mensuales de 2025", Situation::Done)
+            ..study(DONE, "Ventas mensuales de 2025", Situation::Done)
         },
         study(
             6,

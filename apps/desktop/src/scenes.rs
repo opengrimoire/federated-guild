@@ -16,7 +16,8 @@ use guild_app::{Fault, GroupId, Language, Percent, Preferences, Template, Theme}
 #[cfg(test)]
 pub use example::sales;
 pub use example::{
-    APPROVED, Example, FAILED, INVITATION, MARKET, PICTURE, RUNNING, SALES, SHOP, STOPPED, WAITING,
+    APPROVED, DONE, Example, FAILED, INVITATION, MARKET, PICTURE, RUNNING, SALES, SHOP, STOPPED,
+    WAITING,
 };
 #[cfg(not(test))]
 use example::{COPY_KEY, Start};
@@ -134,6 +135,17 @@ fn with_question(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>
     shell
         .study_page(study, window, cx)
         .update(cx, |page, cx| page.ask_about(Act::Stop, window, cx));
+}
+
+/// The result of a study with its first table and every explanation.
+fn with_result(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    let study = Example::numbered(DONE);
+    shell.open(View::Study(study), cx);
+    let page = shell.study_page(study, window, cx);
+    cx.observe(&page, |_, page, cx| {
+        page.update(cx, |page, cx| page.show_result(cx));
+    })
+    .detach();
 }
 
 /// The page of the study that waits, with an invented file.
@@ -336,6 +348,16 @@ const SCENES: &[Scene] = &[
         Start::Usual,
         View::Study(Example::numbered(WAITING))
     ),
+    at!(
+        "study-done",
+        Start::Usual,
+        View::Study(Example::numbered(DONE))
+    ),
+    Scene {
+        name: "study-done-table",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_result),
+    },
     at!(
         "study-stopped",
         Start::Usual,

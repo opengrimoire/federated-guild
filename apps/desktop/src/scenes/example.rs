@@ -3,6 +3,7 @@
 mod draft;
 mod file;
 mod groups;
+mod result;
 
 use std::future::pending;
 use std::path::Path;
@@ -12,7 +13,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use guild_app::examples::OpenFile;
 use guild_app::{
     About, Answer, Fault, FileView, GroupId, GroupView, Invited, KeyPlace, NewGroup, NumbersPage,
-    Overview, Preferences, ProposalId, Setting, Situation, StudyLine, StudyPage,
+    Overview, Preferences, ProposalId, ResultPage, ResultWords, Setting, Situation, StudyLine,
+    StudyPage,
 };
 use guild_member::Stop;
 use guild_protocol::Failure;
@@ -29,7 +31,7 @@ pub const COPY_KEY: &str = "4f1c2a9be07d35886a1f0c3d7e92b45514c08fd6a37be2901c5d
 #[cfg(test)]
 pub use file::sales;
 pub use file::{MARKET, PICTURE, SALES, SHOP};
-pub use groups::{APPROVED, FAILED, RUNNING, STOPPED, WAITING};
+pub use groups::{APPROVED, DONE, FAILED, RUNNING, STOPPED, WAITING};
 
 /// How an example starts.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -66,6 +68,9 @@ pub struct Example {
     revision: AtomicU32,
     /// What every study asks for, when it is not the invented content.
     asked: Option<Study>,
+    /// The pages of a result, when it is not the invented one.
+    #[cfg(test)]
+    results: Option<Vec<ResultPage>>,
     /// Why the next decision about a study does not work.
     #[cfg(test)]
     refusal: Mutex<Option<Fault>>,
@@ -117,8 +122,23 @@ impl Example {
             revision: AtomicU32::new(0),
             asked: None,
             #[cfg(test)]
+            results: None,
+            #[cfg(test)]
             refusal: Mutex::new(None),
         }
+    }
+
+    /// The invented result, so that a test can change it.
+    #[cfg(test)]
+    pub fn whole_result(&self) -> ResultPage {
+        result::result(&self.content(""))
+    }
+
+    /// The same core, with these pages of a result.
+    #[cfg(test)]
+    pub fn answering(mut self, pages: Vec<ResultPage>) -> Self {
+        self.results = Some(pages);
+        self
     }
 
     /// The same core, with studies that ask for this content.
@@ -301,6 +321,33 @@ impl Example {
         Ok(view)
     }
 
+    /// The result of the study that ended.
+    #[expect(clippy::unused_async, reason = "the real core reads its database")]
+    pub async fn result(&self, study: &ProposalId, page: usize) -> Result<ResultPage, Fault> {
+        self.refused()?;
+        let line = self.line(study)?;
+        if line.situation != Situation::Done {
+            return Err(Fault::Unknown);
+        }
+        #[cfg(test)]
+        if let Some(pages) = &self.results {
+            return pages.get(page).cloned().ok_or(Fault::Unknown);
+        }
+        let whole = result::result(&self.content(&line.title));
+        (page == 0).then_some(whole).ok_or(Fault::Unknown)
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core writes the table")]
+    pub async fn export_result(
+        &self,
+        study: &ProposalId,
+        _: &Path,
+        _: ResultWords,
+    ) -> Result<(), Fault> {
+        self.refused()?;
+        self.line(study).map(|_| ())
+    }
+
     #[expect(clippy::unused_async, reason = "the real core waits for its file")]
     pub async fn file(&self, study: &ProposalId) -> Option<FileView> {
         let file = self.open();
@@ -337,16 +384,30 @@ impl Example {
     }
 
     /// Changes the line of a study, when its state permits it.
+    /// The fault that a test planted for the next action.
+    #[cfg_attr(
+        not(test),
+        expect(
+            clippy::unused_self,
+            clippy::unnecessary_wraps,
+            reason = "only a test plants one"
+        )
+    )]
+    fn refused(&self) -> Result<(), Fault> {
+        #[cfg(test)]
+        if let Some(fault) = self.refusal.lock().unwrap().take() {
+            return Err(fault);
+        }
+        Ok(())
+    }
+
     fn decide(
         &self,
         id: &ProposalId,
         can: fn(&StudyLine) -> bool,
         change: fn(&mut StudyLine),
     ) -> Result<(), Fault> {
-        #[cfg(test)]
-        if let Some(fault) = self.refusal.lock().unwrap().take() {
-            return Err(fault);
-        }
+        self.refused()?;
         let mut answer = Err(Fault::Changed);
         self.overview.send_if_modified(|overview| {
             let line = overview.studies.iter_mut().find(|study| study.id == *id);

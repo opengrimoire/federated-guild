@@ -202,6 +202,8 @@ impl RenderOnce for Button {
             .unwrap_or_else(|| own_focus(&self.id, window, cx));
         let label = self.label.clone();
         let is_answer = matches!(self.look, Look::Answer | Look::MainAnswer);
+        // With large text an answer, and a text that opens something, take more lines.
+        let has_lines = is_answer || (self.look == Look::Plain && self.has_arrow);
         let has_tooltip =
             self.has_only_icon && !is_open && !matches!(self.look, Look::Small | Look::Beside);
         let is_busy = self.busy.as_ref().is_some_and(|busy| busy.is_now);
@@ -249,14 +251,13 @@ impl RenderOnce for Button {
             .map(|button| {
                 if self.has_only_icon {
                     button.size(u(size))
-                } else if is_answer {
-                    // With large text an answer takes more lines.
-                    button
-                        .min_h(u(size))
-                        .max_w_full()
-                        .px(u(14.0))
-                        .py(u(4.0))
-                        .font_weight(FontWeight::SEMIBOLD)
+                } else if has_lines {
+                    let button = button.min_h(u(size)).max_w_full().py(u(4.0));
+                    if is_answer {
+                        button.px(u(14.0)).font_weight(FontWeight::SEMIBOLD)
+                    } else {
+                        button.px(u(8.0))
+                    }
                 } else {
                     let side = if self.look == Look::Plain { 8.0 } else { 12.0 };
                     button.h(u(size)).px(u(side)).whitespace_nowrap()
@@ -313,11 +314,12 @@ impl RenderOnce for Button {
                         .items_center()
                         .justify_center()
                         .gap(u(8.0))
-                        // A text gives its whole length as its smallest width, so an answer says that its text can take more lines.
-                        .when(is_answer, |content| content.min_w_0().text_center())
+                        // A text gives its whole length as its smallest width, so these say that their text can take more lines.
+                        .when(has_lines, Styled::min_w_0)
+                        .when(is_answer, Styled::text_center)
                         .children(picture.map(|picture| icon(picture).size(u(picture_size))))
                         .children(
-                            text.map(|text| div().when(is_answer, Styled::min_w_0).child(text)),
+                            text.map(|text| div().when(has_lines, Styled::min_w_0).child(text)),
                         )
                 };
                 let usual = content(self.icon, (!self.has_only_icon).then_some(self.label))

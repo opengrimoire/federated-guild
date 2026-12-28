@@ -4,7 +4,8 @@ use std::path::Path;
 
 use guild_app::{
     About, Answer, App, DraftCheck, Fault, FileView, GroupId, Invited, NewGroup, NumbersPage,
-    Overview, Preferences, ProposalId, Setting, StudyDraft, StudyPage, Template,
+    Overview, Preferences, ProposalId, ResultPage, ResultWords, Setting, StudyDraft, StudyPage,
+    Template,
 };
 use tokio::sync::watch;
 
@@ -100,6 +101,10 @@ actions! {
     (async) start(study: &ProposalId) -> Result<(), Fault>;
     /// Withdraws a study of a group that this computer administers.
     (async) withdraw(study: &ProposalId) -> Result<(), Fault>;
+    /// The result of a study beside the own numbers.
+    (async) result(study: &ProposalId, page: usize) -> Result<ResultPage, Fault>;
+    /// Writes the complete result of a study as a table.
+    (async) export_result(study: &ProposalId, target: &Path, words: ResultWords) -> Result<(), Fault>;
     /// Closes the data for good.
     (async) close();
 }

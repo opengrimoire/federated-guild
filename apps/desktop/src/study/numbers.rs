@@ -7,7 +7,7 @@ use gpui::{
 use guild_app::{Fault, NumbersLine, NumbersPage, NumbersPart, ProposalId, SumView};
 use guild_study::Study;
 
-use crate::format::{count, number, period};
+use crate::format::{average_decimals, count, number, period};
 use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
 use crate::parts::late::Late;
@@ -109,11 +109,6 @@ impl Numbers {
     }
 }
 
-/// The decimals of an average. It has at least one, because an average of whole numbers is seldom whole.
-fn average_decimals(decimals: usize) -> usize {
-    decimals.max(1)
-}
-
 /// One part as a table. Every number in it is of this organization.
 fn table(index: usize, part: &NumbersPart, study: &Study, language: Language) -> Option<Table> {
     let field = study.field(&part.part.field)?;
@@ -157,7 +152,7 @@ fn table(index: usize, part: &NumbersPart, study: &Study, language: Language) ->
             row.extend(sum(values.all_rows, decimals));
         }
         if has_averages {
-            row.extend(sum(values.by_organization, average_decimals(decimals)));
+            row.extend(sum(values.by_organization, average_decimals(field)));
         }
         row
     };

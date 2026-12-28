@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use gpui::{App, ExternalPaths, PathPromptOptions, SharedString};
-use guild_app::{Fault, FileView, ProposalId};
+use guild_app::{Fault, FileView, ProposalId, ResultWords};
 use zeroize::Zeroizing;
 
 use super::Work;
@@ -98,6 +98,17 @@ impl Work {
     ) -> impl Future<Output = Result<Zeroizing<String>, Fault>> + 'static {
         let path = target.path.clone();
         self.run(move |core| async move { core.make_copy(&path).await.map(Zeroizing::new) })
+    }
+
+    /// Writes the complete result of a study as a table.
+    pub fn export_result(
+        &self,
+        study: ProposalId,
+        target: &Chosen,
+        words: ResultWords,
+    ) -> impl Future<Output = Result<(), Fault>> + 'static {
+        let path = target.path.clone();
+        self.run(move |core| async move { core.export_result(&study, &path, words).await })
     }
 
     /// Reads a file for a study.

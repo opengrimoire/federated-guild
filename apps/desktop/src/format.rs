@@ -5,7 +5,7 @@ mod order;
 use std::cmp::Ordering;
 use std::fmt::Display;
 
-use guild_study::{Period, PeriodUnit};
+use guild_study::{Field, Period, PeriodUnit};
 use jiff::civil::{Date, DateTime};
 use jiff::{Timestamp, tz::TimeZone};
 
@@ -33,6 +33,16 @@ pub fn number(value: f64, decimals: usize) -> String {
         Some(size) if is_zero(size) => group(size),
         _ => group(&text),
     }
+}
+
+/// The decimals of an average. It has at least one, because an average of whole numbers is seldom whole.
+pub fn average_decimals(field: &Field) -> usize {
+    usize::from(field.decimals).max(1)
+}
+
+/// The number that a person reads, so that a subtraction by hand gives the same.
+pub fn shown(value: f64, decimals: usize) -> f64 {
+    rounded(value, decimals).parse().unwrap_or(value)
 }
 
 /// Writes a difference with its sign. The sign is a plain character, so a spreadsheet reads the number.

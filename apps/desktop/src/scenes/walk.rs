@@ -15,7 +15,7 @@ const SIZES: [(f32, f32); 2] = [(800.0, 560.0), (1280.0, 800.0)];
 /// The usual size, and twice as large as with the largest text of the system.
 const ZOOMS: [Percent; 2] = [Percent(100), Percent(200)];
 /// Controls that a person uses, by the name of their role. Each one needs a name.
-const CONTROLS: [&str; 15] = [
+const CONTROLS: [&str; 16] = [
     "Button",
     "CheckBox",
     "ComboBox",
@@ -27,6 +27,7 @@ const CONTROLS: [&str; 15] = [
     "RadioButton",
     "RadioGroup",
     "SearchInput",
+    "Slider",
     "Switch",
     "Tab",
     "Table",

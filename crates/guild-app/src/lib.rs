@@ -27,11 +27,12 @@ pub use draft::{
 pub use export::{NumbersWords, ResultWords};
 pub use fault::Fault;
 pub use groups::NewGroup;
+pub use guild_compute::Spread;
 pub use guild_member::Invited;
 pub use guild_protocol::{GroupId, ProposalId};
 pub use key::KeyPlace;
 pub use numbers::{
-    GroupNumbers, NumbersLine, NumbersPage, NumbersPart, OwnNumbers, Part, Range, ResultLine,
+    GroupNumbers, Most, NumbersLine, NumbersPage, NumbersPart, OwnNumbers, Part, Range, ResultLine,
     ResultPage, ResultPart, SumView, ValuesView,
 };
 pub use options::Options;

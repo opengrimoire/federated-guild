@@ -4,8 +4,8 @@ use std::ops::Range;
 
 use gpui::{
     App, ClipboardItem, Div, ElementId, Entity, FontWeight, IntoElement, KeyBinding, MouseButton,
-    Pixels, RenderOnce, Role, ScrollHandle, SharedString, TextRun, Window, actions, canvas, div,
-    prelude::*, px,
+    Pixels, RenderOnce, Role, ScrollHandle, SharedString, Window, actions, canvas, div, prelude::*,
+    px,
 };
 
 use crate::app::keys::{ScrollBy, Step};
@@ -13,7 +13,7 @@ use crate::parts::focus::{own_focus, place_of};
 use crate::parts::news::news;
 use crate::parts::recent::Recent;
 use crate::parts::scroll::Scrollbar;
-use crate::parts::style::{BODY, NOTE, TextStyles, same_width_digits};
+use crate::parts::style::{BODY, NOTE, TextStyles, same_width_digits, shape};
 use crate::parts::tooltip::{TOOLTIP_DELAY, tooltip};
 use crate::texts::{common, language};
 use crate::theme::{t, theme, u};
@@ -61,6 +61,12 @@ impl Cell {
     pub fn own(mut self) -> Self {
         self.is_own = true;
         self
+    }
+
+    /// What it says.
+    #[cfg(test)]
+    pub fn text(&self) -> &str {
+        &self.text
     }
 
     /// A text in place of the numbers. The last cell of a short row takes the rest of the width.
@@ -249,27 +255,16 @@ impl Table {
     fn text_widths(&self, window: &Window) -> Vec<Vec<Pixels>> {
         let mut style = window.text_style();
         style.font_features = same_width_digits();
-        let rem = window.rem_size();
-        let width = |text: &SharedString, size: f32, weight: FontWeight| {
-            let mut font = style.font();
-            font.weight = weight;
-            let run = TextRun {
-                len: text.len(),
-                font,
-                color: style.color,
-                background_color: None,
-                underline: None,
-                strikethrough: None,
-            };
-            let size = t(size).to_pixels(rem);
-            let line = window
-                .text_system()
-                .shape_line(text.clone(), size, &[run], None);
+        let mut width = |text: &SharedString, size: f32, weight: FontWeight| {
+            style.font_size = t(size).into();
+            style.font_weight = weight;
             // A width with a part of a pixel can break the text.
-            line.width.ceil()
+            shape(text, &style, window).width.ceil()
         };
         let heads = self.heads.iter();
-        let heads = heads.map(|head| width(head, NOTE, FontWeight::NORMAL));
+        let heads = heads
+            .map(|head| width(head, NOTE, FontWeight::NORMAL))
+            .collect();
         let rows = self.rows.iter().enumerate().map(|(row, cells)| {
             let weight = if self.strong == Some(row) {
                 FontWeight::SEMIBOLD
@@ -285,7 +280,7 @@ impl Table {
             });
             cells.collect()
         });
-        std::iter::once(heads.collect()).chain(rows).collect()
+        std::iter::once(heads).chain(rows).collect()
     }
 
     /// The width of each column: its widest text, but never more than the limit for a text of a file.

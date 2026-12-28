@@ -1,10 +1,11 @@
 //! A text in one line that can be too long for its place, such as a name that somebody else wrote.
 
 use gpui::{
-    App, ElementId, IntoElement, Pixels, RenderOnce, Role, SharedString, TextRun, Window, canvas,
-    div, prelude::*,
+    App, ElementId, IntoElement, Pixels, RenderOnce, Role, SharedString, Window, canvas, div,
+    prelude::*,
 };
 
+use crate::parts::style::shape;
 use crate::parts::tooltip::{TOOLTIP_DELAY, tooltip};
 
 /// A text in one line. If its end does not fit, the whole text is in its tooltip.
@@ -29,20 +30,7 @@ pub fn cut(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Cut {
 
 /// The width of a text in one line, with the style of the place where it is.
 pub fn width_of(text: &SharedString, window: &Window) -> Pixels {
-    let style = window.text_style();
-    let run = TextRun {
-        len: text.len(),
-        font: style.font(),
-        color: style.color,
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    };
-    let size = style.font_size.to_pixels(window.rem_size());
-    let line = window
-        .text_system()
-        .shape_line(text.clone(), size, &[run], None);
-    line.width
+    shape(text, &window.text_style(), window).width
 }
 
 impl RenderOnce for Cut {

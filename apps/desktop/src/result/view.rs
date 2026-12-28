@@ -1,0 +1,423 @@
+//! One part of a result, ready for the screen: its averages, its chart and its table.
+
+use std::cmp::Ordering;
+use std::rc::Rc;
+
+use gpui::SharedString;
+use guild_app::{Most, Part, ResultLine, ResultPart};
+use guild_study::{Field, Study};
+
+use crate::format::{self, count, number, period, short_period};
+use crate::parts::table::Cell;
+use crate::texts::study::{no_data, with_unit};
+use crate::texts::{Language, result as words};
+
+const PERCENT: &str = "%";
+/// How many times larger or smaller than the group a number is when its column is in doubt.
+const FAR: f64 = 3.0;
+
+/// One period of a chart. A period without a number is a gap.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Column {
+    /// Complete name of the period.
+    pub name: SharedString,
+    /// Short name below the axis.
+    pub short: SharedString,
+    pub own: Option<f64>,
+    pub group: Option<f64>,
+    pub most: Option<Most>,
+    /// How many organizations the group has here, or that they were too few.
+    pub note: SharedString,
+}
+
+/// The averages of the person and of the group over the periods where both have a number.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Totals {
+    pub own: SharedString,
+    pub group: SharedString,
+    pub difference: SharedString,
+    /// The difference as a part of the average of the group, when it means something.
+    pub share: Option<SharedString>,
+    /// Names the periods, and says in how many of them the difference has the same direction.
+    pub over: SharedString,
+    /// The numbers are so far from each other that the column could mean something else.
+    pub is_far: bool,
+}
+
+/// One part of a result.
+pub struct PartView {
+    pub name: SharedString,
+    pub unit: SharedString,
+    pub group_name: SharedString,
+    /// How many organizations the visible periods have.
+    pub organizations: Option<SharedString>,
+    pub totals: Option<Totals>,
+    pub columns: Rc<[Column]>,
+    /// Decimals of an average.
+    pub decimals: usize,
+    /// The periods with too few participants.
+    pub hidden: Vec<String>,
+}
+
+/// The name of a part, for example "Food, spend per customer".
+pub fn part_name(part: &Part, study: &Study) -> String {
+    let field = study.field(&part.field).map(|field| field.label.as_str());
+    let categories = part.categories.iter().map(String::as_str);
+    categories.chain(field).collect::<Vec<_>>().join(", ")
+}
+
+/// The number of the group beside the one of the person. A study that only has the average of all rows uses that one.
+fn average_of(line: &ResultLine) -> Option<f64> {
+    let group = line.group?;
+    Some(group.by_organization.or(group.all_rows)?.mean)
+}
+
+#[expect(clippy::cast_precision_loss, reason = "a part has few periods")]
+fn mean(values: impl ExactSizeIterator<Item = f64>) -> f64 {
+    let count = values.len() as f64;
+    values.sum::<f64>() / count
+}
+
+/// The difference of two numbers as the person reads them, so a subtraction by hand gives the same.
+fn difference_of(own: f64, group: f64, decimals: usize) -> f64 {
+    format::shown(own, decimals) - format::shown(group, decimals)
+}
+
+fn direction(difference: f64) -> Ordering {
+    difference.total_cmp(&0.0)
+}
+
+fn totals(language: Language, lines: &[ResultLine], field: &Field) -> Option<Totals> {
+    let pair = |line: &ResultLine| Some((line.own?.average, average_of(line)?));
+    let pairs: Vec<(f64, f64)> = lines.iter().filter_map(pair).collect();
+    let unit = lines.first()?.period.unit();
+    if pairs.is_empty() {
+        return None;
+    }
+    let own = mean(pairs.iter().map(|(own, _)| *own));
+    let group = mean(pairs.iter().map(|(_, group)| *group));
+    let decimals = format::average_decimals(field);
+    let difference = difference_of(own, group, decimals);
+    let side = direction(difference);
+    let same =
+        |(own, group): &&(f64, f64)| direction(difference_of(*own, *group, decimals)) == side;
+    let same = pairs.iter().filter(same).count();
+    let is_all = same == pairs.len();
+    let side = (pairs.len() > 1 && same > 0).then_some(side);
+    let side = side.and_then(|side| match side {
+        Ordering::Greater if is_all => Some(words::higher_in_all(language).to_owned()),
+        Ordering::Greater => Some(words::higher_in(language, count(same))),
+        Ordering::Less if is_all => Some(words::lower_in_all(language).to_owned()),
+        Ordering::Less => Some(words::lower_in(language, count(same))),
+        Ordering::Equal => None,
+    });
+    let over = words::over(language, unit, pairs.len());
+    // A share needs a scale that starts at zero, and a share of a percentage confuses.
+    let has_share = field.unit != PERCENT && field.min >= 0 && group > 0.0;
+    let share = has_share.then(|| {
+        let share = (difference.abs() / group * 100.0).round();
+        let text = number(share, 0);
+        match direction(difference) {
+            _ if share < 1.0 => words::same(language).to_owned(),
+            Ordering::Less => words::less(language, text),
+            _ => words::more(language, text),
+        }
+    });
+    let text = format::difference(difference, decimals);
+    let with_unit = |value: &str| with_unit(value, &field.unit).into();
+    Some(Totals {
+        own: with_unit(&number(own, decimals)),
+        group: with_unit(&number(group, decimals)),
+        difference: if field.unit == PERCENT {
+            words::points(language, text).into()
+        } else {
+            with_unit(&text)
+        },
+        share: share.map(Into::into),
+        over: match side {
+            Some(side) => format!("{over}. {side}"),
+            None => format!("{over}."),
+        }
+        .into(),
+        is_far: has_share && (own >= group * FAR || own * FAR <= group),
+    })
+}
+
+/// The fewest and the most organizations of the visible periods.
+fn organizations(language: Language, lines: &[ResultLine]) -> Option<SharedString> {
+    let counts = || lines.iter().filter_map(|line| line.group);
+    let least = counts().map(|group| group.organizations).min()?;
+    let most = counts().map(|group| group.organizations).max()?;
+    let text = if least == most {
+        words::organizations(language, count(least))
+    } else {
+        words::organizations_from(language, count(least), count(most))
+    };
+    Some(text.into())
+}
+
+impl PartView {
+    /// Prepares one part, if the study has its field.
+    pub fn new(language: Language, part: &ResultPart, study: &Study) -> Option<Self> {
+        let field = study.field(&part.part.field)?;
+        let lines = &part.lines;
+        let has_averages = lines
+            .iter()
+            .filter_map(|line| line.group)
+            .any(|group| group.by_organization.is_some());
+        let column = |line: &ResultLine| Column {
+            name: period(language, line.period).into(),
+            short: short_period(language, line.period).into(),
+            own: line.own.map(|own| own.average),
+            group: average_of(line),
+            most: line.group.and_then(|group| group.most),
+            note: match line.group {
+                Some(group) => words::organizations(language, count(group.organizations)).into(),
+                None => words::too_few(language).into(),
+            },
+        };
+        let hidden = lines.iter().filter(|line| line.group.is_none());
+        Some(Self {
+            name: part_name(&part.part, study).into(),
+            unit: field.unit.clone().into(),
+            group_name: if has_averages {
+                words::group(language)
+            } else {
+                words::all(language, study.row)
+            }
+            .into(),
+            organizations: organizations(language, lines),
+            totals: totals(language, lines, field),
+            columns: lines.iter().map(column).collect(),
+            decimals: format::average_decimals(field),
+            hidden: hidden.map(|line| period(language, line.period)).collect(),
+        })
+    }
+}
+
+/// The table below a chart, with the same numbers: the names of the columns, and one row for each period.
+pub fn table(
+    language: Language,
+    part: &ResultPart,
+    decimals: usize,
+) -> (Vec<SharedString>, Vec<Vec<Cell>>) {
+    let has_most = part
+        .lines
+        .iter()
+        .any(|line| line.group.is_some_and(|group| group.most.is_some()));
+    let heads = [
+        words::column_period(language),
+        words::you(language),
+        words::column_group(language),
+        words::difference(language),
+    ];
+    let most = [words::column_low(language), words::column_high(language)];
+    let heads = heads
+        .into_iter()
+        .chain(most.into_iter().filter(|_| has_most))
+        .chain([words::column_organizations(language)]);
+    let row = |line: &ResultLine| {
+        let own = line.own.map(|own| own.average);
+        let mut row = vec![
+            Cell::new(period(language, line.period)),
+            match own {
+                Some(own) => Cell::new(number(own, decimals)).own(),
+                None => Cell::new(no_data(language)),
+            },
+        ];
+        let Some((group, average)) = line.group.zip(average_of(line)) else {
+            row.push(Cell::new(words::too_few(language)).note());
+            return row;
+        };
+        row.push(Cell::new(number(average, decimals)));
+        let difference = own.map(|own| difference_of(own, average, decimals));
+        let difference = difference.map(|value| format::difference(value, decimals));
+        row.push(Cell::new(difference.unwrap_or_default()));
+        if has_most {
+            let ends = group.most.map(|most| [most.low, most.high]);
+            let ends = ends.map(|ends| ends.map(|end| number(end, decimals)));
+            row.extend(ends.unwrap_or_default().map(Cell::new));
+        }
+        row.push(Cell::new(count(group.organizations)));
+        row
+    };
+    (
+        heads.map(SharedString::from).collect(),
+        part.lines.iter().map(row).collect(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use guild_app::{GroupNumbers, OwnNumbers, Spread};
+
+    use super::*;
+    use crate::scenes::Example;
+
+    const ENGLISH: Language = Language::En;
+
+    /// One month with the average of the person and the one of the group.
+    fn line(own: Option<f64>, mean: Option<f64>) -> ResultLine {
+        ResultLine {
+            period: "2025-01".parse().unwrap(),
+            group: mean.map(|mean| GroupNumbers {
+                organizations: 6,
+                rows: 60,
+                all_rows: None,
+                by_organization: Some(Spread {
+                    mean,
+                    deviation: Some(1.0),
+                }),
+                most: Some(Most {
+                    low: mean - 1.0,
+                    high: mean + 1.0,
+                }),
+            }),
+            own: own.map(|average| OwnNumbers { rows: 10, average }),
+        }
+    }
+
+    fn both(own: f64, mean: f64) -> ResultLine {
+        line(Some(own), Some(mean))
+    }
+
+    fn part(lines: &[ResultLine]) -> ResultPart {
+        ResultPart {
+            part: Part {
+                categories: vec!["Food".to_owned()],
+                field: "spend".to_owned(),
+            },
+            lines: lines.to_vec(),
+        }
+    }
+
+    fn view(lines: &[ResultLine], change: fn(&mut Field)) -> PartView {
+        let mut study = Example::asked();
+        study.fields.iter_mut().for_each(change);
+        PartView::new(ENGLISH, &part(lines), &study).unwrap()
+    }
+
+    fn totals_of(lines: &[ResultLine]) -> Option<Totals> {
+        view(lines, |_| ()).totals
+    }
+
+    fn cells(lines: &[ResultLine]) -> Vec<Vec<String>> {
+        let (_, rows) = table(ENGLISH, &part(lines), 2);
+        let texts = |row: Vec<Cell>| row.iter().map(|cell| cell.text().to_string()).collect();
+        rows.into_iter().map(texts).collect()
+    }
+
+    #[test]
+    fn the_position_counts_only_the_periods_where_both_have_a_number() {
+        let lines = [
+            both(50.0, 100.0),
+            line(Some(900.0), None),
+            line(None, Some(900.0)),
+            both(70.0, 100.0),
+        ];
+        let expected = Totals {
+            own: "60.00 MXN".into(),
+            group: "100.00 MXN".into(),
+            difference: "-40.00 MXN".into(),
+            share: Some("40% less".into()),
+            over: "For the 2 months with both numbers. You are lower in all of them.".into(),
+            is_far: false,
+        };
+        assert_eq!(totals_of(&lines), Some(expected));
+        assert_eq!(totals_of(&[line(Some(50.0), None)]), None);
+        assert_eq!(totals_of(&[line(None, Some(50.0))]), None);
+        assert_eq!(totals_of(&[]), None);
+    }
+
+    #[test]
+    fn the_page_says_in_how_many_periods_the_difference_has_the_same_direction() {
+        let over = |lines: &[ResultLine]| totals_of(lines).unwrap().over;
+        assert_eq!(
+            over(&[both(50.0, 100.0), both(60.0, 100.0), both(110.0, 100.0)]),
+            "For the 3 months with both numbers. You are lower in 2 of them."
+        );
+        assert_eq!(
+            over(&[both(50.0, 100.0)]),
+            "For the only month with both numbers."
+        );
+        // The person sees the same number two times.
+        assert_eq!(
+            over(&[both(100.001, 100.0), both(100.0, 100.0)]),
+            "For the 2 months with both numbers."
+        );
+    }
+
+    #[test]
+    fn a_subtraction_by_hand_gives_the_same_difference() {
+        let lines = [both(10.004, 8.006)];
+        let totals = totals_of(&lines).unwrap();
+        assert_eq!(totals.own, "10.00 MXN");
+        assert_eq!(totals.group, "8.01 MXN");
+        assert_eq!(totals.difference, "+1.99 MXN");
+        assert_eq!(cells(&lines)[0][3], "+1.99");
+    }
+
+    #[test]
+    fn the_page_asks_to_check_the_column_when_the_numbers_are_very_far() {
+        let is_far = |own, group| totals_of(&[both(own, group)]).unwrap().is_far;
+        assert!(is_far(300.0, 100.0));
+        assert!(!is_far(299.0, 100.0));
+        assert!(is_far(33.0, 100.0));
+        assert!(!is_far(34.0, 100.0));
+        let percent = view(&[both(90.0, 10.0)], |field| field.unit = "%".to_owned());
+        assert!(!percent.totals.unwrap().is_far);
+    }
+
+    #[test]
+    fn the_average_of_whole_numbers_has_one_decimal() {
+        let totals = view(&[both(12.34, 10.0)], |field| field.decimals = 0).totals;
+        let totals = totals.unwrap();
+        assert_eq!(totals.own, "12.3 MXN");
+        assert_eq!(totals.group, "10.0 MXN");
+        assert_eq!(totals.difference, "+2.3 MXN");
+    }
+
+    #[test]
+    fn a_percentage_and_a_number_below_zero_have_no_share() {
+        let lines = [both(12.0, 10.0)];
+        let percent = view(&lines, |field| field.unit = "%".to_owned()).totals;
+        let percent = percent.unwrap();
+        assert_eq!(percent.difference, "+2.00 percentage points");
+        assert_eq!(percent.share, None);
+        let below = view(&lines, |field| field.min = -5).totals;
+        assert_eq!(below.unwrap().share, None);
+        let same = totals_of(&[both(100.2, 100.0)]).unwrap();
+        assert_eq!(same.share, Some("about the same".into()));
+    }
+
+    #[test]
+    fn a_period_with_too_few_participants_has_a_name_and_never_a_count() {
+        let lines = [line(Some(4.0), None), both(5.0, 6.0), line(None, None)];
+        let view = view(&lines, |_| ());
+        assert_eq!(view.hidden, ["January 2025", "January 2025"]);
+        assert_eq!(view.organizations, Some("6 organizations".into()));
+        assert_eq!(view.columns[0].group, None);
+        assert_eq!(view.columns[0].most, None);
+        assert_eq!(view.columns[0].note, "Too few participants");
+        assert_eq!(
+            cells(&lines),
+            [
+                vec!["January 2025", "4.00", "Too few participants"],
+                vec!["January 2025", "5.00", "6.00", "-1.00", "5.00", "7.00", "6"],
+                vec!["January 2025", "No data", "Too few participants"],
+            ]
+        );
+    }
+
+    #[test]
+    fn a_study_without_averages_of_organizations_uses_the_one_of_all_rows() {
+        let mut only_rows = both(5.0, 6.0);
+        let group = only_rows.group.as_mut().unwrap();
+        (group.all_rows, group.by_organization, group.most) = (group.by_organization, None, None);
+        let view = view(&[only_rows], |_| ());
+        assert_eq!(view.group_name, "Average of all days");
+        assert_eq!(view.columns[0].group, Some(6.0));
+        let (heads, rows) = table(ENGLISH, &part(&[only_rows]), 2);
+        assert_eq!((heads.len(), rows[0].len()), (5, 5));
+    }
+}

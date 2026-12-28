@@ -19,7 +19,11 @@ use crate::parts::heading::section;
 use crate::theme::{theme, u};
 
 /// A part of the page with its name.
-fn part(id: &'static str, name: impl Into<SharedString>, cx: &App) -> Stateful<gpui::Div> {
+pub(crate) fn part(
+    id: &'static str,
+    name: impl Into<SharedString>,
+    cx: &App,
+) -> Stateful<gpui::Div> {
     let name = name.into();
     div()
         .id(id)

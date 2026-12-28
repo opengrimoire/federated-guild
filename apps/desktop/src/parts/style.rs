@@ -2,7 +2,10 @@
 
 use std::sync::Arc;
 
-use gpui::{Div, FontFeatures, FontWeight, IntoElement, ParentElement, Styled, div};
+use gpui::{
+    Div, FontFeatures, FontWeight, IntoElement, ParentElement, ShapedLine, SharedString, Styled,
+    TextRun, TextStyle, Window, div,
+};
 
 use crate::theme::t;
 
@@ -34,6 +37,21 @@ pub fn on_first_line(thing: impl IntoElement) -> Div {
 /// Digits with the same width, so that the numbers of a column line up.
 pub fn same_width_digits() -> FontFeatures {
     FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)]))
+}
+
+/// Prepares a text in one line, to measure or to paint it.
+pub fn shape(text: &SharedString, style: &TextStyle, window: &Window) -> ShapedLine {
+    let run = TextRun {
+        len: text.len(),
+        font: style.font(),
+        color: style.color,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let size = style.font_size.to_pixels(window.rem_size());
+    let system = window.text_system();
+    system.shape_line(text.clone(), size, &[run], None)
 }
 
 /// Styles for text.

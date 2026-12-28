@@ -7,7 +7,7 @@ use gpui::{
     ParentElement, Render, Role, SharedString, Subscription, Task, Text, Window, canvas, div,
     prelude::*, px, size,
 };
-use guild_app::{Fault, FileView, ProposalId, StudyLine, StudyPage};
+use guild_app::{Fault, FileView, ProposalId, Situation, StudyLine, StudyPage};
 
 use super::asked::asked;
 #[cfg(any(test, feature = "scenes"))]
@@ -29,7 +29,10 @@ use crate::parts::problem::problem;
 use crate::parts::recent::Recent;
 use crate::parts::said::said;
 use crate::parts::style::{PROSE, TextStyles};
-use crate::texts::{common, faults, file as file_texts, history, language, study as words};
+use crate::result::ResultView;
+use crate::texts::{
+    common, faults, file as file_texts, history, language, result as result_texts, study as words,
+};
 use crate::theme::{theme, u};
 use crate::work::{Chosen, Desk, Loaded, NoDialog, Work, choose_file};
 
@@ -58,6 +61,8 @@ pub struct StudyView {
     /// Which question for the file is the last one.
     loading: u32,
     numbers: Option<(Entity<Numbers>, [Subscription; 2])>,
+    /// The result, when the study has one.
+    result: Option<Entity<ResultView>>,
     /// The dialog of the system. Without this value, its answer goes nowhere.
     choosing: Option<Task<()>>,
     has_no_dialog: bool,
@@ -102,6 +107,7 @@ impl StudyView {
             file: Loaded::Waiting,
             loading: 0,
             numbers: None,
+            result: None,
             choosing: None,
             has_no_dialog: false,
             opening: Doing::default(),
@@ -143,6 +149,14 @@ impl StudyView {
     pub fn show_exact_text(&mut self, cx: &mut Context<Self>) {
         self.is_exact = true;
         cx.notify();
+    }
+
+    /// Opens everything that the result keeps closed, to show it in a scene.
+    #[cfg(any(test, feature = "scenes"))]
+    pub fn show_result(&self, cx: &mut Context<Self>) {
+        if let Some(result) = &self.result {
+            result.update(cx, ResultView::open_all);
+        }
     }
 
     /// The study as the core knows it.
@@ -217,6 +231,7 @@ impl StudyView {
 
     /// Asks for the numbers of the file that is here. Numbers of another revision go away at once.
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow_result(window, cx);
         let can_decide = self.line(cx).is_some_and(|line| line.can_decide);
         let file = self.file().filter(|file| can_decide && file.is_ready);
         let Some((asked, revision)) = self.asked.ready().zip(file.map(|file| file.revision)) else {
@@ -239,6 +254,21 @@ impl StudyView {
             }),
         ];
         self.numbers = Some((numbers, changes));
+    }
+
+    /// Asks for the result as soon as the study has one. A result never changes, so one time is enough.
+    fn follow_result(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let is_done = self
+            .line(cx)
+            .is_some_and(|line| line.situation == Situation::Done);
+        if !is_done {
+            self.result = None;
+        } else if self.result.is_none()
+            && let Some(asked) = self.asked.ready()
+        {
+            let (study, content) = (self.id, asked.content.clone());
+            self.result = Some(cx.new(|cx| ResultView::new(study, content, window, cx)));
+        }
     }
 
     /// Goes to what leaves this computer, once and only when its numbers are here. The focus goes there too, so a screen reader says where the person is.
@@ -601,6 +631,11 @@ impl Render for StudyView {
             .stale
             .as_ref()
             .map(|fault| problem_line(faults::fault(language, fault), cx));
+        let result = self.result.clone().map(|result| {
+            part("result", result_texts::title(language), cx)
+                .body()
+                .child(div().mt(u(12.0)).child(result))
+        });
         let stays = line.can_decide.then(|| self.stays(study, cx));
         let decision = line.can_decide.then(|| self.decision(&line, cx));
         div()
@@ -608,6 +643,7 @@ impl Render for StudyView {
             .child(state(&line, now, cx))
             .child(self.manage.clone())
             .children(stale)
+            .children(result)
             .child(asked(&study.content, cx))
             .child(people(study, cx))
             .children(stays)

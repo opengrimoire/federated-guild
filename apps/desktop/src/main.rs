@@ -12,6 +12,7 @@ mod format;
 mod groups;
 mod parts;
 mod propose;
+mod result;
 #[cfg(any(test, feature = "scenes"))]
 mod scenes;
 mod studies;
