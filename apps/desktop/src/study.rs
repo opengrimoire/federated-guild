@@ -1,6 +1,7 @@
 //! The page of one study: what it asks, what leaves this computer, who sees it, and the decision.
 
 mod asked;
+mod manage;
 mod numbers;
 mod own_file;
 mod page;
@@ -8,6 +9,8 @@ mod people;
 mod seen;
 mod state;
 
+#[cfg(any(test, feature = "scenes"))]
+pub(crate) use manage::Act;
 pub use page::{Decided, StudyView};
 
 use gpui::{App, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};

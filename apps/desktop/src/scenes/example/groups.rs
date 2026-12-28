@@ -43,6 +43,21 @@ const SECOND_GROUP: u8 = 2;
 const NEW_GROUP: u8 = 3;
 /// The first study. The others follow.
 const FIRST_STUDY: u8 = 100;
+/// The number of a study that runs now.
+pub const RUNNING: u8 = 2;
+/// The number of a study that the person approved.
+pub const APPROVED: u8 = 3;
+/// The number of a study of the group that the person administers. It waits for more organizations.
+pub const WAITING: u8 = 4;
+/// The number of a study that this computer stopped.
+pub const STOPPED: u8 = 6;
+/// The number of a study that ended without a result.
+pub const FAILED: u8 = 7;
+
+/// The identifier of the study with this number.
+pub fn study_id(number: u8) -> ProposalId {
+    identifier(FIRST_STUDY + number)
+}
 
 /// An identifier that ends with this number.
 fn identifier<T: From<[u8; 32]>>(number: u8) -> T {
@@ -145,7 +160,7 @@ fn groups(now: i64) -> Vec<GroupView> {
 fn study(number: u8, title: &str, situation: Situation, now: i64) -> StudyLine {
     let period = |text: &str| text.parse().expect("a correct period");
     StudyLine {
-        id: identifier(FIRST_STUDY + number),
+        id: study_id(number),
         group: identifier::<GroupId>(FIRST_GROUP),
         title: title.to_owned(),
         first_period: period("2025-01"),

@@ -14,6 +14,7 @@ mod file;
 mod findings;
 mod groups;
 mod joins;
+mod manage;
 mod news;
 mod propose;
 mod settings;

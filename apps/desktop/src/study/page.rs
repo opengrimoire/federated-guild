@@ -10,6 +10,9 @@ use gpui::{
 use guild_app::{Fault, FileView, ProposalId, StudyLine, StudyPage};
 
 use super::asked::asked;
+#[cfg(any(test, feature = "scenes"))]
+use super::manage::Act;
+use super::manage::{Manage, Managed};
 use super::numbers::{Numbers, Outdated};
 use super::own_file::own_file;
 use super::people::people;
@@ -64,13 +67,15 @@ pub struct StudyView {
     /// Whether the exact text is open.
     is_exact: bool,
     copied: Recent,
+    /// What the person can do with the study on its way.
+    manage: Entity<Manage>,
     /// The part with what leaves this computer.
     leaves: FocusHandle,
     /// Whether the person goes to that part as soon as the numbers are here.
     shows_leaves: bool,
     /// Whether the next image puts that part at the top.
     is_arriving: bool,
-    _desk: Subscription,
+    _changes: [Subscription; 2],
 }
 
 impl EventEmitter<Opens> for StudyView {}
@@ -83,7 +88,11 @@ impl StudyView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let changes = cx.observe_in(&desk, window, |page, _, window, cx| page.ask(window, cx));
+        let manage = cx.new(|cx| Manage::new(id, desk.clone(), window, cx));
+        let changes = [
+            cx.observe_in(&desk, window, |page, _, window, cx| page.ask(window, cx)),
+            cx.subscribe(&manage, |_, _, _: &Managed, cx| cx.emit(Decided)),
+        ];
         let mut page = Self {
             id,
             desk,
@@ -100,10 +109,11 @@ impl StudyView {
             decision: None,
             is_exact: false,
             copied: Recent::default(),
+            manage,
             leaves: cx.focus_handle(),
             shows_leaves: false,
             is_arriving: false,
-            _desk: changes,
+            _changes: changes,
         };
         page.ask(window, cx);
         page.load(window, cx);
@@ -119,6 +129,13 @@ impl StudyView {
     pub fn show_what_leaves(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.shows_leaves = true;
         self.load(window, cx);
+    }
+
+    /// Asks for the second word about an act, to show it in a scene.
+    #[cfg(any(test, feature = "scenes"))]
+    pub fn ask_about(&mut self, act: Act, window: &mut Window, cx: &mut Context<Self>) {
+        self.manage
+            .update(cx, |manage, cx| manage.ask(act, window, cx));
     }
 
     /// Opens the exact text, to show it in a scene.
@@ -589,6 +606,7 @@ impl Render for StudyView {
         div()
             .children(purpose)
             .child(state(&line, now, cx))
+            .child(self.manage.clone())
             .children(stale)
             .child(asked(&study.content, cx))
             .child(people(study, cx))

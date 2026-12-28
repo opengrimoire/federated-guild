@@ -124,6 +124,8 @@ The first column is the state in `guild-member`. Each state has one sentence and
 
 While a person can only wait, the page also says what happens next: when the study starts and with how many organizations, what the computers do now, and how long the computers that are off have to come back. A study that every organization approved starts by itself, and the page says so. It says how many organizations are ready and not which ones are missing, so that the page puts no pressure on anybody to take part.
 
+To start a study, to stop taking part in it and to withdraw it are final, so each one asks once more. The question says what happens then, with the numbers of that moment: how many organizations are ready, that the others stay out, and that numbers which already left can still count. A problem stays in the question. The question goes away when the study moves on by itself.
+
 | Reason                      | Sentence                                                                                                                                                              |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Stopped: person             | "You stopped it."                                                                                                                                                     |

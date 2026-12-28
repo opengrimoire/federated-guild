@@ -29,6 +29,7 @@ pub const COPY_KEY: &str = "4f1c2a9be07d35886a1f0c3d7e92b45514c08fd6a37be2901c5d
 #[cfg(test)]
 pub use file::sales;
 pub use file::{MARKET, PICTURE, SALES, SHOP};
+pub use groups::{APPROVED, FAILED, RUNNING, STOPPED, WAITING};
 
 /// How an example starts.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -65,6 +66,9 @@ pub struct Example {
     revision: AtomicU32,
     /// What every study asks for, when it is not the invented content.
     asked: Option<Study>,
+    /// Why the next decision about a study does not work.
+    #[cfg(test)]
+    refusal: Mutex<Option<Fault>>,
 }
 
 impl Example {
@@ -85,6 +89,17 @@ impl Example {
         self.overview.send_modify(change);
     }
 
+    /// The next decision about a study fails.
+    #[cfg(test)]
+    pub fn refuse(&self, fault: Fault) {
+        *self.refusal.lock().unwrap() = Some(fault);
+    }
+
+    /// The invented study with this number.
+    pub fn numbered(number: u8) -> ProposalId {
+        groups::study_id(number)
+    }
+
     pub fn new(start: Start, preferences: Preferences) -> Self {
         let overview = match &start {
             Start::Usual | Start::FaultOnce(_) => groups::usual(),
@@ -101,6 +116,8 @@ impl Example {
             file: Mutex::new(None),
             revision: AtomicU32::new(0),
             asked: None,
+            #[cfg(test)]
+            refusal: Mutex::new(None),
         }
     }
 
@@ -326,6 +343,10 @@ impl Example {
         can: fn(&StudyLine) -> bool,
         change: fn(&mut StudyLine),
     ) -> Result<(), Fault> {
+        #[cfg(test)]
+        if let Some(fault) = self.refusal.lock().unwrap().take() {
+            return Err(fault);
+        }
         let mut answer = Err(Fault::Changed);
         self.overview.send_if_modified(|overview| {
             let line = overview.studies.iter_mut().find(|study| study.id == *id);

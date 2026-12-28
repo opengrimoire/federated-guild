@@ -40,4 +40,12 @@ impl Work {
             Core::App(_) => panic!("only an example changes like this"),
         }
     }
+
+    /// The next decision about a study fails.
+    pub fn refuse(&self, fault: Fault) {
+        match &*self.core {
+            Core::Example(example) => example.refuse(fault),
+            Core::App(_) => panic!("only an example refuses like this"),
+        }
+    }
 }

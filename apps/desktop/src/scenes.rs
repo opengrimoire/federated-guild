@@ -15,11 +15,13 @@ use guild_app::{Fault, GroupId, Language, Percent, Preferences, Template, Theme}
 
 #[cfg(test)]
 pub use example::sales;
+pub use example::{
+    APPROVED, Example, FAILED, INVITATION, MARKET, PICTURE, RUNNING, SALES, SHOP, STOPPED, WAITING,
+};
 #[cfg(not(test))]
 use example::{COPY_KEY, Start};
 #[cfg(test)]
 pub use example::{COPY_KEY, Start};
-pub use example::{Example, INVITATION, MARKET, PICTURE, SALES, SHOP};
 
 use crate::app::route::View;
 use crate::app::settings::Section;
@@ -27,6 +29,7 @@ use crate::app::settings::licenses::PACKAGES;
 use crate::app::{Shell, choices};
 use crate::assets::Assets;
 use crate::propose::ProposePage;
+use crate::study::Act;
 use crate::work::{Chosen, Work};
 
 /// The option that asks for a scene in place of the app.
@@ -122,6 +125,15 @@ fn with_ready_study(shell: &mut Shell, window: &mut Window, cx: &mut Context<She
 /// A study whose file still has open questions.
 fn with_open_study(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
     with_connected(SALES, shell, window, cx);
+}
+
+/// The question before the person leaves a study.
+fn with_question(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    let study = Example::numbered(RUNNING);
+    shell.open(View::Study(study), cx);
+    shell
+        .study_page(study, window, cx)
+        .update(cx, |page, cx| page.ask_about(Act::Stop, window, cx));
 }
 
 /// The page of the study that waits, with an invented file.
@@ -308,6 +320,36 @@ const SCENES: &[Scene] = &[
         name: "study-ready",
         start: || Start::Usual,
         open: |window, cx| with_shell(window, cx, with_ready_study),
+    },
+    at!(
+        "study-running",
+        Start::Usual,
+        View::Study(Example::numbered(RUNNING))
+    ),
+    at!(
+        "study-approved",
+        Start::Usual,
+        View::Study(Example::numbered(APPROVED))
+    ),
+    at!(
+        "study-waiting",
+        Start::Usual,
+        View::Study(Example::numbered(WAITING))
+    ),
+    at!(
+        "study-stopped",
+        Start::Usual,
+        View::Study(Example::numbered(STOPPED))
+    ),
+    at!(
+        "study-failed",
+        Start::Usual,
+        View::Study(Example::numbered(FAILED))
+    ),
+    Scene {
+        name: "study-stop",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_question),
     },
     at!("history", Start::Usual, View::History),
     Scene {
