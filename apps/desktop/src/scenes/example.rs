@@ -35,6 +35,8 @@ pub enum Start {
     Usual,
     /// An installation without groups.
     Empty,
+    /// Two groups that have no study yet.
+    Quiet,
     /// One of the servers does not answer.
     Offline,
     /// The data never opens.
@@ -83,6 +85,7 @@ impl Example {
     pub fn new(start: Start, preferences: Preferences) -> Self {
         let overview = match &start {
             Start::Usual | Start::FaultOnce(_) => groups::usual(),
+            Start::Quiet => groups::quiet(),
             Start::Offline => groups::offline(),
             Start::Empty | Start::Loading | Start::Fault(_) => Overview::default(),
         };
@@ -144,7 +147,7 @@ impl Example {
         }
         match &self.start {
             Start::FaultOnce(fault) if !is_tried => Err(fault.clone()),
-            Start::Usual | Start::Empty | Start::Offline | Start::FaultOnce(_) => {
+            Start::Usual | Start::Empty | Start::Quiet | Start::Offline | Start::FaultOnce(_) => {
                 Ok(self.overview.subscribe())
             }
             Start::Loading => pending().await,

@@ -5,6 +5,7 @@ use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
 use guild_app::Fault;
+use tokio::runtime::Builder;
 
 use super::{Core, Engine, Started, Work};
 use crate::scenes::Example;
@@ -14,10 +15,11 @@ impl Work {
     ///
     /// # Errors
     ///
-    /// Fails when the system does not give the threads of the runtime.
+    /// Fails when the system does not give the runtime.
     pub fn example(example: Example) -> io::Result<Self> {
-        // The threads end here, because an example does not use them.
-        Engine::with(Core::Example(Box::new(example))).map(|engine| engine.work())
+        // An example answers at once. Its runtime has no threads, no clock and no network, so many examples in one program take nothing from the system.
+        let core = Core::Example(Box::new(example));
+        Engine::on(&mut Builder::new_current_thread(), core).map(|engine| engine.work())
     }
 }
 

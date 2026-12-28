@@ -336,6 +336,10 @@ impl Shell {
             (View::Groups, ..) if self.forms.groups.is_some() => {
                 page(div().children(self.forms.groups.clone()))
             }
+            (View::Studies, ..) if self.forms.studies.is_some() => {
+                let studies = self.forms.studies.as_ref();
+                page(div().children(studies.map(|(studies, _)| studies.clone())))
+            }
             (view, ..) => names(view, overview),
         }
     }

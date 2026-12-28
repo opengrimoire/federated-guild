@@ -147,6 +147,7 @@ const SCENES: &[Scene] = &[
     },
     app("studies", || Start::Usual),
     app("studies-empty", || Start::Empty),
+    app("studies-none", || Start::Quiet),
     app("studies-offline", || Start::Offline),
     app("studies-loading", || Start::Loading),
     app("studies-lost", || Start::Fault(Fault::KeyMissing)),

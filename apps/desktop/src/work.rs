@@ -74,10 +74,14 @@ impl Engine {
     ///
     /// Fails when the system does not give the threads.
     pub fn with(core: Core) -> io::Result<Self> {
-        let runtime = Builder::new_multi_thread()
-            .worker_threads(THREADS)
-            .enable_all()
-            .build()?;
+        let mut threads = Builder::new_multi_thread();
+        threads.worker_threads(THREADS).enable_all();
+        Self::on(&mut threads, core)
+    }
+
+    /// Starts a core on the runtime that this makes.
+    fn on(runtime: &mut Builder, core: Core) -> io::Result<Self> {
+        let runtime = runtime.build()?;
         let work = Work {
             handle: runtime.handle().clone(),
             core: Arc::new(core),

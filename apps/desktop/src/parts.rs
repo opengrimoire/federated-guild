@@ -25,6 +25,7 @@ pub mod period;
 pub mod popup;
 pub mod problem;
 pub mod recent;
+pub mod row;
 pub mod said;
 pub mod scroll;
 pub mod segmented;

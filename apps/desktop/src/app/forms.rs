@@ -12,6 +12,7 @@ use crate::copies::Copies;
 use crate::copies::RestoreForm;
 use crate::file::{Connected, FilePage};
 use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm};
+use crate::studies::StudiesPage;
 use crate::work::Loaded;
 
 /// Each form begins when the page shows it for the first time.
@@ -21,6 +22,8 @@ pub struct Forms {
     pub create: Option<Entity<CreateForm>>,
     pub restore: Option<Entity<RestoreForm>>,
     pub groups: Option<Entity<GroupsPage>>,
+    /// The list of the studies, with what it opens.
+    pub studies: Option<(Entity<StudiesPage>, Subscription)>,
     /// The page of the file for one study.
     pub file: Option<(ProposalId, Entity<FilePage>)>,
     connected: Option<Subscription>,
@@ -62,7 +65,7 @@ impl Shell {
                 );
             self.forms.create = Some(form);
         }
-        self.prepare_groups(cx);
+        self.prepare_lists(cx);
         match self.route.view() {
             View::File(study) => {
                 self.file_page(study, window, cx);
@@ -84,17 +87,30 @@ impl Shell {
         }
     }
 
-    /// Makes the page of the groups when the person opens it, and drops it when the person leaves.
-    fn prepare_groups(&mut self, cx: &mut Context<Self>) {
-        let has_groups = match self.desk.read(cx).overview() {
+    /// Makes the page of the groups or of the studies when the person opens it, and drops it when the person leaves.
+    fn prepare_lists(&mut self, cx: &mut Context<Self>) {
+        // While the data is on its way, a page that is there stays.
+        let has_groups = |is_there: bool| match self.desk.read(cx).overview() {
             Loaded::Ready(overview) => !overview.groups.is_empty(),
-            Loaded::Waiting => self.forms.groups.is_some(),
+            Loaded::Waiting => is_there,
             Loaded::Fault(_) => false,
         };
-        if self.route.view() != View::Groups || !has_groups {
+        let has_groups = (
+            has_groups(self.forms.groups.is_some()),
+            has_groups(self.forms.studies.is_some()),
+        );
+        if self.route.view() != View::Groups || !has_groups.0 {
             (self.forms.groups, self.forms.opens) = (None, None);
         } else if self.forms.groups.is_none() {
             self.groups_page(cx);
+        }
+        if self.route.view() != View::Studies || !has_groups.1 {
+            self.forms.studies = None;
+        } else if self.forms.studies.is_none() {
+            let (desk, copies) = (self.desk.clone(), self.copies.clone());
+            let page = cx.new(|_| StudiesPage::new(desk, copies));
+            let opens = cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx));
+            self.forms.studies = Some((page, opens));
         }
     }
 

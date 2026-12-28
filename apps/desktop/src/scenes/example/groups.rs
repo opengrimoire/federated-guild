@@ -198,6 +198,8 @@ fn studies(now: i64) -> Vec<StudyLine> {
         StudyLine {
             group: identifier(SECOND_GROUP),
             approvals: Some(4),
+            invited: u32::try_from(OFFICES).expect("few organizations"),
+            required: 5,
             can_withdraw: true,
             ..study(4, "Visitantes por origen", Situation::Open)
         },
@@ -245,6 +247,16 @@ pub fn usual() -> Overview {
             made: Some(now - 20 * DAY),
             studies_after: 1,
         },
+        fault: None,
+    }
+}
+
+/// The same groups before their first study. The copy is of this moment.
+pub fn quiet() -> Overview {
+    Overview {
+        groups: groups(now()),
+        studies: Vec::new(),
+        copy: copied(),
         fault: None,
     }
 }

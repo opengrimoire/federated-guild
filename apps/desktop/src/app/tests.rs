@@ -17,6 +17,7 @@ mod joins;
 mod news;
 mod settings;
 mod sources;
+mod studies;
 
 /// The window with a real core.
 fn open<'a>(

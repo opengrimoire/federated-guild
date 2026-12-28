@@ -39,6 +39,10 @@ The app has one signature, and it answers the only question that matters here: w
 
 The navigation has three tabs in the title bar: Studies, Groups and History. An icon at its end opens the settings. The number of studies that need a decision stands beside "Studies".
 
+The list of studies has three parts in this order: "Your decision", "In progress" and "Ended". A part without studies is not there. A line has the name of the study, its months and its group on one side, and on the other side the sentence of its state, the reason of an end, and a problem with its server. In a narrow window the state stands below the name. The whole line opens the study, with the pointer or with Enter. A screen reader says the line as one button with all its texts.
+
+Without studies, the page says who proposes one. The administrator of a group with members gets the button "Propose a study". An organization that no group let in yet reads that it waits.
+
 ## The approval
 
 This is the most important screen. It answers these questions in this order, on one page without tabs:

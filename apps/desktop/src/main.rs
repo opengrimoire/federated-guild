@@ -13,6 +13,7 @@ mod groups;
 mod parts;
 #[cfg(any(test, feature = "scenes"))]
 mod scenes;
+mod studies;
 #[cfg(test)]
 mod testing;
 mod texts;
