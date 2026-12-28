@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the system libraries of Tauri, uv and cargo-audit on a CI runner.
+# Installs the system libraries of GPUI and Tauri, uv and cargo-audit on a CI runner.
 set -euo pipefail
 
 uv_version=0.14.0
@@ -19,8 +19,8 @@ install_archive() {
 
 sudo apt-get update
 sudo apt-get install --yes --no-install-recommends \
-  build-essential file libayatana-appindicator3-dev librsvg2-dev libssl-dev \
-  libwebkit2gtk-4.1-dev libxdo-dev patchelf xvfb
+  build-essential file libasound2-dev libayatana-appindicator3-dev libfontconfig-dev librsvg2-dev libssl-dev \
+  libwayland-dev libwebkit2gtk-4.1-dev libx11-xcb-dev libxdo-dev libxkbcommon-x11-dev patchelf xvfb
 
 install_archive "https://github.com/astral-sh/uv/releases/download/$uv_version/uv-x86_64-unknown-linux-gnu.tar.gz" "$uv_sha256"
 install_archive "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv$audit_version/cargo-audit-x86_64-unknown-linux-musl-v$audit_version.tgz" "$audit_sha256"

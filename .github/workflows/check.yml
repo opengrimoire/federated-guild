@@ -107,3 +107,37 @@ jobs:
           pnpm run test:rust
           pnpm run test:federation
           pnpm run test:web
+
+  window:
+    name: Window on Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # actions/cache v6.1.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: window-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+
+      - name: Build
+        run: cargo build --release --locked --package guild-desktop --all-features
+
+      - name: Open the window
+        shell: pwsh
+        run: .github/scripts/check-window.ps1 -Program target/release/guild-desktop.exe -Output window
+
+      # actions/upload-artifact v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: window
+          path: window
+          retention-days: 14
