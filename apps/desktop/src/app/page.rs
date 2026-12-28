@@ -5,7 +5,7 @@ use gpui::{Action, App, Div, IntoElement, ParentElement, SharedString, Styled, d
 use super::keys::Back;
 use crate::assets::Icon;
 use crate::parts::button::{Button, Look};
-use crate::parts::heading::title;
+use crate::parts::heading::{question, title};
 use crate::texts::{common, language};
 use crate::theme::u;
 
@@ -23,6 +23,15 @@ pub fn page(content: impl IntoElement) -> Div {
 
 /// A page inside its area, with the way back and its name.
 pub fn step(name: impl Into<SharedString>, content: impl IntoElement, cx: &App) -> Div {
+    inner(title(name), 24.0, content, cx)
+}
+
+/// The page of a study, with the way back and its question.
+pub fn asks(text: impl Into<SharedString>, content: impl IntoElement, cx: &App) -> Div {
+    inner(question(text), 8.0, content, cx)
+}
+
+fn inner(name: impl IntoElement, below: f32, content: impl IntoElement, cx: &App) -> Div {
     // The picture stands on the line of the texts, and the button has its space and its edge around it.
     let back = Button::new("back", common::back(language(cx)))
         .with_icon(Icon::Back)
@@ -31,8 +40,8 @@ pub fn step(name: impl Into<SharedString>, content: impl IntoElement, cx: &App) 
     page(
         div()
             .child(div().flex().mb(u(4.0)).ml(u(-9.0)).child(back))
-            .child(title(name))
-            .child(div().mt(u(24.0)).child(content)),
+            .child(name)
+            .child(div().mt(u(below)).child(content)),
     )
     .pt(u(12.0))
 }

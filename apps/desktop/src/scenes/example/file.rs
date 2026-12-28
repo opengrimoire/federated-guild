@@ -10,6 +10,9 @@ use guild_study::{
 /// The name of the invented file. A scene opens it by this name, without a disk.
 pub const SALES: &str = "ventas 2025.csv";
 
+/// The name of the invented file of a shop that writes everything as the study does, so that nothing is open.
+pub const SHOP: &str = "ventas por día.csv";
+
 /// The name of an invented file that is a picture and no table.
 pub const PICTURE: &str = "recibo.png";
 /// How a picture of this kind starts.
@@ -53,6 +56,8 @@ const MARKET_MONTHS: usize = 4;
 pub fn invented(path: &Path) -> Option<(&'static str, Vec<u8>)> {
     if path == Path::new(SALES) {
         Some((SALES, sales()))
+    } else if path == Path::new(SHOP) {
+        Some((SHOP, shop()))
     } else if path == Path::new(MARKET) {
         Some((MARKET, market()))
     } else if path == Path::new(PICTURE) {
@@ -242,6 +247,32 @@ pub fn market() -> Vec<u8> {
                 ));
             }
             day_of_year += 1;
+        }
+    }
+    lines.join("\n").into_bytes()
+}
+
+/// The file of a shop with the names that the study uses, one row for each day. The shop writes its jewels every second day, and none in one month.
+fn shop() -> Vec<u8> {
+    let mut lines = vec!["Fecha;Gasto por cliente;Clientes;Tipo de tienda".to_owned()];
+    let mut day_of_year = 0_u32;
+    for (month, days) in DAYS.iter().enumerate() {
+        let month = month + 1;
+        for day in 1..=*days {
+            day_of_year += 1;
+            let has_jewels = month != CLOSED && day % 2 == 0;
+            let (kind, usual) = if has_jewels {
+                ("Joyería", 52_000)
+            } else {
+                ("Artesanías", 16_000)
+            };
+            let cents = usual + day_of_year * 137 % 4_000;
+            let clients = 36 + day_of_year * 7 % 19;
+            lines.push(format!(
+                "2025-{month:02}-{day:02};{}.{:02};{clients};{kind}",
+                cents / 100,
+                cents % 100
+            ));
         }
     }
     lines.join("\n").into_bytes()

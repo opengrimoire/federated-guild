@@ -1,0 +1,56 @@
+//! What the file of this organization is for a study. It stays on this computer.
+
+use gpui::{Div, SharedString, Text, div, prelude::*};
+use guild_app::FileView;
+use guild_data::{NumberSource, SegmentLink};
+use guild_study::Study;
+
+use super::asked::line;
+use crate::file::columns::Columns;
+use crate::format::list;
+use crate::parts::cut::cut;
+use crate::parts::facts::fact;
+use crate::texts::{Language, file as file_texts, study as words};
+use crate::theme::{Theme, u};
+
+/// The file, and the column of each thing that the study asks for.
+pub fn own_file(file: &FileView, study: &Study, language: Language, colors: &Theme) -> Div {
+    let columns = Columns::new(file, language);
+    let value = |text: SharedString| Text::new("column".into(), text);
+    let date = file.mapping.date.as_ref().map(|date| {
+        let names: Vec<SharedString> = date.columns().map(|column| columns.name(column)).collect();
+        let names = value(list(language, &names).into());
+        line("date", fact(file_texts::date(language), names, colors))
+    });
+    let fields = study
+        .fields
+        .iter()
+        .enumerate()
+        .filter_map(|(index, field)| {
+            let source = match &file.mapping.fields.get(&field.id)?.source {
+                NumberSource::Column { column, .. } => columns.name(column),
+                NumberSource::Rows => file_texts::count_rows(language).into(),
+            };
+            let fact = fact(field.label.clone(), value(source), colors);
+            Some(line(("field", index), fact))
+        });
+    let segments = study.segments.iter().enumerate();
+    let segments = segments.filter_map(|(index, segment)| {
+        let source = match file.mapping.segments.get(&segment.id)? {
+            SegmentLink::Column { column, .. } => columns.name(column),
+            SegmentLink::Constant { level } => {
+                let known = segment.levels.iter().find(|known| known.id == *level)?;
+                file_texts::all_rows(language, &known.label).into()
+            }
+        };
+        let fact = fact(segment.label.clone(), value(source), colors);
+        Some(line(("segment", index), fact))
+    });
+    let name = cut("file-name", file.name.clone());
+    div()
+        .mt(u(-8.0))
+        .child(line("file", fact(words::file(language), name, colors)))
+        .children(date)
+        .children(fields)
+        .children(segments)
+}

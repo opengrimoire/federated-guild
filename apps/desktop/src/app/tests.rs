@@ -19,6 +19,7 @@ mod propose;
 mod settings;
 mod sources;
 mod studies;
+mod study;
 
 /// The window with a real core.
 fn open<'a>(

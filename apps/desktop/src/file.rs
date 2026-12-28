@@ -1,9 +1,9 @@
 //! The page that connects a file of the organization with what a study asks for.
 
 mod asked;
-mod columns;
+pub mod columns;
 mod date;
-mod findings;
+pub mod findings;
 mod joins;
 mod number;
 mod page;

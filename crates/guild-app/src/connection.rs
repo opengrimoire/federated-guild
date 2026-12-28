@@ -248,6 +248,25 @@ impl FileDraft {
         self.id == *study
     }
 
+    /// What this draft would send, when the person saw exactly this revision of the file of this study and nothing is open.
+    fn seen(&self, study: &ProposalId, revision: u32) -> Result<&Ready> {
+        if self.id != *study || self.revision != revision {
+            return Err(Fault::Changed);
+        }
+        self.reading.ready.as_ref().ok_or(Fault::Changed)
+    }
+
+    /// One page of the numbers that would leave this computer, before their protection.
+    pub(crate) fn planned_numbers(
+        &self,
+        study: &ProposalId,
+        revision: u32,
+        page: usize,
+    ) -> Result<NumbersPage> {
+        let ready = self.seen(study, revision)?;
+        Ok(NumbersPage::new(&self.study, &ready.numbers, page))
+    }
+
     /// Applies one answer and takes the new revision. After an error, everything is as before.
     pub(crate) fn answer(&mut self, answer: Answer, revision: u32) -> Result<()> {
         self.apply(answer)?;
@@ -498,12 +517,8 @@ impl App {
         page: usize,
     ) -> Result<NumbersPage> {
         let place = self.file.lock().await;
-        let draft = place
-            .as_ref()
-            .filter(|draft| draft.id == *study && draft.revision == revision);
-        let draft = draft.ok_or(Fault::Changed)?;
-        let ready = draft.reading.ready.as_ref().ok_or(Fault::Changed)?;
-        Ok(NumbersPage::new(&draft.study, &ready.numbers, page))
+        let draft = place.as_ref().ok_or(Fault::Changed)?;
+        draft.planned_numbers(study, revision, page)
     }
 
     /// Forgets the open file.
@@ -518,11 +533,8 @@ impl App {
     /// Fails when the person saw another revision, when the connection has open questions, or when the study does not accept the numbers. Then the file stays open.
     pub async fn approve(&self, study: &ProposalId, revision: u32) -> Result<()> {
         let mut place = self.file.lock().await;
-        let draft = place
-            .as_ref()
-            .filter(|draft| draft.id == *study && draft.revision == revision);
-        let draft = draft.ok_or(Fault::Changed)?;
-        let ready = draft.reading.ready.as_ref().ok_or(Fault::Changed)?;
+        let draft = place.as_ref().ok_or(Fault::Changed)?;
+        let ready = draft.seen(study, revision)?;
         let snapshot = Snapshot {
             sources: ready.prepared.sources.clone(),
             rows: ready.prepared.rows.clone(),

@@ -19,6 +19,7 @@ pub mod icon;
 pub mod labelled;
 pub mod late;
 pub mod list;
+pub mod members;
 pub mod menu;
 pub mod news;
 pub mod options;

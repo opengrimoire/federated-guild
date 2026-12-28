@@ -287,7 +287,7 @@ impl Saved {
 
 impl DateSource {
     /// The columns of the date.
-    pub(crate) fn columns(&self) -> impl Iterator<Item = &ColumnRef> {
+    pub fn columns(&self) -> impl Iterator<Item = &ColumnRef> {
         let columns = match self {
             Self::Column { column, .. } => [Some(column), None, None],
             Self::Parts { year, month, day } => [Some(year), Some(month), day.as_ref()],

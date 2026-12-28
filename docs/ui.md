@@ -56,7 +56,9 @@ This is the most important screen. It answers these questions in this order, on 
 5. **Who sees what?** The server sees only totals and counts of the group. The members see the result.
 6. **What can others still find out?** The limits that fit this study, in plain sentences. The full list is in [privacy.md](privacy.md).
 
-The button says "Approve and take part". The other one says "Do not take part". The approval signs the exact definition. The page can show that definition as text, one step deeper, with its identifier.
+The button says "Approve and take part". The other one says "Do not take part". The first one is there only when the file has no open question, and it works only while the numbers of exactly this file are on the page. When the file changed in the meantime, nothing is approved: the page says so and shows the new numbers. After "Go on to the decision" on the page of the file, this page opens at the line of the computer. A person who said no can decide again until the deadline.
+
+The approval signs the exact definition. The page can show that definition as text, one step deeper, with its identifier.
 
 ## Connecting a file
 

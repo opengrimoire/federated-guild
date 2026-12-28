@@ -15,9 +15,14 @@ const NAMES: f32 = 144.0;
 const VALUES: f32 = 200.0;
 
 /// One name with its value.
-pub fn fact(name: &'static str, value: impl IntoElement, colors: &Theme) -> Stateful<Div> {
+pub fn fact(
+    name: impl Into<SharedString>,
+    value: impl IntoElement,
+    colors: &Theme,
+) -> Stateful<Div> {
+    let name = name.into();
     div()
-        .id(ElementId::Name(name.into()))
+        .id(ElementId::Name(name.clone()))
         .flex()
         .flex_wrap()
         .gap_x(u(32.0))

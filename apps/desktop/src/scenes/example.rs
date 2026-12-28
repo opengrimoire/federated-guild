@@ -11,9 +11,11 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use guild_app::examples::OpenFile;
 use guild_app::{
-    About, Answer, Fault, FileView, GroupId, GroupView, Invited, KeyPlace, NewGroup, Overview,
-    Preferences, ProposalId, Setting, Situation, StudyLine, StudyPage,
+    About, Answer, Fault, FileView, GroupId, GroupView, Invited, KeyPlace, NewGroup, NumbersPage,
+    Overview, Preferences, ProposalId, Setting, Situation, StudyLine, StudyPage,
 };
+use guild_member::Stop;
+use guild_protocol::Failure;
 use guild_study::Study;
 use tokio::sync::watch;
 
@@ -26,7 +28,7 @@ pub const COPY_KEY: &str = "4f1c2a9be07d35886a1f0c3d7e92b45514c08fd6a37be2901c5d
 
 #[cfg(test)]
 pub use file::sales;
-pub use file::{MARKET, PICTURE, SALES};
+pub use file::{MARKET, PICTURE, SALES, SHOP};
 
 /// How an example starts.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -300,5 +302,112 @@ impl Example {
         let file = file.as_mut().filter(|file| file.is_for(study));
         let file = file.ok_or(Fault::Changed)?;
         file.answer(revision, answer, self.next_revision())
+    }
+}
+
+/// The decisions about a study.
+impl Example {
+    #[expect(clippy::unused_async, reason = "the real core waits for its file")]
+    pub async fn planned_numbers(
+        &self,
+        study: &ProposalId,
+        revision: u32,
+        page: usize,
+    ) -> Result<NumbersPage, Fault> {
+        let file = self.open();
+        let file = file.as_ref().ok_or(Fault::Changed)?;
+        file.planned_numbers(study, revision, page)
+    }
+
+    /// Changes the line of a study, when its state permits it.
+    fn decide(
+        &self,
+        id: &ProposalId,
+        can: fn(&StudyLine) -> bool,
+        change: fn(&mut StudyLine),
+    ) -> Result<(), Fault> {
+        let mut answer = Err(Fault::Changed);
+        self.overview.send_if_modified(|overview| {
+            let line = overview.studies.iter_mut().find(|study| study.id == *id);
+            let Some(line) = line.filter(|line| can(line)) else {
+                return false;
+            };
+            change(line);
+            answer = Ok(());
+            true
+        });
+        answer
+    }
+
+    /// Forgets the open file, when it is for this study.
+    fn forget_file(&self, study: &ProposalId) {
+        self.open().take_if(|file| file.is_for(study));
+    }
+
+    pub async fn approve(&self, study: &ProposalId, revision: u32) -> Result<(), Fault> {
+        self.planned_numbers(study, revision, 0).await?;
+        self.decide(
+            study,
+            |line| line.can_decide,
+            |line| {
+                line.situation = Situation::Approved;
+                line.approvals = line.approvals.map(|approvals| approvals + 1);
+                (line.can_decide, line.can_stop) = (false, true);
+            },
+        )?;
+        self.forget_file(study);
+        Ok(())
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core writes its database")]
+    pub async fn decline(&self, study: &ProposalId) -> Result<(), Fault> {
+        self.decide(
+            study,
+            |line| line.can_decide,
+            |line| line.situation = Situation::Declined,
+        )?;
+        self.forget_file(study);
+        Ok(())
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core tells the server")]
+    pub async fn stop(&self, study: &ProposalId) -> Result<(), Fault> {
+        self.decide(
+            study,
+            |line| line.can_stop,
+            |line| {
+                line.situation = Situation::Stopped {
+                    reason: Stop::Person,
+                };
+                (line.can_stop, line.work) = (false, None);
+            },
+        )
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core tells the server")]
+    pub async fn start(&self, study: &ProposalId) -> Result<(), Fault> {
+        self.decide(
+            study,
+            |line| line.can_start,
+            |line| {
+                line.situation = Situation::Running;
+                line.participants = line.approvals;
+                (line.can_start, line.can_withdraw, line.can_decide) = (false, false, false);
+            },
+        )
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core tells the server")]
+    pub async fn withdraw(&self, study: &ProposalId) -> Result<(), Fault> {
+        self.decide(
+            study,
+            |line| line.can_withdraw,
+            |line| {
+                line.situation = Situation::Failed {
+                    reason: Failure::Withdrawn,
+                };
+                (line.can_start, line.can_withdraw, line.can_decide) = (false, false, false);
+            },
+        )
     }
 }

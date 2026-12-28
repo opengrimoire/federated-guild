@@ -15,6 +15,7 @@ mod propose;
 #[cfg(any(test, feature = "scenes"))]
 mod scenes;
 mod studies;
+mod study;
 #[cfg(test)]
 mod testing;
 mod texts;

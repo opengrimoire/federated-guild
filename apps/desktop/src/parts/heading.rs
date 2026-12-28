@@ -20,6 +20,11 @@ pub fn title(text: impl Into<SharedString>) -> Stateful<Div> {
     heading(text.into(), 1).title()
 }
 
+/// The question of a study, which is the name of its page.
+pub fn question(text: impl Into<SharedString>) -> Stateful<Div> {
+    heading(text.into(), 1).question()
+}
+
 /// The name of a part of a page, with a line below it.
 pub fn section(text: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
     heading(text.into(), 2)

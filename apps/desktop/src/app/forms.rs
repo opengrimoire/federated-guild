@@ -14,6 +14,7 @@ use crate::file::{Connected, FilePage};
 use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm};
 use crate::propose::{ProposePage, Proposed};
 use crate::studies::StudiesPage;
+use crate::study::{Decided, StudyView};
 use crate::work::Loaded;
 
 /// Each form begins when the page shows it for the first time.
@@ -27,6 +28,8 @@ pub struct Forms {
     pub studies: Option<(Entity<StudiesPage>, Subscription)>,
     /// The page of the file for one study.
     pub file: Option<(ProposalId, Entity<FilePage>)>,
+    /// The page of the study that the person is in, or whose step the person is in.
+    pub study: Option<(ProposalId, Entity<StudyView>, [Subscription; 2])>,
     /// The studies that the person writes. Each group has one for each template.
     proposals: Vec<(Entity<ProposePage>, Subscription)>,
     connected: Option<Subscription>,
@@ -76,12 +79,7 @@ impl Shell {
         {
             self.propose_page(group, template, window, cx);
         }
-        match self.route.view() {
-            View::File(study) => {
-                self.file_page(study, window, cx);
-            }
-            _ => (self.forms.file, self.forms.connected) = (None, None),
-        }
+        self.prepare_study(window, cx);
         let (is_lost, is_known) = match self.desk.read(cx).overview() {
             Loaded::Fault(fault) => (can_restore(fault), true),
             Loaded::Ready(_) => (false, true),
@@ -95,6 +93,66 @@ impl Shell {
         {
             self.forms.restore = None;
         }
+    }
+
+    /// Makes the page of a study, and keeps it while the person is in a step of the same study, so that the way back shows the same place.
+    fn prepare_study(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let here = match self.route.view() {
+            View::Study(study) => {
+                let page = self.study_page(study, window, cx);
+                // The person comes back from the file, which can be another one now.
+                if self.forms.file.is_some() {
+                    page.update(cx, |page, cx| page.shown(window, cx));
+                }
+                Some(study)
+            }
+            View::File(study) | View::Record(study) => Some(study),
+            _ => None,
+        };
+        let known = self.forms.study.as_ref().map(|(study, ..)| *study);
+        if known != here {
+            self.forms.study = None;
+        }
+        match self.route.view() {
+            View::File(study) => {
+                self.file_page(study, window, cx);
+            }
+            _ => (self.forms.file, self.forms.connected) = (None, None),
+        }
+    }
+
+    /// The page of a study.
+    pub fn study_page(
+        &mut self,
+        study: ProposalId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<StudyView> {
+        if let Some((_, page, _)) =
+            (self.forms.study.as_ref()).filter(|(known, ..)| *known == study)
+        {
+            return page.clone();
+        }
+        let desk = self.desk.clone();
+        let page = cx.new(|cx| StudyView::new(study, desk, window, cx));
+        let changes = [
+            cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx)),
+            cx.subscribe_in(&page, window, move |shell, _, _: &Decided, window, cx| {
+                // The person can be in another place already.
+                if shell.route.view() == View::Study(study) {
+                    shell.show_study(study, window, cx);
+                }
+            }),
+        ];
+        self.forms.study = Some((study, page.clone(), changes));
+        page
+    }
+
+    /// Shows a study from its top, after a step of it is done.
+    fn show_study(&mut self, study: ProposalId, window: &mut Window, cx: &mut Context<Self>) {
+        self.route.finish(View::Study(study));
+        window.focus(&self.focus, cx);
+        super::moved(cx);
     }
 
     /// Makes the page of the groups or of the studies when the person opens it, and drops it when the person leaves.
@@ -150,10 +208,9 @@ impl Shell {
         let page = cx.new(|cx| FilePage::new(study, window, cx));
         let connected =
             cx.subscribe_in(&page, window, move |shell, _, _: &Connected, window, cx| {
-                shell.route.finish(View::Study(study));
-                window.focus(&shell.focus, cx);
-                super::moved(cx);
-                cx.notify();
+                shell.show_study(study, window, cx);
+                let page = shell.study_page(study, window, cx);
+                page.update(cx, |page, cx| page.show_what_leaves(window, cx));
             });
         self.forms.connected = Some(connected);
         self.forms.file = Some((study, page.clone()));

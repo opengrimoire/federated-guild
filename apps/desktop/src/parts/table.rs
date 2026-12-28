@@ -396,7 +396,11 @@ impl RenderOnce for Table {
                     };
                     // The free width goes to all columns in the same way.
                     let share = f32::from(u16::try_from(covers).unwrap_or(u16::MAX));
-                    let area = place(column, at.end - at.start, kind).flex_grow(share);
+                    let is_note = kind == Kind::Numbers && cell.is_note;
+                    let area = place(column, at.end - at.start, kind)
+                        .flex_grow(share)
+                        // It has the rest of the line, whose end can be out of sight.
+                        .when(is_note, |area| area.justify_start().text_left());
                     let is_chosen = chosen == Some((row, column));
                     let room = (at.end - at.start - sides).min(limit);
                     let is_cut = kind == Kind::Texts && text_widths[row + 1][column] > room;

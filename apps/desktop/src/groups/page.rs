@@ -2,7 +2,7 @@
 
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, IntoElement, ParentElement, Render,
-    Role, Styled, Window, div, prelude::*,
+    Styled, Window, div, prelude::*,
 };
 use guild_app::{GroupId, GroupView, USEFUL_GROUP};
 use guild_member::Membership;
@@ -10,19 +10,16 @@ use guild_member::Membership;
 use super::Invitations;
 use crate::app::route::{Opens, View};
 use crate::copies::{Copies, offer};
-use crate::format::compare;
 use crate::parts::button::Button;
 use crate::parts::cut::cut;
 use crate::parts::facts::fact;
 use crate::parts::heading::{section, title};
+use crate::parts::members::members;
 use crate::parts::said::said;
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{Language, common, groups, language, propose};
 use crate::theme::{theme, u};
 use crate::work::Desk;
-
-/// Width of the name of an organization in a list of them.
-const NAME: f32 = 224.0;
 
 /// The page of the groups. It is there only while the person is in it, so no invitation opens over another page.
 pub struct GroupsPage {
@@ -148,29 +145,6 @@ impl GroupsPage {
             )
             .into_any_element()
     }
-}
-
-/// The names of the organizations, in the order of a dictionary.
-fn members(names: &[String], language: Language) -> impl IntoElement + use<> {
-    let mut names = names.to_vec();
-    names.sort_by(|one, other| compare(language, one, other));
-    let names = names.into_iter().enumerate().map(|(index, name)| {
-        div()
-            .id(("member", index))
-            .role(Role::ListItem)
-            .w(u(NAME))
-            .max_w_full()
-            .child(cut("name", name))
-    });
-    div()
-        .id("members")
-        .role(Role::List)
-        .aria_label(groups::organizations(language))
-        .flex()
-        .flex_wrap()
-        .gap_x(u(32.0))
-        .gap_y(u(4.0))
-        .children(names)
 }
 
 impl Render for GroupsPage {

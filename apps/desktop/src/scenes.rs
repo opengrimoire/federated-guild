@@ -19,7 +19,7 @@ pub use example::sales;
 use example::{COPY_KEY, Start};
 #[cfg(test)]
 pub use example::{COPY_KEY, Start};
-pub use example::{Example, INVITATION, MARKET, PICTURE, SALES};
+pub use example::{Example, INVITATION, MARKET, PICTURE, SALES, SHOP};
 
 use crate::app::route::View;
 use crate::app::settings::Section;
@@ -112,6 +112,33 @@ fn with_many_texts(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shel
 /// A person chose a file that is no table.
 fn with_wrong_file(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
     with_invented(PICTURE, shell, window, cx);
+}
+
+/// A study whose file has no open question, so that the person sees what would leave and decides. The exact text is open too.
+fn with_ready_study(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_connected(SHOP, shell, window, cx);
+}
+
+/// A study whose file still has open questions.
+fn with_open_study(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_connected(SALES, shell, window, cx);
+}
+
+/// The page of the study that waits, with an invented file.
+fn with_connected(name: &str, shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    let study = Example::undecided();
+    shell.open(View::Study(study), cx);
+    let page = shell.study_page(study, window, cx);
+    let file = cx.global::<Work>().open_file(study, &Chosen::example(name));
+    cx.spawn_in(window, async move |_, cx| {
+        // A scene without its file shows the study without one, and a person sees it in the image.
+        let _ = file.await;
+        let _ = page.update_in(cx, |page, window, cx| {
+            page.shown(window, cx);
+            page.show_exact_text(cx);
+        });
+    })
+    .detach();
 }
 
 /// A person chose an invented file for the study that waits.
@@ -270,6 +297,17 @@ const SCENES: &[Scene] = &[
         name: "file-fault",
         start: || Start::Usual,
         open: |window, cx| with_shell(window, cx, with_wrong_file),
+    },
+    at!("study", Start::Usual, View::Study(Example::undecided())),
+    Scene {
+        name: "study-open",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_open_study),
+    },
+    Scene {
+        name: "study-ready",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_ready_study),
     },
     at!("history", Start::Usual, View::History),
     Scene {

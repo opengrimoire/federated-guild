@@ -3,8 +3,8 @@
 use std::path::Path;
 
 use guild_app::{
-    About, Answer, App, DraftCheck, Fault, FileView, GroupId, Invited, NewGroup, Overview,
-    Preferences, ProposalId, Setting, StudyDraft, StudyPage, Template,
+    About, Answer, App, DraftCheck, Fault, FileView, GroupId, Invited, NewGroup, NumbersPage,
+    Overview, Preferences, ProposalId, Setting, StudyDraft, StudyPage, Template,
 };
 use tokio::sync::watch;
 
@@ -88,6 +88,18 @@ actions! {
     (async) file(study: &ProposalId) -> Option<FileView>;
     /// Applies one choice of the person about the open file.
     (async) answer(study: &ProposalId, revision: u32, answer: Answer) -> Result<FileView, Fault>;
+    /// The numbers that would leave this computer, for the revision that the person sees.
+    (async) planned_numbers(study: &ProposalId, revision: u32, page: usize) -> Result<NumbersPage, Fault>;
+    /// Takes part in a study with the numbers of this revision of the open file.
+    (async) approve(study: &ProposalId, revision: u32) -> Result<(), Fault>;
+    /// Says no to a study.
+    (async) decline(study: &ProposalId) -> Result<(), Fault>;
+    /// Stops the help of this organization in a study.
+    (async) stop(study: &ProposalId) -> Result<(), Fault>;
+    /// Starts a study of a group that this computer administers.
+    (async) start(study: &ProposalId) -> Result<(), Fault>;
+    /// Withdraws a study of a group that this computer administers.
+    (async) withdraw(study: &ProposalId) -> Result<(), Fault>;
     /// Closes the data for good.
     (async) close();
 }

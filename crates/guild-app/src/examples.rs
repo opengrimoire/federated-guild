@@ -7,7 +7,7 @@ use guild_study::Study;
 use jiff::civil::Date;
 
 use crate::connection::{Answer, FileDraft, FileView, read_file};
-use crate::{DraftCheck, Fault, Result, StudyDraft, Template};
+use crate::{DraftCheck, Fault, NumbersPage, Result, StudyDraft, Template};
 
 /// A file that an example connects with a study. The program reads it as it reads the file of a person.
 pub struct OpenFile {
@@ -65,6 +65,20 @@ impl OpenFile {
     pub fn view(&self) -> FileView {
         self.draft.view()
     }
+
+    /// One page of the numbers that would leave this computer.
+    ///
+    /// # Errors
+    ///
+    /// Fails for another study or another revision, and when the connection has open questions.
+    pub fn planned_numbers(
+        &self,
+        study: &ProposalId,
+        revision: u32,
+        page: usize,
+    ) -> Result<NumbersPage> {
+        self.draft.planned_numbers(study, revision, page)
+    }
 }
 
 /// Begins a study from a template as the app does, for a group with this many organizations.
@@ -94,6 +108,22 @@ mod tests {
         let view = file.answer(1, Answer::Totals { keep }, 4).unwrap();
         assert_eq!((view.revision, view.mapping.totals), (4, Some(keep)));
         assert!(file.is_for(&id));
+    }
+
+    #[test]
+    fn only_the_revision_that_the_person_saw_has_numbers_to_send() {
+        let id = ProposalId([1; 32]);
+        let bytes = samples::FILE.as_bytes().to_vec();
+        let mut file = OpenFile::open(id, samples::study(), "sales.csv", bytes, 1).unwrap();
+        assert!(file.planned_numbers(&id, 1, 0).unwrap().total > 0);
+        let other = ProposalId([2; 32]);
+        let refused = file.planned_numbers(&other, 1, 0);
+        assert_eq!(refused.unwrap_err(), Fault::Changed, "another study");
+        let keep = guild_data::Keep::Keep;
+        file.answer(1, Answer::Totals { keep }, 4).unwrap();
+        let refused = file.planned_numbers(&id, 1, 0);
+        assert_eq!(refused.unwrap_err(), Fault::Changed, "an old revision");
+        assert!(file.planned_numbers(&id, 4, 0).is_ok());
     }
 
     #[test]

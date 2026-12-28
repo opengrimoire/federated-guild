@@ -24,7 +24,7 @@ use guild_app::{GroupId, News, Overview, Percent, Setting, Template, Theme, Wind
 use crate::APP_NAME;
 use crate::app::forms::Forms;
 use crate::app::news::{Unseen, answer_notifications};
-use crate::app::page::{page, step};
+use crate::app::page::{asks, page, step};
 use crate::app::route::{Area, Route, View};
 use crate::app::settings::{Section, Settings, settings_dialog};
 use crate::assets::FONT;
@@ -322,6 +322,11 @@ impl Shell {
         } = &self.forms;
         if let Some((_, file)) = &self.forms.file {
             return step(file_texts::title(language), file.clone(), cx);
+        }
+        if let (View::Study(_), Some((study, page, _))) = (self.route.view(), &self.forms.study) {
+            let known = overview.studies.iter().find(|known| known.id == *study);
+            let question = known.map(|known| known.title.clone());
+            return asks(question.unwrap_or_default(), page.clone(), cx);
         }
         if let View::Propose { group, template } = self.route.view() {
             return self.propose_view(group, template, cx);
