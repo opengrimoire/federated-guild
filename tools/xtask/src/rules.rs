@@ -1,6 +1,7 @@
 //! The rules that neither the compiler nor Clippy knows.
 
 mod colors;
+mod texts;
 
 use std::fmt;
 
@@ -20,6 +21,17 @@ impl fmt::Display for Problem {
     }
 }
 
+/// Tells whether a rule is for a file.
+type Applies = fn(&str) -> bool;
+/// Finds the problems of a file with its content.
+type Check = fn(&str, &str) -> Vec<Problem>;
+
+/// Every rule about the content of one file.
+const RULES: &[(Applies, Check)] = &[
+    (colors::applies, colors::check),
+    (texts::applies, texts::check),
+];
+
 /// Checks every file.
 ///
 /// # Errors
@@ -27,8 +39,12 @@ impl fmt::Display for Problem {
 /// Fails with the list of the broken rules.
 pub fn run() -> Result<(), String> {
     let mut problems = Vec::new();
-    for file in files::all()?.iter().filter(|file| colors::applies(file)) {
-        problems.extend(colors::check(file, &files::read(file)?));
+    for file in files::all()? {
+        for (applies, check) in RULES {
+            if applies(&file) {
+                problems.extend(check(&file, &files::read(&file)?));
+            }
+        }
     }
     if problems.is_empty() {
         println!("Rules: no problem");

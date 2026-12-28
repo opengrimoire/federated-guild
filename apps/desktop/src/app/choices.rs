@@ -3,6 +3,7 @@
 use gpui::{App, Global, Window, WindowAppearance, px};
 use guild_app::{Preferences, Setting};
 
+use crate::texts;
 use crate::theme;
 use crate::work::Work;
 
@@ -59,6 +60,7 @@ pub fn choose(setting: Setting, appearance: WindowAppearance, cx: &mut App) {
 
 fn apply(appearance: WindowAppearance, cx: &mut App) {
     theme::apply(choices(cx).theme, appearance, cx);
+    texts::apply(choices(cx).language, cx);
 }
 
 /// Follows the theme of the system. Each window does it once.

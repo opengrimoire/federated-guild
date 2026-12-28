@@ -17,6 +17,12 @@ dirs.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 guild-app.workspace = true
+guild-data.workspace = true
+guild-member.workspace = true
+guild-protocol.workspace = true
+guild-study.workspace = true
+jiff = { workspace = true, features = ["tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
+sys-locale.workspace = true
 tokio.workspace = true
 unicode-segmentation.workspace = true
 

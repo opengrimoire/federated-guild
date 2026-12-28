@@ -1,0 +1,255 @@
+//! Texts of the page of one study.
+
+use guild_app::{Exposure, NumbersWords};
+use guild_study::{Combine, Field, PeriodUnit, RowUnit};
+
+use super::time::range;
+use super::{Language, texts};
+use crate::format::number;
+
+texts! {
+    asked: "What is asked", "Lo que se pide";
+    row[RowUnit]: {
+        Record: "Each row counts", "Cuenta cada fila";
+        Day: "One number for each day", "Un número para cada día";
+        Week: "One number for each week", "Un número para cada semana";
+        Month: "One number for each month", "Un número para cada mes";
+    }
+    days_added: "Several rows of the same day are added", "Varias filas del mismo día se suman";
+    days_averaged:
+        "Several rows of the same day are averaged",
+        "Varias filas del mismo día se promedian";
+    weeks_added: "Several rows of the same week are added", "Varias filas de la misma semana se suman";
+    weeks_averaged:
+        "Several rows of the same week are averaged",
+        "Varias filas de la misma semana se promedian";
+    months_added: "Several rows of the same month are added", "Varias filas del mismo mes se suman";
+    months_averaged:
+        "Several rows of the same month are averaged",
+        "Varias filas del mismo mes se promedian";
+    accepted(low, high): "Accepts from {low} to {high}", "Acepta de {low} a {high}";
+    commercial: "Marked as a price, a sale or a cost", "Marcado como precio, venta o costo";
+    not_commercial:
+        "Not marked as a price, a sale or a cost",
+        "No está marcado como precio, venta o costo";
+    time: "Time", "Tiempo";
+    times[PeriodUnit](first, last): {
+        Month: "Each month from {first} to {last}", "Cada mes de {first} a {last}";
+        Quarter: "Each quarter from {first} to {last}", "Cada trimestre de {first} a {last}";
+        Year: "Each year from {first} to {last}", "Cada año de {first} a {last}";
+    }
+    hidden: "Hidden parts", "Partes ocultas";
+    enough[RowUnit](organizations, rows): {
+        Record:
+            "The ones with fewer than {organizations} organizations that have {rows} rows or more",
+            "Las que tienen menos de {organizations} organizaciones con al menos {rows} filas";
+        Day:
+            "The ones with fewer than {organizations} organizations that have {rows} days or more",
+            "Las que tienen menos de {organizations} organizaciones con al menos {rows} días";
+        Week:
+            "The ones with fewer than {organizations} organizations that have {rows} weeks or more",
+            "Las que tienen menos de {organizations} organizaciones con al menos {rows} semanas";
+        Month:
+            "The ones with fewer than {organizations} organizations that have {rows} months or more",
+            "Las que tienen menos de {organizations} organizaciones con al menos {rows} meses";
+    }
+
+    people: "Who takes part", "Quién participa";
+    group: "Group", "Grupo";
+    server: "Server", "Servidor";
+    invited(count): "{count} asked", "{count} invitadas";
+    participants(count): "{count} take part", "Participan {count}";
+    unknown_people: "The names are not here yet.", "Los nombres todavía no llegan.";
+
+    stays: "Stays on this computer", "Se queda en esta computadora";
+    file: "File", "Archivo";
+    no_file:
+        "To decide, connect the file that has these numbers. You see what would leave before you approve.",
+        "Para decidir, conecta el archivo que tiene estos números. Antes de aprobar ves lo que saldría de aquí.";
+    change: "Look at the connection", "Revisar la conexión";
+    leaves: "Leaves this computer", "Sale de esta computadora";
+    most:
+        "At most these numbers. A part leaves only when enough organizations have data in it. Each number leaves hidden with random numbers, so the server can only read the total of the group.",
+        "Como máximo estos números. Una parte sale solo cuando suficientes organizaciones tienen datos en ella. Cada número sale oculto con números al azar, así que el servidor solo puede leer el total del grupo.";
+    other_parts #():
+        "For 1 other part, the only thing that leaves is that you have no data.",
+        "For {count} other parts, the only thing that leaves is that you have no data.";
+        "De la otra parte solo sale que no tienes datos.",
+        "De las otras {count} partes solo sale que no tienes datos.";
+    no_parts:
+        "Only that you have no data in any part. The study would get no number of yours.",
+        "Solo que no tienes datos en ninguna parte. El estudio no recibiría ningún número tuyo.";
+    no_data: "No data", "Sin datos";
+    only_counted: "Only that you have enough data", "Solo que tienes suficientes datos";
+    squares_note:
+        "The squares serve to calculate how different the organizations are.",
+        "Los cuadrados sirven para calcular qué tan distintas son las organizaciones.";
+    more_parts: "Show more parts", "Mostrar más partes";
+    units[RowUnit]: {
+        Record: "Rows", "Filas";
+        Day: "Days", "Días";
+        Week: "Weeks", "Semanas";
+        Month: "Months", "Meses";
+    }
+
+    column_study: "Study", "Estudio";
+    column_title: "Title", "Título";
+    column_first_sent: "First number left", "Salió el primer número";
+    column_last_sent: "Last number left", "Salió el último número";
+    column_measure: "Number", "Número";
+    column_unit: "Unit", "Unidad";
+    column_counted: "Counted", "Contado";
+    column_has_data: "Has data", "Tiene datos";
+    column_sum: "Sum", "Suma";
+    column_squares: "Sum of the squares", "Suma de los cuadrados";
+    column_average: "Average", "Promedio";
+    column_average_square: "Square of the average", "Cuadrado del promedio";
+
+    sees: "Who sees what", "Quién ve qué";
+    server_sees:
+        "Who takes part, when and from which network address, this study, and the totals and counts of the group. Not your numbers.",
+        "Quién participa, cuándo y desde qué dirección de red, este estudio, y los totales y conteos del grupo. No ve tus números.";
+    members: "Organizations", "Organizaciones";
+    members_see:
+        "Who takes part, and the result: the averages, how different the organizations are, and how many there are. Not your numbers.",
+        "Quién participa, y el resultado: los promedios, qué tan distintas son las organizaciones y cuántas hay. No ven tus números.";
+    administrator: "Administrator", "Quien administra";
+    administrator_sees:
+        "The same as the organizations, and how many approved.",
+        "Lo mismo que las organizaciones, y cuántas aprobaron.";
+
+    exposed: "What the others can still find out", "Lo que otros todavía pueden averiguar";
+    unit_words[RowUnit]: {
+        Record: "rows", "filas";
+        Day: "days", "días";
+        Week: "weeks", "semanas";
+        Month: "months", "meses";
+    }
+    others_together:
+        "If all the other organizations join their numbers, they can calculate yours.",
+        "Si todas las demás organizaciones juntan sus números, pueden calcular los tuyos.";
+    member_list:
+        "Somebody could add invented organizations and leave yours as the only real one. Look if you know the names of the organizations that take part.",
+        "Alguien podría agregar organizaciones inventadas y dejar a la tuya como la única real. Revisa si conoces los nombres de las que participan.";
+    counts:
+        "The group sees how many organizations have data in each part. Together with what they know, this can show if yours has data there. If your connection ends in the middle of the study, the change of these counts shows it too.",
+        "El grupo ve cuántas organizaciones tienen datos en cada parte. Junto con lo que ya saben, eso puede mostrar si la tuya tiene datos ahí. Si tu conexión se corta a la mitad del estudio, el cambio de estos conteos también lo muestra.";
+    rows(unit):
+        "The group sees how many {unit} each visible part has in total.",
+        "El grupo ve el total de {unit} de cada parte visible.";
+    large_member(unit):
+        "If most of the {unit} of a part are yours, its average of all {unit} describes mostly your organization.",
+        "Si la mayoría de las cifras de una parte son de tu organización, el promedio que junta todo ({unit}) describe sobre todo a la tuya.";
+    participation:
+        "The server and the group know that you take part.",
+        "El servidor y el grupo saben que participas.";
+    helpers:
+        "If the server and one third of the organizations or more secretly work together, they could read your numbers. Look at who runs the server and who is in the group.",
+        "Si el servidor y un tercio o más de las organizaciones se ponen de acuerdo en secreto, podrían leer tus números. Revisa quién opera el servidor y quién está en el grupo.";
+
+    approve: "Approve and take part", "Aprobar y participar";
+    decline: "Do not take part", "No participar";
+    definition: "The exact text that you approve", "El texto exacto que apruebas";
+    definition_note:
+        "The computers compare this text, so every organization approves the same study. Its numbers have no decimal point, so 2000000 can mean 20,000.00.",
+        "Las computadoras comparan este texto, así que todas las organizaciones aprueban el mismo estudio. Sus números no llevan punto decimal, así que 2000000 puede ser 20,000.00.";
+    identifier: "Identifier", "Identificador";
+
+    stop: "Stop taking part", "Dejar de participar";
+    stop_title: "Stop taking part?", "¿Dejar de participar?";
+    stop_note:
+        "Your organization leaves this study and does not get its result. It cannot come back to it. Numbers that already left can still count in the result of the group.",
+        "Tu organización sale de este estudio y no recibe su resultado. No puede regresar a él. Los números que ya salieron todavía pueden contar en el resultado del grupo.";
+    start: "Start now", "Iniciar ahora";
+    start_title:
+        "Start with the organizations that are ready?",
+        "¿Iniciar con las organizaciones que están listas?";
+    start_note(ready, invited):
+        "{ready} of {invited} organizations are ready. The others stay out of this study.",
+        "{ready} de {invited} organizaciones están listas. Las demás quedan fuera de este estudio.";
+    start_without_own:
+        "Yours is not ready either, because you have not approved. It stays out too.",
+        "La tuya tampoco está lista, porque no has aprobado. También queda fuera.";
+    withdraw: "Withdraw the study", "Retirar el estudio";
+    withdraw_title: "Withdraw the study?", "¿Retirar el estudio?";
+    withdraw_note:
+        "It ends for the whole group. You can propose it again.",
+        "Termina para todo el grupo. Puedes proponerlo otra vez.";
+    cancel: "Go back", "Volver";
+}
+
+/// Says how several rows of one unit become one number. A row alone needs no sentence.
+pub fn combine(language: Language, row: RowUnit, combine: Combine) -> Option<&'static str> {
+    Some(match (row, combine) {
+        (RowUnit::Record, _) => return None,
+        (RowUnit::Day, Combine::Sum) => days_added(language),
+        (RowUnit::Day, Combine::Mean) => days_averaged(language),
+        (RowUnit::Week, Combine::Sum) => weeks_added(language),
+        (RowUnit::Week, Combine::Mean) => weeks_averaged(language),
+        (RowUnit::Month, Combine::Sum) => months_added(language),
+        (RowUnit::Month, Combine::Mean) => months_averaged(language),
+    })
+}
+
+/// Says one thing that the others can find out.
+pub fn exposure(language: Language, exposure: Exposure, row: RowUnit) -> String {
+    let unit = unit_words(language, row);
+    let text = match exposure {
+        Exposure::OthersTogether => others_together(language),
+        Exposure::MemberList => member_list(language),
+        Exposure::Counts => counts(language),
+        Exposure::Rows => return rows(language, unit),
+        Exposure::LargeMember => return large_member(language, unit),
+        Exposure::Participation => participation(language),
+        Exposure::Helpers => helpers(language),
+    };
+    text.to_owned()
+}
+
+/// Writes a value with its unit.
+pub fn with_unit(value: &str, unit: &str) -> String {
+    match unit {
+        "%" => format!("{value}%"),
+        _ => format!("{value} {unit}"),
+    }
+}
+
+/// The lowest and the highest value that a study accepts. The study has them in its smallest unit.
+pub fn limits(field: &Field) -> [String; 2] {
+    [field.min, field.max].map(|value| {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "the limits of a study are far below the exact integers of a float"
+        )]
+        let value = value as f64 / 10_f64.powi(field.decimals.into());
+        number(value, field.decimals.into())
+    })
+}
+
+/// Both limits in one text, such as `from 0.00 to 500.00 USD`.
+pub fn limits_range(language: Language, field: &Field) -> String {
+    let [low, high] = limits(field);
+    range(language, low, with_unit(&high, &field.unit))
+}
+
+/// The words of the numbers of this organization in a file.
+pub fn file_words(language: Language) -> NumbersWords {
+    NumbersWords {
+        study: column_study(language).to_owned(),
+        title: column_title(language).to_owned(),
+        group: group(language).to_owned(),
+        server: server(language).to_owned(),
+        first_sent: column_first_sent(language).to_owned(),
+        last_sent: column_last_sent(language).to_owned(),
+        period: time(language).to_owned(),
+        measure: column_measure(language).to_owned(),
+        unit: column_unit(language).to_owned(),
+        counted: column_counted(language).to_owned(),
+        has_data: column_has_data(language).to_owned(),
+        rows: units(language, RowUnit::Record).to_owned(),
+        sum: column_sum(language).to_owned(),
+        squares: column_squares(language).to_owned(),
+        average: column_average(language).to_owned(),
+        average_square: column_average_square(language).to_owned(),
+    }
+}

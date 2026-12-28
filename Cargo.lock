@@ -3630,7 +3630,13 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "guild-app",
+ "guild-data",
  "guild-lab",
+ "guild-member",
+ "guild-protocol",
+ "guild-study",
+ "jiff 1.1.1",
+ "sys-locale",
  "tokio",
  "unicode-segmentation",
 ]

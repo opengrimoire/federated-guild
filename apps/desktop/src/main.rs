@@ -6,11 +6,13 @@
 
 mod app;
 mod assets;
+mod format;
 mod parts;
 #[cfg(feature = "scenes")]
 mod scenes;
 #[cfg(test)]
 mod testing;
+mod texts;
 mod theme;
 mod work;
 
