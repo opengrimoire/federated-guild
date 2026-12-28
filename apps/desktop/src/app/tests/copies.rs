@@ -157,3 +157,48 @@ fn a_real_copy_opens_only_with_its_key(cx: &mut TestAppContext) {
     });
     engine.close();
 }
+
+#[gpui::test]
+fn the_window_does_not_close_over_a_key_that_nobody_copied(cx: &mut TestAppContext) {
+    let (_, cx) = example(Start::Usual, cx);
+    change(cx, |overview| overview.studies.clear());
+    press_keys("alt-2", cx);
+    save(Some("/one.guildcopy"), cx);
+    // No study needs this computer, so only the key keeps the window.
+    assert!(!cx.simulate_close());
+    frames(cx);
+    assert!(has_key(cx));
+    assert!(spoken(cx).contains(NOT_COPIED));
+    // The second try is an answer to the warning, as the second press of the button is.
+    cx.simulate_keystrokes("ctrl-w");
+    assert!(cx.windows().is_empty());
+}
+
+#[gpui::test]
+fn a_copied_key_lets_the_window_close(cx: &mut TestAppContext) {
+    let (_, cx) = example(Start::Usual, cx);
+    press_keys("alt-2", cx);
+    save(Some("/one.guildcopy"), cx);
+    press("copy", cx);
+    // A study needs this computer, so the window asks its usual question and not about the key.
+    assert!(!cx.simulate_close());
+    frames(cx);
+    assert!(!spoken(cx).contains(NOT_COPIED));
+    assert!(cx.debug_bounds("yes").is_some());
+}
+
+#[gpui::test]
+fn the_answer_to_the_closing_question_does_not_lose_a_key(cx: &mut TestAppContext) {
+    let (shell, cx) = example(Start::Usual, cx);
+    assert!(!cx.simulate_close());
+    frames(cx);
+    // The copy becomes ready while the question is open.
+    let copies = shell.read_with(cx, |shell, _| shell.copies.clone());
+    copies.update_in(cx, |copies, window, cx| copies.show(COPY_KEY, window, cx));
+    cx.run_until_parked();
+    frames(cx);
+    press("no", cx);
+    assert!(!cx.windows().is_empty());
+    assert!(has_key(cx));
+    assert!(spoken(cx).contains(NOT_COPIED));
+}

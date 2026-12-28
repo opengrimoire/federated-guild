@@ -26,6 +26,8 @@ pub struct Copies {
     choosing: Option<Task<()>>,
     has_no_dialog: bool,
     making: Doing,
+    /// The person wanted to close the window while the copy was not ready.
+    is_asked_to_close: bool,
     key: Option<Key>,
 }
 
@@ -45,6 +47,7 @@ impl Copies {
             choosing: None,
             has_no_dialog: false,
             making: Doing::default(),
+            is_asked_to_close: false,
             key: None,
         }
     }
@@ -60,6 +63,7 @@ impl Copies {
         }
         self.making.forget();
         self.has_no_dialog = false;
+        self.is_asked_to_close = false;
         let name = copies::file_name(&sortable_day(self.desk.read(cx).now()));
         let answer = choose_place(&name, cx);
         self.choosing = Some(cx.spawn_in(window, async move |this, cx| {
@@ -127,6 +131,25 @@ impl Copies {
             }
         }
         cx.notify();
+    }
+
+    /// Whether the window must stay open, because a key that nobody copied would be lost with it. The dialog of the key then shows its warning. A second try closes the window, as the second press of the button closes the key.
+    pub fn keeps_window(&mut self, cx: &mut Context<Self>) -> bool {
+        let keeps = match &mut self.key {
+            Some(key) => {
+                let keeps = !key.is_copied && !key.is_warned;
+                key.is_warned = true;
+                keeps
+            }
+            // The key comes in a moment. A copy that never ends does not keep the window for ever.
+            None => {
+                self.making.is_running() && !std::mem::replace(&mut self.is_asked_to_close, true)
+            }
+        };
+        if keeps {
+            cx.notify();
+        }
+        keeps
     }
 }
 

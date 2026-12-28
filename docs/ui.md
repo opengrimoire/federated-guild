@@ -168,7 +168,7 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 ## Copy
 
 - The app offers a copy at once after the first group, and again when a study ended after the last copy. The offer is one sentence and one button, and it never stops the person.
-- The key of the copy is shown once. Its window belongs to the app and not to a page, so nothing behind it can close it. Escape does not close it. A person who closes it without a copy of the key gets one warning, and can then close it, because the key can also be on paper.
+- The key of the copy is shown once. Its window belongs to the app and not to a page, so nothing behind it can close it. Escape does not close it. A person who closes it without a copy of the key gets one warning, and can then close it, because the key can also be on paper. Closing the app is the same act: the app stays open once and shows that warning.
 - The app can go on from a copy at the start, and also when its data has no key any more.
 - The app writes text to the clipboard. Without permission for the clipboard it tries the older command of the page. If that fails too, it selects the text, and says which keys copy it.
 - The app can go on from a copy only when the data has no key, has another key or is damaged. It never replaces data that a newer version wrote.

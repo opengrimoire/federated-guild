@@ -22,14 +22,32 @@ impl Shell {
         }
     }
 
-    /// Answers the system when it wants to close the window. When a study needs this computer, the window stays and asks.
+    /// Answers the system when it wants to close the window. When a study needs this computer, the window stays and asks. It also stays once while the key of a new copy is not copied.
     pub(super) fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.keeps_key(cx) {
+            return false;
+        }
         if self.asks_before_closing(cx) {
             self.ask(window, cx);
             return false;
         }
         self.keep_place(window, cx);
         true
+    }
+
+    /// Whether the key of a new copy keeps the window open. Nobody can see that key again.
+    fn keeps_key(&mut self, cx: &mut Context<Self>) -> bool {
+        let copies = self.copies.clone();
+        copies.update(cx, |copies, cx| copies.keeps_window(cx))
+    }
+
+    /// Closes the window after the answer to the question, unless a key would be lost.
+    fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.keeps_key(cx) {
+            self.stay(window, cx);
+        } else {
+            self.close(window, cx);
+        }
     }
 
     /// Opens the question, if it is not open.
@@ -76,7 +94,7 @@ impl Shell {
                 let _ = shell.update(cx, |shell, cx| way(shell, window, cx));
             }
         };
-        let answers = (way(Self::close), way(Self::keep_open));
+        let answers = (way(Self::leave), way(Self::keep_open));
         Some(choice(
             asked,
             closing.handle(),
