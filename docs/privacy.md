@@ -60,6 +60,7 @@ Each promise has the limits of the section above. `pnpm run check:rules` checks 
 | A copy of an installation shows nothing without its key | `a_copy_shows_nothing_and_opens_only_with_its_key` |
 | A restored computer does not answer again about the months of a study without a record, when the server shows that study | `a_restored_computer_does_not_answer_again_about_months_without_a_record`, `a_restored_computer_finds_an_approval_that_it_does_not_know` |
 | A restored administrator checks a new group against the groups that it signed before | `a_restored_administrator_knows_its_members_and_studies` |
+| A notification of the system says only that a study needs a decision or has a result. It names no study, no group and no organization | `a_notification_never_names_a_study_a_group_or_an_organization` |
 
 ## What the app says before an approval
 

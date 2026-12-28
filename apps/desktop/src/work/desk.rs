@@ -1,7 +1,7 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use gpui::{Context, Task};
-use guild_app::{GroupId, GroupView, Overview, Situation, StudyLine};
+use gpui::{Context, EventEmitter, Task};
+use guild_app::{GroupId, GroupView, News, Overview, ProposalId, Situation, StudyLine};
 
 use super::{Loaded, Work};
 
@@ -64,6 +64,12 @@ impl Desk {
         overview.groups.iter().find(|group| group.id == *id)
     }
 
+    /// The study with this identifier.
+    pub fn study(&self, id: &ProposalId) -> Option<&StudyLine> {
+        let overview = self.overview.ready()?;
+        overview.studies.iter().find(|study| study.id == *id)
+    }
+
     /// How many studies wait for a decision of the person.
     pub fn undecided(&self) -> usize {
         let studies = self.overview.ready().map(|overview| &overview.studies);
@@ -93,10 +99,19 @@ impl Desk {
         }
     }
 
-    fn show(&mut self, mut overview: Loaded<Overview>, cx: &mut Context<Self>) {
+    /// Shows what the core knows now. What a person finds at the start is not news.
+    fn show(&mut self, mut overview: Loaded<Overview>, is_start: bool, cx: &mut Context<Self>) {
         self.now = now();
         if let Loaded::Ready(overview) = &mut overview {
             end_decisions(&mut overview.studies, self.now);
+        }
+        if let (false, Loaded::Ready(before), Loaded::Ready(next)) =
+            (is_start, &self.overview, &overview)
+        {
+            let news = next.news_since(before);
+            if !news.is_empty() {
+                cx.emit(news);
+            }
         }
         let was_opening = self.opening.take().is_some();
         if was_opening || self.overview != overview {
@@ -113,6 +128,9 @@ impl Desk {
         cx.notify();
     }
 }
+
+/// A study has something new for the person.
+impl EventEmitter<News> for Desk {}
 
 impl Opening {
     fn new(cx: &mut Context<Desk>) -> Self {
@@ -170,16 +188,20 @@ fn follow(cx: &mut Context<Desk>) -> Task<()> {
                 Ok(changes) => changes,
                 Err(fault) => {
                     // Without the entity, nobody needs the answer.
-                    let _ = desk.update(cx, |desk, cx| desk.show(Loaded::Fault(fault), cx));
+                    let _ = desk.update(cx, |desk, cx| desk.show(Loaded::Fault(fault), true, cx));
                     return;
                 }
             };
+            let mut is_start = true;
             loop {
                 let overview = changes.borrow_and_update().clone();
-                let shown = desk.update(cx, |desk, cx| desk.show(Loaded::Ready(overview), cx));
+                let shown = desk.update(cx, |desk, cx| {
+                    desk.show(Loaded::Ready(overview), is_start, cx);
+                });
                 if shown.is_err() {
                     return;
                 }
+                is_start = false;
                 if changes.changed().await.is_err() {
                     break;
                 }

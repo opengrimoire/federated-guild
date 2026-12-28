@@ -2,8 +2,10 @@
 
 mod bar;
 pub mod choices;
+mod closing;
 mod forms;
 pub mod keys;
+mod news;
 mod page;
 pub mod place;
 pub mod route;
@@ -17,17 +19,18 @@ use gpui::{
     App, Context, Div, Entity, FocusHandle, IntoElement, MouseButton, NavigationDirection, Render,
     Role, Subscription, Task, Window, div, prelude::*,
 };
-use guild_app::{Overview, Percent, Setting, Theme, WindowPlace};
+use guild_app::{News, Overview, Percent, Setting, Theme, WindowPlace};
 
 use crate::APP_NAME;
 use crate::app::forms::Forms;
+use crate::app::news::{Unseen, answer_notifications};
 use crate::app::page::{page, step};
 use crate::app::route::{Area, Route, View};
 use crate::app::settings::{Section, Settings, settings_dialog};
 use crate::assets::FONT;
 use crate::copies::{Copies, key_dialog};
 use crate::groups::start as start_page;
-use crate::parts::focus::{focus_next, focus_previous};
+use crate::parts::focus::{Borrowed, focus_next, focus_previous};
 use crate::parts::frame::frame;
 use crate::parts::scroll::{Scroll, keys_scroll, smooth_wheel, stop_scrolling};
 use crate::parts::style::TextStyles;
@@ -51,7 +54,10 @@ pub struct Shell {
     /// Where the window is, or was before it filled the screen.
     place: WindowPlace,
     keeping: Option<Task<()>>,
-    _changes: [Subscription; 6],
+    /// The question before the window closes, while it is open.
+    closing: Option<Borrowed>,
+    unseen: Unseen,
+    _changes: [Subscription; 7],
 }
 
 impl Shell {
@@ -67,8 +73,12 @@ impl Shell {
             cx.observe(&desk, |_, _, cx| cx.notify()),
             cx.observe(&copies, |_, _, cx| cx.notify()),
             cx.observe(&settings, |_, _, cx| cx.notify()),
+            cx.subscribe_in(&desk, window, |shell, _, news: &News, window, cx| {
+                shell.tell(news, window, cx);
+            }),
             cx.observe_window_activation(window, |shell, window, cx| {
                 if window.is_window_active() {
+                    shell.see_news(cx);
                     shell.desk.update(cx, |desk, cx| desk.look(cx));
                 }
             }),
@@ -80,10 +90,12 @@ impl Shell {
             }),
         ];
         let shell = cx.weak_entity();
+        answer_notifications(window.window_handle(), shell.clone(), cx);
         window.on_window_should_close(cx, move |window, cx| {
-            // Without a shell there is no place to keep, and the window still closes.
-            let _ = shell.update(cx, |shell, cx| shell.keep_place(window, cx));
-            true
+            // Without a shell there is nothing to keep or to ask, and the window closes.
+            shell
+                .update(cx, |shell, cx| shell.may_close(window, cx))
+                .unwrap_or(true)
         });
         let saved = choices::choices(cx).window;
         Self {
@@ -96,6 +108,8 @@ impl Shell {
             focus,
             place: saved.unwrap_or_else(|| place::now(window.window_bounds(), None)),
             keeping: None,
+            closing: None,
+            unseen: Unseen::default(),
             _changes: changes,
         }
     }
@@ -117,6 +131,7 @@ impl Shell {
         }
     }
 
+    /// Closes the window without a question.
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.keep_place(window, cx);
         window.remove_window();
@@ -154,7 +169,7 @@ impl Render for Shell {
             .aria_label(APP_NAME)
             .track_focus(&self.focus)
             .on_action(cx.listener(|shell, _: &keys::CloseApp, window, cx| {
-                shell.close(window, cx);
+                shell.try_to_close(window, cx);
             }))
             .on_action(|_: &keys::NextControl, window, cx| focus_next(window, cx))
             .on_action(|_: &keys::PreviousControl, window, cx| focus_previous(window, cx))
@@ -211,7 +226,9 @@ impl Render for Shell {
         let settings = settings_dialog(&self.settings, window, cx);
         // The settings can make a copy, so its key is over them.
         let key = key_dialog(&self.copies, window, cx);
-        frame(inside.children(settings).children(key), window, cx)
+        let closing = self.closing_question(window, cx);
+        let inside = inside.children(settings).children(key).children(closing);
+        frame(inside, window, cx)
     }
 }
 

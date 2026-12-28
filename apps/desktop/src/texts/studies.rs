@@ -18,6 +18,13 @@ texts! {
     current: "In progress", "En curso";
     ended: "Ended", "Terminados";
 
+    news_decide #():
+        "A study needs your decision", "{count} studies need your decision";
+        "Un estudio necesita tu decisión", "{count} estudios necesitan tu decisión";
+    news_result #():
+        "A study has its result", "{count} studies have their result";
+        "Un estudio tiene su resultado", "{count} estudios tienen su resultado";
+
     proposed(moment): "Decide by {moment}", "Tienes hasta el {moment} para decidir";
     proposed_in(moment, distance):
         "Decide by {moment} ({distance})",

@@ -60,6 +60,12 @@ impl Example {
         groups::usual().studies
     }
 
+    /// Changes what the core knows, as news from a server do.
+    #[cfg(test)]
+    pub fn change(&self, change: impl FnOnce(&mut Overview)) {
+        self.overview.send_modify(change);
+    }
+
     pub fn new(start: Start, preferences: Preferences) -> Self {
         let overview = match &start {
             Start::Usual | Start::FaultOnce(_) => groups::usual(),

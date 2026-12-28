@@ -28,3 +28,14 @@ pub fn answer<T>(action: impl Future<Output = Result<T, Fault>>) -> Started<T> {
         Poll::Pending => Started::Never,
     }
 }
+
+#[cfg(test)]
+impl Work {
+    /// Changes what the example knows, as news from a server do.
+    pub fn change(&self, change: impl FnOnce(&mut guild_app::Overview)) {
+        match &*self.core {
+            Core::Example(example) => example.change(change),
+            Core::App(_) => panic!("only an example changes like this"),
+        }
+    }
+}

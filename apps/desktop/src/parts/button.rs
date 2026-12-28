@@ -201,6 +201,7 @@ impl RenderOnce for Button {
             .focus
             .unwrap_or_else(|| own_focus(&self.id, window, cx));
         let label = self.label.clone();
+        let is_answer = matches!(self.look, Look::Answer | Look::MainAnswer);
         let has_tooltip =
             self.has_only_icon && !is_open && !matches!(self.look, Look::Small | Look::Beside);
         let is_busy = self.busy.as_ref().is_some_and(|busy| busy.is_now);
@@ -248,7 +249,7 @@ impl RenderOnce for Button {
             .map(|button| {
                 if self.has_only_icon {
                     button.size(u(size))
-                } else if matches!(self.look, Look::Answer | Look::MainAnswer) {
+                } else if is_answer {
                     // With large text an answer takes more lines.
                     button
                         .min_h(u(size))
@@ -312,8 +313,12 @@ impl RenderOnce for Button {
                         .items_center()
                         .justify_center()
                         .gap(u(8.0))
+                        // A text gives its whole length as its smallest width, so an answer says that its text can take more lines.
+                        .when(is_answer, |content| content.min_w_0().text_center())
                         .children(picture.map(|picture| icon(picture).size(u(picture_size))))
-                        .children(text)
+                        .children(
+                            text.map(|text| div().when(is_answer, Styled::min_w_0).child(text)),
+                        )
                 };
                 let usual = content(self.icon, (!self.has_only_icon).then_some(self.label))
                     .children(self.has_arrow.then(|| {

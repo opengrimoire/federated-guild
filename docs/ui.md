@@ -175,7 +175,7 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 
 ## Closing the window
 
-An approved study needs the computer. When the person closes the window during such a study, the app says so and offers two actions: "Keep it open in the background", which makes the window small, and "Close". Without such a study the window closes at once.
+An approved study needs the computer. When the person closes the window during such a study, the app says so and offers two actions: "Keep it open in the background", which makes the window small, and "Close". The key to go back and a press outside take the question away, and the window stays. Without such a study the window closes at once.
 
 ## Color
 
@@ -226,7 +226,7 @@ One family, Source Sans 3, is part of the app. Weight and space make the hierarc
 - Loading shows nothing for 200 ms, and then the shape of the content. Each load ends: with content, with an empty state, or with an error and "Try again".
 - A pending button keeps its label and its width.
 - An action that cannot be undone asks once, in a dialog of the app that says what will happen. Its button has the verb, never "OK".
-- The window asks for attention in the list of the system only when a person has something to do: a new study to decide, or a result. There are no other notifications.
+- The app tells a person who looks at another program only when that person has something to do: a new study to decide, or a result. The window asks for attention in the list of the system, where the system can do that. The system also shows a notification, which names no study, no group and no organization. A setting turns the notifications off. A press on a notification opens the study, or the list when it is about more than one study. What is in the app at its start is no news.
 - Text and numbers can be selected.
 
 ## Looking at the result

@@ -182,13 +182,12 @@ export function checkPromises(file: string, source: string, sources: readonly st
   return problems;
 }
 
-function repositoryFiles(): string[] {
-  const output = execFileSync(
-    "git",
-    ["ls-files", "--cached", "--others", "--exclude-standard", "apps/client/src", "crates"],
-    { encoding: "utf8" },
-  );
-  return output.split("\n");
+/** The files of some folders that Git knows or would add. */
+function repositoryFiles(folders: readonly string[]): string[] {
+  const output = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", ...folders], {
+    encoding: "utf8",
+  });
+  return output.split("\n").filter((file) => file !== "");
 }
 
 /** Tells whether the rules for colors, texts and dependencies apply to a file. */
@@ -201,8 +200,10 @@ function hasRules(file: string): boolean {
 
 if (import.meta.main) {
   const read = (file: string): string => readFileSync(file, "utf8");
-  const files = repositoryFiles();
-  const crates = files.filter((file) => file.endsWith(".rs")).map(read);
+  const files = repositoryFiles(["apps/client/src", "crates"]);
+  // The new interface has its own rules in `tools/xtask`. Here it only has tests of promises.
+  const tested = [...files, ...repositoryFiles(["apps/desktop/src"])];
+  const crates = tested.filter((file) => file.endsWith(".rs")).map(read);
   const problems = [
     ...files.filter(hasRules).flatMap((file) => checkFile(file, read(file))),
     ...checkPromises(PROMISES, read(PROMISES), crates),

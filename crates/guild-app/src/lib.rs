@@ -35,7 +35,7 @@ pub use numbers::{
 pub use options::Options;
 pub use preferences::{Language, Percent, Preferences, Setting, Theme, WindowPlace};
 pub use study::{Exposure, StudyPage};
-pub use view::{About, CopyState, GroupView, Overview, Situation, StudyLine, Work};
+pub use view::{About, CopyState, GroupView, News, Overview, Situation, StudyLine, Work};
 
 /// A result for the interface.
 pub type Result<T, E = Fault> = std::result::Result<T, E>;

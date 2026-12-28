@@ -167,6 +167,11 @@ const SCENES: &[Scene] = &[
     },
     at!("history", Start::Usual, View::History),
     Scene {
+        name: "closing",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, Shell::ask),
+    },
+    Scene {
         name: "settings",
         start: || Start::Usual,
         open: |window, cx| with_settings(window, cx, Section::General),

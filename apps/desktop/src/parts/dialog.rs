@@ -125,9 +125,9 @@ pub struct Question {
     pub title: SharedString,
     /// What happens, if the title does not say it.
     pub why: Option<SharedString>,
-    /// The answer that changes nothing.
+    /// The first answer. In a usual question it changes nothing.
     pub no: SharedString,
-    /// The answer that does it.
+    /// The main answer.
     pub yes: SharedString,
 }
 
@@ -140,7 +140,43 @@ pub fn question(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let no = format!("{} ({})", question.no, common::escape_key(language(cx)));
+    let question = Question {
+        no: no.into(),
+        ..question
+    };
+    asked(question, focus, (stay.clone(), stay, accept), window, cx)
+}
+
+/// A question with two answers that both do something. Enter gives the second one until the focus is on an answer. The key to go back and a press outside take the question away without an answer.
+pub fn choice(
+    question: Question,
+    focus: &FocusHandle,
+    leave: impl Fn(&mut Window, &mut App) + Clone + 'static,
+    answers: (
+        impl Fn(&mut Window, &mut App) + Clone + 'static,
+        impl Fn(&mut Window, &mut App) + Clone + 'static,
+    ),
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    asked(question, focus, (leave, answers.0, answers.1), window, cx)
+}
+
+/// The panel of a question. The ways are: without an answer, the first answer and the main answer.
+fn asked(
+    question: Question,
+    focus: &FocusHandle,
+    ways: (
+        impl Fn(&mut Window, &mut App) + Clone + 'static,
+        impl Fn(&mut Window, &mut App) + Clone + 'static,
+        impl Fn(&mut Window, &mut App) + Clone + 'static,
+    ),
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
     let language = language(cx);
+    let (leave, stay, accept) = ways;
     let Question {
         title,
         why,
@@ -196,7 +232,7 @@ pub fn question(
                 .flex_wrap()
                 .gap(u(8.0))
                 .child(
-                    Button::new("no", format!("{no} ({})", common::escape_key(language)))
+                    Button::new("no", no)
                         .look(Look::Answer)
                         .on_press(move |_, window, cx| press_no(window, cx)),
                 )
@@ -206,7 +242,7 @@ pub fn question(
                         .on_press(move |_, window, cx| press_yes(window, cx)),
                 ),
         );
-    layer(title, focus, panel, stay, window, cx)
+    layer(title, focus, panel, leave, window, cx)
         .with_priority(QUESTION)
         .into_any_element()
 }

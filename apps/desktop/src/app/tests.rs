@@ -3,12 +3,14 @@ use guild_app::Fault;
 
 use super::*;
 use crate::scenes::{Example, Start};
-use crate::testing::{Folder, keys as press_keys};
+use crate::testing::{Folder, frames, keys as press_keys};
 use crate::work::{Engine, Work};
 
+mod closing;
 mod copies;
 mod entering;
 mod groups;
+mod news;
 mod settings;
 
 /// The window with a real core.
@@ -128,6 +130,12 @@ fn go_to(name: &str, cx: &mut VisualTestContext) {
 
 fn view_of(shell: &Entity<Shell>, cx: &VisualTestContext) -> View {
     shell.read_with(cx, |shell, _| shell.route.view())
+}
+
+/// Changes what the example knows, as news from a server do.
+fn change(cx: &mut VisualTestContext, change: impl FnOnce(&mut guild_app::Overview)) {
+    cx.update(|_, cx| cx.global::<Work>().change(change));
+    cx.run_until_parked();
 }
 
 #[gpui::test]

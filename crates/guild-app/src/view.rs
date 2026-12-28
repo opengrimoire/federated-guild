@@ -29,17 +29,42 @@ pub struct Overview {
     pub fault: Option<Fault>,
 }
 
+/// The studies that have something new for the person.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct News {
+    /// The studies that the person can decide now.
+    pub decisions: Vec<ProposalId>,
+    /// The studies that have their result now.
+    pub results: Vec<ProposalId>,
+}
+
+impl News {
+    /// Whether nothing is new.
+    pub fn is_empty(&self) -> bool {
+        self.decisions.is_empty() && self.results.is_empty()
+    }
+}
+
 impl Overview {
+    /// What the studies have for the person that they did not have before.
+    pub fn news_since(&self, before: &Self) -> News {
+        let mut news = News::default();
+        for study in &self.studies {
+            let old = before.studies.iter().find(|old| old.id == study.id);
+            if study.can_decide && !old.is_some_and(|old| old.can_decide) {
+                news.decisions.push(study.id);
+            }
+            let is_done = study.situation == Situation::Done;
+            if is_done && old.is_none_or(|old| old.situation != Situation::Done) {
+                news.results.push(study.id);
+            }
+        }
+        news
+    }
+
     /// Whether a study has something for the person that it did not have before: a decision or a result.
     pub fn has_news_since(&self, before: &Self) -> bool {
-        let has_news = |study: &StudyLine| {
-            let old = before.studies.iter().find(|old| old.id == study.id);
-            let decides = study.can_decide && !old.is_some_and(|old| old.can_decide);
-            let is_done = study.situation == Situation::Done
-                && old.is_none_or(|old| old.situation != Situation::Done);
-            decides || is_done
-        };
-        self.studies.iter().any(has_news)
+        !self.news_since(before).is_empty()
     }
 
     /// Whether a study needs that this computer keeps working.
