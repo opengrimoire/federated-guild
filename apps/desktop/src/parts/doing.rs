@@ -67,10 +67,23 @@ impl Doing {
         T: Send + 'static,
         F: Future<Output = Result<T, Fault>> + Send + 'static,
     {
-        if !self.begin() {
-            return;
+        if self.begin() {
+            let answer = cx.global::<Work>().run(action);
+            Self::waits(of, answer, then, window, cx);
         }
-        let answer = cx.global::<Work>().run(action);
+    }
+
+    /// Waits for the answer of an action that began.
+    pub fn waits<V, T>(
+        of: fn(&mut V) -> &mut Self,
+        answer: impl Future<Output = Result<T, Fault>> + 'static,
+        then: impl FnOnce(&mut V, T, &mut Window, &mut Context<V>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<V>,
+    ) where
+        V: 'static,
+        T: 'static,
+    {
         cx.spawn_in(window, async move |view, cx| {
             let answer = answer.await;
             // The view or the window can be closed.

@@ -5,6 +5,8 @@ use guild_app::Fault;
 
 use super::Shell;
 use super::route::{Opens, View};
+#[cfg(any(test, feature = "scenes"))]
+use crate::copies::Copies;
 use crate::copies::RestoreForm;
 use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm};
 use crate::work::Loaded;
@@ -89,12 +91,18 @@ impl Shell {
         if let Some(page) = &self.forms.groups {
             return page.clone();
         }
-        let desk = self.desk.clone();
-        let page = cx.new(|_| GroupsPage::new(desk));
+        let (desk, copies) = (self.desk.clone(), self.copies.clone());
+        let page = cx.new(|_| GroupsPage::new(desk, copies));
         let opens = cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx));
         self.forms.opens = Some(opens);
         self.forms.groups = Some(page.clone());
         page
+    }
+
+    /// The copy that the person makes.
+    #[cfg(any(test, feature = "scenes"))]
+    pub fn copies(&self) -> &Entity<Copies> {
+        &self.copies
     }
 
     /// The form of an invitation.

@@ -164,6 +164,13 @@ impl Example {
             .ok_or(Fault::Unknown)
     }
 
+    #[expect(clippy::unused_async, reason = "the real core writes the copy")]
+    pub async fn make_copy(&self, _: &Path) -> Result<String, Fault> {
+        self.overview
+            .send_modify(|overview| overview.copy = groups::copied());
+        Ok(COPY_KEY.to_owned())
+    }
+
     #[expect(clippy::unused_async, reason = "the real core reads the copy")]
     pub async fn restore(&self, _: &Path, key: &str) -> Result<(), Fault> {
         if key != COPY_KEY {

@@ -19,7 +19,7 @@ const ROWS: u16 = 8;
 /// The text is in the clipboard, by the button or by the keyboard.
 pub struct Copied;
 
-/// The name of the text. The language can change while it is there.
+/// The name of the text for a screen reader. The language can change while it is there.
 type Label = Box<dyn Fn(Language) -> SharedString>;
 
 /// A text to copy.
@@ -28,6 +28,13 @@ pub struct CopyField {
     text: Entity<Field>,
     copied: Recent,
     _copies: Subscription,
+}
+
+/// A field that shows the text and does not change it.
+fn ready(field: Field, text: &str, cx: &mut Context<Field>) -> Field {
+    let mut field = field.read_only().rows(1..=ROWS);
+    field.set_text(text, cx);
+    field
 }
 
 impl EventEmitter<Copied> for CopyField {}
@@ -40,12 +47,31 @@ impl CopyField {
         cx: &mut Context<Self>,
     ) -> Self {
         let field = cx.new(|cx| {
-            let mut field = Field::new(Lines::Several, None, window, cx)
-                .read_only()
-                .rows(1..=ROWS);
-            field.set_text(text, cx);
-            field
+            let field = Field::new(Lines::Several, None, window, cx);
+            ready(field, text, cx)
         });
+        Self::with(label, field, cx)
+    }
+
+    /// A secret to copy. The person sees it, but a screen reader does not say it, and other programs get it only when the person copies it.
+    pub fn secret(
+        label: impl Fn(Language) -> SharedString + 'static,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let field = cx.new(|cx| {
+            let field = Field::secret(Lines::Several, text.len(), window, cx);
+            ready(field, text, cx)
+        });
+        Self::with(label, field, cx)
+    }
+
+    fn with(
+        label: impl Fn(Language) -> SharedString + 'static,
+        field: Entity<Field>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let copies = cx.subscribe(&field, |this, _, event, cx| {
             if *event == FieldEvent::Copied {
                 this.copied(cx);
@@ -89,7 +115,8 @@ impl Render for CopyField {
             .flex_col()
             .gap(u(8.0))
             .w_full()
-            .child(TextField::new(&self.text, (self.label)(language)))
+            // The title of the dialog around it already shows the name.
+            .child(TextField::new(&self.text, (self.label)(language)).without_label())
             .child(
                 div()
                     .flex()

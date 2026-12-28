@@ -14,7 +14,7 @@ use gpui::{AnyView, App, AppContext, Context, IntoElement, Render, Window};
 use guild_app::{Fault, Language, Percent, Preferences, Theme};
 
 #[cfg(not(test))]
-use example::Start;
+use example::{COPY_KEY, Start};
 #[cfg(test)]
 pub use example::{COPY_KEY, Start};
 pub use example::{Example, INVITATION};
@@ -143,6 +143,17 @@ const SCENES: &[Scene] = &[
         name: "invitation",
         start: || Start::Usual,
         open: |window, cx| with_shell(window, cx, invitation),
+    },
+    Scene {
+        name: "copy-key",
+        start: || Start::Usual,
+        open: |window, cx| {
+            with_shell(window, cx, |shell, window, cx| {
+                shell.open(View::Groups, cx);
+                let copies = shell.copies().clone();
+                copies.update(cx, |copies, cx| copies.show(COPY_KEY, window, cx));
+            })
+        },
     },
     at!("history", Start::Usual, View::History),
 ];

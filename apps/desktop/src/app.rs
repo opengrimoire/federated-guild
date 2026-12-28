@@ -23,6 +23,7 @@ use crate::app::forms::Forms;
 use crate::app::page::{page, step};
 use crate::app::route::{Area, Route, View};
 use crate::assets::FONT;
+use crate::copies::{Copies, key_dialog};
 use crate::groups::start as start_page;
 use crate::parts::focus::{focus_next, focus_previous};
 use crate::parts::frame::frame;
@@ -40,13 +41,14 @@ pub struct Shell {
     desk: Entity<Desk>,
     route: Route,
     forms: Forms,
+    copies: Entity<Copies>,
     /// The tab under the pointer.
     pointed: Option<Area>,
     focus: FocusHandle,
     /// Where the window is, or was before it filled the screen.
     place: WindowPlace,
     keeping: Option<Task<()>>,
-    _changes: [Subscription; 4],
+    _changes: [Subscription; 5],
 }
 
 impl Shell {
@@ -56,8 +58,10 @@ impl Shell {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let desk = cx.new(Desk::new);
+        let copies = cx.new(|_| Copies::new(desk.clone()));
         let changes = [
             cx.observe(&desk, |_, _, cx| cx.notify()),
+            cx.observe(&copies, |_, _, cx| cx.notify()),
             cx.observe_window_activation(window, |shell, window, cx| {
                 if window.is_window_active() {
                     shell.desk.update(cx, |desk, cx| desk.look(cx));
@@ -81,6 +85,7 @@ impl Shell {
             desk,
             route: Route::new(View::Studies),
             forms: Forms::default(),
+            copies,
             pointed: None,
             focus,
             place: saved.unwrap_or_else(|| place::now(window.window_bounds(), None)),
@@ -194,7 +199,8 @@ impl Render for Shell {
             .child(smooth_wheel())
             .child(bar::bar(tabs, window, cx))
             .child(bar::page(page, window, cx));
-        frame(inside, window, cx)
+        let key = key_dialog(&self.copies, window, cx);
+        frame(inside.children(key), window, cx)
     }
 }
 

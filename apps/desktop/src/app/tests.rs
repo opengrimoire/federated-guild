@@ -6,6 +6,7 @@ use crate::scenes::{Example, Start};
 use crate::testing::{Folder, keys as press_keys};
 use crate::work::{Engine, Work};
 
+mod copies;
 mod entering;
 mod groups;
 

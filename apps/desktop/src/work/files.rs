@@ -38,6 +38,34 @@ impl Chosen {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoDialog;
 
+/// Marks that a system does not accept in the name of a file.
+const REFUSED: &[char] = &['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
+
+/// A name can have the title of a study, so every mark that a system does not accept becomes a space.
+fn plain(name: &str) -> String {
+    let is_refused = |mark: char| mark.is_control() || REFUSED.contains(&mark);
+    let words: Vec<&str> = name
+        .split(is_refused)
+        .flat_map(str::split_whitespace)
+        .collect();
+    words.join(" ").trim_start_matches(['.', ' ']).to_owned()
+}
+
+/// Asks the person where to save a file, and suggests a name. The answer is nothing when the person closes the dialog.
+pub fn choose_place(
+    name: &str,
+    cx: &App,
+) -> impl Future<Output = Result<Option<Chosen>, NoDialog>> + use<> {
+    // Without a folder, the system begins where it wants.
+    let folder = dirs::document_dir().or_else(dirs::home_dir);
+    let answer = cx.prompt_for_new_path(&folder.unwrap_or_default(), Some(&plain(name)));
+    async move {
+        // The error of the system can name a path, so it stays here.
+        let path = answer.await.map_err(|_| NoDialog)?.map_err(|_| NoDialog)?;
+        Ok(path.map(Chosen::new))
+    }
+}
+
 /// Asks the person for one file. The answer is nothing when the person closes the dialog.
 pub fn choose_file(cx: &App) -> impl Future<Output = Result<Option<Chosen>, NoDialog>> + use<> {
     let answer = cx.prompt_for_paths(PathPromptOptions {
@@ -55,6 +83,15 @@ pub fn choose_file(cx: &App) -> impl Future<Output = Result<Option<Chosen>, NoDi
 }
 
 impl Work {
+    /// Writes a copy of the data and gives its key. Nothing else keeps the key.
+    pub fn make_copy(
+        &self,
+        target: &Chosen,
+    ) -> impl Future<Output = Result<Zeroizing<String>, Fault>> + 'static {
+        let path = target.path.clone();
+        self.run(move |core| async move { core.make_copy(&path).await.map(Zeroizing::new) })
+    }
+
     /// Goes on from a copy, with its key.
     pub fn restore(
         &self,
@@ -63,5 +100,20 @@ impl Work {
     ) -> impl Future<Output = Result<(), Fault>> + 'static {
         let path = copy.path.clone();
         self.run(move |core| async move { core.restore(&path, &key).await })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_is_never_a_path() {
+        assert_eq!(plain("../../etc/passwd"), "etc passwd");
+        assert_eq!(
+            plain("Ventas: ¿cuánto por mes?.csv"),
+            "Ventas ¿cuánto por mes .csv"
+        );
+        assert_eq!(plain("..\\one\n<two>|"), "one two");
     }
 }

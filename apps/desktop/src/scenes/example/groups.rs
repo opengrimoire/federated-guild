@@ -226,6 +226,14 @@ fn studies(now: i64) -> Vec<StudyLine> {
     ]
 }
 
+/// A copy of this moment.
+pub fn copied() -> CopyState {
+    CopyState {
+        made: Some(now()),
+        studies_after: 0,
+    }
+}
+
 /// Two groups, studies in many situations and an old copy.
 pub fn usual() -> Overview {
     let now = now();

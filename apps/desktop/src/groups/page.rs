@@ -9,6 +9,7 @@ use guild_member::Membership;
 
 use super::Invitations;
 use crate::app::route::{Opens, View};
+use crate::copies::{Copies, offer};
 use crate::format::compare;
 use crate::parts::button::Button;
 use crate::parts::cut::cut;
@@ -26,6 +27,7 @@ const NAME: f32 = 224.0;
 /// The page of the groups. It is there only while the person is in it, so no invitation opens over another page.
 pub struct GroupsPage {
     desk: Entity<Desk>,
+    copies: Entity<Copies>,
     /// The invitations of each group that this computer administers.
     invitations: Vec<(GroupId, Entity<Invitations>)>,
 }
@@ -33,9 +35,10 @@ pub struct GroupsPage {
 impl EventEmitter<Opens> for GroupsPage {}
 
 impl GroupsPage {
-    pub fn new(desk: Entity<Desk>) -> Self {
+    pub fn new(desk: Entity<Desk>, copies: Entity<Copies>) -> Self {
         Self {
             desk,
+            copies,
             invitations: Vec::new(),
         }
     }
@@ -213,6 +216,7 @@ impl Render for GroupsPage {
                     .child(title(common::groups(language)))
                     .child(actions),
             )
+            .children(offer(&self.copies, cx))
             .children(groups)
     }
 }

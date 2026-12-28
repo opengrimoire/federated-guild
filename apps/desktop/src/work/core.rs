@@ -65,6 +65,8 @@ actions! {
     (async) invite(group: &GroupId, organization: &str) -> Result<String, Fault>;
     /// The text of an invitation that nobody used yet.
     (async) invitation(group: &GroupId, organization: &str) -> Result<String, Fault>;
+    /// Writes an encrypted copy of the data and gives its key.
+    (async) make_copy(target: &Path) -> Result<String, Fault>;
     /// Puts a copy in the place of the data.
     (async) restore(copy: &Path, key: &str) -> Result<(), Fault>;
     /// Closes the data for good.
