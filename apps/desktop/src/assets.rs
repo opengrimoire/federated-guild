@@ -47,6 +47,7 @@ icons! {
     Restore = "minimize-2.svg",
     Search = "search.svg",
     Settings = "settings.svg",
+    Warning = "triangle-alert.svg",
 }
 
 /// Gives the icons to GPUI.

@@ -17,6 +17,11 @@ texts! {
     settings: "Settings", "Configuración";
     undecided(count): "{count} to decide", "{count} por decidir";
 
+    minimize: "Minimize", "Minimizar";
+    maximize: "Maximize", "Maximizar";
+    restore: "Restore", "Restaurar";
+    help: "Explanation", "Explicación";
+
     opening: "Opening your groups and studies", "Abriendo tus grupos y estudios";
     slow_keyring:
         "If the system asks for the password of the keyring, write it there.",

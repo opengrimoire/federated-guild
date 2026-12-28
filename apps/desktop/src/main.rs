@@ -20,7 +20,7 @@ use std::cell::Cell;
 use std::process::ExitCode;
 use std::rc::Rc;
 
-use gpui::{App, AppContext, WindowOptions};
+use gpui::{App, AppContext};
 use guild_app::Options;
 
 use app::Shell;
@@ -78,16 +78,15 @@ fn start(work: Work, end: Rc<Cell<ExitCode>>, cx: &mut App) {
         eprintln!("The font was not loaded: {error}");
     }
     app::choices::start(cx);
+    app::keys::bind(cx);
     parts::field::bind(cx);
     cx.on_text_scale_factor_change(App::refresh_windows)
         .detach();
-    let options = WindowOptions {
-        app_id: Some(APP_ID.to_owned()),
-        ..WindowOptions::default()
-    };
+    let options = app::place::options(app::choices::choices(cx).window, cx);
     let window = cx.open_window(options, |window, cx| cx.new(|cx| Shell::new(window, cx)));
-    cx.spawn(async move |cx| {
-        if let Err(error) = window.await {
+    cx.spawn(async move |cx| match window.await {
+        Ok(_) => cx.update(|cx| cx.activate(true)),
+        Err(error) => {
             eprintln!("The window did not open: {error}");
             end.set(ExitCode::FAILURE);
             cx.update(|cx| cx.quit());

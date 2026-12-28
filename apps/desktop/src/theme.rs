@@ -28,6 +28,8 @@ pub struct Theme {
     pub hover: Hsla,
     /// Behind a dialog.
     pub scrim: Hsla,
+    /// The shadow of the window.
+    pub shadow: Hsla,
     /// A line between parts.
     pub rule: Hsla,
     /// The edge of a control.
@@ -70,6 +72,8 @@ impl Global for Theme {}
 
 /// Opacity of what is behind a dialog, in both themes.
 const SCRIM: f32 = 0.45;
+/// Opacity of the shadow of the window, in both themes.
+const SHADOW: f32 = 0.35;
 /// Opacity of the line between parts, in both themes.
 const RULE: f32 = 0.1;
 /// Opacity of what is behind selected letters, in both themes.
@@ -88,6 +92,7 @@ impl Theme {
             key: color(0xF4_F4_F7),
             hover: color(0xE8_E8_ED),
             scrim: color(0x00_00_00).opacity(SCRIM),
+            shadow: color(0x00_00_00).opacity(SHADOW),
             rule: color(0x00_00_14).opacity(RULE),
             rule_strong: color(0x82_82_8E),
             text: color(0x17_17_1F),
@@ -121,6 +126,7 @@ impl Theme {
             key: color(0x27_28_2A),
             hover: color(0x3B_3B_3F),
             scrim: color(0x00_00_00).opacity(SCRIM),
+            shadow: color(0x00_00_00).opacity(SHADOW),
             rule: color(0xFF_FF_FF).opacity(RULE),
             rule_strong: color(0x86_86_92),
             text: color(0xEC_EC_F2),
@@ -147,16 +153,21 @@ fn color(hex: u32) -> Hsla {
     rgb(hex).into()
 }
 
-/// Sets the theme that the person chose, or the one of the system.
-pub fn apply(choice: Choice, system: WindowAppearance, cx: &mut App) {
-    let dark = match choice {
+/// Tells whether a choice is dark with the theme that the system has.
+pub fn is_dark(choice: Choice, system: WindowAppearance) -> bool {
+    match choice {
         Choice::Light => false,
         Choice::Dark => true,
         Choice::System => matches!(
             system,
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         ),
-    };
+    }
+}
+
+/// Sets the theme that the person chose, or the one of the system.
+pub fn apply(choice: Choice, system: WindowAppearance, cx: &mut App) {
+    let dark = is_dark(choice, system);
     cx.set_global(if dark { Theme::dark() } else { Theme::light() });
     cx.refresh_windows();
 }

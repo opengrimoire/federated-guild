@@ -2,7 +2,7 @@
 
 mod trial;
 
-use gpui::{App, AppContext, WindowOptions};
+use gpui::{App, AppContext};
 
 use trial::Trial;
 
@@ -29,10 +29,7 @@ fn open(cx: &mut App) {
     crate::theme::apply(guild_app::Theme::System, cx.window_appearance(), cx);
     crate::parts::field::bind(cx);
     trial::bind(cx);
-    let options = WindowOptions {
-        app_id: Some(crate::APP_ID.to_owned()),
-        ..WindowOptions::default()
-    };
+    let options = crate::app::place::options(None, cx);
     let window = cx.open_window(options, |window, cx| cx.new(|cx| Trial::new(window, cx)));
     cx.spawn(async move |cx| {
         if let Err(error) = window.await {
