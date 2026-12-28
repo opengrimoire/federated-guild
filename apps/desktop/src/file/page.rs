@@ -1,14 +1,17 @@
 //! The file that a person connects, the choices about it, and the answers of the core.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
 use gpui::{
     Context, ExternalPaths, FontWeight, IntoElement, ParentElement, Render, SharedString, Styled,
     Task, Window, div, prelude::*,
 };
-use guild_app::{Answer, Fault, FileView, ProposalId};
+use guild_app::{Answer, Fault, FileView, ProposalId, StudyPage};
 
+use super::date::Parts;
+use super::number::FactorField;
 use super::reading::reading;
+use super::sources::sources;
 use crate::parts::button::{Button, Look};
 use crate::parts::cut::cut;
 use crate::parts::doing::Doing;
@@ -29,6 +32,8 @@ pub struct FilePage {
     study: ProposalId,
     /// The file that the core has open for the study. The person sees nothing of the page before the core says whether it has one.
     file: Loaded<Option<FileView>>,
+    /// What the study asks for.
+    asked: Loaded<StudyPage>,
     /// The dialog of the system is open.
     choosing: Option<Task<()>>,
     has_no_dialog: bool,
@@ -42,6 +47,10 @@ pub struct FilePage {
     fault: Option<Fault>,
     /// It counts the files, so the answer about an older file changes nothing.
     opened: u32,
+    /// The parts of the date that the person chooses, while the core cannot use them yet.
+    pub(super) parts: Option<Parts>,
+    /// The place for the factor of each field that has a column, by the identifier of the field.
+    pub(super) factors: BTreeMap<String, FactorField>,
 }
 
 impl FilePage {
@@ -49,6 +58,7 @@ impl FilePage {
         let mut page = Self {
             study,
             file: Loaded::Waiting,
+            asked: Loaded::Waiting,
             choosing: None,
             has_no_dialog: false,
             has_too_many: false,
@@ -57,8 +67,11 @@ impl FilePage {
             is_answering: false,
             fault: None,
             opened: 0,
+            parts: None,
+            factors: BTreeMap::new(),
         };
         page.load(window, cx);
+        page.ask(window, cx);
         page
     }
 
@@ -81,9 +94,9 @@ impl FilePage {
         cx.spawn_in(window, async move |page, cx| {
             let answer = answer.await;
             // The page or the window can be closed.
-            let _ = page.update(cx, |page, cx| {
+            let _ = page.update_in(cx, |page, window, cx| {
                 match answer {
-                    Ok(Some(file)) => page.take(file),
+                    Ok(Some(file)) => page.take(file, window, cx),
                     Ok(None) if page.file().is_none() => page.file = Loaded::Ready(None),
                     // A file that came in the meantime is newer than this answer.
                     Ok(None) => {}
@@ -95,11 +108,34 @@ impl FilePage {
         .detach();
     }
 
+    /// Asks the core what the study asks for.
+    fn ask(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let study = self.study;
+        let answer = cx
+            .global::<Work>()
+            .run(move |core| async move { core.study(&study).await });
+        cx.spawn_in(window, async move |page, cx| {
+            let answer = answer.await;
+            let _ = page.update(cx, |page, cx| {
+                page.asked = answer.into();
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     /// Keeps a view of the file, unless the page already has a newer one.
-    fn take(&mut self, file: FileView) {
-        if self.file().is_none_or(|now| now.revision < file.revision) {
-            self.file = Loaded::Ready(Some(file));
+    fn take(&mut self, file: FileView, window: &mut Window, cx: &mut Context<Self>) {
+        if self.file().is_some_and(|now| now.revision >= file.revision) {
+            return;
         }
+        // The core has the parts now, so the page does not need its own.
+        let chosen = self.parts.as_ref().and_then(Parts::source);
+        if chosen.is_some() && chosen == file.mapping.date {
+            self.parts = None;
+        }
+        self.file = Loaded::Ready(Some(file));
+        self.arrange_factors(window, cx);
     }
 
     /// Opens the dialog of the system for a file.
@@ -150,12 +186,13 @@ impl FilePage {
         Doing::waits(
             |page: &mut Self| &mut page.opening,
             cx.global::<Work>().open_file(self.study, file),
-            |page, file, _, _| {
+            |page, file, window, cx| {
                 // The choices were about the file before.
                 page.choices.clear();
+                page.parts = None;
                 page.fault = None;
                 page.opened += 1;
-                page.take(file);
+                page.take(file, window, cx);
             },
             window,
             cx,
@@ -216,7 +253,7 @@ impl FilePage {
         cx: &mut Context<Self>,
     ) {
         match answer {
-            Ok(file) => self.take(file),
+            Ok(file) => self.take(file, window, cx),
             // The core has another state than the page, so the choices that wait are about something old.
             Err(Fault::Changed) => {
                 self.choices.clear();
@@ -241,8 +278,8 @@ impl FilePage {
         if self.has_too_many {
             return Some(file::one_file(language).into());
         }
-        let fault = match &self.file {
-            Loaded::Fault(fault) => Some(fault),
+        let fault = match (&self.file, &self.asked) {
+            (Loaded::Fault(fault), _) | (_, Loaded::Fault(fault)) => Some(fault),
             _ => None,
         };
         let fault = self.opening.fault().or(self.fault.as_ref()).or(fault);
@@ -251,7 +288,7 @@ impl FilePage {
 }
 
 impl Render for FilePage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let language = language(cx);
         let colors = theme(cx);
         let is_known = !matches!(self.file, Loaded::Waiting);
@@ -291,13 +328,20 @@ impl Render for FilePage {
                 .child(said(file::drop(language)))
         });
         let trouble = self.trouble(cx).map(|text| problem(text, cx));
-        let content = file.map(|file| {
+        let asked = file.zip(self.asked.ready());
+        let content = asked.map(|(file, asked)| {
             let this = cx.entity();
+            let sources = sources(file, &asked.content, self, &this, window, cx);
             div()
                 .mt(u(16.0))
-                .child(section(file::reading(language), cx))
+                .child(section(file::connection(language), cx))
+                .child(sources)
+                .child(section(file::reading(language), cx).mt(u(32.0)))
                 .child(reading(file, &this, cx))
         });
+        // The study can come after the file.
+        let is_late = file.is_some() && matches!(self.asked, Loaded::Waiting);
+        let late = is_late.then(|| Late::new("asked", common::loading(language)).in_line());
         div()
             .flex()
             .flex_col()
@@ -311,6 +355,7 @@ impl Render for FilePage {
                 }
             })
             .children(trouble)
+            .children(late)
             .children(content)
     }
 }

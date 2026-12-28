@@ -21,7 +21,7 @@ const ONE: &str = "Drop only one";
 const OLD: &[u8] = b"Ventas\nA\xf1o;Zona;Ingresos\n2024;Baj\xedo;10\n2025;Norte;12\n";
 
 /// The page of the file for the study that waits.
-fn file_page(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
+pub(super) fn file_page(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     let (shell, cx) = example(Start::Usual, cx);
     shell.update(cx, |shell, cx| {
         shell.open(View::File(Example::undecided()), cx)
@@ -31,13 +31,13 @@ fn file_page(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext)
 }
 
 /// The file as the page has it.
-fn file(shell: &Entity<Shell>, cx: &VisualTestContext) -> Option<FileView> {
+pub(super) fn file(shell: &Entity<Shell>, cx: &VisualTestContext) -> Option<FileView> {
     let page = shell.read_with(cx, |shell, _| shell.forms.file.clone())?.1;
     page.read_with(cx, |page, _| page.file().cloned())
 }
 
 /// Presses the button and answers the window of the system.
-fn choose(path: Option<PathBuf>, cx: &mut VisualTestContext) {
+pub(super) fn choose(path: Option<PathBuf>, cx: &mut VisualTestContext) {
     press("choose-file", cx);
     assert!(cx.did_prompt_for_paths());
     cx.simulate_path_prompt_response(|_| path.map(|path| vec![path]));
@@ -54,7 +54,7 @@ fn drop_files(paths: &[PathBuf], cx: &mut VisualTestContext) {
 }
 
 /// A file on the disk with this content.
-fn written(folder: &Folder, name: &str, content: &[u8]) -> PathBuf {
+pub(super) fn written(folder: &Folder, name: &str, content: &[u8]) -> PathBuf {
     let path = folder.join(name);
     std::fs::write(&path, content).unwrap();
     path

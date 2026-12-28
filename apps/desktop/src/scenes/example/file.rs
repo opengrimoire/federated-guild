@@ -60,17 +60,30 @@ pub fn content(title: &str) -> Study {
         row: RowUnit::Day,
         first_period: "2025-01".parse().expect("a correct period"),
         last_period: "2025-12".parse().expect("a correct period"),
-        fields: vec![Field {
-            id: "spend".to_owned(),
-            label: "Gasto por cliente".to_owned(),
-            meaning: "El ticket promedio del día, con impuestos".to_owned(),
-            unit: "MXN".to_owned(),
-            decimals: 2,
-            min: 0,
-            max: 500_000,
-            combine: Combine::Mean,
-            commercial: true,
-        }],
+        fields: vec![
+            Field {
+                id: "spend".to_owned(),
+                label: "Gasto por cliente".to_owned(),
+                meaning: "El ticket promedio del día, con impuestos".to_owned(),
+                unit: "MXN".to_owned(),
+                decimals: 2,
+                min: 0,
+                max: 500_000,
+                combine: Combine::Mean,
+                commercial: true,
+            },
+            Field {
+                id: "clients".to_owned(),
+                label: "Clientes".to_owned(),
+                meaning: "Las personas que compraron ese día".to_owned(),
+                unit: "personas".to_owned(),
+                decimals: 0,
+                min: 0,
+                max: 5_000,
+                combine: Combine::Sum,
+                commercial: false,
+            },
+        ],
         segments: vec![Segment {
             id: "kind".to_owned(),
             label: "Tipo de tienda".to_owned(),
@@ -82,10 +95,12 @@ pub fn content(title: &str) -> Study {
             ],
         }],
         analysis: Analysis::Benchmark {
-            measures: vec![Measure {
-                field: "spend".to_owned(),
-                statistics: vec![Statistic::Organizations, Statistic::Rows],
-            }],
+            measures: ["spend", "clients"]
+                .map(|field| Measure {
+                    field: field.to_owned(),
+                    statistics: vec![Statistic::Organizations, Statistic::Rows],
+                })
+                .to_vec(),
         },
         rules: Rules {
             min_organizations: 5,

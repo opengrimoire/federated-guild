@@ -58,7 +58,12 @@ The button says "Approve and take part". The other one says "Do not take part". 
 - A file that the app cannot read leaves the file before open, with one sentence about the reason.
 - The first lines of the file stand in a table as they are in the file, with the line of the names in strong letters. A long text is cut and its tooltip has all of it. The table scrolls in both directions, and it draws only the columns that the window shows, so a file with hundreds of columns stays fast. The arrow keys go from cell to cell.
 - The system window for files has no filter by type, because the app explains each file that it cannot read. On Linux without `xdg-desktop-portal`, the page says that this package is missing.
-- The app suggests the column of the date, of each field and of each category. The person sees each suggestion with examples from the file, and changes it with a list.
+- The app suggests the column of the date, of each field and of each category. The person sees each suggestion with examples from the file, and changes it with a list. The columns that the app suggests come first in the list. A list stays empty when the app has no single suggestion.
+- Each thing that the study asks has one row: its name with its meaning and its unit, and the answer beside it. In a narrow window the answer stands below the name.
+- The date comes from one column, or from a column for each part: the year, the month and, if the file has it, the day. Nothing changes before the year and the month have a column.
+- A column of numbers has "Multiply by" for a column in another unit. The number counts when the person presses Enter or leaves the box. A text that is no positive number shows a sentence and changes nothing.
+- Only a field that the study adds can count each row as one. A category can also be the same for all rows.
+- A column without a name is "Column 3". Two columns with the same name show their number.
 - A question stands beside the thing that it is about, in one sentence with its possible answers. Questions about the whole file stand with the rows or with the way to read it.
 - "Go on to the decision" always works. While an answer is missing, it goes to the first open question, and the number of missing answers stands beside it.
 - The app never leaves out or changes a value without a sentence about it. The page also shows how it reads decimal marks, dashes and dates.

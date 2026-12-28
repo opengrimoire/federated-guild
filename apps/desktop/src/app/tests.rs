@@ -13,6 +13,7 @@ mod file;
 mod groups;
 mod news;
 mod settings;
+mod sources;
 
 /// The window with a real core.
 fn open<'a>(
