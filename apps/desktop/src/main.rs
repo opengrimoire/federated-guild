@@ -4,6 +4,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+#[cfg(any(test, feature = "scenes"))]
+mod parts;
+#[cfg(feature = "scenes")]
+mod scenes;
 mod work;
 
 use std::process::ExitCode;
@@ -22,6 +26,10 @@ const APP_NAME: &str = "Federated Guild";
 const WRONG_ARGUMENTS: u8 = 2;
 
 fn main() -> ExitCode {
+    #[cfg(feature = "scenes")]
+    if scenes::show() {
+        return ExitCode::SUCCESS;
+    }
     let options = match options() {
         Ok(options) => options,
         Err(problem) => {

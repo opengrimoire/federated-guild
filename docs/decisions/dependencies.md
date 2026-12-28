@@ -43,6 +43,7 @@ The maintainer chose GPUI on 2026-12-27. Only the new app in `apps/desktop` uses
 | --- | --- | --- |
 | `gpui`, `gpui_platform` | Window, drawing, keyboard and screen readers | Checked 2026-12-27. Zed Industries, Apache 2.0. Before 1.0, so both have the exact version 0.3.0 and change together. They bring `paste` and `ttf-parser`, which have no maintainer and no known vulnerability. On Linux they need `zbus` 5, which has an advisory without a fix in that version (RUSTSEC-2026-0724). Another program of the same person can use it to stop the dialogs and the screen reader, but not to read data |
 | `dirs` | The folder for the data of the app on each system | Checked 2026-12-27. Used widely and very small. GPUI already brings it |
+| `unicode-segmentation` | Finds the letters and words of a text, so that the cursor never stops inside one | Checked 2026-12-27. Project of the Unicode crates for Rust, used widely, without dependencies. GPUI already brings it |
 
 `gpui-component` and `gpui-base` have many finished controls. They are not the first choice, because they are very large, have a new version almost each week, and bring parsers that this app does not need. `gpui-base` is the second choice if an own text field is not good enough.
 

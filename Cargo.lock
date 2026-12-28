@@ -3632,6 +3632,7 @@ dependencies = [
  "guild-app",
  "guild-lab",
  "tokio",
+ "unicode-segmentation",
 ]
 
 [[package]]

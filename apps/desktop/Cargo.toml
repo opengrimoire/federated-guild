@@ -8,12 +8,17 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# Example pages for images and for checks from outside. The app that ships does not have them.
+scenes = []
+
 [dependencies]
 dirs.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 guild-app.workspace = true
 tokio.workspace = true
+unicode-segmentation.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { workspace = true, features = ["wayland", "x11"] }
