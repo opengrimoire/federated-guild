@@ -48,6 +48,17 @@ pub enum Template {
     Own,
 }
 
+impl Template {
+    /// Every template, in the order of a list.
+    pub const ALL: [Self; 5] = [
+        Self::Income,
+        Self::Spend,
+        Self::Occupancy,
+        Self::Days,
+        Self::Own,
+    ];
+}
+
 /// A number to compare.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -447,6 +458,46 @@ impl StudyDraft {
         }
         problems
     }
+
+    /// What the program says about a draft without the earlier studies of the group. `study` is what the group would see.
+    fn check(&self, study: &Study, members: u32, today: Date) -> DraftCheck {
+        let mut problems = self.problems(study, today);
+        if self.min_group > members {
+            let (min, max) = (MIN_ORGANIZATIONS, members);
+            problems.retain(|problem| problem.spot != Spot::Group);
+            problems.push(DraftProblem {
+                spot: Spot::Group,
+                flaw: Flaw::Range { min, max },
+            });
+        }
+        // The size needs a valid study.
+        if study.problems().is_empty() && check_size(study, members).is_err() {
+            problems.push(DraftProblem {
+                spot: Spot::Study,
+                flaw: Flaw::TooLarge,
+            });
+        }
+        DraftCheck {
+            problems,
+            parts: study.cell_count().saturating_mul(study.fields.len()),
+            members,
+            is_small: members.min(self.min_group) < USEFUL_GROUP,
+            min_organizations: MIN_ORGANIZATIONS,
+            newest: self.newest(today),
+        }
+    }
+
+    /// Begins a study as the app does, for an example.
+    #[cfg(any(test, feature = "examples"))]
+    pub(crate) fn example(template: Template, members: u32, today: Date) -> Self {
+        Self::new(template, members, today)
+    }
+
+    /// Checks a draft as the app does, for an example. It knows no earlier study.
+    #[cfg(any(test, feature = "examples"))]
+    pub(crate) fn example_check(&self, members: u32, today: Date) -> DraftCheck {
+        self.check(&self.study(), members, today)
+    }
 }
 
 impl App {
@@ -480,40 +531,18 @@ impl App {
     pub async fn check_draft(&self, group: &GroupId, draft: &StudyDraft) -> Result<DraftCheck> {
         let members = self.administered(group).await?;
         let runtime = &self.desk().await?.runtime;
-        let today = runtime.today()?;
         let study = draft.study();
-        let mut problems = draft.problems(&study, today);
-        if draft.min_group > members {
-            let (min, max) = (MIN_ORGANIZATIONS, members);
-            problems.retain(|problem| problem.spot != Spot::Group);
-            problems.push(DraftProblem {
-                spot: Spot::Group,
-                flaw: Flaw::Range { min, max },
-            });
-        }
-        let mut whole = |flaw| {
-            problems.push(DraftProblem {
+        let mut check = draft.check(&study, members, runtime.today()?);
+        // The earlier studies only matter for a valid one.
+        if study.problems().is_empty()
+            && let Some(reason) = runtime.refusal(group, &study).await?
+        {
+            check.problems.push(DraftProblem {
                 spot: Spot::Study,
-                flaw,
+                flaw: Flaw::Unsafe { reason },
             });
-        };
-        // The next checks need a valid study.
-        if study.problems().is_empty() {
-            if check_size(&study, members).is_err() {
-                whole(Flaw::TooLarge);
-            }
-            if let Some(reason) = runtime.refusal(group, &study).await? {
-                whole(Flaw::Unsafe { reason });
-            }
         }
-        Ok(DraftCheck {
-            problems,
-            parts: study.cell_count().saturating_mul(study.fields.len()),
-            members,
-            is_small: members.min(draft.min_group) < USEFUL_GROUP,
-            min_organizations: MIN_ORGANIZATIONS,
-            newest: draft.newest(today),
-        })
+        Ok(check)
     }
 
     /// Proposes a study to the organizations of the group.

@@ -86,6 +86,27 @@ impl Period {
         }
     }
 
+    /// The period of another unit that has the first month of this one.
+    #[must_use]
+    pub fn first_as(self, unit: PeriodUnit) -> Self {
+        self.month_as(0, unit)
+    }
+
+    /// The period of another unit that has the last month of this one.
+    #[must_use]
+    pub fn last_as(self, unit: PeriodUnit) -> Self {
+        self.month_as(12 / self.unit.per_year() - 1, unit)
+    }
+
+    /// The period of another unit that has one month of this one, counted from its first month.
+    fn month_as(self, month: i32, unit: PeriodUnit) -> Self {
+        let months = self.ordinal * (12 / self.unit.per_year()) + month;
+        Self {
+            unit,
+            ordinal: months.div_euclid(12 / unit.per_year()),
+        }
+    }
+
     /// The first day after this period, or nothing outside the calendar.
     pub fn end(self) -> Option<Date> {
         let next = self.plus(1);
@@ -186,6 +207,20 @@ mod tests {
             Period::containing(PeriodUnit::Year, day).to_string(),
             "2025"
         );
+    }
+
+    #[test]
+    fn another_unit_keeps_the_first_or_the_last_month() {
+        let period = |text: &str| text.parse::<Period>().unwrap();
+        let first = |text: &str, unit| period(text).first_as(unit).to_string();
+        let last = |text: &str, unit| period(text).last_as(unit).to_string();
+        assert_eq!(first("2025-Q2", PeriodUnit::Month), "2025-04");
+        assert_eq!(last("2025-Q2", PeriodUnit::Month), "2025-06");
+        assert_eq!(first("2025", PeriodUnit::Quarter), "2025-Q1");
+        assert_eq!(last("2025", PeriodUnit::Month), "2025-12");
+        assert_eq!(first("2025-11", PeriodUnit::Quarter), "2025-Q4");
+        assert_eq!(last("2025-11", PeriodUnit::Year), "2025");
+        assert_eq!(last("2025-11", PeriodUnit::Month), "2025-11");
     }
 
     #[test]

@@ -276,3 +276,13 @@ impl super::Example {
         identifier(FIRST_STUDY + 1)
     }
 }
+
+/// A study that this computer just proposed, after the ones that are there.
+pub fn proposed(studies: usize, decision_days: u32) -> StudyLine {
+    let number = u8::try_from(studies).unwrap_or(u8::MAX - FIRST_STUDY - 1) + 1;
+    let now = now();
+    StudyLine {
+        deadline: now + i64::from(decision_days) * DAY,
+        ..study(number, "", Situation::Open, now)
+    }
+}

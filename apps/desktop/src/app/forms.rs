@@ -1,7 +1,7 @@
 //! The forms that a person can leave and find again.
 
-use gpui::{AppContext, Context, Entity, Subscription, Window};
-use guild_app::{Fault, ProposalId};
+use gpui::{App, AppContext, Context, Entity, Subscription, Window};
+use guild_app::{Fault, GroupId, ProposalId, Template};
 
 use super::Shell;
 use super::route::{Opens, View};
@@ -12,6 +12,7 @@ use crate::copies::Copies;
 use crate::copies::RestoreForm;
 use crate::file::{Connected, FilePage};
 use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm};
+use crate::propose::{ProposePage, Proposed};
 use crate::studies::StudiesPage;
 use crate::work::Loaded;
 
@@ -26,6 +27,8 @@ pub struct Forms {
     pub studies: Option<(Entity<StudiesPage>, Subscription)>,
     /// The page of the file for one study.
     pub file: Option<(ProposalId, Entity<FilePage>)>,
+    /// The studies that the person writes. Each group has one for each template.
+    proposals: Vec<(Entity<ProposePage>, Subscription)>,
     connected: Option<Subscription>,
     entered: Option<Subscription>,
     created: Option<Subscription>,
@@ -66,6 +69,13 @@ impl Shell {
             self.forms.create = Some(form);
         }
         self.prepare_lists(cx);
+        if let View::Propose {
+            group,
+            template: Some(template),
+        } = self.route.view()
+        {
+            self.propose_page(group, template, window, cx);
+        }
         match self.route.view() {
             View::File(study) => {
                 self.file_page(study, window, cx);
@@ -148,6 +158,49 @@ impl Shell {
         self.forms.connected = Some(connected);
         self.forms.file = Some((study, page.clone()));
         page
+    }
+
+    /// The study that the person writes for a group from a template. It stays until the person proposes it.
+    pub fn propose_page(
+        &mut self,
+        group: GroupId,
+        template: Template,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<ProposePage> {
+        if let Some(page) = self.proposal(group, template, cx) {
+            return page;
+        }
+        let page = cx.new(|cx| ProposePage::new(group, template, window, cx));
+        let proposed = cx.subscribe_in(&page, window, move |shell, page, event, window, cx| {
+            let Proposed(study) = event;
+            shell.forms.proposals.retain(|(known, _)| known != page);
+            let here = View::Propose {
+                group,
+                template: Some(template),
+            };
+            // The person can be in another place already.
+            if shell.route.view() == here {
+                shell.route.finish(View::Study(*study));
+                window.focus(&shell.focus, cx);
+                super::moved(cx);
+            }
+            cx.notify();
+        });
+        self.forms.proposals.push((page.clone(), proposed));
+        page
+    }
+
+    /// The study that the person already writes for a group from a template.
+    pub(super) fn proposal(
+        &self,
+        group: GroupId,
+        template: Template,
+        cx: &App,
+    ) -> Option<Entity<ProposePage>> {
+        let mut pages = self.forms.proposals.iter().map(|(page, _)| page);
+        let page = pages.find(|page| page.read(cx).is_for(group, template));
+        page.cloned()
     }
 
     /// The copy that the person makes.

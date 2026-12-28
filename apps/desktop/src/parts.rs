@@ -1,5 +1,6 @@
 //! The controls that all screens share.
 
+pub mod beside;
 pub mod button;
 pub mod checkbox;
 pub mod copy_field;

@@ -134,9 +134,13 @@ fn check_names(tree: &Tree, at: &str) {
     }
 }
 
-/// The tab key visits each control once, in the order of reading, and each one is visible then. It stops at nothing else. An open dialog does not let the focus out.
+/// The tab key visits each control once, in the order of reading, and each one is visible then. A scene that starts with the focus in a control goes on from there, and after the last control once from the top. The key stops at nothing else. An open dialog does not let the focus out.
 fn check_keyboard(window: Size<Pixels>, at: &str, cx: &mut VisualTestContext) {
-    let stops = Tree::of(cx).stops();
+    let tree = Tree::of(cx);
+    let stops = tree.stops();
+    let start = tree
+        .focus()
+        .and_then(|id| tree.order().iter().position(|&other| other == id));
     let inside = Bounds::new(gpui::point(px(0.0), px(0.0)), window);
     let mut seen = HashMap::new();
     let mut before = None;
@@ -163,8 +167,12 @@ fn check_keyboard(window: Size<Pixels>, at: &str, cx: &mut VisualTestContext) {
                 .is_none_or(|dialog| tree.inside(dialog).contains(&id)),
             "{at}: behind the dialog: {node}"
         );
-        assert!(place > before, "{at}: not in the order of reading: {node}");
-        before = place;
+        let place = (place <= start, place);
+        assert!(
+            Some(place) > before,
+            "{at}: not in the order of reading: {node}"
+        );
+        before = Some(place);
         let bounds = cx.update(|_, cx| focused_place(cx));
         let bounds = bounds.unwrap_or_else(|| panic!("{at}: no place for {node}"));
         assert!(

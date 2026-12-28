@@ -3,8 +3,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, FontWeight, IntoElement, RenderOnce, Role, SharedString, Window, div,
-    prelude::*,
+    App, ElementId, FocusHandle, FontWeight, IntoElement, RenderOnce, Role, SharedString, Window,
+    div, prelude::*,
 };
 
 use crate::app::keys::{ScrollBy, Step};
@@ -38,6 +38,7 @@ pub struct Select<T: Clone + PartialEq + 'static> {
     empty: SharedString,
     is_small: bool,
     is_disabled: bool,
+    focus: Option<FocusHandle>,
     choose: Option<Choose<T>>,
 }
 
@@ -60,6 +61,7 @@ impl<T: Clone + PartialEq + 'static> Select<T> {
             empty: SharedString::default(),
             is_small: false,
             is_disabled: false,
+            focus: None,
             choose: None,
         }
     }
@@ -100,6 +102,12 @@ impl<T: Clone + PartialEq + 'static> Select<T> {
         self
     }
 
+    /// Uses this handle, for a view that gives the focus to the control. It has to be a tab stop.
+    pub fn focus(mut self, focus: &FocusHandle) -> Self {
+        self.focus = Some(focus.clone());
+        self
+    }
+
     /// What happens with another value.
     pub fn on_choose(mut self, choose: impl Fn(&T, &mut Window, &mut App) + 'static) -> Self {
         self.choose = Some(Rc::new(choose));
@@ -111,7 +119,9 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = theme(cx);
         let list = List::of(&self.id, window, cx);
-        let focus = own_focus(&self.id, window, cx);
+        let focus = self
+            .focus
+            .unwrap_or_else(|| own_focus(&self.id, window, cx));
         let chosen = self.value.as_ref().and_then(|value| {
             self.choices
                 .iter()

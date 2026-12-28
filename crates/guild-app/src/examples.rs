@@ -4,9 +4,10 @@ use std::path::Path;
 
 use guild_protocol::ProposalId;
 use guild_study::Study;
+use jiff::civil::Date;
 
 use crate::connection::{Answer, FileDraft, FileView, read_file};
-use crate::{Fault, Result};
+use crate::{DraftCheck, Fault, Result, StudyDraft, Template};
 
 /// A file that an example connects with a study. The program reads it as it reads the file of a person.
 pub struct OpenFile {
@@ -66,6 +67,16 @@ impl OpenFile {
     }
 }
 
+/// Begins a study from a template as the app does, for a group with this many organizations.
+pub fn start_draft(template: Template, members: u32, today: Date) -> StudyDraft {
+    StudyDraft::example(template, members, today)
+}
+
+/// Looks for the problems of a draft as the app does. It knows no earlier study of the group, so it refuses nothing for them.
+pub fn check_draft(draft: &StudyDraft, members: u32, today: Date) -> DraftCheck {
+    draft.example_check(members, today)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,5 +94,25 @@ mod tests {
         let view = file.answer(1, Answer::Totals { keep }, 4).unwrap();
         assert_eq!((view.revision, view.mapping.totals), (4, Some(keep)));
         assert!(file.is_for(&id));
+    }
+
+    #[test]
+    fn an_example_writes_a_study_as_the_app_does() {
+        let today = jiff::civil::date(2026, 3, 10);
+        let mut draft = start_draft(Template::Income, 20, today);
+        assert_eq!(draft.min_group, 15);
+        let empty = check_draft(&draft, 20, today).problems;
+        assert!(
+            empty
+                .iter()
+                .any(|problem| problem.spot == crate::Spot::Title)
+        );
+        draft.title = "How much do we sell?".to_owned();
+        let named = check_draft(&draft, 20, today).problems;
+        assert!(
+            named
+                .iter()
+                .all(|problem| problem.spot != crate::Spot::Title)
+        );
     }
 }

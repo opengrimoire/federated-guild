@@ -3,8 +3,8 @@
 use std::path::Path;
 
 use guild_app::{
-    About, Answer, App, Fault, FileView, GroupId, Invited, NewGroup, Overview, Preferences,
-    ProposalId, Setting, StudyPage,
+    About, Answer, App, DraftCheck, Fault, FileView, GroupId, Invited, NewGroup, Overview,
+    Preferences, ProposalId, Setting, StudyDraft, StudyPage, Template,
 };
 use tokio::sync::watch;
 
@@ -74,6 +74,12 @@ actions! {
     (async) make_copy(target: &Path) -> Result<String, Fault>;
     /// Puts a copy in the place of the data.
     (async) restore(copy: &Path, key: &str) -> Result<(), Fault>;
+    /// Begins a study from a template. The interface fills its texts.
+    (async) start_draft(group: &GroupId, template: Template) -> Result<StudyDraft, Fault>;
+    /// Looks for problems in a draft. Nothing leaves this computer.
+    (async) check_draft(group: &GroupId, draft: &StudyDraft) -> Result<DraftCheck, Fault>;
+    /// Proposes a study to the organizations of the group.
+    (async) propose(group: &GroupId, draft: &StudyDraft) -> Result<ProposalId, Fault>;
     /// One study with everything that a person needs to decide.
     (async) study(id: &ProposalId) -> Result<StudyPage, Fault>;
     /// Opens a file for a study and suggests a connection. It takes the place of the file before.

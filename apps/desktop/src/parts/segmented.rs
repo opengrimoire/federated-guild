@@ -79,6 +79,8 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Segmented<T> {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = theme(cx);
         let focus = own_focus(&self.id, window, cx);
+        // Only the control with the focus says where it is, because a page can have many of them.
+        let is_focused = focus.is_focused(window);
         let count = self.choices.len();
         let chosen = self
             .choices
@@ -113,7 +115,9 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Segmented<T> {
                 })
                 .aria_position_in_set(at + 1)
                 .aria_size_of_set(count)
-                .when(is_chosen, |value| value.aria_active_descendant())
+                .when(is_chosen && is_focused, |value| {
+                    value.aria_active_descendant()
+                })
                 .flex()
                 .flex_1()
                 .items_center()

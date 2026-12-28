@@ -10,8 +10,8 @@ mod walk;
 use std::io;
 use std::str::FromStr;
 
-use gpui::{AnyView, App, AppContext, Context, IntoElement, Render, Window};
-use guild_app::{Fault, Language, Percent, Preferences, Theme};
+use gpui::{AnyView, App, AppContext, Context, Entity, IntoElement, Render, Window};
+use guild_app::{Fault, GroupId, Language, Percent, Preferences, Template, Theme};
 
 #[cfg(test)]
 pub use example::sales;
@@ -26,6 +26,7 @@ use crate::app::settings::Section;
 use crate::app::settings::licenses::PACKAGES;
 use crate::app::{Shell, choices};
 use crate::assets::Assets;
+use crate::propose::ProposePage;
 use crate::work::{Chosen, Work};
 
 /// The option that asks for a scene in place of the app.
@@ -123,6 +124,41 @@ fn with_invented(name: &str, shell: &mut Shell, window: &mut Window, cx: &mut Co
     });
 }
 
+/// The group that the person administers.
+fn administered() -> Option<GroupId> {
+    let mut groups = Example::groups().into_iter();
+    let group = groups.find(|group| group.is_administrator)?;
+    Some(group.id)
+}
+
+/// The administrator writes a study from a template.
+fn with_study(
+    template: Template,
+    shell: &mut Shell,
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> Option<Entity<ProposePage>> {
+    let group = administered()?;
+    let template = Some(template);
+    shell.open(View::Propose { group, template }, cx);
+    Some(shell.propose_page(group, template?, window, cx))
+}
+
+/// The administrator tried to propose a study that has empty fields.
+fn with_empty_study(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    let Some(page) = with_study(Template::Own, shell, window, cx) else {
+        return;
+    };
+    let tried = cx.observe_in(&page, window, |_, page, window, cx| {
+        page.update(cx, |page, cx| {
+            if page.fields().is_some() && !page.is_tried() {
+                page.propose(window, cx);
+            }
+        });
+    });
+    tried.detach();
+}
+
 /// The whole app with a view on the page.
 macro_rules! at {
     ($name:literal, $start:expr, $view:expr) => {
@@ -192,6 +228,32 @@ const SCENES: &[Scene] = &[
                 copies.update(cx, |copies, cx| copies.show(COPY_KEY, window, cx));
             })
         },
+    },
+    Scene {
+        name: "propose",
+        start: || Start::Usual,
+        open: |window, cx| {
+            with_shell(window, cx, |shell, _, cx| {
+                if let Some(group) = administered() {
+                    let template = None;
+                    shell.open(View::Propose { group, template }, cx);
+                }
+            })
+        },
+    },
+    Scene {
+        name: "propose-form",
+        start: || Start::Usual,
+        open: |window, cx| {
+            with_shell(window, cx, |shell, window, cx| {
+                with_study(Template::Income, shell, window, cx);
+            })
+        },
+    },
+    Scene {
+        name: "propose-problems",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_empty_study),
     },
     at!("file", Start::Usual, View::File(Example::undecided())),
     Scene {

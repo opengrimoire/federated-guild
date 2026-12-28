@@ -317,6 +317,8 @@ impl RenderOnce for Table {
         let colors = theme(cx);
         let state = window.use_keyed_state((self.id.clone(), "state"), cx, |_, _| State::default());
         let focus = own_focus(&self.id, window, cx);
+        // Only the control with the focus says where it is, because a page can have many of them.
+        let is_focused = focus.is_focused(window);
         let text_widths = self.text_widths(window);
         let widths = self.widths(&text_widths, window);
         let columns = Columns::new(&widths);
@@ -414,10 +416,11 @@ impl RenderOnce for Table {
                             area.tooltip(move |_, cx| tooltip(text.clone(), cx))
                                 .tooltip_show_delay(TOOLTIP_DELAY)
                         })
-                        .when(is_chosen, |area| {
+                        .when(is_chosen && is_focused, |area| {
                             area.aria_active_descendant()
-                                .bg(colors.selection)
-                                .child(reveal(&state))
+                        })
+                        .when(is_chosen, |area| {
+                            area.bg(colors.selection).child(reveal(&state))
                         })
                         .on_mouse_down(MouseButton::Left, {
                             let (state, focus) = (state.clone(), focus.clone());

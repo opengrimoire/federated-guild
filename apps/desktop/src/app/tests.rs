@@ -15,6 +15,7 @@ mod findings;
 mod groups;
 mod joins;
 mod news;
+mod propose;
 mod settings;
 mod sources;
 mod studies;

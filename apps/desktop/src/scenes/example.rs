@@ -1,5 +1,6 @@
 //! A core with invented answers. It keeps nothing and speaks with nobody.
 
+mod draft;
 mod file;
 mod groups;
 

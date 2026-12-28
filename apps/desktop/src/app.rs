@@ -19,7 +19,7 @@ use gpui::{
     App, Context, Div, Entity, ExternalPaths, FocusHandle, IntoElement, MouseButton,
     NavigationDirection, Render, Role, Subscription, Task, Window, div, prelude::*,
 };
-use guild_app::{News, Overview, Percent, Setting, Theme, WindowPlace};
+use guild_app::{GroupId, News, Overview, Percent, Setting, Template, Theme, WindowPlace};
 
 use crate::APP_NAME;
 use crate::app::forms::Forms;
@@ -35,7 +35,8 @@ use crate::parts::focus::{Borrowed, focus_next, focus_previous};
 use crate::parts::frame::frame;
 use crate::parts::scroll::{Scroll, keys_scroll, smooth_wheel, stop_scrolling};
 use crate::parts::style::TextStyles;
-use crate::texts::{file as file_texts, groups as group_texts, language};
+use crate::propose::templates;
+use crate::texts::{file as file_texts, groups as group_texts, language, propose as propose_texts};
 use crate::theme::{ZOOMS, is_dark, larger, nearest, smaller, theme};
 use crate::work::{Desk, Loaded};
 
@@ -322,6 +323,9 @@ impl Shell {
         if let Some((_, file)) = &self.forms.file {
             return step(file_texts::title(language), file.clone(), cx);
         }
+        if let View::Propose { group, template } = self.route.view() {
+            return self.propose_view(group, template, cx);
+        }
         match (self.route.view(), join, create, restore) {
             (View::Join, Some(form), ..) => {
                 step(group_texts::join_title(language), form.clone(), cx)
@@ -342,6 +346,26 @@ impl Shell {
             }
             (view, ..) => names(view, overview),
         }
+    }
+
+    /// The templates of a study, or the study that the person writes from one.
+    fn propose_view(&self, group: GroupId, template: Option<Template>, cx: &Context<Self>) -> Div {
+        let language = language(cx);
+        let Some(template) = template else {
+            let shell = cx.weak_entity();
+            let choose = move |template, _: &mut Window, cx: &mut App| {
+                let view = View::Propose {
+                    group,
+                    template: Some(template),
+                };
+                // The window is there, because the person pressed something in it.
+                let _ = shell.update(cx, |shell, cx| shell.open(view, cx));
+            };
+            return step(propose_texts::title(language), templates(choose, cx), cx);
+        };
+        let page = self.proposal(group, template, cx);
+        let name = propose_texts::templates(language, template);
+        step(name, div().children(page), cx)
     }
 }
 

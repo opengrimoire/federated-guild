@@ -43,6 +43,8 @@ The list of studies has three parts in this order: "Your decision", "In progress
 
 Without studies, the page says who proposes one. The administrator of a group with members gets the button "Propose a study". An organization that no group let in yet reads that it waits.
 
+The page of a new study starts with the list of the templates. A template fills the form with a question, a number and a category that a person can change. The form of each template stays as the person left it until the study goes to the group. The core looks at the study after each change, and each problem stands under its field. An empty field is a problem only after the person tried to propose the study, and then the first one gets the focus. What leaves and what everybody gets stands beside the form and stays visible while the form scrolls. In a narrow window it comes right before the button.
+
 ## The approval
 
 This is the most important screen. It answers these questions in this order, on one page without tabs:
