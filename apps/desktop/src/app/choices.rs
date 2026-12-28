@@ -61,6 +61,7 @@ pub fn choose(setting: Setting, appearance: WindowAppearance, cx: &mut App) {
 fn apply(appearance: WindowAppearance, cx: &mut App) {
     theme::apply(choices(cx).theme, appearance, cx);
     texts::apply(choices(cx).language, cx);
+    cx.set_reduce_motion(!choices(cx).motion);
 }
 
 /// Follows the theme of the system. Each window does it once.

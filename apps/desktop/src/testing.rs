@@ -4,8 +4,10 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use gpui::{App, TestAppContext, WindowAppearance};
-use guild_app::{KeyPlace, Options, Theme};
+use gpui::{
+    App, KeyDownEvent, KeyUpEvent, Keystroke, TestAppContext, VisualTestContext, WindowAppearance,
+};
+use guild_app::{KeyPlace, Language, Options, Theme};
 
 use crate::work::Engine;
 
@@ -69,4 +71,27 @@ pub fn until(cx: &mut TestAppContext, mut is_true: impl FnMut(&mut TestAppContex
 /// What every control needs, without a core.
 pub fn dress(cx: &mut App) {
     crate::theme::apply(Theme::Light, WindowAppearance::Light, cx);
+    crate::texts::apply(Some(Language::En), cx);
+}
+
+/// Presses keys and lets them go, as a person does. A button works only when its key goes up.
+pub fn keys(names: &'static str, cx: &mut VisualTestContext) {
+    for name in names.split(' ') {
+        let keystroke = Keystroke::parse(name).unwrap();
+        cx.simulate_event(KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        cx.simulate_event(KeyUpEvent { keystroke });
+    }
+    cx.run_until_parked();
+}
+
+/// Lets some frames pass, for a movement that goes on after the first one.
+pub fn frames(cx: &mut VisualTestContext) {
+    for _ in 0..3 {
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+    }
 }

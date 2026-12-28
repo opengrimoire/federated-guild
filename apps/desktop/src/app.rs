@@ -15,7 +15,9 @@ use guild_app::{Percent, Setting, Theme, WindowPlace};
 
 use crate::APP_NAME;
 use crate::assets::FONT;
+use crate::parts::focus::{focus_next, focus_previous};
 use crate::parts::frame::frame;
+use crate::parts::scroll::smooth_wheel;
 use crate::parts::style::TextStyles;
 use crate::theme::{ZOOMS, is_dark, larger, nearest, smaller, theme};
 use crate::work::{Desk, Loaded};
@@ -137,8 +139,8 @@ impl Render for Shell {
             .on_action(cx.listener(|shell, _: &keys::CloseApp, window, cx| {
                 shell.close(window, cx);
             }))
-            .on_action(|_: &keys::NextControl, window, cx| window.focus_next(cx))
-            .on_action(|_: &keys::PreviousControl, window, cx| window.focus_prev(cx))
+            .on_action(|_: &keys::NextControl, window, cx| focus_next(window, cx))
+            .on_action(|_: &keys::PreviousControl, window, cx| focus_previous(window, cx))
             .on_action(|_: &keys::ToggleTheme, window, cx| toggle_theme(window, cx))
             .on_action(|_: &keys::ZoomIn, window, cx| zoom(larger, window, cx))
             .on_action(|_: &keys::ZoomOut, window, cx| zoom(smaller, window, cx))
@@ -151,6 +153,7 @@ impl Render for Shell {
             .font_family(FONT)
             .body()
             .text_color(theme(cx).text)
+            .child(smooth_wheel())
             .child(bar::bar(window, cx))
             .child(bar::page(content, window, cx));
         frame(inside, window, cx)

@@ -33,6 +33,7 @@ use letters::{Colors, Letters, Shown};
 use spoken::Spoken;
 use writing::{Writing, from_utf16, to_utf16};
 
+use crate::parts::focus::place_of;
 use crate::theme::{theme, u};
 
 /// How long the cursor stays visible or hidden.
@@ -657,6 +658,8 @@ impl Render for Field {
             .id("field")
             .key_context(keys)
             .track_focus(&self.focus)
+            .relative()
+            .child(place_of(&self.focus))
             .role(role)
             .aria_label(self.name.clone())
             .when(!self.placeholder.is_empty(), |area| {
