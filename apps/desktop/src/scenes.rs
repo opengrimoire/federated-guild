@@ -20,6 +20,8 @@ pub use example::{COPY_KEY, Start};
 pub use example::{Example, INVITATION};
 
 use crate::app::route::View;
+use crate::app::settings::Section;
+use crate::app::settings::licenses::PACKAGES;
 use crate::app::{Shell, choices};
 use crate::assets::Assets;
 use crate::work::{Chosen, Work};
@@ -52,6 +54,14 @@ fn with_shell(
 ) -> AnyView {
     let shell = cx.new(|cx| Shell::new(window, cx));
     shell.update(cx, |shell, cx| then(shell, window, cx));
+    shell.into()
+}
+
+/// The settings with an open section.
+fn with_settings(window: &mut Window, cx: &mut App, section: Section) -> AnyView {
+    let shell = cx.new(|cx| Shell::new(window, cx));
+    let settings = shell.read(cx).settings().clone();
+    settings.update(cx, |settings, cx| settings.show(section, window, cx));
     shell.into()
 }
 
@@ -156,6 +166,29 @@ const SCENES: &[Scene] = &[
         },
     },
     at!("history", Start::Usual, View::History),
+    Scene {
+        name: "settings",
+        start: || Start::Usual,
+        open: |window, cx| with_settings(window, cx, Section::General),
+    },
+    Scene {
+        name: "settings-data",
+        start: || Start::Usual,
+        open: |window, cx| with_settings(window, cx, Section::Data),
+    },
+    Scene {
+        name: "licenses",
+        start: || Start::Usual,
+        open: |window, cx| {
+            with_shell(window, cx, |shell, window, cx| {
+                shell.settings().clone().update(cx, |settings, cx| {
+                    settings.show(Section::About, window, cx);
+                    let with_text = PACKAGES.iter().position(|part| part.texts().count() > 0);
+                    settings.show_part(with_text.unwrap_or_default(), cx);
+                });
+            })
+        },
+    },
 ];
 
 impl Scene {

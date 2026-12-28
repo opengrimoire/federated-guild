@@ -30,6 +30,9 @@ zeroize.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { workspace = true, features = ["wayland", "x11"] }
 
+[build-dependencies]
+serde_json.workspace = true
+
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
 guild-lab.workspace = true

@@ -6,6 +6,8 @@ use guild_app::Fault;
 use super::Shell;
 use super::route::{Opens, View};
 #[cfg(any(test, feature = "scenes"))]
+use crate::app::settings::Settings;
+#[cfg(any(test, feature = "scenes"))]
 use crate::copies::Copies;
 use crate::copies::RestoreForm;
 use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm};
@@ -103,6 +105,12 @@ impl Shell {
     #[cfg(any(test, feature = "scenes"))]
     pub fn copies(&self) -> &Entity<Copies> {
         &self.copies
+    }
+
+    /// The settings, to show them in a scene.
+    #[cfg(any(test, feature = "scenes"))]
+    pub fn settings(&self) -> &Entity<Settings> {
+        &self.settings
     }
 
     /// The form of an invitation.

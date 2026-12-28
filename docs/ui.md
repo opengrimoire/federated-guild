@@ -35,9 +35,9 @@ The app has one signature, and it answers the only question that matters here: w
 | Groups          | Who is in each group                      | The organizations, the server, and for the administrator the invitations and "Propose a study"                               |
 | Propose a study | A step for the administrator              | A template, the question, the categories, the periods, and at the side what each organization will send and what it will get |
 | History         | A record that a legal department can read | Each study with the numbers that left this computer, and an export                                                           |
-| Settings        |                                           | Language, theme, copy, version and licenses                                                                                  |
+| Settings        | A dialog over every page                  | Theme, zoom, text size, motion, language and notifications. Then the copy and the place of the data. Then version and licenses |
 
-The navigation has four words: Studies, Groups, History, Settings. The number of studies that need a decision stands beside "Studies".
+The navigation has three tabs in the title bar: Studies, Groups and History. An icon at its end opens the settings. The number of studies that need a decision stands beside "Studies".
 
 ## The approval
 
@@ -216,7 +216,7 @@ One family, Source Sans 3, is part of the app. Weight and space make the hierarc
 - Space has steps of 4 px. Related things are close, and separate things are clearly apart.
 - Controls are 34 px high, and 44 px for a finger. Corners are 4 px, and 6 px on floating surfaces. Only floating surfaces have a shadow.
 - Digits have equal width in a table and align right. A table says its unit once, above it.
-- Motion takes 120 ms, and does not exist when the system asks for less motion.
+- Only the scrolling moves. A setting turns it off.
 
 ## Window and behavior
 

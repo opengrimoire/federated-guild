@@ -7,9 +7,13 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use guild_app::{Fault, GroupId, GroupView, Invited, NewGroup, Overview, Preferences, Setting};
+use guild_app::{
+    About, Fault, GroupId, GroupView, Invited, KeyPlace, NewGroup, Overview, Preferences, Setting,
+};
 use tokio::sync::watch;
 
+/// Where the data of the example would be.
+const FOLDER: &str = "/home/ana/.local/share/org.opengrimoire.guild";
 /// The only invitation that the example accepts.
 pub const INVITATION: &str = "guild1-6f0a";
 /// The only key that opens a copy in the example.
@@ -75,6 +79,16 @@ impl Example {
         self.preferences
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// What this installation is.
+    #[expect(clippy::unused_self, reason = "the real core knows its folder")]
+    pub fn about(&self) -> About {
+        About {
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            folder: FOLDER.to_owned(),
+            key: KeyPlace::Keyring,
+        }
     }
 
     pub fn preferences(&self) -> Preferences {

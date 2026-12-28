@@ -661,7 +661,7 @@ fn a_choice_of_the_interface_has_one_known_name() {
     let theme = read(json!({ "name": "theme", "value": "dark" })).unwrap();
     assert_eq!(theme, Setting::Theme(Theme::Dark));
     let language = read(json!({ "name": "language", "value": "es" })).unwrap();
-    assert_eq!(language, Setting::Language(Language::Es));
+    assert_eq!(language, Setting::Language(Some(Language::Es)));
     assert!(read(json!({ "name": "theme", "value": "pink" })).is_err());
     assert!(read(json!({ "name": "server", "value": "dark" })).is_err());
 }

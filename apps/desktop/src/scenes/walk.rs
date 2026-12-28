@@ -82,7 +82,15 @@ impl Tree {
             return self.0["frame"]["tab_stop_count"].as_u64().unwrap();
         };
         let controls = self.inside(dialog).into_iter();
-        let controls = controls.filter(|id| CONTROLS.contains(&role(self.node(id))));
+        // A control that does nothing now cannot have the focus.
+        let takes_focus = |node: &Value| {
+            let actions = node["aria"]["on_action"].as_array();
+            actions.is_some_and(|actions| actions.iter().any(|action| action == "Focus"))
+        };
+        let controls = controls.filter(|id| {
+            let node = self.node(id);
+            CONTROLS.contains(&role(node)) && takes_focus(node)
+        });
         controls.count().try_into().unwrap()
     }
 }

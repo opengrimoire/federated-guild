@@ -9,6 +9,7 @@ use crate::work::{Engine, Work};
 mod copies;
 mod entering;
 mod groups;
+mod settings;
 
 /// The window with a real core.
 fn open<'a>(

@@ -32,9 +32,11 @@ macro_rules! icons {
 }
 
 icons! {
+    Appearance = "palette.svg",
     Back = "arrow-left.svg",
     Check = "check.svg",
     Close = "x.svg",
+    Data = "folder.svg",
     Down = "chevron-down.svg",
     Groups = "users.svg",
     Help = "circle-question-mark.svg",

@@ -3,12 +3,13 @@
 use gpui::{App, Div, IntoElement, ParentElement, Window, div, prelude::*, px};
 
 use crate::app::choices::choices;
+use crate::app::keys::OpenSettings;
 use crate::app::tabs::Space;
 use crate::app::toggle_theme;
 use crate::assets::Icon;
 use crate::parts::button::{Button, Look};
 use crate::parts::frame::{moves_window, round_bottom_as_window, window_buttons};
-use crate::texts::{language, settings};
+use crate::texts::{common, language, settings};
 use crate::theme::{is_dark, theme, u};
 
 /// Height of the title bar.
@@ -50,6 +51,17 @@ pub fn bar(tabs: impl IntoElement, window: &Window, cx: &App) -> Div {
                             .on_press(|_, window, cx| toggle_theme(window, cx)),
                     )
                 })
+                .child(
+                    Button::icon(
+                        "open-settings",
+                        Icon::Settings,
+                        common::settings(language(cx)),
+                    )
+                    .look(Look::Frame)
+                    .on_press(|_, window, cx| {
+                        window.dispatch_action(Box::new(OpenSettings), cx);
+                    }),
+                )
                 .child(window_buttons(window, cx)),
         )
 }

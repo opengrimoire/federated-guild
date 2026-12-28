@@ -29,3 +29,10 @@ pub fn section(text: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
         .border_b_1()
         .border_color(theme(cx).rule_strong)
 }
+
+/// The name of a small part, such as a group of settings.
+pub fn small(text: impl Into<SharedString>) -> Stateful<Div> {
+    heading(text.into(), 3)
+        .body()
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+}

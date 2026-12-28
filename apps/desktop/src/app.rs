@@ -7,6 +7,7 @@ pub mod keys;
 mod page;
 pub mod place;
 pub mod route;
+pub mod settings;
 mod start;
 mod tabs;
 
@@ -22,6 +23,7 @@ use crate::APP_NAME;
 use crate::app::forms::Forms;
 use crate::app::page::{page, step};
 use crate::app::route::{Area, Route, View};
+use crate::app::settings::{Section, Settings, settings_dialog};
 use crate::assets::FONT;
 use crate::copies::{Copies, key_dialog};
 use crate::groups::start as start_page;
@@ -42,13 +44,14 @@ pub struct Shell {
     route: Route,
     forms: Forms,
     copies: Entity<Copies>,
+    settings: Entity<Settings>,
     /// The tab under the pointer.
     pointed: Option<Area>,
     focus: FocusHandle,
     /// Where the window is, or was before it filled the screen.
     place: WindowPlace,
     keeping: Option<Task<()>>,
-    _changes: [Subscription; 5],
+    _changes: [Subscription; 6],
 }
 
 impl Shell {
@@ -59,9 +62,11 @@ impl Shell {
         window.focus(&focus, cx);
         let desk = cx.new(Desk::new);
         let copies = cx.new(|_| Copies::new(desk.clone()));
+        let settings = cx.new(|_| Settings::new(desk.clone(), copies.clone()));
         let changes = [
             cx.observe(&desk, |_, _, cx| cx.notify()),
             cx.observe(&copies, |_, _, cx| cx.notify()),
+            cx.observe(&settings, |_, _, cx| cx.notify()),
             cx.observe_window_activation(window, |shell, window, cx| {
                 if window.is_window_active() {
                     shell.desk.update(cx, |desk, cx| desk.look(cx));
@@ -86,6 +91,7 @@ impl Shell {
             route: Route::new(View::Studies),
             forms: Forms::default(),
             copies,
+            settings,
             pointed: None,
             focus,
             place: saved.unwrap_or_else(|| place::now(window.window_bounds(), None)),
@@ -153,6 +159,9 @@ impl Render for Shell {
             .on_action(|_: &keys::NextControl, window, cx| focus_next(window, cx))
             .on_action(|_: &keys::PreviousControl, window, cx| focus_previous(window, cx))
             .on_action(|_: &keys::ToggleTheme, window, cx| toggle_theme(window, cx))
+            .on_action(cx.listener(|shell, _: &keys::OpenSettings, window, cx| {
+                shell.show_settings(Section::General, window, cx);
+            }))
             .on_action(|_: &keys::ZoomIn, window, cx| zoom(larger, window, cx))
             .on_action(|_: &keys::ZoomOut, window, cx| zoom(smaller, window, cx))
             .on_action(|_: &keys::ZoomReset, window, cx| {
@@ -199,8 +208,10 @@ impl Render for Shell {
             .child(smooth_wheel())
             .child(bar::bar(tabs, window, cx))
             .child(bar::page(page, window, cx));
+        let settings = settings_dialog(&self.settings, window, cx);
+        // The settings can make a copy, so its key is over them.
         let key = key_dialog(&self.copies, window, cx);
-        frame(inside.children(key), window, cx)
+        frame(inside.children(settings).children(key), window, cx)
     }
 }
 
@@ -211,6 +222,12 @@ impl Shell {
         if self.route.open(view) {
             moved(cx);
         }
+    }
+
+    /// Opens a section of the settings over the page.
+    fn show_settings(&mut self, section: Section, window: &mut Window, cx: &mut Context<Self>) {
+        self.settings
+            .update(cx, |settings, cx| settings.show(section, window, cx));
     }
 
     /// Opens an area with a key. The next key then works in the page.

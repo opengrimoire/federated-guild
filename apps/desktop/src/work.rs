@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use gpui::Global;
-use guild_app::{App, Fault, Options, Preferences, Setting};
+use guild_app::{About, App, Fault, Options, Preferences, Setting};
 use tokio::runtime::{Builder, Handle, Runtime};
 use tokio::sync::RwLock;
 use tokio::task::JoinHandle;
@@ -109,6 +109,11 @@ impl Work {
     /// The choices of the person, as the file has them.
     pub fn preferences(&self) -> Preferences {
         self.core.preferences()
+    }
+
+    /// What this installation is.
+    pub fn about(&self) -> About {
+        self.core.about()
     }
 
     /// Saves one choice. An older choice never replaces a newer one, and the end of the program waits for all of them.

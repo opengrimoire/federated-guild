@@ -97,8 +97,8 @@ impl Default for Preferences {
     deny_unknown_fields
 )]
 pub enum Setting {
-    /// The language.
-    Language(Language),
+    /// The language. Without one, the interface follows the system.
+    Language(Option<Language>),
     /// The colors.
     Theme(Theme),
     /// The size of everything.
@@ -117,7 +117,7 @@ impl Preferences {
     /// Changes one choice.
     pub fn choose(&mut self, setting: Setting) {
         match setting {
-            Setting::Language(language) => self.language = Some(language),
+            Setting::Language(language) => self.language = language,
             Setting::Theme(theme) => self.theme = theme,
             Setting::Zoom(zoom) => self.zoom = zoom,
             Setting::TextSize(size) => self.text_size = size,
@@ -193,7 +193,7 @@ mod tests {
         };
         for setting in [
             Setting::Theme(Theme::Dark),
-            Setting::Language(Language::Es),
+            Setting::Language(Some(Language::Es)),
             Setting::Zoom(Percent(125)),
             Setting::TextSize(Percent(110)),
             Setting::Motion(false),

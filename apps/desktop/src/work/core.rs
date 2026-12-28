@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use guild_app::{App, Fault, GroupId, Invited, NewGroup, Overview, Preferences, Setting};
+use guild_app::{About, App, Fault, GroupId, Invited, NewGroup, Overview, Preferences, Setting};
 use tokio::sync::watch;
 
 #[cfg(any(test, feature = "scenes"))]
@@ -47,6 +47,8 @@ macro_rules! answer {
 }
 
 actions! {
+    /// What this installation is.
+    about() -> About;
     /// The choices of the person.
     preferences() -> Preferences;
     /// Saves one choice.

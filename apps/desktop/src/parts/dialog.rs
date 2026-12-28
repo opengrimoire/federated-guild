@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use crate::app::keys::{
-    Back, CloseApp, GoBack, GoForward, GoToArea, NextArea, NextControl, PreviousArea,
+    Back, CloseApp, GoBack, GoForward, GoToArea, NextArea, NextControl, OpenSettings, PreviousArea,
     PreviousControl,
 };
 use crate::assets::Icon;
@@ -264,6 +264,7 @@ fn layer(
                         .on_action(move |_: &Back, window, cx| back(window, cx))
                         // The page below stays as it is.
                         .on_action(|_: &GoToArea, _, _| {})
+                        .on_action(|_: &OpenSettings, _, _| {})
                         .on_action(|_: &NextArea, _, _| {})
                         .on_action(|_: &PreviousArea, _, _| {})
                         .on_action(|_: &GoBack, _, _| {})

@@ -3,5 +3,5 @@
 mod make;
 mod restore;
 
-pub use make::{Copies, key_dialog, offer};
+pub use make::{Copies, key_dialog, make, offer};
 pub use restore::RestoreForm;
