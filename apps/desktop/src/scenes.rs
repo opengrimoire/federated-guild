@@ -17,7 +17,7 @@ use guild_app::{Fault, Language, Percent, Preferences, Theme};
 use example::{COPY_KEY, Start};
 #[cfg(test)]
 pub use example::{COPY_KEY, Start};
-pub use example::{Example, INVITATION};
+pub use example::{Example, INVITATION, PICTURE, SALES};
 
 use crate::app::route::View;
 use crate::app::settings::Section;
@@ -96,6 +96,26 @@ fn invitation(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
     }
 }
 
+/// A person opened the invented file of a shop for the study that waits.
+fn with_file(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    let study = Example::undecided();
+    shell.open(View::File(study), cx);
+    let page = shell.file_page(study, window, cx);
+    page.update(cx, |page, cx| {
+        page.open(&Chosen::example(SALES), window, cx);
+    });
+}
+
+/// A person chose a file that is no table.
+fn with_wrong_file(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    let study = Example::undecided();
+    shell.open(View::File(study), cx);
+    let page = shell.file_page(study, window, cx);
+    page.update(cx, |page, cx| {
+        page.open(&Chosen::example(PICTURE), window, cx);
+    });
+}
+
 /// The whole app with a view on the page.
 macro_rules! at {
     ($name:literal, $start:expr, $view:expr) => {
@@ -164,6 +184,17 @@ const SCENES: &[Scene] = &[
                 copies.update(cx, |copies, cx| copies.show(COPY_KEY, window, cx));
             })
         },
+    },
+    at!("file", Start::Usual, View::File(Example::undecided())),
+    Scene {
+        name: "file-read",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_file),
+    },
+    Scene {
+        name: "file-fault",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_wrong_file),
     },
     at!("history", Start::Usual, View::History),
     Scene {

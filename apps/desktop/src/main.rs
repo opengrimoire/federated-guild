@@ -7,6 +7,7 @@
 mod app;
 mod assets;
 mod copies;
+mod file;
 mod format;
 mod groups;
 mod parts;

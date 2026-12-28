@@ -54,6 +54,10 @@ The button says "Approve and take part". The other one says "Do not take part". 
 
 ## Connecting a file
 
+- The person chooses the file in the window of the system, or drops it anywhere on the page. More than one dropped file opens nothing, and the page says to drop only one. The page shows the name of the file and never its folder.
+- A file that the app cannot read leaves the file before open, with one sentence about the reason.
+- The first lines of the file stand in a table as they are in the file, with the line of the names in strong letters. A long text is cut and its tooltip has all of it. The table scrolls in both directions, and it draws only the columns that the window shows, so a file with hundreds of columns stays fast. The arrow keys go from cell to cell.
+- The system window for files has no filter by type, because the app explains each file that it cannot read. On Linux without `xdg-desktop-portal`, the page says that this package is missing.
 - The app suggests the column of the date, of each field and of each category. The person sees each suggestion with examples from the file, and changes it with a list.
 - A question stands beside the thing that it is about, in one sentence with its possible answers. Questions about the whole file stand with the rows or with the way to read it.
 - "Go on to the decision" always works. While an answer is missing, it goes to the first open question, and the number of missing answers stands beside it.

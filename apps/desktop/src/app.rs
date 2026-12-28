@@ -16,8 +16,8 @@ mod tabs;
 use std::time::Duration;
 
 use gpui::{
-    App, Context, Div, Entity, FocusHandle, IntoElement, MouseButton, NavigationDirection, Render,
-    Role, Subscription, Task, Window, div, prelude::*,
+    App, Context, Div, Entity, ExternalPaths, FocusHandle, IntoElement, MouseButton,
+    NavigationDirection, Render, Role, Subscription, Task, Window, div, prelude::*,
 };
 use guild_app::{News, Overview, Percent, Setting, Theme, WindowPlace};
 
@@ -34,7 +34,7 @@ use crate::parts::focus::{Borrowed, focus_next, focus_previous};
 use crate::parts::frame::frame;
 use crate::parts::scroll::{Scroll, keys_scroll, smooth_wheel, stop_scrolling};
 use crate::parts::style::TextStyles;
-use crate::texts::{groups as group_texts, language};
+use crate::texts::{file as file_texts, groups as group_texts, language};
 use crate::theme::{ZOOMS, is_dark, larger, nearest, smaller, theme};
 use crate::work::{Desk, Loaded};
 
@@ -284,9 +284,21 @@ impl Shell {
                 ))
             }
         };
-        Scroll::new("page", content)
+        let scroll = Scroll::new("page", content)
             .track(self.route.scroll())
+            .size_full();
+        // A file can fall anywhere on the page of the connection.
+        let file = self.forms.file.as_ref().map(|(_, page)| page.clone());
+        let over = theme(cx).hover;
+        div()
             .size_full()
+            .when_some(file, |area, page| {
+                area.drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(over))
+                    .on_drop(move |files: &ExternalPaths, window, cx| {
+                        page.update(cx, |page, cx| page.dropped(files, window, cx));
+                    })
+            })
+            .child(scroll)
     }
 }
 
@@ -300,6 +312,9 @@ impl Shell {
             restore,
             ..
         } = &self.forms;
+        if let Some((_, file)) = &self.forms.file {
+            return step(file_texts::title(language), file.clone(), cx);
+        }
         match (self.route.view(), join, create, restore) {
             (View::Join, Some(form), ..) => {
                 step(group_texts::join_title(language), form.clone(), cx)

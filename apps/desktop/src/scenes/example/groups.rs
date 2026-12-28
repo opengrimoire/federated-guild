@@ -3,7 +3,8 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use guild_app::{
-    CopyState, Fault, GroupId, GroupView, Invited, NewGroup, Overview, Situation, StudyLine, Work,
+    CopyState, Fault, GroupId, GroupView, Invited, NewGroup, Overview, ProposalId, Situation,
+    StudyLine, Work,
 };
 use guild_member::{Membership, Stop};
 use guild_protocol::{Attempt, Exchange, Failure, Sum};
@@ -255,4 +256,11 @@ pub fn offline() -> Overview {
     first.answered = Some(now() - 5 * HOUR);
     first.fault = Some(Fault::Unreachable);
     overview
+}
+
+impl super::Example {
+    /// The study that waits for the decision of the organization.
+    pub fn undecided() -> ProposalId {
+        identifier(FIRST_STUDY + 1)
+    }
 }

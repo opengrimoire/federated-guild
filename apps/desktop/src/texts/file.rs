@@ -10,6 +10,8 @@ texts! {
     title: "Connect a file", "Conectar un archivo";
     open: "Choose a file", "Elegir un archivo";
     other: "Choose another file", "Elegir otro archivo";
+    drop: "You can also drop the file on this window.", "También puedes soltar el archivo en esta ventana.";
+    one_file: "The app connects one file. Drop only one.", "La aplicación conecta un archivo. Suelta solo uno.";
     no_dialog:
         "The system did not open its window for files. On Linux, this window comes from the package xdg-desktop-portal.",
         "El sistema no abrió su ventana para archivos. En Linux, esa ventana viene del paquete xdg-desktop-portal.";

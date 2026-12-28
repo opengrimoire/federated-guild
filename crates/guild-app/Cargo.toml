@@ -28,6 +28,10 @@ zbus-secret-service-keyring-store.workspace = true
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-native-keyring-store.workspace = true
 
+[features]
+# Real readings of invented files, for the example pages of an interface. An app that ships does not have them.
+examples = []
+
 [dev-dependencies]
 rand_core.workspace = true
 

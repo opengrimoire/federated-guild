@@ -17,7 +17,7 @@ impl Work {
     /// Fails when the system does not give the threads of the runtime.
     pub fn example(example: Example) -> io::Result<Self> {
         // The threads end here, because an example does not use them.
-        Engine::with(Core::Example(example)).map(|engine| engine.work())
+        Engine::with(Core::Example(Box::new(example))).map(|engine| engine.work())
     }
 }
 

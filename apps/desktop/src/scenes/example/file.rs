@@ -1,0 +1,171 @@
+//! An invented study and the invented file of a shop for it. The real code of the core reads the file.
+
+use std::path::Path;
+
+use guild_app::{Exposure, GroupView, StudyLine, StudyPage};
+use guild_study::{
+    Analysis, Combine, FORMAT, Field, Level, Measure, RowUnit, Rules, Segment, Statistic, Study,
+};
+
+/// The name of the invented file. A scene opens it by this name, without a disk.
+pub const SALES: &str = "ventas 2025.csv";
+
+/// The name of an invented file that is a picture and no table.
+pub const PICTURE: &str = "recibo.png";
+/// How a picture of this kind starts.
+const PICTURE_START: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+
+/// The invented file with this name, if the example has one. A scene opens it without a disk.
+pub fn invented(path: &Path) -> Option<(&'static str, Vec<u8>)> {
+    if path == Path::new(SALES) {
+        Some((SALES, sales()))
+    } else if path == Path::new(PICTURE) {
+        Some((PICTURE, PICTURE_START.to_vec()))
+    } else {
+        None
+    }
+}
+
+/// Days of each month of the year of the file.
+const DAYS: [u32; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const MONTHS: [&str; 12] = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+];
+/// The month in which the shop was closed.
+const CLOSED: usize = 9;
+
+/// What the first study asks for. Every study of the example asks for the same.
+pub fn content(title: &str) -> Study {
+    let level = |id: &str, label: &str| Level {
+        id: id.to_owned(),
+        label: label.to_owned(),
+    };
+    Study {
+        format: FORMAT,
+        title: title.to_owned(),
+        purpose:
+            "Saber si las tiendas del centro venden más a cada cliente en los meses de fiesta."
+                .to_owned(),
+        row: RowUnit::Day,
+        first_period: "2025-01".parse().expect("a correct period"),
+        last_period: "2025-12".parse().expect("a correct period"),
+        fields: vec![Field {
+            id: "spend".to_owned(),
+            label: "Gasto por cliente".to_owned(),
+            meaning: "El ticket promedio del día, con impuestos".to_owned(),
+            unit: "MXN".to_owned(),
+            decimals: 2,
+            min: 0,
+            max: 500_000,
+            combine: Combine::Mean,
+            commercial: true,
+        }],
+        segments: vec![Segment {
+            id: "kind".to_owned(),
+            label: "Tipo de tienda".to_owned(),
+            levels: vec![
+                level("food", "Alimentos y bebidas"),
+                level("crafts", "Artesanías"),
+                level("clothes", "Ropa y accesorios"),
+                level("jewels", "Joyería"),
+            ],
+        }],
+        analysis: Analysis::Benchmark {
+            measures: vec![Measure {
+                field: "spend".to_owned(),
+                statistics: vec![Statistic::Organizations, Statistic::Rows],
+            }],
+        },
+        rules: Rules {
+            min_organizations: 5,
+            min_rows: 3,
+            min_group: 20,
+            max_rows: 366,
+        },
+    }
+}
+
+/// Everything about one study of the example.
+pub fn page(line: StudyLine, group: &GroupView) -> StudyPage {
+    let content = content(&line.title);
+    let definition = String::from_utf8_lossy(&content.canonical_bytes()).into_owned();
+    StudyPage {
+        line,
+        group_name: group.name.clone(),
+        server: group.server.clone(),
+        content,
+        definition,
+        asked: Some(group.members.clone()),
+        participants: None,
+        approved: None,
+        exposures: vec![
+            Exposure::OthersTogether,
+            Exposure::MemberList,
+            Exposure::Counts,
+            Exposure::Rows,
+            Exposure::LargeMember,
+            Exposure::Participation,
+            Exposure::Helpers,
+        ],
+        sent: Vec::new(),
+    }
+}
+
+/// The file of a bakery, as a program for shops writes it: a title above the names of the columns, days before months, a sum after each month, money with its sign, a dash for a day without sales, and a department that the study does not have.
+pub fn sales() -> Vec<u8> {
+    let mut lines = vec![
+        "Ventas Panadería Marisol".to_owned(),
+        "Fecha,Departamento,Ticket promedio,Clientes".to_owned(),
+    ];
+    let mut day_of_year = 0_u32;
+    for (month, (name, days)) in MONTHS.iter().zip(DAYS).enumerate() {
+        let month = month + 1;
+        if month == CLOSED {
+            day_of_year += days;
+            continue;
+        }
+        let mut clients_of_month = 0;
+        for day in 1..=days {
+            day_of_year += 1;
+            let department = if day_of_year % 7 == 3 {
+                "Bebidas"
+            } else {
+                "Alimentos"
+            };
+            // A closed day has no ticket.
+            let is_closed = day_of_year % 61 == 5;
+            let clients = if is_closed {
+                0
+            } else {
+                36 + day_of_year * 7 % 19
+            };
+            let cents = 16_000 + day_of_year * 137 % 4_000;
+            let ticket = if is_closed {
+                "-".to_owned()
+            } else {
+                format!("${}.{:02}", cents / 100, cents % 100)
+            };
+            clients_of_month += clients;
+            lines.push(format!(
+                "{day:02}/{month:02}/2025,{department},{ticket},{clients}"
+            ));
+        }
+        lines.push(format!("Total {name},,,{clients_of_month}"));
+    }
+    // Programs for shops on Windows write one byte for each letter.
+    let text = lines.join("\n");
+    text.chars()
+        .map(|letter| u8::try_from(u32::from(letter)).expect("a letter of western Europe"))
+        .collect()
+}

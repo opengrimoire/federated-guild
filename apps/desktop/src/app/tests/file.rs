@@ -1,0 +1,320 @@
+//! Opening a file of the organization and the choices about how the app reads it.
+
+use std::fs::File;
+use std::path::PathBuf;
+
+use gpui::{ExternalPaths, FileDropEvent};
+use guild_app::{FileView, Language};
+use guild_data::{Delimiter, Encoding, Format, Header, OtherFormat, ReadError, limits};
+use guild_lab::files::workbook::compound;
+use guild_lab::files::zip::zip;
+
+use super::*;
+use crate::scenes::SALES;
+use crate::texts::faults;
+
+const CHOOSE: &str = "Choose a file";
+const OTHER: &str = "Choose another file";
+const DROP: &str = "You can also drop the file";
+const ONE: &str = "Drop only one";
+/// A file of an old program, with a title above its names.
+const OLD: &[u8] = b"Ventas\nA\xf1o;Zona;Ingresos\n2024;Baj\xedo;10\n2025;Norte;12\n";
+
+/// The page of the file for the study that waits.
+fn file_page(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
+    let (shell, cx) = example(Start::Usual, cx);
+    shell.update(cx, |shell, cx| {
+        shell.open(View::File(Example::undecided()), cx)
+    });
+    cx.run_until_parked();
+    (shell, cx)
+}
+
+/// The file as the page has it.
+fn file(shell: &Entity<Shell>, cx: &VisualTestContext) -> Option<FileView> {
+    let page = shell.read_with(cx, |shell, _| shell.forms.file.clone())?.1;
+    page.read_with(cx, |page, _| page.file().cloned())
+}
+
+/// Presses the button and answers the window of the system.
+fn choose(path: Option<PathBuf>, cx: &mut VisualTestContext) {
+    press("choose-file", cx);
+    assert!(cx.did_prompt_for_paths());
+    cx.simulate_path_prompt_response(|_| path.map(|path| vec![path]));
+    cx.run_until_parked();
+}
+
+/// Drops files in the middle of the page.
+fn drop_files(paths: &[PathBuf], cx: &mut VisualTestContext) {
+    let position = point(px(640.0), px(500.0));
+    let paths = ExternalPaths(paths.iter().cloned().collect());
+    cx.simulate_event(FileDropEvent::Entered { position, paths });
+    cx.simulate_event(FileDropEvent::Submit { position });
+    cx.run_until_parked();
+}
+
+/// A file on the disk with this content.
+fn written(folder: &Folder, name: &str, content: &[u8]) -> PathBuf {
+    let path = folder.join(name);
+    std::fs::write(&path, content).unwrap();
+    path
+}
+
+fn sentence(reason: ReadError) -> String {
+    faults::fault(Language::En, &Fault::File { reason })
+}
+
+#[gpui::test]
+fn a_person_chooses_a_file_and_sees_its_name_without_its_folder(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = file_page(cx);
+    let page = spoken(cx);
+    assert!(page.contains(CHOOSE) && page.contains(DROP), "{page}");
+    assert!(!page.contains(OTHER));
+    // The person closes the window of the system without a file.
+    choose(None, cx);
+    assert!(file(&shell, cx).is_none());
+    choose(Some(written(&folder, "sales.csv", OLD)), cx);
+    let page = spoken(cx);
+    assert!(page.contains("sales.csv") && page.contains(OTHER), "{page}");
+    assert!(!page.contains(DROP));
+    let folder = folder.join("");
+    let folder = folder.parent().and_then(|folder| folder.file_name());
+    let folder = folder.and_then(|name| name.to_str()).unwrap();
+    assert!(!page.contains(folder), "the page shows a path: {page}");
+    for said in [
+        "Letters",
+        "Between the columns",
+        "Names of the columns",
+        "In line 2",
+        "Zona",
+    ] {
+        assert!(page.contains(said), "no {said}: {page}");
+    }
+    assert!(!page.contains("\"Sheet\""));
+}
+
+#[gpui::test]
+fn one_dropped_file_opens_and_more_than_one_do_not(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = file_page(cx);
+    let first = written(&folder, "first.csv", OLD);
+    let second = written(&folder, "second.csv", OLD);
+    drop_files(&[first.clone(), second.clone()], cx);
+    assert!(file(&shell, cx).is_none());
+    assert!(spoken(cx).contains(ONE));
+    drop_files(&[second], cx);
+    assert_eq!(file(&shell, cx).unwrap().name, "second.csv");
+    assert!(!spoken(cx).contains(ONE));
+    // The file that is open stays when the person drops too many.
+    drop_files(&[first.clone(), first], cx);
+    assert_eq!(file(&shell, cx).unwrap().name, "second.csv");
+    assert!(spoken(cx).contains(ONE));
+}
+
+#[gpui::test]
+fn a_file_dropped_on_another_page_does_nothing(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = example(Start::Usual, cx);
+    drop_files(&[written(&folder, "sales.csv", OLD)], cx);
+    assert_eq!(view_of(&shell, cx), View::Studies);
+    shell.update(cx, |shell, cx| {
+        shell.open(View::File(Example::undecided()), cx)
+    });
+    cx.run_until_parked();
+    assert!(file(&shell, cx).is_none());
+}
+
+#[gpui::test]
+fn each_file_that_the_app_cannot_read_has_its_sentence(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = file_page(cx);
+    let unsupported = |format| ReadError::Unsupported { format };
+    let wide = "1,".repeat(limits::COLUMNS + 1);
+    let files: [(&str, Vec<u8>, ReadError); 10] = [
+        (
+            "picture.png",
+            b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x01\0".to_vec(),
+            ReadError::NotATable,
+        ),
+        (
+            "page.xls",
+            b"\n<HTML><table>".to_vec(),
+            unsupported(OtherFormat::WebPage),
+        ),
+        (
+            "paper.pdf",
+            b"%PDF-1.7\n".to_vec(),
+            unsupported(OtherFormat::Pdf),
+        ),
+        (
+            "binary.xlsb",
+            zip(&[("xl/workbook.bin", b"1")]),
+            unsupported(OtherFormat::BinaryExcel),
+        ),
+        (
+            "other.ods",
+            zip(&[("content.xml", b"1")]),
+            unsupported(OtherFormat::OpenDocument),
+        ),
+        (
+            "locked.xlsx",
+            compound("EncryptedPackage", vec![1; 5000]),
+            ReadError::Locked,
+        ),
+        (
+            "broken.xlsx",
+            b"PK\x03\x04 nothing more".to_vec(),
+            ReadError::Damaged,
+        ),
+        (
+            "quote.csv",
+            b"name;sales\n\"Azul;5\nVerde;6\n".to_vec(),
+            ReadError::OpenQuote { line: 2 },
+        ),
+        ("empty.csv", Vec::new(), ReadError::Empty),
+        ("wide.csv", wide.into_bytes(), ReadError::TooLarge),
+    ];
+    for (name, content, reason) in files {
+        choose(Some(written(&folder, name, &content)), cx);
+        let expected = sentence(reason);
+        let page = spoken(cx);
+        assert!(
+            page.contains(&expected),
+            "{name} does not say {expected}: {page}"
+        );
+        assert!(file(&shell, cx).is_none(), "{name}");
+    }
+    // The app reads no file that is larger than its limit, whatever is in it.
+    let large = folder.join("large.csv");
+    let length = u64::try_from(limits::FILE).unwrap() + 1;
+    File::create(&large).unwrap().set_len(length).unwrap();
+    choose(Some(large), cx);
+    assert!(spoken(cx).contains(&sentence(ReadError::TooLarge)));
+    choose(Some(folder.join("gone.csv")), cx);
+    let gone = faults::fault(Language::En, &Fault::FileAccess);
+    assert!(spoken(cx).contains(&gone));
+    // A file that the app reads takes the sentence away, and a wrong file after it leaves it open.
+    choose(Some(written(&folder, "sales.csv", OLD)), cx);
+    assert!(!spoken(cx).contains(&gone));
+    choose(Some(written(&folder, "paper.pdf", b"%PDF-1.7\n")), cx);
+    assert_eq!(file(&shell, cx).unwrap().name, "sales.csv");
+    assert!(spoken(cx).contains(&sentence(unsupported(OtherFormat::Pdf))));
+}
+
+#[gpui::test]
+fn the_person_says_how_to_read_the_file_with_the_keyboard(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = file_page(cx);
+    choose(Some(written(&folder, "sales.csv", OLD)), cx);
+    let format = |shell: &Entity<Shell>, cx: &VisualTestContext| {
+        let file = file(shell, cx).unwrap();
+        match file.format {
+            Format::Text {
+                encoding,
+                delimiter,
+            } => (encoding, delimiter, file.header),
+            Format::Workbook { .. } => panic!("a text file became a workbook"),
+        }
+    };
+    let names = Header::Line { line: 2 };
+    assert_eq!(
+        format(&shell, cx),
+        (Encoding::Windows1252, Delimiter::Semicolon, names)
+    );
+    // The other western letters read every byte, so the file stays readable.
+    go_to("Letters", cx);
+    press_keys("enter down enter", cx);
+    assert_eq!(
+        format(&shell, cx),
+        (Encoding::Cp850, Delimiter::Semicolon, names)
+    );
+    // These bytes are no Unicode text. The file stays as it was, with the reason.
+    go_to("Letters", cx);
+    press_keys("enter home enter", cx);
+    assert_eq!(format(&shell, cx).0, Encoding::Cp850);
+    assert!(spoken(cx).contains(&sentence(ReadError::WrongEncoding)));
+    go_to("Between the columns", cx);
+    press_keys("enter end enter", cx);
+    assert_eq!(format(&shell, cx).1, Delimiter::Pipe);
+    assert!(!spoken(cx).contains(&sentence(ReadError::WrongEncoding)));
+    go_to("Names of the columns", cx);
+    press_keys("enter end enter", cx);
+    assert_eq!(format(&shell, cx).2, Header::None);
+    go_to("Names of the columns", cx);
+    press_keys("enter home enter", cx);
+    assert_eq!(format(&shell, cx).2, Header::Line { line: 1 });
+}
+
+#[gpui::test]
+fn a_workbook_asks_for_its_sheet(cx: &mut TestAppContext) {
+    use guild_lab::files::workbook::{Value, xlsx};
+    let folder = Folder::new();
+    let (shell, cx) = file_page(cx);
+    let text = |text: &str| Value::Text(text.into());
+    let rows = |place: &str| {
+        vec![
+            vec![text("Fecha"), text("Zona"), text("Ingresos")],
+            vec![text("2025-01-02"), text(place), Value::Number(10.0)],
+        ]
+    };
+    let book = xlsx(&[("Enero", rows("Norte")), ("Febrero", rows("Sur"))]);
+    choose(Some(written(&folder, "book.xlsx", &book)), cx);
+    let sheet =
+        |shell: &Entity<Shell>, cx: &VisualTestContext| match file(shell, cx).unwrap().format {
+            Format::Workbook { sheet, .. } => sheet,
+            Format::Text { .. } => panic!("a workbook became a text file"),
+        };
+    assert_eq!(sheet(&shell, cx), "Enero");
+    let page = spoken(cx);
+    assert!(
+        page.contains("\"Sheet\"") && page.contains("Norte"),
+        "{page}"
+    );
+    assert!(!page.contains("Letters") && !page.contains("Between the columns"));
+    go_to("Sheet", cx);
+    press_keys("enter end enter", cx);
+    assert_eq!(sheet(&shell, cx), "Febrero");
+    assert!(spoken(cx).contains("Sur"));
+}
+
+#[gpui::test]
+fn the_widest_table_shows_only_the_columns_in_the_window(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (_, cx) = file_page(cx);
+    let names: Vec<String> = (1..=limits::COLUMNS)
+        .map(|number| format!("name{number}"))
+        .collect();
+    let values: Vec<String> = (1..=limits::COLUMNS)
+        .map(|number| format!("{number}"))
+        .collect();
+    let content = format!("{}\n{}\n", names.join(","), values.join(","));
+    choose(Some(written(&folder, "wide.csv", content.as_bytes())), cx);
+    let last = format!("name{}", limits::COLUMNS);
+    let page = spoken(cx);
+    assert!(page.contains("name1\"") && !page.contains(&last), "{page}");
+    let first_size = page.len();
+    go_to("First lines of the file", cx);
+    for _ in 0..limits::COLUMNS {
+        cx.simulate_keystrokes("right");
+    }
+    frames(cx);
+    let page = spoken(cx);
+    assert!(page.contains(&last) && !page.contains("name1\""), "{page}");
+    assert!(page.len() < first_size * 2, "the page draws every column");
+}
+
+#[gpui::test]
+fn the_page_finds_the_file_again_after_the_person_comes_back(cx: &mut TestAppContext) {
+    let (shell, cx) = file_page(cx);
+    choose(Some(PathBuf::from(SALES)), cx);
+    assert_eq!(file(&shell, cx).unwrap().name, SALES);
+    press_keys("escape", cx);
+    assert!(file(&shell, cx).is_none());
+    shell.update(cx, |shell, cx| {
+        shell.open(View::File(Example::undecided()), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(file(&shell, cx).unwrap().name, SALES);
+    assert!(spoken(cx).contains("Departamento"));
+}

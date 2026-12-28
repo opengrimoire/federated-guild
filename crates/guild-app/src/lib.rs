@@ -6,6 +6,8 @@ mod connection;
 mod copies;
 mod desk;
 mod draft;
+#[cfg(any(test, feature = "examples"))]
+pub mod examples;
 mod export;
 mod fault;
 mod groups;

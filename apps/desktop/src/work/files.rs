@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
-use gpui::{App, PathPromptOptions, SharedString};
-use guild_app::Fault;
+use gpui::{App, ExternalPaths, PathPromptOptions, SharedString};
+use guild_app::{Fault, FileView, ProposalId};
 use zeroize::Zeroizing;
 
 use super::Work;
@@ -26,6 +26,14 @@ impl Chosen {
     #[cfg(any(test, feature = "scenes"))]
     pub fn example(name: &str) -> Self {
         Self::new(name.into())
+    }
+
+    /// The file that the person dropped on the window. More than one file is not an answer, so the person chooses again.
+    pub fn dropped(files: &ExternalPaths) -> Option<Self> {
+        match files.paths() {
+            [path] => Some(Self::new(path.clone())),
+            _ => None,
+        }
     }
 
     /// The name of the file, without its folder.
@@ -90,6 +98,16 @@ impl Work {
     ) -> impl Future<Output = Result<Zeroizing<String>, Fault>> + 'static {
         let path = target.path.clone();
         self.run(move |core| async move { core.make_copy(&path).await.map(Zeroizing::new) })
+    }
+
+    /// Reads a file for a study.
+    pub fn open_file(
+        &self,
+        study: ProposalId,
+        file: &Chosen,
+    ) -> impl Future<Output = Result<FileView, Fault>> + 'static {
+        let path = file.path.clone();
+        self.run(move |core| async move { core.open_file(&study, &path).await })
     }
 
     /// Goes on from a copy, with its key.

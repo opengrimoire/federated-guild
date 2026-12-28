@@ -387,7 +387,7 @@ impl FileDraft {
 }
 
 /// Reads a file of the person, but never more than the limit.
-fn read_file(path: &Path) -> Result<Vec<u8>> {
+pub(crate) fn read_file(path: &Path) -> Result<Vec<u8>> {
     use std::io::Read;
     let file = std::fs::File::open(path).map_err(|_| Fault::FileAccess)?;
     let mut bytes = Vec::new();

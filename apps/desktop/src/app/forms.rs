@@ -1,7 +1,7 @@
 //! The forms that a person can leave and find again.
 
 use gpui::{AppContext, Context, Entity, Subscription, Window};
-use guild_app::Fault;
+use guild_app::{Fault, ProposalId};
 
 use super::Shell;
 use super::route::{Opens, View};
@@ -10,6 +10,7 @@ use crate::app::settings::Settings;
 #[cfg(any(test, feature = "scenes"))]
 use crate::copies::Copies;
 use crate::copies::RestoreForm;
+use crate::file::FilePage;
 use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm};
 use crate::work::Loaded;
 
@@ -20,6 +21,8 @@ pub struct Forms {
     pub create: Option<Entity<CreateForm>>,
     pub restore: Option<Entity<RestoreForm>>,
     pub groups: Option<Entity<GroupsPage>>,
+    /// The page of the file for one study.
+    pub file: Option<(ProposalId, Entity<FilePage>)>,
     entered: Option<Subscription>,
     created: Option<Subscription>,
     opens: Option<Subscription>,
@@ -59,6 +62,12 @@ impl Shell {
             self.forms.create = Some(form);
         }
         self.prepare_groups(cx);
+        match self.route.view() {
+            View::File(study) => {
+                self.file_page(study, window, cx);
+            }
+            _ => self.forms.file = None,
+        }
         let (is_lost, is_known) = match self.desk.read(cx).overview() {
             Loaded::Fault(fault) => (can_restore(fault), true),
             Loaded::Ready(_) => (false, true),
@@ -98,6 +107,21 @@ impl Shell {
         let opens = cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx));
         self.forms.opens = Some(opens);
         self.forms.groups = Some(page.clone());
+        page
+    }
+
+    /// The page of the file for a study. It is there only while the person is in it. The core keeps the file, so the person finds it again.
+    pub fn file_page(
+        &mut self,
+        study: ProposalId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<FilePage> {
+        if let Some((_, page)) = (self.forms.file.as_ref()).filter(|(known, _)| *known == study) {
+            return page.clone();
+        }
+        let page = cx.new(|cx| FilePage::new(study, window, cx));
+        self.forms.file = Some((study, page.clone()));
         page
     }
 

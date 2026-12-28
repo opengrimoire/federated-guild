@@ -1,4 +1,6 @@
-//! A table of numbers that line up. The arrows go from cell to cell, and each cell can be copied.
+//! A table of numbers that line up, or of the texts of a file. The arrows go from cell to cell, and each cell can be copied. A table draws only the columns that the window shows, so a file with hundreds of columns is not slow.
+
+use std::ops::Range;
 
 use gpui::{
     App, ClipboardItem, Div, ElementId, Entity, FontWeight, IntoElement, KeyBinding, MouseButton,
@@ -12,6 +14,7 @@ use crate::parts::news::news;
 use crate::parts::recent::Recent;
 use crate::parts::scroll::Scrollbar;
 use crate::parts::style::{BODY, NOTE, TextStyles, same_width_digits};
+use crate::parts::tooltip::{TOOLTIP_DELAY, tooltip};
 use crate::texts::{common, language};
 use crate::theme::{t, theme, u};
 
@@ -25,6 +28,10 @@ const SIDE: f32 = 16.0;
 const LINE: f32 = 4.0;
 /// Space below the last row, for the scrollbar.
 const BAR: f32 = 10.0;
+/// Largest width of a text of a file. A longer one is cut, and its tooltip has all of it.
+const TEXT: f32 = 224.0;
+/// Height of the part that the window shows when the table gets the focus.
+const TOP: f32 = 32.0;
 
 /// Gives the tables their keys.
 pub fn bind(cx: &mut App) {
@@ -61,6 +68,16 @@ impl Cell {
         self.is_note = true;
         self
     }
+}
+
+/// What the columns after the first one have.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Kind {
+    /// Numbers, at the right of their column.
+    #[default]
+    Numbers,
+    /// Texts that somebody else wrote, at the left of their column. The first column counts the rows.
+    Texts,
 }
 
 /// The cell that the person chose, and the place of the table.
@@ -105,6 +122,67 @@ impl State {
         self.cell = Some(cell);
         self.copied.ends();
     }
+
+    /// Moves the table sideways until it shows a place, so the next frame draws the cell that is there.
+    fn show(&self, place: &Range<Pixels>) {
+        let width = self.scroll.bounds().size.width;
+        let mut offset = self.scroll.offset();
+        if place.end + offset.x > width {
+            offset.x = width - place.end;
+        }
+        if place.start + offset.x < px(0.0) {
+            offset.x = -place.start;
+        }
+        self.scroll.set_offset(offset);
+    }
+}
+
+/// Where each column begins, with the end of the last one.
+struct Columns(Vec<Pixels>);
+
+impl Columns {
+    fn new(widths: &[Pixels]) -> Self {
+        let mut at = px(0.0);
+        let starts = widths.iter().map(|width| {
+            let start = at;
+            at += *width;
+            start
+        });
+        let mut starts: Vec<_> = starts.collect();
+        starts.push(at);
+        Self(starts)
+    }
+
+    fn count(&self) -> usize {
+        self.0.len() - 1
+    }
+
+    fn whole(&self) -> Pixels {
+        self.0[self.count()]
+    }
+
+    /// The place of a cell in a row with so many cells. The last cell of a short row goes to the end of the table.
+    fn place(&self, column: usize, length: usize) -> Range<Pixels> {
+        let end = if column + 1 == length {
+            self.count()
+        } else {
+            column + 1
+        };
+        self.0[column]..self.0[end]
+    }
+
+    /// The part of the table that the window can show now, with as much again at each side for the next frames.
+    fn seen(&self, scroll: &ScrollHandle, window: &Window) -> Range<Pixels> {
+        let area = scroll.bounds().size.width;
+        // Before the first frame nobody knows the width of the table. It is never wider than the window.
+        let width = if area > px(0.0) {
+            area
+        } else {
+            window.viewport_size().width
+        };
+        let left = -scroll.offset().x;
+        (left - width)..(left + width + width)
+    }
 }
 
 /// A table with its name above. The first column names the rows, and the others have numbers.
@@ -115,6 +193,8 @@ pub struct Table {
     unit: Option<SharedString>,
     heads: Vec<SharedString>,
     rows: Vec<Vec<Cell>>,
+    kind: Kind,
+    strong: Option<usize>,
 }
 
 impl Table {
@@ -134,6 +214,8 @@ impl Table {
             unit: None,
             heads,
             rows,
+            kind: Kind::Numbers,
+            strong: None,
         }
     }
 
@@ -143,15 +225,37 @@ impl Table {
         self
     }
 
-    /// The width that each column needs for its longest text. Every row uses the same, so the columns line up.
-    fn widths(&self, window: &Window) -> Vec<Pixels> {
+    /// The table has the lines of a file: small texts at the left of their columns, after the number of the line.
+    pub fn texts(mut self) -> Self {
+        self.kind = Kind::Texts;
+        self
+    }
+
+    /// One row stands out, such as the line with the names of the columns.
+    pub fn strong(mut self, row: Option<usize>) -> Self {
+        self.strong = row;
+        self
+    }
+
+    /// The size of the text of the cells.
+    fn size(&self) -> f32 {
+        match self.kind {
+            Kind::Numbers => BODY,
+            Kind::Texts => NOTE,
+        }
+    }
+
+    /// The width that each text needs. Every row uses the widest of its column, so the columns line up.
+    fn text_widths(&self, window: &Window) -> Vec<Vec<Pixels>> {
         let mut style = window.text_style();
         style.font_features = same_width_digits();
         let rem = window.rem_size();
-        let width = |text: &SharedString, size: f32| {
+        let width = |text: &SharedString, size: f32, weight: FontWeight| {
+            let mut font = style.font();
+            font.weight = weight;
             let run = TextRun {
                 len: text.len(),
-                font: style.font(),
+                font,
                 color: style.color,
                 background_color: None,
                 underline: None,
@@ -161,18 +265,48 @@ impl Table {
             let line = window
                 .text_system()
                 .shape_line(text.clone(), size, &[run], None);
-            line.width
+            // A width with a part of a pixel can break the text.
+            line.width.ceil()
         };
+        let heads = self.heads.iter();
+        let heads = heads.map(|head| width(head, NOTE, FontWeight::NORMAL));
+        let rows = self.rows.iter().enumerate().map(|(row, cells)| {
+            let weight = if self.strong == Some(row) {
+                FontWeight::SEMIBOLD
+            } else {
+                FontWeight::NORMAL
+            };
+            let cells = cells.iter().map(|cell| {
+                if cell.is_note {
+                    px(0.0)
+                } else {
+                    width(&cell.text, self.size(), weight)
+                }
+            });
+            cells.collect()
+        });
+        std::iter::once(heads.collect()).chain(rows).collect()
+    }
+
+    /// The width of each column: its widest text, but never more than the limit for a text of a file.
+    fn widths(&self, texts: &[Vec<Pixels>], window: &Window) -> Vec<Pixels> {
+        let rem = window.rem_size();
         let sides = u(SIDE * 2.0).to_pixels(rem);
-        (self.heads.iter().enumerate())
-            .map(|(column, head)| {
-                let texts = self.rows.iter().filter_map(|row| row.get(column));
-                let widest = texts
-                    .filter(|cell| !cell.is_note)
-                    .map(|cell| width(&cell.text, BODY))
-                    .fold(width(head, NOTE), Pixels::max);
-                // A width with a part of a pixel can break the text.
-                widest.ceil() + sides
+        let limit = match self.kind {
+            Kind::Numbers => Pixels::MAX,
+            Kind::Texts => u(TEXT).to_pixels(rem),
+        };
+        let count = self.heads.len();
+        (0..count)
+            .map(|column| {
+                // A short line of a file, such as a title above the table, does not make a column wide. Its last text has the rest of the table.
+                let counts = |row: &&Vec<Pixels>| {
+                    self.kind == Kind::Numbers || row.len() == count || column + 1 < row.len()
+                };
+                let rows = texts.iter().filter(counts);
+                let widths = rows.filter_map(|row| row.get(column));
+                let widest = widths.fold(px(0.0), |widest, width| widest.max(*width));
+                widest.min(limit) + sides
             })
             .collect()
     }
@@ -183,10 +317,14 @@ impl RenderOnce for Table {
         let colors = theme(cx);
         let state = window.use_keyed_state((self.id.clone(), "state"), cx, |_, _| State::default());
         let focus = own_focus(&self.id, window, cx);
-        let widths = self.widths(window);
-        let whole = widths.iter().fold(px(0.0), |sum, width| sum + *width);
+        let text_widths = self.text_widths(window);
+        let widths = self.widths(&text_widths, window);
+        let columns = Columns::new(&widths);
+        let whole = columns.whole();
+        let limit = u(TEXT).to_pixels(window.rem_size());
+        let sides = u(SIDE * 2.0).to_pixels(window.rem_size());
         let lengths: Vec<usize> = self.rows.iter().map(Vec::len).collect();
-        let columns = self.heads.len();
+        let count = self.heads.len();
         let (chosen, is_copied, scroll) = {
             let state = state.read(cx);
             (
@@ -195,6 +333,10 @@ impl RenderOnce for Table {
                 state.scroll.clone(),
             )
         };
+        let seen = columns.seen(&scroll, window);
+        let is_seen = |place: &Range<Pixels>| place.end > seen.start && place.start < seen.end;
+        // An empty place stands for the columns that the window does not show.
+        let rest = |width: Pixels| (width > px(0.0)).then(|| div().flex_none().w(width));
         let copied = chosen.map(|(row, column)| self.rows[row][column].text.clone());
         let line = |row: usize| {
             div()
@@ -205,64 +347,100 @@ impl RenderOnce for Table {
                 .min_w(whole)
                 .w_full()
         };
-        let heads = self.heads.iter().enumerate().map(|(column, head)| {
-            place(column, widths[column])
-                .id(("head", column))
-                .role(Role::ColumnHeader)
-                .aria_label(head.clone())
-                .aria_row_index(0_usize)
-                .aria_column_index(column)
-                .note()
-                .text_color(colors.text_2)
-                .child(head.clone())
-        });
+        let kind = self.kind;
+        let mut before = whole;
+        let mut after = whole;
+        let heads: Vec<_> = (self.heads.iter().enumerate())
+            .filter_map(|(column, head)| {
+                let at = columns.place(column, count + 1);
+                is_seen(&at).then(|| {
+                    before = before.min(at.start);
+                    after = whole - at.end;
+                    place(column, widths[column], kind)
+                        .id(("head", column))
+                        .role(Role::ColumnHeader)
+                        .aria_label(head.clone())
+                        .aria_row_index(0_usize)
+                        .aria_column_index(column)
+                        .note()
+                        .text_color(colors.text_2)
+                        .child(head.clone())
+                })
+            })
+            .collect();
         let heads = line(0)
             .items_end()
             .border_b_1()
             .border_color(colors.rule_strong)
-            .children(heads);
+            .children(rest(before))
+            .children(heads)
+            .children(rest(after.min(whole - before)));
         let rows = self.rows.iter().enumerate().map(|(row, cells)| {
-            let cells = cells.iter().enumerate().map(|(column, cell)| {
-                let is_last = column + 1 == cells.len();
-                let covers = if is_last { columns - column } else { 1 };
-                let width = widths[column..column + covers]
-                    .iter()
-                    .fold(px(0.0), |sum, width| sum + *width);
-                // The free width goes to all columns in the same way.
-                let share = f32::from(u16::try_from(covers).unwrap_or(u16::MAX));
-                let area = place(column, width).flex_grow(share);
-                let is_chosen = chosen == Some((row, column));
-                text_of(area, cell, cx)
-                    .id(("cell", column))
-                    .debug_selector(move || format!("cell-{row}-{column}"))
-                    .role(if column == 0 {
-                        Role::RowHeader
+            let is_strong = self.strong == Some(row);
+            let mut before = whole;
+            let mut after = whole;
+            let cells: Vec<_> = (cells.iter().enumerate())
+                .filter_map(|(column, cell)| {
+                    let at = columns.place(column, cells.len());
+                    if !is_seen(&at) {
+                        return None;
+                    }
+                    before = before.min(at.start);
+                    after = whole - at.end;
+                    let covers = if column + 1 == cells.len() {
+                        count - column
                     } else {
-                        Role::Cell
-                    })
-                    .aria_label(cell.text.clone())
-                    .aria_row_index(row + 1)
-                    .aria_column_index(column)
-                    .when(is_chosen, |area| {
-                        area.aria_active_descendant()
-                            .bg(colors.selection)
-                            .child(reveal(&state))
-                    })
-                    .on_mouse_down(MouseButton::Left, {
-                        let (state, focus) = (state.clone(), focus.clone());
-                        move |_, window, cx| {
-                            window.focus(&focus, cx);
-                            state.update(cx, |state, cx| {
-                                state.choose((row, column));
-                                cx.notify();
-                            });
-                        }
-                    })
-            });
+                        1
+                    };
+                    // The free width goes to all columns in the same way.
+                    let share = f32::from(u16::try_from(covers).unwrap_or(u16::MAX));
+                    let area = place(column, at.end - at.start, kind).flex_grow(share);
+                    let is_chosen = chosen == Some((row, column));
+                    let room = (at.end - at.start - sides).min(limit);
+                    let is_cut = kind == Kind::Texts && text_widths[row + 1][column] > room;
+                    let cell = text_of(area, cell, kind, column, cx)
+                        .id(("cell", column))
+                        .debug_selector(move || format!("cell-{row}-{column}"))
+                        .role(if column == 0 {
+                            Role::RowHeader
+                        } else {
+                            Role::Cell
+                        })
+                        .aria_label(cell.text.clone())
+                        .aria_row_index(row + 1)
+                        .aria_column_index(column)
+                        .when(is_cut, |area| {
+                            let text = cell.text.clone();
+                            area.tooltip(move |_, cx| tooltip(text.clone(), cx))
+                                .tooltip_show_delay(TOOLTIP_DELAY)
+                        })
+                        .when(is_chosen, |area| {
+                            area.aria_active_descendant()
+                                .bg(colors.selection)
+                                .child(reveal(&state))
+                        })
+                        .on_mouse_down(MouseButton::Left, {
+                            let (state, focus) = (state.clone(), focus.clone());
+                            move |_, window, cx| {
+                                window.focus(&focus, cx);
+                                state.update(cx, |state, cx| {
+                                    state.choose((row, column));
+                                    cx.notify();
+                                });
+                            }
+                        });
+                    Some(cell)
+                })
+                .collect();
             line(row + 1)
                 .border_b_1()
                 .border_color(colors.rule)
+                .when(is_strong, |line| {
+                    line.font_weight(FontWeight::SEMIBOLD).bg(colors.hover)
+                })
+                .children(rest(before))
                 .children(cells)
+                .children(rest(after.min(whole - before)))
         });
         let area = div()
             .id("area")
@@ -280,10 +458,19 @@ impl RenderOnce for Table {
             .role(Role::Table)
             .aria_label(self.name.clone())
             .aria_row_count(self.rows.len() + 1)
-            .aria_column_count(columns)
+            .aria_column_count(count)
             .key_context(CONTEXT)
             .track_focus(&focus)
-            .child(place_of(&focus))
+            // A table can be higher than the window, so its place for the focus is its top. A chosen cell shows itself.
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .h(u(TOP))
+                    .child(place_of(&focus)),
+            )
             .relative()
             .rounded(u(6.0))
             .border_1()
@@ -294,6 +481,9 @@ impl RenderOnce for Table {
                 move |action: &ScrollBy, _, cx| {
                     state.update(cx, |state, cx| {
                         state.go(action.0, &lengths);
+                        if let Some((row, column)) = state.cell(&lengths) {
+                            state.show(&columns.place(column, lengths[row]));
+                        }
                         cx.notify();
                     });
                 }
@@ -350,8 +540,12 @@ impl RenderOnce for Table {
     }
 }
 
-/// The place of a cell. The names of the rows are at the left, and the numbers at the right.
-fn place(column: usize, width: Pixels) -> Div {
+/// The place of a cell. The names of the rows are at the left, and the numbers at the right. The lines of a file have their number at the right, and their texts at the left.
+fn place(column: usize, width: Pixels, kind: Kind) -> Div {
+    let is_at_end = match kind {
+        Kind::Numbers => column > 0,
+        Kind::Texts => column == 0,
+    };
     div()
         .flex()
         .flex_grow(1.0)
@@ -360,23 +554,34 @@ fn place(column: usize, width: Pixels) -> Div {
         .min_w_0()
         .px(u(SIDE))
         .py(u(LINE))
-        .when(column > 0, |cell| cell.justify_end().text_right())
+        .when(is_at_end, |cell| cell.justify_end().text_right())
 }
 
 /// The text of a cell.
-fn text_of(area: Div, cell: &Cell, cx: &App) -> Div {
+fn text_of(area: Div, cell: &Cell, kind: Kind, column: usize, cx: &App) -> Div {
     let colors = theme(cx);
-    area.relative()
-        .map(|area| {
-            if cell.is_note {
-                // On the same line as the name of its row.
-                area.text_size(t(NOTE)).text_color(colors.text_2)
-            } else {
-                area.numbers().whitespace_nowrap()
-            }
-        })
-        .when(cell.is_own, |area| area.text_color(colors.own))
-        .child(cell.text.clone())
+    let area = area
+        .relative()
+        .when(cell.is_own, |area| area.text_color(colors.own));
+    match kind {
+        // On the same line as the name of its row.
+        Kind::Numbers if cell.is_note => area
+            .text_size(t(NOTE))
+            .text_color(colors.text_2)
+            .child(cell.text.clone()),
+        Kind::Numbers => area.numbers().whitespace_nowrap().child(cell.text.clone()),
+        Kind::Texts => area
+            .numbers()
+            .note()
+            .when(column == 0, |area| area.text_color(colors.text_2))
+            .child(
+                div()
+                    .min_w_0()
+                    .max_w(u(TEXT))
+                    .truncate()
+                    .child(cell.text.clone()),
+            ),
+    }
 }
 
 /// Scrolls until the chosen cell is visible, after a key. It is a child of the cell.
@@ -411,7 +616,6 @@ fn reveal(state: &Entity<State>) -> impl IntoElement + use<> {
     .absolute()
     .inset_0()
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

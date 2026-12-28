@@ -2,7 +2,10 @@
 
 use std::path::Path;
 
-use guild_app::{About, App, Fault, GroupId, Invited, NewGroup, Overview, Preferences, Setting};
+use guild_app::{
+    About, Answer, App, Fault, FileView, GroupId, Invited, NewGroup, Overview, Preferences,
+    ProposalId, Setting, StudyPage,
+};
 use tokio::sync::watch;
 
 #[cfg(any(test, feature = "scenes"))]
@@ -12,7 +15,7 @@ use crate::scenes::Example;
 pub enum Core {
     App(Box<App>),
     #[cfg(any(test, feature = "scenes"))]
-    Example(Example),
+    Example(Box<Example>),
 }
 
 /// Both cores answer each action with the same types.
@@ -71,6 +74,14 @@ actions! {
     (async) make_copy(target: &Path) -> Result<String, Fault>;
     /// Puts a copy in the place of the data.
     (async) restore(copy: &Path, key: &str) -> Result<(), Fault>;
+    /// One study with everything that a person needs to decide.
+    (async) study(id: &ProposalId) -> Result<StudyPage, Fault>;
+    /// Opens a file for a study and suggests a connection. It takes the place of the file before.
+    (async) open_file(study: &ProposalId, path: &Path) -> Result<FileView, Fault>;
+    /// The file that is open now for a study.
+    (async) file(study: &ProposalId) -> Option<FileView>;
+    /// Applies one choice of the person about the open file.
+    (async) answer(study: &ProposalId, revision: u32, answer: Answer) -> Result<FileView, Fault>;
     /// Closes the data for good.
     (async) close();
 }

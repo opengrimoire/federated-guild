@@ -1,14 +1,17 @@
 //! A core with invented answers. It keeps nothing and speaks with nobody.
 
+mod file;
 mod groups;
 
 use std::future::pending;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use guild_app::examples::OpenFile;
 use guild_app::{
-    About, Fault, GroupId, GroupView, Invited, KeyPlace, NewGroup, Overview, Preferences, Setting,
+    About, Answer, Fault, FileView, GroupId, GroupView, Invited, KeyPlace, NewGroup, Overview,
+    Preferences, ProposalId, Setting, Situation, StudyLine, StudyPage,
 };
 use tokio::sync::watch;
 
@@ -18,6 +21,8 @@ const FOLDER: &str = "/home/ana/.local/share/org.opengrimoire.guild";
 pub const INVITATION: &str = "guild1-6f0a";
 /// The only key that opens a copy in the example.
 pub const COPY_KEY: &str = "4f1c2a9be07d35886a1f0c3d7e92b45514c08fd6a37be2901c5d6f7a8b9c0d1e";
+
+pub use file::{PICTURE, SALES};
 
 /// How an example starts.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -46,6 +51,10 @@ pub struct Example {
     is_restored: AtomicBool,
     overview: watch::Sender<Overview>,
     preferences: Mutex<Preferences>,
+    /// The file that the person connects now.
+    file: Mutex<Option<OpenFile>>,
+    /// The last revision of a file.
+    revision: AtomicU32,
 }
 
 impl Example {
@@ -78,6 +87,8 @@ impl Example {
             is_restored: AtomicBool::new(false),
             overview: watch::Sender::new(overview),
             preferences: Mutex::new(preferences),
+            file: Mutex::new(None),
+            revision: AtomicU32::new(0),
         }
     }
 
@@ -203,4 +214,67 @@ impl Example {
 
     #[expect(clippy::unused_async, reason = "the real core waits for its database")]
     pub async fn close(&self) {}
+}
+
+/// The connection of a file.
+impl Example {
+    fn open(&self) -> MutexGuard<'_, Option<OpenFile>> {
+        self.file.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn next_revision(&self) -> u32 {
+        self.revision.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    fn line(&self, id: &ProposalId) -> Result<StudyLine, Fault> {
+        let overview = self.overview.borrow();
+        let study = overview.studies.iter().find(|study| study.id == *id);
+        study.cloned().ok_or(Fault::Unknown)
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core reads its database")]
+    pub async fn study(&self, id: &ProposalId) -> Result<StudyPage, Fault> {
+        let line = self.line(id)?;
+        let overview = self.overview.borrow();
+        let group = overview.groups.iter().find(|group| group.id == line.group);
+        Ok(file::page(line, group.ok_or(Fault::Unknown)?))
+    }
+
+    /// Reads an invented file by its name, and every other file from the disk.
+    #[expect(clippy::unused_async, reason = "the real core reads on another thread")]
+    pub async fn open_file(&self, study: &ProposalId, path: &Path) -> Result<FileView, Fault> {
+        let line = self.line(study)?;
+        if !matches!(line.situation, Situation::Proposed | Situation::Declined) {
+            return Err(Fault::Changed);
+        }
+        let content = file::content(&line.title);
+        let revision = self.next_revision();
+        let file = match file::invented(path) {
+            Some((name, bytes)) => OpenFile::open(*study, content, name, bytes, revision),
+            None => OpenFile::read(*study, content, path, revision),
+        }?;
+        let view = file.view();
+        *self.open() = Some(file);
+        Ok(view)
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core waits for its file")]
+    pub async fn file(&self, study: &ProposalId) -> Option<FileView> {
+        let file = self.open();
+        let file = file.as_ref().filter(|file| file.is_for(study));
+        file.map(OpenFile::view)
+    }
+
+    #[expect(clippy::unused_async, reason = "the real core reads on another thread")]
+    pub async fn answer(
+        &self,
+        study: &ProposalId,
+        revision: u32,
+        answer: Answer,
+    ) -> Result<FileView, Fault> {
+        let mut file = self.open();
+        let file = file.as_mut().filter(|file| file.is_for(study));
+        let file = file.ok_or(Fault::Changed)?;
+        file.answer(revision, answer, self.next_revision())
+    }
 }

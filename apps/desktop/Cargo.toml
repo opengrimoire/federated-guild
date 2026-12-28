@@ -10,7 +10,7 @@ publish.workspace = true
 
 [features]
 # Example pages for images and for checks from outside. The app that ships does not have them.
-scenes = []
+scenes = ["guild-app/examples"]
 
 [dependencies]
 dirs.workspace = true
@@ -35,6 +35,7 @@ serde_json.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
+guild-app = { workspace = true, features = ["examples"] }
 guild-lab.workspace = true
 serde_json.workspace = true
 
