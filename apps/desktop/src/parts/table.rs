@@ -9,6 +9,7 @@ use gpui::{
 use crate::app::keys::{ScrollBy, Step};
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::news::news;
+use crate::parts::recent::Recent;
 use crate::parts::scroll::Scrollbar;
 use crate::parts::style::{BODY, NOTE, TextStyles, same_width_digits};
 use crate::texts::{common, language};
@@ -34,7 +35,7 @@ pub fn bind(cx: &mut App) {
 }
 
 /// What a cell shows.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default)]
 pub struct Cell {
     text: SharedString,
     is_own: bool,
@@ -66,7 +67,7 @@ impl Cell {
 #[derive(Default)]
 struct State {
     cell: Option<(usize, usize)>,
-    is_copied: bool,
+    copied: Recent,
     /// The next frame has to show the cell.
     reveals: bool,
     scroll: ScrollHandle,
@@ -102,7 +103,7 @@ impl State {
 
     fn choose(&mut self, cell: (usize, usize)) {
         self.cell = Some(cell);
-        self.is_copied = false;
+        self.copied.ends();
     }
 }
 
@@ -121,8 +122,12 @@ impl Table {
         id: impl Into<ElementId>,
         name: impl Into<SharedString>,
         heads: Vec<SharedString>,
-        rows: Vec<Vec<Cell>>,
+        mut rows: Vec<Vec<Cell>>,
     ) -> Self {
+        for row in &mut rows {
+            debug_assert!(row.len() <= heads.len(), "a cell without a head");
+            row.truncate(heads.len());
+        }
         Self {
             id: id.into(),
             name: name.into(),
@@ -184,7 +189,11 @@ impl RenderOnce for Table {
         let columns = self.heads.len();
         let (chosen, is_copied, scroll) = {
             let state = state.read(cx);
-            (state.cell(&lengths), state.is_copied, state.scroll.clone())
+            (
+                state.cell(&lengths),
+                state.copied.is_shown(),
+                state.scroll.clone(),
+            )
         };
         let copied = chosen.map(|(row, column)| self.rows[row][column].text.clone());
         let line = |row: usize| {
@@ -258,6 +267,7 @@ impl RenderOnce for Table {
         let area = div()
             .id("area")
             .overflow_x_scroll()
+            .restrict_scroll_to_axis()
             .track_scroll(&scroll)
             .w_full()
             .pb(u(BAR))
@@ -266,7 +276,7 @@ impl RenderOnce for Table {
             .child(heads)
             .children(rows);
         let table = div()
-            .id(self.id)
+            .id(self.id.clone())
             .role(Role::Table)
             .aria_label(self.name.clone())
             .aria_row_count(self.rows.len() + 1)
@@ -294,8 +304,7 @@ impl RenderOnce for Table {
                     if let Some(text) = &copied {
                         cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
                         state.update(cx, |state, cx| {
-                            state.is_copied = true;
-                            cx.notify();
+                            state.copied.starts(|state| &mut state.copied, cx);
                         });
                     }
                 }
@@ -324,7 +333,7 @@ impl RenderOnce for Table {
                             .child(self.name),
                     )
                     .child(
-                        news("copied", copied_news)
+                        news((self.id.clone(), "copied"), copied_news)
                             .flex_none()
                             .note()
                             .text_color(colors.text_2),

@@ -97,7 +97,7 @@ fn open<'a>(
     cx
 }
 
-/// Every part that needs a name has one, and everything that takes the keyboard is a known control.
+/// Every part that needs a name has one.
 fn check_names(tree: &Tree, at: &str) {
     for id in tree.order() {
         let node = tree.node(id);
@@ -108,7 +108,7 @@ fn check_names(tree: &Tree, at: &str) {
     }
 }
 
-/// The tab key visits each control once, in the order of reading, and each one is visible then.
+/// The tab key visits each control once, in the order of reading, and each one is visible then. It stops at nothing else.
 fn check_keyboard(window: Size<Pixels>, at: &str, cx: &mut VisualTestContext) {
     let stops = Tree::of(cx).stops();
     let inside = Bounds::new(gpui::point(px(0.0), px(0.0)), window);

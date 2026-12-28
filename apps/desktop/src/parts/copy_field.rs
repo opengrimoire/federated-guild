@@ -8,8 +8,9 @@ use gpui::{
 use crate::parts::button::Button;
 use crate::parts::field::{Field, FieldEvent, Lines, TextField};
 use crate::parts::news::news;
+use crate::parts::recent::Recent;
 use crate::parts::style::TextStyles;
-use crate::texts::{common, language};
+use crate::texts::{Language, common, language};
 use crate::theme::{theme, u};
 
 /// Rows of the text before it scrolls inside.
@@ -18,11 +19,14 @@ const ROWS: u16 = 8;
 /// The text is in the clipboard, by the button or by the keyboard.
 pub struct Copied;
 
+/// The name of the text. The language can change while it is there.
+type Label = Box<dyn Fn(Language) -> SharedString>;
+
 /// A text to copy.
 pub struct CopyField {
-    label: SharedString,
+    label: Label,
     text: Entity<Field>,
-    is_copied: bool,
+    copied: Recent,
     _copies: Subscription,
 }
 
@@ -30,7 +34,7 @@ impl EventEmitter<Copied> for CopyField {}
 
 impl CopyField {
     pub fn new(
-        label: impl Into<SharedString>,
+        label: impl Fn(Language) -> SharedString + 'static,
         text: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -48,17 +52,16 @@ impl CopyField {
             }
         });
         Self {
-            label: label.into(),
+            label: Box::new(label),
             text: field,
-            is_copied: false,
+            copied: Recent::default(),
             _copies: copies,
         }
     }
 
     fn copied(&mut self, cx: &mut Context<Self>) {
-        self.is_copied = true;
+        self.copied.starts(|field| &mut field.copied, cx);
         cx.emit(Copied);
-        cx.notify();
     }
 
     fn copy(&mut self, cx: &mut Context<Self>) {
@@ -77,13 +80,16 @@ impl Focusable for CopyField {
 impl Render for CopyField {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let language = language(cx);
-        let copied = self.is_copied.then(|| common::copied(language).into());
+        let copied = self
+            .copied
+            .is_shown()
+            .then(|| common::copied(language).into());
         div()
             .flex()
             .flex_col()
             .gap(u(8.0))
             .w_full()
-            .child(TextField::new(&self.text, self.label.clone()))
+            .child(TextField::new(&self.text, (self.label)(language)))
             .child(
                 div()
                     .flex()

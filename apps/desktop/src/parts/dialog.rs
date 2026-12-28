@@ -2,7 +2,7 @@
 
 use gpui::{
     AnyElement, App, ClickEvent, Deferred, FocusHandle, IntoElement, ParentElement, Role,
-    SharedString, Stateful, Window, anchored, deferred, div, prelude::*,
+    ScrollHandle, SharedString, Stateful, Window, anchored, deferred, div, prelude::*,
 };
 
 use crate::app::keys::{Back, CloseApp, NextControl, PreviousControl};
@@ -11,6 +11,7 @@ use crate::parts::button::{Button, Look};
 use crate::parts::focus::{focus_next_inside, focus_previous_inside};
 use crate::parts::frame::{inside, round_as_window};
 use crate::parts::popup::POPUP;
+use crate::parts::scroll::{Scroll, keys_scroll};
 use crate::parts::style::TextStyles;
 use crate::texts::{common, language};
 use crate::theme::{theme, u};
@@ -23,6 +24,8 @@ const DIALOG: usize = 2;
 const QUESTION: usize = POPUP + 2;
 /// Width of a question.
 const QUESTION_WIDTH: f32 = 448.0;
+/// Space at each side of the texts of a question.
+const TEXTS_SIDE: f32 = 32.0;
 /// Width of a large dialog.
 const LARGE: f32 = 1280.0;
 /// Part of the height of the window that a large dialog uses.
@@ -82,8 +85,8 @@ pub fn question(
     focus: &FocusHandle,
     stay: impl Fn(&mut Window, &mut App) + Clone + 'static,
     accept: impl Fn(&mut Window, &mut App) + Clone + 'static,
-    window: &Window,
-    cx: &App,
+    window: &mut Window,
+    cx: &mut App,
 ) -> AnyElement {
     let language = language(cx);
     let Question {
@@ -92,11 +95,24 @@ pub fn question(
         no,
         yes,
     } = question;
+    let scroll = window
+        .use_keyed_state("question-scroll", cx, |_, _| ScrollHandle::new())
+        .read(cx)
+        .clone();
+    let texts = div()
+        .id("texts")
+        .child(div().section().child(title.clone()))
+        .children(why.clone().map(|why| {
+            div()
+                .pt(u(8.0))
+                .body()
+                .text_color(theme(cx).text_2)
+                .child(why)
+        }));
     let (press_no, press_yes, itself) = (stay.clone(), accept.clone(), focus.clone());
-    let panel = div()
-        .id("question")
+    let panel = keys_scroll(div().id("question"), &scroll, window.current_view())
         .w(u(QUESTION_WIDTH))
-        .px(u(32.0))
+        .px(u(TEXTS_SIDE))
         .py(u(20.0))
         .flex()
         .flex_col()
@@ -112,18 +128,19 @@ pub fn question(
             }
         })
         .on_action(|_: &CloseApp, _, _| {})
-        .when_some(why.clone(), |panel, why| panel.aria_description(why))
+        .when_some(why, |panel, why| panel.aria_description(why))
+        // With large text the answers stay visible and the texts scroll.
         .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(u(8.0))
-                .child(div().section().child(title.clone()))
-                .children(why.map(|why| div().body().text_color(theme(cx).text_2).child(why))),
+            Scroll::new("question-texts", texts)
+                .track(&scroll)
+                .outside(TEXTS_SIDE)
+                .without_focus()
+                .floating(),
         )
         .child(
             div()
                 .flex()
+                .flex_none()
                 .flex_wrap()
                 .gap(u(8.0))
                 .child(

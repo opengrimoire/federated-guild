@@ -94,7 +94,7 @@ impl Engine {
         let Self { runtime, work } = self;
         runtime.block_on(async {
             let finished = tokio::time::timeout(LONGEST_END, work.busy.write()).await;
-            // No action starts while this is held.
+            // No action starts while this is held. After the limit nothing holds it, and the core itself refuses what comes after its end.
             let _end = finished.ok();
             let _ = tokio::time::timeout(LONGEST_END, work.core.close()).await;
         });
@@ -122,9 +122,12 @@ impl Work {
         settings.push_back(setting);
         drop(settings);
         self.run(move |core| async move {
-            // Each action saves the oldest one, whatever action the system starts first.
-            let _turn = unsaved.turn.lock().unwrap_or_else(PoisonError::into_inner);
-            first(&unsaved.settings).map_or(Ok(()), |setting| core.save_setting(setting))
+            // A slow disk must not hold up the other actions of this thread.
+            tokio::task::block_in_place(|| {
+                // Each action saves the oldest one, whatever action the system starts first.
+                let _turn = unsaved.turn.lock().unwrap_or_else(PoisonError::into_inner);
+                first(&unsaved.settings).map_or(Ok(()), |setting| core.save_setting(setting))
+            })
         })
     }
 

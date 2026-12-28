@@ -22,7 +22,7 @@ enum Kind {
     Removed,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 struct Content {
     text: String,
     /// Where the selection started.
@@ -31,8 +31,7 @@ struct Content {
     head: usize,
 }
 
-/// A text that a person changes.
-#[derive(Debug)]
+/// A text that a person changes. It has no `Debug`, so that nothing prints it.
 pub struct Writing {
     lines: Lines,
     /// The largest number of characters.

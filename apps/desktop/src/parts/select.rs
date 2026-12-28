@@ -9,7 +9,8 @@ use gpui::{
 
 use crate::app::keys::{ScrollBy, Step};
 use crate::assets::Icon;
-use crate::parts::button::DISABLED;
+use crate::parts::cut::cut;
+use crate::parts::disabled::{DISABLED, says_disabled};
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::icon::icon;
 use crate::parts::labelled::Around;
@@ -212,9 +213,8 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
             .child(
                 div()
                     .min_w_0()
-                    .truncate()
                     .when(chosen.is_none(), |text| text.text_color(colors.text_3))
-                    .child(shown),
+                    .child(cut("name", shown)),
             )
             .child(
                 icon(Icon::Down)
@@ -222,6 +222,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
                     .turned(is_open)
                     .text_color(colors.text_2),
             );
+        let control = says_disabled(control, self.is_disabled);
         // The list stands beside the control, because the text of the control has another opacity and size.
         let control = div()
             .relative()

@@ -162,8 +162,9 @@ fn the_pointer_chooses_and_closes(cx: &mut TestAppContext) {
     let outside = menu.bottom_right() + gpui::point(gpui::px(20.0), gpui::px(20.0));
     cx.simulate_mouse_down(outside, MouseButton::Left, Modifiers::default());
     assert!(list(cx).is_none());
-    press("down enter", cx);
-    assert_eq!(read(&page, cx, |page| page.decimals), 4);
+    // The focus came back, and the list opens on the value.
+    press("down down enter", cx);
+    assert_eq!(read(&page, cx, |page| page.decimals), 5);
 }
 
 #[gpui::test]
@@ -299,4 +300,60 @@ fn a_field_a_list_and_a_button_have_the_same_height(cx: &mut TestAppContext) {
         assert_eq!(heights[0], heights[1], "field and list at {size}");
         assert_eq!(heights[1], heights[2], "list and button at {size}");
     }
+}
+
+#[gpui::test]
+fn the_wheel_over_a_narrow_table_moves_the_page_and_not_the_columns(cx: &mut TestAppContext) {
+    let (_, cx) = page(cx);
+    cx.simulate_resize(gpui::size(gpui::px(480.0), gpui::px(1600.0)));
+    frames(cx);
+    let left = |cx: &mut VisualTestContext| cx.debug_bounds("cell-0-0").unwrap().left();
+    let before = left(cx);
+    let position = cx.debug_bounds("cell-0-0").unwrap().center();
+    for _ in 0..3 {
+        cx.simulate_event(gpui::ScrollEvent {
+            position,
+            delta: gpui::ScrollDelta::Lines(gpui::point(0.0, -3.0)),
+            ..Default::default()
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(1));
+        frames(cx);
+    }
+    assert_eq!(left(cx), before);
+}
+
+#[gpui::test]
+fn a_press_in_a_list_leaves_the_letters_in_its_search(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    go(&page, PERIOD, cx);
+    press("down", cx);
+    let menu = list(cx).unwrap();
+    // The edge of the list is not a line.
+    let edge = gpui::point(menu.center().x, menu.bottom() - gpui::px(3.0));
+    cx.simulate_mouse_down(edge, MouseButton::Left, Modifiers::default());
+    assert!(list(cx).is_some());
+    cx.simulate_input("march 2021");
+    press("enter", cx);
+    let period = read(&page, cx, |page| page.period);
+    assert_eq!(period.to_string(), "2021-03");
+}
+
+#[gpui::test]
+fn a_second_copy_is_news_again(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    go(&page, 2, cx);
+    let is_said = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        let tree = cx.update(|window, _| window.debug_a11y_tree_json());
+        tree.unwrap().contains("Copied")
+    };
+    cx.simulate_accessibility_activation();
+    for _ in 0..2 {
+        assert!(!is_said(cx));
+        press("enter", cx);
+        assert!(is_said(cx));
+        cx.executor().advance_clock(crate::parts::recent::WHILE);
+    }
+    assert!(!is_said(cx));
 }

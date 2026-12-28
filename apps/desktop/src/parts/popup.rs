@@ -7,6 +7,7 @@ use gpui::{
 };
 
 use crate::parts::frame::inside;
+use crate::parts::scroll::stop_scrolling;
 use crate::theme::{theme, u};
 
 /// Layer of a popup, which can be on a dialog.
@@ -65,7 +66,11 @@ pub fn popup(
                             cx.stop_propagation();
                             close(window, cx);
                         })
-                        .on_scroll(move |_, window, cx| scrolled(window, cx)),
+                        .on_scroll(move |_, window, cx| {
+                            // The rest of the movement belongs to nobody.
+                            stop_scrolling(cx);
+                            scrolled(window, cx);
+                        }),
                 ),
             )
             .with_priority(POPUP),

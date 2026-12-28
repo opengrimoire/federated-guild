@@ -7,6 +7,7 @@ use gpui::{
     prelude::*, px,
 };
 
+use crate::app::keys::Back;
 use crate::assets::Icon;
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::icon::icon;
@@ -37,7 +38,13 @@ impl RenderOnce for Help {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = theme(cx);
         let focus = own_focus(&self.id, window, cx);
-        let is_shown = focus.is_focused(window) && window.last_input_was_keyboard();
+        let is_reached = focus.is_focused(window) && window.last_input_was_keyboard();
+        // The key to go back hides the explanation until the keyboard comes again.
+        let is_hidden = window.use_keyed_state((self.id.clone(), "hidden"), cx, |_, _| false);
+        if !is_reached {
+            is_hidden.update(cx, |is_hidden, _| *is_hidden = false);
+        }
+        let is_shown = is_reached && !*is_hidden.read(cx);
         let shown = self.text.clone();
         div()
             .id(self.id)
@@ -61,11 +68,22 @@ impl RenderOnce for Help {
                     .tooltip_show_delay(DELAY)
             })
             .when(is_shown, |mark| {
-                mark.child(
-                    deferred(anchored().snap_to_window_with_margin(px(8.0)).child(
-                        tooltip_text(None, self.text, cx).debug_selector(|| "explanation".into()),
-                    ))
-                    .with_priority(POPUP),
+                mark.on_action(move |_: &Back, _, cx| {
+                    is_hidden.update(cx, |is_hidden, cx| {
+                        *is_hidden = true;
+                        cx.notify();
+                    });
+                })
+                .child(
+                    div().absolute().left_0().top_full().child(
+                        deferred(
+                            anchored().snap_to_window_with_margin(px(8.0)).child(
+                                tooltip_text(None, self.text, cx)
+                                    .debug_selector(|| "explanation".into()),
+                            ),
+                        )
+                        .with_priority(POPUP),
+                    ),
                 )
             })
     }

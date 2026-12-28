@@ -7,10 +7,10 @@ use gpui::{
 };
 
 use crate::app::keys::{ScrollBy, Step};
-use crate::parts::button::DISABLED;
+use crate::parts::disabled::{DISABLED, says_disabled};
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::labelled::Around;
-use crate::parts::options::{Choice, after};
+use crate::parts::options::after;
 use crate::parts::style::{CONTROL, TextStyles};
 use crate::theme::{theme, u};
 
@@ -19,12 +19,12 @@ const NARROW: f32 = 108.0;
 
 type Choose<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 
-/// A choice between a few values. It is one stop of the keyboard, and the arrows choose.
+/// A choice between a few values that are always possible. It is one stop of the keyboard, and the arrows choose.
 #[derive(IntoElement)]
 pub struct Segmented<T: Clone + PartialEq + 'static> {
     id: ElementId,
     around: Around,
-    choices: Vec<Choice<T>>,
+    choices: Vec<(T, SharedString)>,
     value: T,
     is_disabled: bool,
     choose: Option<Choose<T>>,
@@ -34,7 +34,7 @@ impl<T: Clone + PartialEq + 'static> Segmented<T> {
     pub fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
-        choices: Vec<Choice<T>>,
+        choices: Vec<(T, SharedString)>,
         value: T,
     ) -> Self {
         Self {
@@ -83,18 +83,18 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Segmented<T> {
         let chosen = self
             .choices
             .iter()
-            .position(|choice| choice.value == self.value);
+            .position(|(value, _)| *value == self.value);
         let labels: Vec<SharedString> = self
             .choices
             .iter()
-            .map(|choice| choice.label.clone())
+            .map(|(_, label)| label.clone())
             .collect();
         let (choices, choose) = (Rc::new(self.choices), self.choose);
         let choose = Rc::new(move |at: usize, window: &mut Window, cx: &mut App| {
             if chosen != Some(at)
                 && let Some(choose) = &choose
             {
-                choose(&choices[at].value, window, cx);
+                choose(&choices[at].0, window, cx);
             }
         });
         let is_disabled = self.is_disabled;
@@ -173,6 +173,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Segmented<T> {
                         _ => cx.propagate(),
                     })
             });
+        let control = says_disabled(control, is_disabled);
         self.around.show(control, cx).body()
     }
 }

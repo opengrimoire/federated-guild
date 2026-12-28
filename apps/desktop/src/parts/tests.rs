@@ -8,12 +8,13 @@ use gpui::{
 use crate::app::keys;
 use crate::parts::button::{Button, Status};
 use crate::parts::checkbox::checkbox;
+use crate::parts::cut::cut;
 use crate::parts::dialog::{Question, modal, question};
-use crate::parts::focus::{Borrowed, focus_next, focus_previous};
+use crate::parts::focus::{Borrowed, focus_next, focus_previous, focused_place};
 use crate::parts::help::help;
 use crate::parts::late::{Late, PATIENCE};
 use crate::parts::scroll::{Scroll, smooth_wheel};
-use crate::parts::tooltip::tooltip_text;
+use crate::parts::tooltip::{TOOLTIP_DELAY, tooltip_text};
 use crate::testing::{dress, frames, keys as press};
 
 /// Buttons in the long area, more than what is visible.
@@ -207,6 +208,10 @@ fn a_button_that_works_or_is_off_cannot_be_pressed(cx: &mut TestAppContext) {
         cx.notify();
     });
     cx.simulate_click(place, Modifiers::none());
+    cx.update(|window, cx| {
+        let start = sample.read(cx).focus.clone();
+        window.focus(&start, cx);
+    });
     // The keyboard goes from the first button to the box, without the one that is off.
     press("tab tab space", cx);
     sample.read_with(cx, |sample, _| {
@@ -354,7 +359,10 @@ fn a_page_says_that_it_waits_only_after_a_while(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn an_explanation_opens_with_the_keyboard(cx: &mut TestAppContext) {
-    cx.update(dress);
+    cx.update(|cx| {
+        dress(cx);
+        keys::bind(cx);
+    });
     let (_, cx) = cx.add_window_view(|_, _| Waiting);
     assert!(cx.debug_bounds("explanation").is_none());
     // Any key makes the keyboard the last thing that the person used.
@@ -362,6 +370,8 @@ fn an_explanation_opens_with_the_keyboard(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.focus_next(cx));
     cx.run_until_parked();
     assert!(cx.debug_bounds("explanation").is_some());
+    press("escape", cx);
+    assert!(cx.debug_bounds("explanation").is_none());
 }
 
 /// A tooltip with one line and one that wraps.
@@ -394,4 +404,118 @@ fn the_box_of_a_tooltip_holds_all_its_lines(cx: &mut TestAppContext) {
     assert_eq!(short, 2.0 * line + 14.0);
     let more = (long - short) / line;
     assert!(more >= 4.0 && more.fract() == 0.0, "{more} lines more");
+}
+
+/// A window with nothing but a question.
+struct Alone(FocusHandle);
+
+impl Render for Alone {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let asked = Question {
+            title: "Stop?".into(),
+            why: Some("The work is not ready. ".repeat(60).into()),
+            no: "No, go on and wait until it is ready".into(),
+            yes: "Yes".into(),
+        };
+        div().size_full().child(smooth_wheel()).child(question(
+            asked,
+            &self.0,
+            |_, _| (),
+            |_, _| (),
+            window,
+            cx,
+        ))
+    }
+}
+
+fn show_alone(cx: &mut TestAppContext) -> (gpui::Entity<Alone>, &mut VisualTestContext) {
+    cx.update(|cx| {
+        dress(cx);
+        keys::bind(cx);
+    });
+    cx.add_window_view(|window, cx| {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        Alone(focus)
+    })
+}
+
+#[gpui::test]
+fn the_keyboard_goes_around_when_a_dialog_has_all_controls(cx: &mut TestAppContext) {
+    let (_, cx) = show_alone(cx);
+    let mut places = Vec::new();
+    for key in ["shift-tab", "shift-tab", "shift-tab", "tab", "tab"] {
+        press(key, cx);
+        frames(cx);
+        places.push(cx.update(|_, cx| focused_place(cx)).unwrap().center());
+    }
+    let (yes, no) = (places[0], places[1]);
+    assert_ne!(yes, no);
+    assert_eq!(places, [yes, no, yes, no, yes]);
+}
+
+#[gpui::test]
+fn the_answers_of_a_long_question_stay_visible(cx: &mut TestAppContext) {
+    let (_, cx) = show_alone(cx);
+    cx.simulate_resize(gpui::size(px(400.0), px(420.0)));
+    frames(cx);
+    for _ in 0..2 {
+        press("tab", cx);
+        frames(cx);
+        let answer = cx.update(|_, cx| focused_place(cx)).unwrap();
+        assert!(answer.left() >= px(0.0) && answer.right() <= px(400.0));
+        assert!(
+            answer.top() >= px(0.0) && answer.bottom() <= px(420.0),
+            "{answer:?}"
+        );
+    }
+}
+
+#[gpui::test]
+fn a_button_that_becomes_disabled_keeps_the_keyboard(cx: &mut TestAppContext) {
+    let (sample, cx) = show(cx);
+    press("tab tab", cx);
+    sample.update(cx, |sample, cx| {
+        sample.is_disabled = true;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    press("enter", cx);
+    press("shift-tab enter", cx);
+    let pressed = sample.read_with(cx, |sample, _| sample.pressed.join(" "));
+    assert_eq!(pressed, "open", "the tab goes on from the same place");
+}
+
+/// Two names in a narrow place.
+struct Names;
+
+impl Render for Names {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let name = |id: &'static str, text: String| {
+            div()
+                .debug_selector(move || id.into())
+                .w(px(120.0))
+                .child(cut(id, text))
+        };
+        div()
+            .size_full()
+            .child(name("short", "Aurora".into()))
+            .child(name("long", "Hoteles de la costa ".repeat(4)))
+    }
+}
+
+#[gpui::test]
+fn only_a_name_that_is_cut_has_a_tooltip(cx: &mut TestAppContext) {
+    cx.update(dress);
+    let (_, cx) = cx.add_window_view(|_, _| Names);
+    frames(cx);
+    let mut has_tooltip = |name| {
+        let place = middle(name, cx);
+        cx.simulate_mouse_move(place, None, Modifiers::none());
+        cx.executor().advance_clock(TOOLTIP_DELAY * 2);
+        cx.run_until_parked();
+        cx.debug_bounds("tooltip").is_some()
+    };
+    assert!(!has_tooltip("short"));
+    assert!(has_tooltip("long"));
 }

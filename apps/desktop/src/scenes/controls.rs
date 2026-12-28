@@ -63,7 +63,7 @@ impl Controls {
             field
         });
         let text = "guild1".to_owned() + &"q7x4m2nd9k".repeat(24);
-        let invitation = cx.new(|cx| CopyField::new("Invitation", &text, window, cx));
+        let invitation = cx.new(|cx| CopyField::new(|_| "Invitation".into(), &text, window, cx));
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         Self {
@@ -189,9 +189,9 @@ impl Controls {
                     "combine",
                     "How to combine",
                     vec![
-                        Choice::new(0, "Sum"),
-                        Choice::new(1, "Average"),
-                        Choice::new(2, "Share"),
+                        (0, "Sum".into()),
+                        (1, "Average".into()),
+                        (2, "Share".into()),
                     ],
                     self.combine,
                 )

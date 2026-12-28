@@ -53,10 +53,11 @@ struct Place(Bounds<gpui::Pixels>);
 #[cfg(test)]
 impl Global for Place {}
 
-/// Where the control with the focus was in the last frame.
+/// Where the control with the focus was in the frames since the last call.
 #[cfg(test)]
-pub fn focused_place(cx: &App) -> Option<Bounds<gpui::Pixels>> {
-    cx.try_global::<Place>().map(|place| place.0)
+pub fn focused_place(cx: &mut App) -> Option<Bounds<gpui::Pixels>> {
+    cx.has_global::<Place>()
+        .then(|| cx.remove_global::<Place>().0)
 }
 
 /// Moves the focus to the next control.
@@ -98,14 +99,21 @@ pub fn focus_previous_inside(area: &FocusHandle, window: &mut Window, cx: &mut A
     // The last control is the one from which the next one is outside.
     window.focus(area, cx);
     let mut last = area.clone();
+    let mut first = None;
     loop {
         window.focus_next(cx);
-        match window.focused(cx) {
-            Some(next) if next != last && next != *area && area.contains(&next, window) => {
-                last = next;
-            }
-            _ => break,
-        }
+        let next = window.focused(cx).filter(|next| {
+            // Without a control outside, the first one comes after the last one.
+            *next != last
+                && next != area
+                && first.as_ref() != Some(next)
+                && area.contains(next, window)
+        });
+        let Some(next) = next else {
+            break;
+        };
+        first.get_or_insert_with(|| next.clone());
+        last = next;
     }
     window.focus(&last, cx);
     reveal(cx);

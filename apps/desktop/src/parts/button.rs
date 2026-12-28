@@ -6,6 +6,7 @@ use gpui::{
 };
 
 use crate::assets::Icon;
+use crate::parts::disabled::{DISABLED, says_disabled};
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::icon::icon;
 use crate::parts::style::{CONTROL, SMALL_CONTROL, TextStyles};
@@ -16,8 +17,6 @@ use crate::theme::{theme, u};
 const ANSWER: f32 = 48.0;
 /// Opacity of the main action under the pointer.
 const MAIN_HOVER: f32 = 0.88;
-/// Opacity of a control that does nothing now.
-pub const DISABLED: f32 = 0.4;
 
 /// How a button looks.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -188,7 +187,10 @@ impl RenderOnce for Button {
         let spoken = status
             .as_ref()
             .map_or_else(|| self.label.clone(), |(_, text)| text.clone());
-        div()
+        // A form can switch off the button that the person just pressed. It keeps the focus, so that the next tab goes on from there.
+        let keeps_focus = self.is_disabled && focus.is_focused(window);
+        let focus = focus.tab_stop(!self.is_disabled);
+        let button = div()
             .id(self.id)
             .relative()
             .role(Role::Button)
@@ -208,19 +210,23 @@ impl RenderOnce for Button {
             .items_center()
             .justify_center()
             .gap(u(8.0))
-            .h(u(size))
             .rounded(u(6.0))
             .body()
-            .whitespace_nowrap()
             .border_1()
             .border_color(gpui::transparent_black())
             .map(|button| {
                 if self.has_only_icon {
-                    button.w(u(size))
+                    button.size(u(size))
                 } else if matches!(self.look, Look::Answer | Look::MainAnswer) {
-                    button.px(u(14.0)).font_weight(FontWeight::SEMIBOLD)
+                    // With large text an answer takes more lines.
+                    button
+                        .min_h(u(size))
+                        .max_w_full()
+                        .px(u(14.0))
+                        .py(u(4.0))
+                        .font_weight(FontWeight::SEMIBOLD)
                 } else {
-                    button.px(u(12.0))
+                    button.h(u(size)).px(u(12.0)).whitespace_nowrap()
                 }
             })
             .map(|button| match self.look {
@@ -251,7 +257,7 @@ impl RenderOnce for Button {
             .when(self.is_disabled, |button| {
                 button.opacity(DISABLED).cursor_not_allowed()
             })
-            .when(!self.is_disabled, |button| {
+            .when(!self.is_disabled || keeps_focus, |button| {
                 button
                     .track_focus(&focus)
                     .child(place_of(&focus))
@@ -296,6 +302,7 @@ impl RenderOnce for Button {
                 button
                     .tooltip(move |_, cx| tooltip(label.clone(), cx))
                     .tooltip_show_delay(TOOLTIP_DELAY)
-            })
+            });
+        says_disabled(button, self.is_disabled || is_busy)
     }
 }

@@ -189,14 +189,26 @@ fn push(moved: Moved, more: Point<f32>, window: &Window, cx: &mut App) {
     window.on_next_frame(advance);
 }
 
-/// How much is left of a movement of the keys in an axis.
-fn left_of_keys(axis: Axis, cx: &mut App) -> f32 {
+/// Ends the movement where it is. What opens over the window needs it, because the wheel moves what is under the pointer.
+pub fn stop_scrolling(cx: &mut App) {
+    cx.default_global::<Glide>().0 = None;
+}
+
+/// How much is left of a movement of the keys in an area of a view, in an axis.
+fn left_of_keys(area: &ScrollHandle, axis: Axis, view: EntityId, cx: &mut App) -> f32 {
     match &cx.default_global::<Glide>().0 {
         Some(Motion {
-            moved: Moved::Area { axis: same, .. },
+            moved:
+                Moved::Area {
+                    handle,
+                    axis: same,
+                    view: other,
+                },
             left,
             ..
-        }) if *same == axis => left.along(axis),
+        }) if *same == axis && *other == view && handle.bounds() == area.bounds() => {
+            left.along(axis)
+        }
         _ => 0.0,
     }
 }
@@ -267,7 +279,7 @@ pub fn keys_scroll<E: InteractiveElement>(element: E, handle: &ScrollHandle, vie
         let visible = f32::from(handle.bounds().size.along(axis));
         let scale = window.rem_size() / px(ROOT);
         let now = scrolled(&handle, axis);
-        let going = now + left_of_keys(axis, cx);
+        let going = now + left_of_keys(&handle, axis, view, cx);
         let more = place_after(action.0, going, visible, range, scale) - now;
         let moved = Moved::Area {
             handle: handle.clone(),
@@ -606,6 +618,7 @@ pub struct Scroll {
     inset: f32,
     outside: f32,
     floating: bool,
+    takes_focus: bool,
     style: StyleRefinement,
 }
 
@@ -619,6 +632,7 @@ impl Scroll {
             inset: SIDE,
             outside: 0.0,
             floating: false,
+            takes_focus: true,
             style: StyleRefinement::default(),
         }
     }
@@ -644,6 +658,12 @@ impl Scroll {
     /// Uses the colors for a menu or a dialog.
     pub fn floating(mut self) -> Self {
         self.floating = true;
+        self
+    }
+
+    /// Leaves the focus and the keys to what is around it, such as a list that has its own keys.
+    pub fn without_focus(mut self) -> Self {
+        self.takes_focus = false;
         self
     }
 }
@@ -672,12 +692,13 @@ impl RenderOnce for Scroll {
         bar.inset = self.inset;
         bar.outside = self.outside;
         bar.floating = self.floating;
-        let mut outer = keys_scroll(div().id(self.id).track_focus(&focus), &handle, view)
-            .relative()
-            .flex()
-            .flex_col()
-            .min_w_0()
-            .min_h_0();
+        let outer = div().id(self.id);
+        let outer = if self.takes_focus {
+            keys_scroll(outer.track_focus(&focus), &handle, view)
+        } else {
+            outer
+        };
+        let mut outer = outer.relative().flex().flex_col().min_w_0().min_h_0();
         outer.style().refine(&self.style);
         outer
             .child(

@@ -9,13 +9,15 @@ use gpui::{
 
 use crate::app::keys::{Back, NextControl, PreviousControl, ScrollBy, Step};
 use crate::assets::Icon;
+use crate::parts::cut::cut;
+use crate::parts::disabled::says_disabled;
 use crate::parts::field::{self, Field, FieldEvent, TextField};
 use crate::parts::focus::Borrowed;
 use crate::parts::icon::icon;
 use crate::parts::news::silent_news;
 use crate::parts::options::{FirstLetters, after, contains};
 use crate::parts::popup::{EDGE, Side, popup};
-use crate::parts::scroll::Scroll;
+use crate::parts::scroll::{Scroll, stop_scrolling};
 use crate::parts::style::{SMALL_CONTROL, TextStyles};
 use crate::texts::{common, language};
 use crate::theme::{theme, u};
@@ -92,6 +94,7 @@ impl List {
         if self.is_open() {
             return;
         }
+        stop_scrolling(cx);
         let borrowed = Borrowed::take(window, cx);
         let scroll = ScrollHandle::new();
         if let Some(active) = active {
@@ -184,7 +187,8 @@ pub fn show(
         let choose = choose.clone();
         let hovered = list.downgrade();
         let is_active = active == Some(row);
-        line_view(kind, &lines[line], is_active, cx)
+        let is_unavailable = lines[line].unavailable.is_some();
+        let row_view = line_view(kind, &lines[line], is_active, cx)
             .id(("line", line))
             .debug_selector(move || format!("line-{line}"))
             .role(match kind {
@@ -208,14 +212,16 @@ pub fn show(
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 choose(line, window, cx);
-            })
+            });
+        says_disabled(row_view, is_unavailable)
     });
     let area = div().id("lines").flex().flex_col().children(rows);
     let scroll = Scroll::new("scroll", area)
         .track(&open.scroll)
         .inset(0.0)
         .outside(EDGE)
-        .floating();
+        .floating()
+        .without_focus();
     let count = visible.len();
     let role = match kind {
         Kind::Choice => Role::ListBox,
@@ -227,6 +233,8 @@ pub fn show(
         .debug_selector(|| "list".into())
         .aria_label(label.clone())
         .track_focus(open.borrowed.handle())
+        // A press between the lines leaves the focus where the letters go.
+        .on_any_mouse_down(|_, window, _| window.prevent_default())
         .note()
         .map(|menu| keys(menu, list, lines, &visible, active, choose));
     let menu = match &open.search {
@@ -397,12 +405,11 @@ fn line_view(kind: Kind, line: &Line, is_active: bool, cx: &App) -> Stateful<Div
                 .min_w_0()
                 .child(
                     div()
-                        .truncate()
                         .when(line.unavailable.is_some(), |name| {
                             name.text_color(colors.text_3)
                         })
                         .when(line.is_chosen, |name| name.font_weight(FontWeight::MEDIUM))
-                        .child(line.label.clone()),
+                        .child(cut("name", line.label.clone())),
                 )
                 .children(below.map(|below| {
                     div()

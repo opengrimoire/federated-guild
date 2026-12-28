@@ -22,7 +22,7 @@ pub struct Tooltip {
 
 impl Render for Tooltip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        tooltip_text(self.title.clone(), self.text.clone(), cx)
+        tooltip_text(self.title.clone(), self.text.clone(), cx).debug_selector(|| "tooltip".into())
     }
 }
 
