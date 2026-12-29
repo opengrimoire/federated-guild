@@ -16,6 +16,9 @@ use crate::theme::root;
 /// Height of one line of the main column of the sample.
 const LINE: f32 = 40.0;
 
+/// What makes the name of a button long. One button still fits in the smallest window, and two do not.
+const LONG: &str = "it now";
+
 /// A page with every part of the frame.
 struct Sample {
     focus: FocusHandle,
@@ -25,6 +28,8 @@ struct Sample {
     /// Whether the page has its own bar.
     has_bar: bool,
     zoom: Percent,
+    /// Whether the buttons have long names, as in another language.
+    has_long_names: bool,
     pressed: Vec<&'static str>,
 }
 
@@ -38,21 +43,31 @@ impl Sample {
             lines: 3,
             has_bar: false,
             zoom: Percent(100),
+            has_long_names: false,
             pressed: Vec::new(),
         }
     }
 
-    fn button(name: &'static str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let button = Button::new(name, name)
+    /// The text of a button.
+    fn text(&self, name: &'static str) -> String {
+        if self.has_long_names {
+            format!("{name} {LONG}")
+        } else {
+            name.into()
+        }
+    }
+
+    fn button(&self, name: &'static str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let button = Button::new(name, self.text(name))
             .on_press(cx.listener(move |sample, _, _, _| sample.pressed.push(name)));
         div().debug_selector(move || name.into()).child(button)
     }
 
-    fn actions(cx: &mut Context<Self>) -> Actions {
+    fn actions(&self, cx: &mut Context<Self>) -> Actions {
         Actions::new()
             .line("Two answers are missing.")
-            .main(Self::button("approve", cx))
-            .quiet(Self::button("decline", cx))
+            .main(self.button("approve", cx))
+            .quiet(self.button("decline", cx))
     }
 }
 
@@ -61,7 +76,7 @@ impl Render for Sample {
         window.set_rem_size(px(root(self.zoom)));
         scroll_with(&self.scroll, cx);
         let lines = (0..self.lines).map(|line| div().h(px(LINE)).child(format!("line {line}")));
-        let main = div().children(lines).child(Self::button("inside", cx));
+        let main = div().children(lines).child(self.button("inside", cx));
         let side = Side::new().name("Your decision").child(
             div()
                 .debug_selector(|| "rest".into())
@@ -70,11 +85,11 @@ impl Render for Sample {
         let page = Page::new(main)
             .back()
             .title("The name of the page")
-            .action(Self::button("more", cx));
+            .action(self.button("more", cx));
         let page = if self.has_bar {
-            page.side(side).bar(Self::actions(cx))
+            page.side(side).bar(self.actions(cx))
         } else {
-            page.side(side.actions(Self::actions(cx)))
+            page.side(side.actions(self.actions(cx)))
         };
         div()
             .size_full()
@@ -297,6 +312,25 @@ fn nothing_is_wider_than_a_small_window_with_a_large_zoom(cx: &mut TestAppContex
         let (left, width) = across(name, cx);
         assert!(left >= 32.0 && left + width <= 448.0, "{name}");
     }
+}
+
+#[gpui::test]
+fn buttons_with_long_names_go_to_more_lines(cx: &mut TestAppContext) {
+    let (sample, cx) = show(480.0, 900.0, cx);
+    change(&sample, cx, |sample| {
+        sample.zoom = Percent(200);
+        sample.has_long_names = true;
+    });
+    for name in ["more", "decline", "approve"] {
+        let (left, width) = across(name, cx);
+        assert!(
+            left >= 32.0 && left + width <= 448.0,
+            "{name} from {left} is {width} wide"
+        );
+    }
+    // The two buttons of the bar do not fit in one line, so the main one goes under the quiet one.
+    assert!(place("decline", cx).bottom() <= place("approve", cx).top());
+    assert!(place("page-name", cx).bottom() <= place("more", cx).top());
 }
 
 #[gpui::test]

@@ -204,8 +204,12 @@ fn list(
                 .flex()
                 .items_center()
                 .gap(M)
+                .when(!is_wide, |row| row.justify_center())
                 .when(is_wide, |row| {
+                    // The same edge as the line of a section, so the icons stand in one line.
                     row.pl(M)
+                        .border_l_1()
+                        .border_color(transparent_black())
                         .text_color(colors.text_2)
                         .child(icon(Icon::Settings).size(u(15.0)))
                         .child(
@@ -257,7 +261,14 @@ fn line(
         .items_center()
         .gap(M)
         .min_h(u(30.0))
-        .px(if is_wide { M } else { S })
+        // A line with only its icon has the icon in its middle.
+        .map(|line| {
+            if is_wide {
+                line.px(M)
+            } else {
+                line.justify_center()
+            }
+        })
         .rounded(u(6.0))
         .border_1()
         .border_color(transparent_black())

@@ -2,7 +2,7 @@
 
 use gpui::{
     Bounds, Context, FocusHandle, IntoElement, Modifiers, Pixels, Render, ScrollHandle,
-    TestAppContext, VisualTestContext, Window, div, point, prelude::*, px, size,
+    SharedString, TestAppContext, VisualTestContext, Window, div, point, prelude::*, px, size,
 };
 use serde_json::Value;
 
@@ -34,12 +34,15 @@ const WIDE: f32 = 900.0;
 const NARROW: f32 = 340.0;
 /// The height of the window.
 const HEIGHT: f32 = 1000.0;
+/// The height of a window that has no room for a long text.
+const LOW: f32 = 320.0;
 
 /// A page with each part.
 struct Pieces {
     focus: FocusHandle,
     scroll: ScrollHandle,
     folds: Folds<usize>,
+    help: SharedString,
     is_on: bool,
     pressed: Vec<String>,
 }
@@ -52,6 +55,7 @@ impl Pieces {
             focus,
             scroll: ScrollHandle::new(),
             folds: Folds::new(Some(0)),
+            help: HELP.into(),
             is_on: false,
             pressed: Vec::new(),
         }
@@ -100,6 +104,7 @@ impl Render for Pieces {
             cx,
         );
         let go = cx.listener(|page, step: &usize, _, _| page.pressed.push(format!("step {step}")));
+        let take = cx.listener(|page, way: &usize, _, _| page.pressed.push(format!("way {way}")));
         let process = ["Decide", "Wait for the others", "Calculate", "Result"];
         let area = div()
             .id("area")
@@ -107,12 +112,16 @@ impl Render for Pieces {
             .flex_col()
             .gap_4()
             .p_4()
-            .child(help("help", HELP))
+            .child(help("help", self.help.clone()))
             .children(self.folds(cx))
             .child(Steps::new("process", process, 1))
             .child(
                 Steps::new("places", ["File", "Columns", "Rows"], 0)
                     .on_go(move |step, window, cx| go(&step, window, cx)),
+            )
+            .child(
+                Steps::new("ways", ["By hand", "From a file"], 1)
+                    .on_go(move |way, window, cx| take(&way, window, cx)),
             )
             .child(marker(Kind::NeedsYou, "Needs your decision", cx))
             .child(setting(
@@ -225,6 +234,37 @@ fn a_help_opens_with_a_press_and_with_two_keys(cx: &mut TestAppContext) {
     );
     press("shift-tab", cx);
     assert!(!is_shown("help-text", cx), "and does not come back alone");
+}
+
+#[gpui::test]
+fn a_help_text_higher_than_the_window_scrolls_with_the_keys(cx: &mut TestAppContext) {
+    let (page, cx) = show(NARROW, cx);
+    page.update(cx, |page, cx| {
+        page.help = HELP.repeat(30).into();
+        cx.notify();
+    });
+    cx.simulate_resize(size(px(NARROW), px(LOW)));
+    cx.run_until_parked();
+    click("help", cx);
+    let (text, lines) = (place("help-text", cx), place("help-lines", cx));
+    assert!(
+        text.top() >= px(0.0) && text.bottom() <= px(LOW),
+        "{text:?}"
+    );
+    assert!(text.left() >= px(0.0) && text.right() <= px(NARROW));
+    assert!(lines.size.height > text.size.height, "the text needs more");
+    press("end", cx);
+    frames(cx);
+    let end = place("help-lines", cx);
+    assert!(end.bottom() <= text.bottom(), "the last line is in sight");
+    assert_eq!(
+        page.read_with(cx, |page, _| page.scroll.offset().y),
+        px(0.0)
+    );
+    press("home", cx);
+    frames(cx);
+    assert_eq!(place("help-lines", cx).top(), lines.top());
+    assert!(is_shown("help-text", cx), "the keys leave it open");
 }
 
 #[gpui::test]
@@ -343,6 +383,23 @@ fn a_step_that_is_a_button_works_with_the_pointer_and_the_keyboard(cx: &mut Test
     // A step of a process that only shows where a person is takes no press and no key.
     click("process-2", cx);
     assert_eq!(pressed(&page, cx).len(), 3);
+}
+
+#[gpui::test]
+fn two_groups_of_steps_in_one_place_keep_their_own_keyboard(cx: &mut TestAppContext) {
+    let (page, cx) = show(WIDE, cx);
+    click("places-0", cx);
+    press("enter", cx);
+    click("ways-0", cx);
+    press("enter", cx);
+    assert_eq!(pressed(&page, cx), ["step 0", "step 0", "way 0", "way 0"]);
+}
+
+#[gpui::test]
+fn a_screen_reader_hears_which_step_that_is_a_button_is_the_one_of_now(cx: &mut TestAppContext) {
+    let (_, cx) = show(WIDE, cx);
+    assert_eq!(heard_as("File", "Button", cx)["selected"], true);
+    assert_eq!(heard_as("Rows", "Button", cx)["selected"], false);
 }
 
 #[gpui::test]

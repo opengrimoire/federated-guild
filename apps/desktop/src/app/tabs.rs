@@ -136,7 +136,12 @@ fn tab(
         .w(u(if has_name { TAB } else { SMALL_TAB }))
         .min_w_0()
         .h(u(SMALL_CONTROL))
-        .px(if space == Space::Full { M } else { S })
+        // A tab with only its icon has the icon in its middle.
+        .map(|tab| match space {
+            Space::Full => tab.px(M),
+            Space::Short => tab.px(S),
+            Space::Icons | Space::Least => tab.justify_center(),
+        })
         .rounded(u(6.0))
         .border_1()
         .border_color(transparent_black())

@@ -197,6 +197,8 @@ impl RenderOnce for Fold {
 }
 
 /// Which row of a group is open. At most one is.
+///
+/// When a row closes above the one that a person pressed, the group moves the page with [`keep_below`], so the rows have to be in the area of a page.
 pub struct Folds<Key> {
     open: Option<Key>,
     drawn: Drawn,

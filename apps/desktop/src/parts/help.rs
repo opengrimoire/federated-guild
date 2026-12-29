@@ -2,13 +2,17 @@
 
 use std::time::Duration;
 
-use gpui::{App, ElementId, IntoElement, RenderOnce, Role, SharedString, Window, div, prelude::*};
+use gpui::{
+    App, ElementId, IntoElement, RenderOnce, Role, ScrollHandle, SharedString, Window, div,
+    prelude::*,
+};
 
 use crate::app::keys::Back;
 use crate::assets::Icon;
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::icon::icon;
-use crate::parts::popup::popup;
+use crate::parts::popup::{EDGE, popup};
+use crate::parts::scroll::{Scroll, keys_scroll};
 use crate::parts::style::TextStyles;
 use crate::parts::tooltip::tooltip;
 use crate::texts::{common, language};
@@ -21,7 +25,7 @@ const WIDTH: f32 = 320.0;
 
 /// A question mark with a text that explains a control or a word.
 ///
-/// The text appears under the pointer. A press, Enter or Space opens the same text beside the mark, because a tooltip needs a pointer. A screen reader gets the text as the description of the mark.
+/// The text appears under the pointer. A press, Enter or Space opens the same text beside the mark, because a tooltip needs a pointer. A text that is higher than the room beside the mark scrolls with the wheel and with the keys. A screen reader gets the text as the description of the mark.
 #[derive(IntoElement)]
 pub struct Help {
     id: ElementId,
@@ -55,15 +59,36 @@ impl RenderOnce for Help {
                 });
             }
         };
+        let scroll = window
+            .use_keyed_state((self.id.clone(), "scroll"), cx, |_, _| ScrollHandle::new())
+            .read(cx)
+            .clone();
         let text = is_open.then(|| {
+            let lines = div().id("help-lines").child(
+                div()
+                    .debug_selector(|| "help-lines".into())
+                    .max_w(u(WIDTH))
+                    .p(u(4.0))
+                    .child(self.text.clone()),
+            );
+            // A text that is higher than the room beside the mark scrolls, so no part of it is lost. The focus stays on the mark, and its keys scroll the text.
+            let lines = Scroll::new("help-scroll", lines)
+                .track(&scroll)
+                .inset(0.0)
+                .outside(EDGE)
+                .floating()
+                .without_focus();
             let text = div()
                 .id("help-text")
                 .debug_selector(|| "help-text".into())
                 .note()
                 .text_color(colors.text_2)
-                .child(div().max_w(u(WIDTH)).p(u(4.0)).child(self.text.clone()));
+                // A press on the text leaves the focus on the mark, so the text stays open.
+                .on_any_mouse_down(|_, window, _| window.prevent_default())
+                .child(lines);
             popup(text, close.clone(), window, cx)
         });
+        let view = window.current_view();
         let (pressed, left, shown) = (open.clone(), close, self.text.clone());
         let selector = self.id.clone();
         div()
@@ -99,9 +124,13 @@ impl RenderOnce for Help {
                 }
             })
             .child(icon(Icon::Help).size(u(14.0)))
-            .when(!is_open, |mark| {
-                mark.tooltip(move |_, cx| tooltip(shown.clone(), cx))
-                    .tooltip_show_delay(DELAY)
+            .map(|mark| {
+                if is_open {
+                    keys_scroll(mark, &scroll, view)
+                } else {
+                    mark.tooltip(move |_, cx| tooltip(shown.clone(), cx))
+                        .tooltip_show_delay(DELAY)
+                }
             })
             .children(text)
     }

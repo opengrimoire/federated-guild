@@ -83,6 +83,8 @@ pub fn scroll_with(handle: &ScrollHandle, cx: &mut App) {
 }
 
 /// Moves the page by a height, after a part of that height closed above something. What a person pressed below the part stays at the same place on the screen, as far as the page was scrolled.
+///
+/// It moves the area of the page, so the part that closed has to be in that area and not in another one that scrolls, such as a dialog.
 pub fn keep_below(height: Pixels, cx: &mut App) {
     stop_scrolling(cx);
     if let Some(Place(handle)) = cx.try_global::<Place>() {
@@ -159,9 +161,7 @@ impl Actions {
     /// The bar at the bottom of a page, as wide as the content above it.
     fn bar(self, layout: Layout, width: f32, cx: &App) -> Stateful<Div> {
         let text = beside_buttons(Self::text(self.marker, self.line));
-        let buttons = line(S)
-            .flex_none()
-            .ml_auto()
+        let buttons = beside_text(line(S))
             .children(self.quiet)
             .children(self.main);
         let inside = div()
@@ -325,6 +325,7 @@ fn arrange(
     if bar.is_some() || side.actions.is_empty() {
         return (None, Some(side.panel()), bar);
     }
+    // The name of the panel says what the actions are for, so it goes away with them.
     let under = (!side.rest.is_empty()).then(|| stack(M).children(side.rest));
     (None, under, Some(side.actions))
 }
@@ -332,6 +333,16 @@ fn arrange(
 /// Gives a text the room beside buttons. When that room is less than the least width, the buttons go under the text. The text is never wider than its place.
 fn beside_buttons<Part: Styled>(text: Part) -> Part {
     text.flex_grow_1().flex_basis(u(TEXT_LEAST)).min_w_0()
+}
+
+/// Puts a group of buttons at the end of the line of a text. Buttons that are wider than the page go to more lines, so none is cut.
+fn beside_text(buttons: Div) -> Div {
+    buttons
+        .flex_none()
+        .flex_wrap()
+        .justify_end()
+        .max_w_full()
+        .ml_auto()
 }
 
 /// The way back of a page inside an area.
@@ -349,11 +360,12 @@ impl RenderOnce for Page {
         let has_head = self.heading.is_some() || self.marker.is_some() || !self.actions.is_empty();
         let head =
             has_head.then(|| {
-                let beside = line(S)
-                    .flex_none()
-                    .ml_auto()
-                    .children(self.marker)
-                    .children(self.actions);
+                let has_beside = self.marker.is_some() || !self.actions.is_empty();
+                let beside = has_beside.then(|| {
+                    beside_text(line(S))
+                        .children(self.marker)
+                        .children(self.actions)
+                });
                 div()
                     .debug_selector(|| "page-head".into())
                     .flex()
@@ -364,7 +376,7 @@ impl RenderOnce for Page {
                     .children(self.heading.map(|heading| {
                         beside_buttons(heading).debug_selector(|| "page-name".into())
                     }))
-                    .child(beside)
+                    .children(beside)
             });
         let (panel, under, bar) = arrange(layout, self.side, self.bar);
         let width = if panel.is_some() {

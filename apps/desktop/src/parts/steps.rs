@@ -115,9 +115,12 @@ impl RenderOnce for Steps {
             let Some(go) = self.go.clone() else {
                 return step.role(Role::ListItem);
             };
-            let focus = own_focus(&id, window, cx);
+            // The focus has the name of the group, so two groups in one place do not share it.
+            let key = ElementId::NamedInteger(format!("{group}-step").into(), at as u64);
+            let focus = own_focus(&key, window, cx);
             step.relative()
                 .role(Role::Button)
+                .aria_selected(at == self.now)
                 .track_focus(&focus)
                 .child(place_of(&focus))
                 // The line of the focus stands apart from the mark, and takes no space between the steps.
