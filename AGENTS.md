@@ -28,7 +28,7 @@ The typical user is an administrator or analyst with an Excel file, not an engin
 - Everything is as frictionless as possible.
 - The product is general, not only for tourism.
 - It is a desktop app for Linux and Windows, written completely in Rust with GPUI. Mobile and Apple systems are out of scope. Do not prepare code for them.
-- The GPUI interface replaces the current one (Tauri v2 and Svelte 5 in `apps/client`). The current one stays only until the new one does everything that it does. Do not add features to it. The app of Scriptorium, another project of the maintainer, is the reference for the look and the controls.
+- The interface is in `apps/desktop`. The app of Scriptorium, another project of the maintainer, is the reference for the look and the controls.
 - There is one central server. Do not build device synchronization or a network between equals, as in Ganbaru.
 - No real organization uses the project yet. The scenarios are realistic and synthetic, made by the project. It looks for real organizations when it is mature enough.
 
@@ -73,7 +73,7 @@ These rules are **Proposed**, but treat them as binding until the maintainer cha
 - Treat files, network messages, the server and other members as hostile. Validate at the boundary, with limits on size and count.
 - A process with states has one state type and one owner of its transitions. This matters most for studies and protocol steps.
 - There is no telemetry. Logs never contain values, secrets, file names or column names of a member.
-- Rust uses edition 2024 and denies unsafe code. `gpui` and `gpui_platform` have one exact version and change together, because GPUI is before 1.0. Until its removal, the code in `apps/client` is plain Svelte 5 with runes, TypeScript and `pnpm`.
+- Rust uses edition 2024 and denies unsafe code. `gpui` and `gpui_platform` have one exact version and change together, because GPUI is before 1.0.
 - Interface texts live in typed catalogs. Colors come from semantic tokens.
 - Tests sit next to the code and describe behavior. A privacy rule has a test with the attack that it stops.
 - Do not commit datasets, databases, models or results. Generate synthetic data from a seed.
@@ -114,18 +114,19 @@ The old demo is only in the Git history. Commit `e54224c` is the last one that h
 
 ## Commands
 
-These commands are for the current interface. They change when the GPUI one replaces it.
-
-You need Node, Rust, `uv`, `cargo-audit` and the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/). Run `pnpm install` and `pnpm run setup` once. The setup installs the Python packages, a browser for tests and a Git hook that checks commit messages.
+You need Rust, `uv`, `cargo-audit` and the system libraries that [docs/install.md](docs/install.md) names for a build. `rustup` installs the pinned version of Rust. Run `cargo xtask setup` once. It installs the Python packages and a Git hook that checks commit messages.
 
 | Command | What it does |
 | --- | --- |
-| `pnpm run validate` | Runs every check: format, repository rules, builds, lint, types, tests, licenses and audits |
-| `pnpm run app` | Starts the app for development |
-| `pnpm run demo` | Starts the app beside a local server and 19 simulated organizations. [docs/try-it.md](docs/try-it.md) has the steps |
-| `pnpm run shots` | Saves an image of each screen by width, theme and language. `shots:app` saves one of the real app |
-| `pnpm run format` | Formats Rust, TypeScript, Svelte and Python |
-| `pnpm run test` | Runs all tests. `test:rust`, `test:federation`, `test:oracle`, `test:web`, `test:browser` and `test:core` run one part. `test:core` uses the interface with the real core |
-| `pnpm run check:rules` | Finds colors outside the token file, texts outside the catalogs, words that promise too much, native controls, crates that depend on Tauri, privacy promises without a test, and wrong commit messages |
+| `cargo xtask validate` | Runs every check, one after the other: format, repository rules, commit messages, lint, build, types, tests, licenses and audits |
+| `cargo run -p federated-guild` | Starts the app for development |
+| `cargo xtask demo` | Starts the app beside a local server and 19 simulated organizations. [docs/try-it.md](docs/try-it.md) has the steps |
+| `cargo xtask shots` | Saves an image of each example state of the app by width, theme and language, in `target/shots`. With a name, it saves one state |
+| `cargo xtask package` | Builds the app for release and makes the packages of this system: `.deb` and `.rpm` on Linux, the installer on Windows |
+| `cargo fmt --all` | Formats Rust. `uv run --project tools/oracle ruff format tools/oracle` formats Python |
+| `cargo test --workspace` | Runs the fast tests. `cargo xtask oracle` compares the statistics with Python. `cargo run -p guild-lab -- federation --members 6` runs studies with real programs |
+| `cargo xtask rules` | Finds colors outside the theme, texts outside the catalogs, words that promise too much, words of the makers, dashes in prose, a crate other than the app that depends on GPUI, and privacy promises without a test |
+
+Two groups of tests are slow, so `cargo test` skips them. `cargo test -p federated-guild -- --ignored --test-threads 1 path::` uses the real interface with a real server and 20 organizations, and `validate` runs it. `existing::` opens data folders that an older version of the app made. It needs the folders in `GUILD_OLD_DATA` and `GUILD_USED_DATA`.
 
 Put an exception to an audit in `.cargo/audit.toml` with its date and reason. An advisory with a fix that can be installed is never ignored.

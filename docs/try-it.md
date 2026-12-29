@@ -3,7 +3,7 @@
 A group needs several organizations, so one person cannot see much with an empty app. This command starts the app beside a real server and 19 simulated organizations. Everything stays on your computer, and the command removes the data when you close the app.
 
 ```sh
-pnpm run demo
+cargo xtask demo
 ```
 
 The simulated organizations use the same code as a real one. Only their files are synthetic, and they approve each study that fits their file.
@@ -12,9 +12,9 @@ The simulated organizations use the same code as a real one. Only their files ar
 
 | Command | Group |
 | --- | --- |
-| `pnpm run demo shops` | Shops with several branches compare their average ticket. This is the default. |
-| `pnpm run demo region` | Tourism businesses of one region compare the spend of each customer. Each one has one sector. |
-| `pnpm run demo offices` | Municipal offices compare how long each procedure takes. |
+| `cargo xtask demo shops` | Shops with several branches compare their average ticket. This is the default. |
+| `cargo xtask demo region` | Tourism businesses of one region compare the spend of each customer. Each one has one sector. |
+| `cargo xtask demo offices` | Municipal offices compare how long each procedure takes. |
 
 `--role administrator` gives you the group, so that you propose the study. `--seed 7` changes the numbers.
 

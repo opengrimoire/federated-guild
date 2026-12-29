@@ -16,9 +16,9 @@ The app has one signature, and it answers the only question that matters here: w
 ## What we do not do
 
 - Locks, shields, green check marks and other pictures that promise security. The app says what happens instead.
-- The words "anonymous", "guaranteed", "secure" or "audited". `pnpm run check:rules` finds them in the catalogs.
+- The words "anonymous", "guaranteed", "secure" or "audited". `cargo xtask rules` finds them in the catalogs.
 - Cards with one large number, cards inside cards, gradients, glows, colored shadows and large round corners. Space and a thin line are enough.
-- An icon beside each heading or menu entry. An icon is only for an action without room for a word.
+- An icon beside each heading. The tabs, the parts of the settings and some buttons have one, and a button with only an icon has a tooltip with its name.
 - Welcome messages, slogans, and pictures for an empty list.
 - Text that repeats what is visible, and a description under a heading.
 - Red and green for "worse" and "better". A higher number of days or a lower price is not good or bad by itself.
@@ -37,7 +37,7 @@ The app has one signature, and it answers the only question that matters here: w
 | History         | A record that a legal department can read | Each study with the numbers that left this computer, and an export                                                           |
 | Settings        | A dialog over every page                  | Theme, zoom, text size, motion, language and notifications. Then the copy and the place of the data. Then version and licenses |
 
-The navigation has three tabs in the title bar: Studies, Groups and History. An icon at its end opens the settings. The number of studies that need a decision stands beside "Studies".
+The navigation has three tabs in the title bar: Studies, Groups and History. Beside them, one icon changes the theme and another one opens the settings. The number of studies that need a decision stands beside "Studies".
 
 The list of studies has three parts in this order: "Your decision", "In progress" and "Ended". A part without studies is not there. A line has the name of the study, its months and its group on one side, and on the other side the sentence of its state, the reason of an end, and a problem with its server. In a narrow window the state stands below the name. The whole line opens the study, with the pointer or with Enter. A screen reader says the line as one button with all its texts.
 
@@ -199,7 +199,7 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 - The app offers a copy at once after the first group, and again when a study ended after the last copy. The offer is at most two sentences and one button, and it never stops the person.
 - The key of the copy is shown once. Its window belongs to the app and not to a page, so nothing behind it can close it. Escape does not close it. A person who closes it without a copy of the key gets one warning, and can then close it, because the key can also be on paper. Closing the app is the same act: the app stays open once and shows that warning.
 - The app can go on from a copy at the start, and also when its data has no key any more.
-- The app writes text to the clipboard. Without permission for the clipboard it tries the older command of the page. If that fails too, it selects the text, and says which keys copy it.
+- An invitation and the key of a copy stand in a field that nobody can change, with the button "Copy". The button writes the whole text to the clipboard of the system and says "Copied" for 3 seconds. The keyboard copies the selected part of the text.
 - The app can go on from a copy only when the data has no key, has another key or is damaged. It never replaces data that a newer version wrote.
 
 ## Closing the window
@@ -208,60 +208,68 @@ An approved study needs the computer. When the person closes the window during s
 
 ## Color
 
-Components use the names and never a value. The values are in `apps/client/src/lib/styles/tokens.css`. A test checks their contrast.
+The code of a control uses the names and never a value. The values are in `apps/desktop/src/theme.rs`, one set for the light theme and one for the dark theme.
 
-| Token                      | Use                                                          |
-| -------------------------- | ------------------------------------------------------------ |
-| `frame`                    | Navigation and the area around the page                      |
-| `surface`                  | The page                                                     |
-| `raised`                   | Menus, dialogs and fields                                    |
-| `hover`                    | The row or control under the pointer, never a selected state |
-| `scrim`                    | Over the page, behind a dialog                               |
-| `rule`, `rule-strong`      | Thin lines, and the borders of controls                      |
-| `text`, `text-2`, `text-3` | Main text, labels, notes                                     |
-| `accent`, `on-accent`      | Main button, links, focus, the current place                 |
-| `own`, `own-soft`          | Only the numbers of this organization                        |
-| `group`, `group-soft`      | The group in a chart: average and spread                     |
-| `problem`                  | The mark of an error, and the sentence of an error under its field. Never a paragraph                |
+| Token | Use |
+| --- | --- |
+| `frame`, `frame_hover` | The title bar, and a control of it under the pointer |
+| `surface` | The page, and the tab of the page |
+| `raised` | Menus and tooltips |
+| `dialog`, `inset` | A dialog, and the area behind the parts of the settings |
+| `button`, `key` | A small button beside a control, and a key of a shortcut |
+| `hover` | The row or control under the pointer, an open list, and the chosen part of the settings |
+| `scrim`, `shadow` | Over the page behind a dialog, and the shadow of the window |
+| `rule`, `rule_strong` | Thin lines, and the borders of controls |
+| `text`, `text_2`, `text_3` | Main text, labels, and notes and examples |
+| `thumb`, `thumb_hover` | The scrollbar, and the same under the pointer |
+| `accent`, `on_accent` | The main button, a switch that is on, and the edge of the chosen value |
+| `close`, `on_close` | The button that closes the window, under the pointer |
+| `select`, `selection` | The focus of the keyboard and the mark of the studies to decide, and the area behind selected text |
+| `own` | Only the numbers of this organization |
+| `group`, `group_soft` | The group in a chart: average and spread |
+| `problem` | The mark of an error, and the sentence of an error under its field. Never a paragraph |
 
-Text has a contrast of at least 4.5 with every background that it can have. Borders of controls, marks and lines of charts have at least 3. A color is never the only difference: the numbers of the person also have the name "You", and their mark in a chart has another shape.
+A test checks the contrast in both themes. Text has at least 4.5 with the backgrounds on which it stands. The borders of controls, the focus and the colors of a chart have at least 3. The test does not check thin lines, the scrollbar, disabled controls and the names of the tabs that are not open. A color is never the only difference: the numbers of the person also have the name "You", and their mark in a chart has another shape.
 
-There is a light and a dark theme. The app follows the system until the person chooses one.
+The app follows the light or dark theme of the system until the person chooses one.
 
 ## Type and space
 
-One family, Source Sans 3, is part of the app. Weight and space make the hierarchy. All sizes use `rem`, so the text size of the system works.
+One family, Source Sans 3, is part of the app. Weight and space make the hierarchy. All sizes follow the zoom of the app and the text size of the system. The zoom goes from 50% to 200%. The setting "Text size" changes only the text, from 85% to 130%.
 
 | Role                       | Size and line in px | Weight |
 | -------------------------- | ------------------- | ------ |
 | Question of a study        | 24 / 31             | 600    |
 | Title of a page            | 20 / 26             | 600    |
 | Section                    | 16 / 22             | 600    |
-| Body, table, field, button | 15 / 22             | 400    |
-| Note, unit, axis           | 13 / 18             | 400    |
+| Body, table, field, button | 14 / 20             | 400    |
+| Note, unit, axis           | 12.5 / 16           | 400    |
 
-- The body is a little larger than in a tool for professionals, because people read sentences here before they decide.
-- Prose is at most 68 characters wide.
-- Space has steps of 4 px. Related things are close, and separate things are clearly apart.
-- Controls are 34 px high, and 44 px for a finger. Corners are 4 px, and 6 px on floating surfaces. Only floating surfaces have a shadow.
+- Prose is at most 480 px wide.
+- Related things are close, and separate things are clearly apart.
+- Controls are 32 px high, and 28 px when they are small. The answers to a question are at least 48 px high.
+- Corners are 6 px on controls and tooltips, 8 px on menus and at the top of the page, and 12 px on dialogs and the window.
+- The window, menus, tooltips and dialogs have a shadow. In the page, only the key of a shortcut has a very small one.
 - Digits have equal width in a table and align right. A table says its unit once, above it.
 - Only the scrolling moves. A setting turns it off.
 
 ## Window and behavior
 
-- The smallest window is 800 by 560. The layout works down to 480 px of width and with text at 200%. Without room for the navigation, a menu button opens it.
+- The first window is 1280 by 800, and the smallest one is 800 by 560. A smaller screen makes it smaller. The app opens again at its last place.
+- The layout works down to 480 px of width and with a zoom of 200%. The title bar has no menu button. Without room for the names, the tabs show only their icons, and a dot takes the place of the number of studies.
 - Everything works with the keyboard. A text field has no outline on focus, because the cursor shows it. On everything else, the edge of 1 px takes the color `select`, for the keyboard only.
-- Menus and dialogs close with Escape and give the focus back.
-- Loading shows nothing for 200 ms, and then the shape of the content. Each load ends: with content, with an empty state, or with an error and "Try again".
-- A pending button keeps its width. Its label says what it does now.
+- Menus and dialogs close with Escape and give the focus back. The key of a copy is the exception.
+- Loading shows nothing for 500 ms, and then a short text such as "Loading". Each load ends: with content, with an empty state, or with an error. The error has "Try again" when another try can help.
+- A pending button keeps its width. Its label says "Loading".
 - An action that cannot be undone asks once, in a dialog of the app that says what will happen. Its button has the verb, never "OK".
 - The app tells a person who looks at another program only when that person has something to do: a new study to decide, or a result. The window asks for attention in the list of the system, where the system can do that. The system also shows a notification, which names no study, no group and no organization. A setting turns the notifications off. A press on a notification opens the study, or the list when it is about more than one study. What is in the app at its start is no news.
-- A person can copy a field, an invitation, the key of a copy and the cells of a table. Other text of a page cannot be selected, because GPUI 0.3.0 has no selection for text that is not in a field.
+- A person can copy a field, an invitation, the key of a copy, the exact definition of a study and the cells of a table. Other text of a page cannot be selected, because GPUI 0.3.0 has no selection for text that is not in a field.
 
 ## Looking at the result
 
-Nobody can judge a screen from its code.
+Nobody can judge a screen from its code. An example state of the app is a scene, and `apps/desktop/src/scenes.rs` has all of them.
 
-- `pnpm run shots` saves each screen of `apps/client/tests/browser/screens.ts` by width, theme and language, and with text at 200%.
-- `pnpm run shots:app` opens the real app on a virtual display and saves one image.
-- `pnpm run app` opens the app. `/src/dev/parts.html` of the development server shows all the controls.
+- `cargo xtask shots` saves an image of each scene in `target/shots`, by width, theme and language, and with a zoom of 200%. It works only on Linux. `cargo xtask shots NAME` saves the images of one scene.
+- `cargo run -p federated-guild` opens the app.
+- `cargo run -p federated-guild --features scenes -- --scene controls` opens the scene with all the controls. Another name opens another scene.
+- `cargo xtask demo` opens the app beside a local server and 19 simulated organizations.

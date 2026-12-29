@@ -36,7 +36,7 @@ The [secure sum](secure-sum.md) follows a published protocol, but no external cr
 
 ## Promises
 
-Each promise has the limits of the section above. `pnpm run check:rules` checks that every test in this table exists.
+Each promise has the limits of the section above. `cargo xtask rules` checks that every test in this table exists.
 
 | Promise | Tests |
 | --- | --- |
