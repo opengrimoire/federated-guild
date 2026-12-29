@@ -185,6 +185,9 @@ fn a_member_joins_takes_part_and_reads_the_result_and_the_record(cx: &mut TestAp
     write(groups::invitation(EN), &invitation, cx);
     wait_for("Independent shops", ARRIVAL, cx);
     use_button(groups::join(EN), ARRIVAL, cx);
+    // The form also names the organization, so only the button of the page of the groups says that the answer of the server arrived.
+    let more = groups::join_title(EN);
+    find(Some("Button"), ARRIVAL, cx, more, |name| name == more);
     wait_for("Your shop", ARRIVAL, cx);
     press_keys("alt-1", cx);
     use_button("How large is the average ticket", ARRIVAL, cx);
