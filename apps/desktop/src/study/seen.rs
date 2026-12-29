@@ -7,6 +7,7 @@ use super::asked::line;
 use super::part;
 use crate::parts::facts::fact;
 use crate::parts::said::said;
+use crate::parts::space::{S, stack};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{language, study as words};
 use crate::theme::{theme, u};
@@ -31,7 +32,7 @@ pub fn sees(study: &StudyPage, cx: &App) -> impl IntoElement + use<> {
     });
     part("sees", words::sees(language), cx)
         .body()
-        .child(div().mt(u(-8.0)).children(seers))
+        .child(stack(S).children(seers))
 }
 
 /// The part of the page with what no protection hides.
@@ -44,18 +45,16 @@ pub fn exposed(study: &StudyPage, cx: &App) -> impl IntoElement + use<> {
         div()
             .id(("exposure", index))
             .role(Role::ListItem)
-            .mt(u(8.0))
             .flex()
             .child(div().flex_none().w(u(16.0)).child("•"))
             .child(div().min_w_0().child(Text::new("text".into(), text.into())))
     });
     let name = words::exposed(language);
     part("exposed", name, cx).body().child(
-        div()
+        stack(S)
             .id("exposures")
             .role(Role::List)
             .aria_label(name)
-            .mt(u(-8.0))
             .max_w(u(PROSE))
             .children(list),
     )

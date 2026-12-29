@@ -16,10 +16,11 @@ pub use page::{Decided, StudyView};
 pub use people::people;
 pub use seen::{exposed, sees};
 
-use gpui::{App, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
+use gpui::{App, FontWeight, Role, SharedString, Stateful, div, prelude::*};
 
-use crate::parts::heading::section;
-use crate::theme::{theme, u};
+use crate::parts::heading::{plain_section, section};
+use crate::parts::space::{L, XXL};
+use crate::theme::theme;
 
 /// A part of the page with its name.
 pub(crate) fn part(
@@ -32,7 +33,7 @@ pub(crate) fn part(
         .id(id)
         .role(Role::Group)
         .aria_label(name.clone())
-        .mt(u(32.0))
+        .mt(XXL)
         .child(section(name, cx))
 }
 
@@ -43,18 +44,15 @@ pub(crate) fn border(
     cx: &App,
 ) -> Stateful<gpui::Div> {
     let name = name.into();
-    let heading = section(name.clone(), cx)
-        .border_b(px(0.0))
-        .pb(px(0.0))
-        .mb(u(8.0));
+    let heading = plain_section(name.clone());
     div()
         .id(id)
         .role(Role::Group)
         .aria_label(name)
         .debug_selector(move || id.to_owned())
         .relative()
-        .mt(u(32.0))
-        .pt(u(16.0))
+        .mt(XXL)
+        .pt(L)
         .border_t_2()
         .border_color(theme(cx).text)
         .child(heading)

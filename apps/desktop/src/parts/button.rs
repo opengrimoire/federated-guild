@@ -1,8 +1,8 @@
 //! Buttons.
 
 use gpui::{
-    App, ClickEvent, ElementId, FocusHandle, FontWeight, IntoElement, ParentElement, RenderOnce,
-    Role, SharedString, Window, div, prelude::*,
+    App, ClickEvent, Div, ElementId, FocusHandle, FontWeight, IntoElement, ParentElement,
+    RenderOnce, Role, SharedString, Window, div, prelude::*,
 };
 
 use crate::assets::Icon;
@@ -15,6 +15,8 @@ use crate::theme::{theme, u};
 
 /// Height of an answer to a question.
 const ANSWER: f32 = 48.0;
+/// From the edge of a plain button to its text: the space inside it and its edge.
+const PLAIN_EDGE: f32 = 9.0;
 /// Opacity of the main action under the pointer.
 const MAIN_HOVER: f32 = 0.88;
 
@@ -332,4 +334,9 @@ impl RenderOnce for Button {
             });
         says_disabled(button, self.is_disabled || is_busy)
     }
+}
+
+/// A plain button whose text stands in line with the text above and below it. The space of the button is around its text, so the button starts outside the column.
+pub fn at_edge(button: Button) -> Div {
+    div().flex().ml(u(-PLAIN_EDGE)).child(button)
 }

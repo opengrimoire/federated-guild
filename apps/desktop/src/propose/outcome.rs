@@ -9,6 +9,7 @@ use crate::format::count;
 use crate::parts::heading::small;
 use crate::parts::icon::icon;
 use crate::parts::said::said;
+use crate::parts::space::{M, S, XL, XS};
 use crate::parts::style::{TextStyles, on_first_line};
 use crate::texts::{language, propose};
 use crate::theme::{theme, u};
@@ -30,7 +31,7 @@ fn list<const N: usize>(
             .id(index)
             .role(Role::ListItem)
             .flex()
-            .gap(u(10.0))
+            .gap(M)
             .child(on_first_line(point))
             .child(div().flex_1().min_w_0().child(said(line)))
     });
@@ -39,10 +40,10 @@ fn list<const N: usize>(
             .id("lines")
             .role(Role::List)
             .aria_label(name)
-            .mt(u(4.0))
+            .mt(XS)
             .flex()
             .flex_col()
-            .gap(u(4.0))
+            .gap(XS)
             .children(lines),
     )
 }
@@ -73,14 +74,14 @@ pub fn outcome(written: &Written, check: Option<&DraftCheck>, cx: &App) -> State
             let text = SharedString::from(propose::small(language, count(group)));
             div()
                 .flex()
-                .gap(u(8.0))
+                .gap(S)
                 .child(on_first_line(icon(Icon::Info).text_color(colors.text_2)))
                 .child(div().flex_1().min_w_0().child(said(text)))
         });
         div()
             .flex()
             .flex_col()
-            .gap(u(8.0))
+            .gap(S)
             .children(parts.map(quiet))
             .child(quiet(propose::hidden(
                 language,
@@ -96,7 +97,7 @@ pub fn outcome(written: &Written, check: Option<&DraftCheck>, cx: &App) -> State
         .body()
         .flex()
         .flex_col()
-        .gap(u(20.0))
+        .gap(XL)
         .child(list("sends", propose::sends(language), sends, cx))
         .child(list("gets", propose::gets(language), gets, cx))
         .children(known)

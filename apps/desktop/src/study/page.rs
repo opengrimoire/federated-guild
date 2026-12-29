@@ -29,6 +29,7 @@ use crate::parts::late::Late;
 use crate::parts::problem::problem;
 use crate::parts::recent::Recent;
 use crate::parts::said::said;
+use crate::parts::space::{L, M, S, XL, XXL};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::result::ResultView;
 use crate::texts::{
@@ -393,7 +394,7 @@ impl StudyView {
                 let open = file.findings.iter().filter(|view| is_open(view)).count();
                 let missing = (!file.is_ready && open > 0).then(|| {
                     div()
-                        .mt(u(16.0))
+                        .mt(L)
                         .child(said(file_texts::missing(language, open) + "."))
                 });
                 let look = if file.is_ready {
@@ -498,7 +499,7 @@ impl StudyView {
                 )
                 .child(
                     div()
-                        .mt(u(12.0))
+                        .mt(M)
                         .text_color(colors.text_2)
                         .child(said(words::identifier(language))),
                 )
@@ -509,15 +510,15 @@ impl StudyView {
                 )
                 .child(
                     div()
-                        .mt(u(12.0))
-                        .p(u(12.0))
+                        .mt(M)
+                        .p(M)
                         .border_1()
                         .border_color(colors.rule)
                         .rounded(u(6.0))
                         .note()
                         .child(Text::new("exact".into(), asked.definition.clone().into())),
                 )
-                .child(div().mt(u(8.0)).flex().child(copy))
+                .child(div().mt(S).flex().child(copy))
         });
         let fold = Fold::new("exact-text", words::definition(language))
             .detail(text)
@@ -529,7 +530,7 @@ impl StudyView {
             .id("exact-text")
             .role(Role::Group)
             .aria_label(words::definition(language))
-            .mt(u(24.0))
+            .mt(XL)
             .child(fold)
     }
 
@@ -568,9 +569,9 @@ impl StudyView {
         let unseen = (self.numbers.as_ref()).map_or(0, |(numbers, _)| numbers.read(cx).unseen());
         let unseen = (is_ready && unseen > 0).then(|| {
             let text = said(words::unseen_parts(language, unseen));
-            div().max_w(u(PROSE)).mt(u(32.0)).child(text)
+            div().max_w(u(PROSE)).mt(XXL).child(text)
         });
-        let buttons = buttons.mt(u(if unseen.is_some() { 12.0 } else { 32.0 }));
+        let buttons = buttons.mt(if unseen.is_some() { M } else { XXL });
         Some(div().body().children(unseen).child(buttons).children(fault))
     }
 
@@ -599,16 +600,16 @@ impl StudyView {
 /// A line of buttons below a text.
 fn buttons() -> Div {
     div()
-        .mt(u(16.0))
+        .mt(L)
         .flex()
         .flex_wrap()
         .items_center()
-        .gap_x(u(12.0))
-        .gap_y(u(8.0))
+        .gap_x(M)
+        .gap_y(S)
 }
 
 fn problem_line(text: impl Into<SharedString>, cx: &App) -> Div {
-    div().mt(u(12.0)).max_w(u(PROSE)).child(problem(text, cx))
+    div().mt(M).max_w(u(PROSE)).child(problem(text, cx))
 }
 
 impl Render for StudyView {
@@ -624,7 +625,7 @@ impl Render for StudyView {
             div()
                 .body()
                 .max_w(u(PROSE))
-                .mb(u(12.0))
+                .mb(M)
                 .text_color(theme(cx).text_2)
                 .child(Text::new(
                     "purpose".into(),
@@ -638,7 +639,7 @@ impl Render for StudyView {
         let result = self.result.clone().map(|result| {
             part("result", result_texts::title(language), cx)
                 .body()
-                .child(div().mt(u(12.0)).child(result))
+                .child(div().mt(M).child(result))
         });
         let stays = line.can_decide.then(|| self.stays(study, cx));
         let decision = line.can_decide.then(|| self.decision(&line, cx));

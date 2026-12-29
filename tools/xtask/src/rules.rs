@@ -4,6 +4,7 @@ mod colors;
 mod outside;
 mod packages;
 mod promises;
+mod space;
 mod texts;
 
 use std::collections::BTreeSet;
@@ -39,6 +40,7 @@ const RULES: &[(&str, Applies, Check)] = &[
         outside::check,
     ),
     ("packages", packages::applies, packages::check),
+    ("space", space::applies, space::check),
     ("words", texts::applies, texts::check),
 ];
 

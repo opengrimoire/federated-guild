@@ -12,8 +12,8 @@ use crate::parts::dialog::text_dialog;
 use crate::parts::doing::Doing;
 use crate::parts::focus::Borrowed;
 use crate::parts::problem::problem;
+use crate::parts::space::{L, M, S};
 use crate::texts::{Language, common, faults, language, study as words};
-use crate::theme::u;
 use crate::work::{Desk, Work};
 
 /// The study has another state, because the person asked for it.
@@ -192,7 +192,7 @@ impl Manage {
         let fault = self.doing.fault()?;
         Some(
             div()
-                .mt(u(12.0))
+                .mt(M)
                 .child(problem(faults::fault(language, fault), cx)),
         )
     }
@@ -213,7 +213,7 @@ impl Manage {
             .flex()
             .flex_wrap()
             .justify_end()
-            .gap(u(8.0))
+            .gap(S)
             .child(
                 Button::new("cancel", words::cancel(language))
                     .disabled(self.doing.is_running())
@@ -264,14 +264,7 @@ impl Render for Manage {
             .flatten();
         div()
             .when(!buttons.is_empty(), |all| {
-                all.child(
-                    div()
-                        .mt(u(16.0))
-                        .flex()
-                        .flex_wrap()
-                        .gap(u(8.0))
-                        .children(buttons),
-                )
+                all.child(div().mt(L).flex().flex_wrap().gap(S).children(buttons))
             })
             .children(problem)
             .children(self.dialog(language, &line, window, cx))

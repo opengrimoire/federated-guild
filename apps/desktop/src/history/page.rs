@@ -10,6 +10,7 @@ use crate::format::record_moment;
 use crate::parts::heading::title;
 use crate::parts::row::{BETWEEN, Row};
 use crate::parts::said::said;
+use crate::parts::space::{XL, XS, XXL};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{common, history as words, language};
 use crate::theme::{theme, u};
@@ -58,8 +59,8 @@ impl HistoryPage {
                 div()
                     .flex()
                     .flex_wrap()
-                    .gap_x(u(32.0))
-                    .gap_y(u(4.0))
+                    .gap_x(XXL)
+                    .gap_y(XS)
                     .child(
                         side()
                             .child(div().child(study.title.clone()))
@@ -97,12 +98,12 @@ impl Render for HistoryPage {
                 .aria_label(name)
                 .flex()
                 .flex_col()
-                .gap(u(BETWEEN))
+                .gap(BETWEEN)
                 .children(lines)
         });
         div()
             .body()
             .child(title(name))
-            .child(div().mt(u(24.0)).children(none).children(list))
+            .child(div().mt(XL).children(none).children(list))
     }
 }

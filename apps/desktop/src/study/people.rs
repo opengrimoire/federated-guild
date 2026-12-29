@@ -10,9 +10,10 @@ use crate::parts::cut::cut;
 use crate::parts::facts::fact;
 use crate::parts::members::members;
 use crate::parts::said::said;
+use crate::parts::space::{L, S, XS, stack};
 use crate::parts::style::TextStyles;
 use crate::texts::{language, study as words};
-use crate::theme::{theme, u};
+use crate::theme::theme;
 
 /// The part of the page with the group, its server and the names of the organizations.
 pub fn people(study: &StudyPage, cx: &App) -> impl IntoElement + use<> {
@@ -26,7 +27,7 @@ pub fn people(study: &StudyPage, cx: &App) -> impl IntoElement + use<> {
     let list = match known {
         Some((title, names)) => div().child(strong(said(title))).child(
             div()
-                .mt(u(4.0))
+                .mt(XS)
                 .text_color(colors.text_2)
                 .child(members(names, language)),
         ),
@@ -37,8 +38,7 @@ pub fn people(study: &StudyPage, cx: &App) -> impl IntoElement + use<> {
     part("people", words::people(language), cx)
         .body()
         .child(
-            div()
-                .mt(u(-8.0))
+            stack(S)
                 .child(line(
                     "group",
                     fact(
@@ -56,5 +56,5 @@ pub fn people(study: &StudyPage, cx: &App) -> impl IntoElement + use<> {
                     ),
                 )),
         )
-        .child(list.mt(u(16.0)))
+        .child(list.mt(L))
 }

@@ -12,7 +12,7 @@ use gpui::{
 use crate::app::keys::Back;
 use crate::assets::Icon;
 use crate::parts::beside::Beside;
-use crate::parts::button::{Button, Look};
+use crate::parts::button::{Button, Look, at_edge};
 use crate::parts::frame::usual_width;
 use crate::parts::heading::{question, small, title};
 use crate::parts::news::news;
@@ -28,8 +28,6 @@ const TWO_COLUMNS: f32 = 1000.0;
 const MIDDLE: f32 = 600.0;
 /// Least width of a text that has buttons beside it. With less room the buttons go under it.
 const TEXT_LEAST: f32 = 240.0;
-/// How far the way back goes to the left, so that its picture stands on the edge of the texts. The button has its space and its edge around the picture.
-const BACK_EDGE: f32 = 9.0;
 
 /// How a page uses the width of its area.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -342,7 +340,7 @@ fn way_back(cx: &App) -> Div {
         .with_icon(Icon::Back)
         .look(Look::Plain)
         .on_press(|_, window, cx| window.dispatch_action(Back.boxed_clone(), cx));
-    div().flex().mb(XS).ml(u(-BACK_EDGE)).child(back)
+    at_edge(back).mb(XS)
 }
 
 impl RenderOnce for Page {

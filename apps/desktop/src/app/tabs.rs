@@ -10,6 +10,7 @@ use crate::format::count;
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::frame::usual_width;
 use crate::parts::icon::icon;
+use crate::parts::space::{M, S, XS};
 use crate::parts::style::{SMALL_CONTROL, TextStyles};
 use crate::parts::tooltip::{TOOLTIP_DELAY, tooltip};
 use crate::texts::{common, language};
@@ -94,7 +95,7 @@ pub fn tabs(
         .aria_label(common::areas(language(cx)))
         .flex()
         .min_w_0()
-        .gap(u(4.0))
+        .gap(XS)
         .children(tabs)
 }
 
@@ -131,11 +132,11 @@ fn tab(
         .relative()
         .flex()
         .items_center()
-        .gap(u(6.0))
+        .gap(S)
         .w(u(if has_name { TAB } else { SMALL_TAB }))
         .min_w_0()
         .h(u(SMALL_CONTROL))
-        .px(u(if space == Space::Full { 11.0 } else { 7.0 }))
+        .px(if space == Space::Full { M } else { S })
         .rounded(u(6.0))
         .border_1()
         .border_color(transparent_black())

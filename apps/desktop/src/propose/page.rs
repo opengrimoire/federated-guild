@@ -28,6 +28,7 @@ use crate::parts::problem::problem;
 use crate::parts::said::said;
 use crate::parts::segmented::Segmented;
 use crate::parts::select::Select;
+use crate::parts::space::{L, M, S, Space, XL, XS, XXL, stack};
 use crate::parts::style::TextStyles;
 use crate::texts::{common, faults, language, propose};
 use crate::theme::{theme, u};
@@ -38,8 +39,8 @@ const PAUSE: Duration = Duration::from_millis(300);
 /// Years before the newest period that a study can begin.
 const YEARS: i32 = 10;
 /// Space between two controls, and between two controls of the same line.
-const BETWEEN: f32 = 20.0;
-const NEXT: f32 = 16.0;
+const BETWEEN: Space = XL;
+const NEXT: Space = L;
 /// The least width of a control beside another one.
 const HALF: f32 = 200.0;
 
@@ -308,15 +309,15 @@ fn pair(first: impl IntoElement, second: impl IntoElement) -> Div {
         .flex()
         .flex_wrap()
         .items_start()
-        .gap_x(u(NEXT))
-        .gap_y(u(BETWEEN))
+        .gap_x(NEXT)
+        .gap_y(BETWEEN)
         .child(half(first.into_any_element()))
         .child(half(second.into_any_element()))
 }
 
 /// Controls one below the other.
 fn column() -> Div {
-    div().flex().flex_col().gap(u(BETWEEN))
+    stack(BETWEEN)
 }
 
 /// A part of the form with its name.
@@ -325,8 +326,8 @@ fn part(id: &'static str, name: &'static str, content: Div, cx: &App) -> AnyElem
         .id(id)
         .role(Role::Group)
         .aria_label(name)
-        .mt(u(32.0))
-        .child(section(name, cx).mb(u(16.0)))
+        .mt(XXL)
+        .child(section(name, cx).mb(L))
         .child(content)
         .into_any_element()
 }
@@ -393,8 +394,8 @@ impl Shown<'_> {
                 .flex()
                 .items_center()
                 .justify_between()
-                .gap(u(8.0))
-                .pt(u(12.0))
+                .gap(S)
+                .pt(M)
                 .border_t_1()
                 .border_color(theme(cx).rule)
                 .child(small(name.clone()))
@@ -422,7 +423,7 @@ impl Shown<'_> {
         let limits = div()
             .flex()
             .flex_col()
-            .gap(u(4.0))
+            .gap(XS)
             .child(pair(
                 text(&fields.min, propose::min(language), &errors.min),
                 text(&fields.max, propose::max(language), &errors.max),
@@ -533,19 +534,19 @@ impl Shown<'_> {
         let label = div()
             .flex()
             .items_start()
-            .gap(u(8.0))
+            .gap(S)
             .child(div().flex_1().min_w_0().child(text(
                 &fields.label,
                 propose::category(language),
                 &errors.label,
             )))
             // The button stands beside the control, below the line of the label.
-            .child(div().flex_none().mt(u(24.0)).child(remove));
+            .child(div().flex_none().mt(XL).child(remove));
         column()
             .id(("segment", fields.label.field.entity_id()))
             .role(Role::Group)
             .aria_label(name)
-            .pb(u(BETWEEN))
+            .pb(BETWEEN)
             .border_b_1()
             .border_color(theme(cx).rule)
             .child(label)
@@ -667,17 +668,17 @@ impl ProposePage {
             .flex()
             .flex_col()
             .items_start()
-            .gap(u(12.0))
+            .gap(M)
             .children(problems.map(|text| problem(text, cx)))
             .child(send)
             .children(fault.map(|text: SharedString| problem(text, cx)));
         let outcome = outcome(&written, shown.check, cx);
         if Layout::in_window(window).has_side_panel() {
-            let main = div().child(form).child(end.mt(u(32.0)));
+            let main = div().child(form).child(end.mt(XXL));
             self.page(main, cx).side(Side::new().child(outcome))
         } else {
             // In one column, what the study does comes after the form that changes it.
-            let main = column().gap(u(32.0)).child(form).child(outcome).child(end);
+            let main = column().gap(XXL).child(form).child(outcome).child(end);
             self.page(main, cx)
         }
     }
@@ -707,7 +708,7 @@ impl Render for ProposePage {
                     .flex()
                     .flex_col()
                     .items_start()
-                    .gap(u(12.0))
+                    .gap(M)
                     .child(problem(faults::fault(language, fault), cx))
                     .children(again);
                 self.page(content, cx)

@@ -14,8 +14,8 @@ use super::findings::Found;
 use super::joins::{Of, joined};
 use crate::parts::options::Choice;
 use crate::parts::select::Select;
+use crate::parts::space::M;
 use crate::texts::{file, language};
-use crate::theme::u;
 
 /// What the person can choose for a list of categories.
 #[derive(Clone, PartialEq)]
@@ -104,5 +104,5 @@ pub fn segment(
         }
         Some(SegmentLink::Constant { .. }) | None => None,
     };
-    answer(main, examples, Vec::new(), cx).children(texts.map(|texts| texts.mt(u(12.0))))
+    answer(main, examples, Vec::new(), cx).children(texts.map(|texts| texts.mt(M)))
 }

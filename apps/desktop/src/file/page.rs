@@ -25,9 +25,10 @@ use crate::parts::late::Late;
 use crate::parts::news::news;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
+use crate::parts::space::{L, M, S, XXL};
 use crate::parts::style::TextStyles;
 use crate::texts::{common, faults, file, language};
-use crate::theme::{theme, u};
+use crate::theme::theme;
 use crate::work::{Chosen, Loaded, NoDialog, Work, choose_file};
 
 /// The answer for the core. It gets the file as it is when its turn comes, because the choice before can change everything.
@@ -332,7 +333,7 @@ impl FilePage {
             .id(id)
             .role(Role::Group)
             .aria_label(name)
-            .mt(u(32.0))
+            .mt(XXL)
             .when_some(self.places.get(place), |part, focus| {
                 part.track_focus(focus)
             })
@@ -466,8 +467,8 @@ impl Render for FilePage {
             .flex()
             .flex_wrap()
             .items_center()
-            .gap_x(u(16.0))
-            .gap_y(u(8.0))
+            .gap_x(L)
+            .gap_y(S)
             .min_w_0()
             .children(name)
             .child(button);
@@ -492,22 +493,22 @@ impl Render for FilePage {
                 .look(Look::Main)
                 .on_press(cx.listener(|page, _, window, cx| page.next(window, cx)));
             let end = div()
-                .mt(u(32.0))
+                .mt(XXL)
                 .flex()
                 .flex_wrap()
                 .items_center()
-                .gap_x(u(16.0))
-                .gap_y(u(8.0))
+                .gap_x(L)
+                .gap_y(S)
                 .child(next)
                 .child(news("missing", missing).text_color(colors.text_2));
             div()
-                .mt(u(16.0))
+                .mt(L)
                 .child(section(file::connection(language), cx))
                 .child(sources)
                 .child(rows(file, &found, &columns, self, &this, cx))
                 .child(
                     self.part("reading", file::reading(language), &Place::Reading, cx)
-                        .children(read.map(|read| read.mb(u(16.0))))
+                        .children(read.map(|read| read.mb(L)))
                         .child(reading(file, &this, cx)),
                 )
                 .child(end)
@@ -518,7 +519,7 @@ impl Render for FilePage {
         div()
             .flex()
             .flex_col()
-            .gap(u(12.0))
+            .gap(M)
             .body()
             .map(|page| {
                 if is_known {

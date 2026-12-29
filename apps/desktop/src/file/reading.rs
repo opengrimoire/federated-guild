@@ -8,6 +8,7 @@ use super::FilePage;
 use crate::format::count;
 use crate::parts::options::Choice;
 use crate::parts::select::Select;
+use crate::parts::space::{L, XL};
 use crate::parts::table::{Cell, Table};
 use crate::texts::{file, language};
 use crate::theme::u;
@@ -103,12 +104,12 @@ pub fn reading(file: &FileView, page: &Entity<FilePage>, cx: &App) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(u(20.0))
+        .gap(XL)
         .child(
             div()
                 .flex()
                 .flex_wrap()
-                .gap(u(16.0))
+                .gap(L)
                 .children(format)
                 .child(choice(header.into_any_element())),
         )

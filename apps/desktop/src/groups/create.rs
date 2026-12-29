@@ -12,6 +12,7 @@ use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
 use crate::parts::field::{Field, FieldEvent, Lines, TextField};
 use crate::parts::problem::problem;
+use crate::parts::space::{M, XL};
 use crate::parts::style::TextStyles;
 use crate::texts::{common, faults, groups, language};
 use crate::theme::u;
@@ -115,7 +116,7 @@ impl Render for CreateForm {
             .body()
             .flex()
             .flex_col()
-            .gap(u(20.0))
+            .gap(XL)
             .max_w(u(WIDTH))
             .child(field(&self.name, groups::group_name(language), None))
             .child(field(
@@ -141,7 +142,7 @@ impl Render for CreateForm {
                     .flex()
                     .flex_col()
                     .items_start()
-                    .gap(u(12.0))
+                    .gap(M)
                     .child(send)
                     .children(other.map(|text| problem(text, cx))),
             )

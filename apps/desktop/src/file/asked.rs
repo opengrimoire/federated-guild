@@ -5,6 +5,7 @@ use gpui::{App, Div, IntoElement, Role, SharedString, Stateful, Window, div, pre
 use crate::parts::heading::small;
 use crate::parts::said::said;
 use crate::parts::select::Select;
+use crate::parts::space::{L, M, S, XXL};
 use crate::parts::style::TextStyles;
 use crate::theme::{ROOT, theme, u};
 
@@ -36,17 +37,17 @@ pub fn asked(
         .id(id)
         .role(Role::Group)
         .aria_label(label)
-        .py(u(16.0))
+        .py(L)
         .border_b_1()
         .border_color(colors.rule)
         .map(|row| {
             if is_wide {
                 row.flex()
-                    .gap(u(32.0))
+                    .gap(XXL)
                     .child(name.w(u(NAME)).flex_none())
                     .child(answer.flex_1())
             } else {
-                row.child(name).child(answer.mt(u(8.0)))
+                row.child(name).child(answer.mt(S))
             }
         })
 }
@@ -69,10 +70,10 @@ pub fn answer<T: Clone + PartialEq + 'static>(
                 .min_w_0()
                 .child(control)
         });
-        div().flex().flex_wrap().gap(u(16.0)).children(choices)
+        div().flex().flex_wrap().gap(L).children(choices)
     });
     div()
         .child(div().max_w(u(CHOICE.1 * 2.0)).child(main))
-        .children(examples.map(|examples| div().mt(u(8.0)).child(examples)))
-        .children(more.map(|more| more.mt(u(12.0))))
+        .children(examples.map(|examples| div().mt(S).child(examples)))
+        .children(more.map(|more| more.mt(M)))
 }

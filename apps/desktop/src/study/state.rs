@@ -5,6 +5,7 @@ use guild_app::StudyLine;
 
 use super::strong;
 use crate::parts::news::news;
+use crate::parts::space::XS;
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{faults, language, studies};
 use crate::theme::{theme, u};
@@ -21,13 +22,13 @@ pub fn state(line: &StudyLine, now: i64, cx: &App) -> impl IntoElement + use<> {
         .enumerate()
         .map(|(index, sentence)| {
             div()
-                .mt(u(4.0))
+                .mt(XS)
                 .child(Text::new(("sentence", index).into(), sentence.into()))
         });
     let trouble = line.fault.as_ref().map(|fault| {
         let trouble = faults::trouble(language, fault);
         div()
-            .mt(u(4.0))
+            .mt(XS)
             .text_color(colors.text_2)
             .child(Text::new("trouble".into(), trouble.into()))
     });

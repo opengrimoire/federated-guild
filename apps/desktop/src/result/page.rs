@@ -16,13 +16,14 @@ use super::save::{Contents, SaveTable};
 use super::scale::Axis;
 use super::view::{PartView, Totals, part_name, table};
 use crate::format::list;
-use crate::parts::button::{Button, Look};
+use crate::parts::button::{Button, Look, at_edge};
 use crate::parts::doing::Doing;
 use crate::parts::fold::Fold;
 use crate::parts::heading::{section, small};
 use crate::parts::late::Late;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
+use crate::parts::space::{L, M, S, XL, XS, XXL};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::parts::table::Table;
 use crate::texts::{Language, common, faults, language, result as words, study as study_words};
@@ -168,14 +169,14 @@ impl ResultView {
             div()
                 .flex()
                 .items_center()
-                .gap(u(4.0))
+                .gap(XS)
                 .min_w_0()
                 .child(mark(Series::Most, cx))
                 .child(div().flex().min_w_0().child(toggle))
         });
         let note = (has_band && self.is_band_open).then(|| {
             div()
-                .mt(u(4.0))
+                .mt(XS)
                 .max_w(u(PROSE))
                 .child(said(words::most_note(language)))
         });
@@ -186,8 +187,8 @@ impl ResultView {
                     .flex_wrap()
                     .items_start()
                     .justify_between()
-                    .gap_x(u(16.0))
-                    .gap_y(u(8.0))
+                    .gap_x(L)
+                    .gap_y(S)
                     .children(band)
                     .child(self.save.clone()),
             )
@@ -211,14 +212,14 @@ impl ResultView {
             .flex_wrap()
             .items_baseline()
             .justify_between()
-            .gap_x(u(16.0))
+            .gap_x(L)
             .child(div().min_w_0().child(small(view.name.clone())))
             .children(view.organizations.clone().map(quiet));
         let totals = view.totals.as_ref();
         let totals = totals.map(|totals| self::totals(totals, view, language, cx));
         let hidden = (!view.hidden.is_empty()).then(|| {
             let periods = list(language, &view.hidden);
-            quiet(words::too_few_in(language, periods).into()).mt(u(4.0))
+            quiet(words::too_few_in(language, periods).into()).mt(XS)
         });
         let table = self.tables.contains(&index).then(|| {
             let (heads, rows) = table(language, part, view.decimals);
@@ -239,10 +240,10 @@ impl ResultView {
             .min_w_0()
             .child(head)
             .children(totals)
-            .child(quiet(view.unit.clone()).mt(u(12.0)).mb(u(4.0)))
+            .child(quiet(view.unit.clone()).mt(M).mb(XS))
             .child(Chart::new(view, shown.axis.clone()))
             .children(hidden)
-            .child(div().mt(u(4.0)).child(table))
+            .child(div().mt(XS).child(table))
     }
 
     /// The parts of each page. The ones with numbers of the person come first.
@@ -265,17 +266,14 @@ impl ResultView {
                 };
                 let starts_others = is_after_own && !shown.has_own;
                 is_after_own = shown.has_own;
-                let heading = starts_others.then(|| {
-                    div()
-                        .mt(u(32.0))
-                        .child(section(words::others(language), cx))
-                });
+                let heading = starts_others
+                    .then(|| div().mt(XXL).child(section(words::others(language), cx)));
                 let is_first = index == 0;
                 let has_line = !is_first && !starts_others;
                 let part = div()
-                    .mt(u(if is_first && has_any_own { 16.0 } else { 24.0 }))
+                    .mt(if is_first && has_any_own { L } else { XL })
                     .when(has_line, |part| {
-                        part.pt(u(20.0)).border_t_1().border_color(theme(cx).rule)
+                        part.pt(XL).border_t_1().border_color(theme(cx).rule)
                     })
                     .child(self.part(index, part, shown, language, cx));
                 parts.push(div().children(heading).child(part));
@@ -314,15 +312,15 @@ impl ResultView {
                     .child(Text::new(("hidden", index).into(), name.into()))
             });
             div()
-                .mt(u(4.0))
+                .mt(XS)
                 .flex()
                 .flex_wrap()
-                .gap_x(u(32.0))
-                .gap_y(u(4.0))
+                .gap_x(XXL)
+                .gap_y(XS)
                 .children(names)
         });
-        let toggle = div().flex().ml(u(-9.0)).child(toggle);
-        Some(div().mt(u(20.0)).child(toggle).children(names))
+        let toggle = at_edge(toggle);
+        Some(div().mt(XL).child(toggle).children(names))
     }
 }
 
@@ -341,7 +339,7 @@ fn totals(totals: &Totals, view: &PartView, language: Language, cx: &App) -> Div
         let name = div()
             .flex()
             .items_center()
-            .gap(u(6.0))
+            .gap(S)
             .note()
             .text_color(colors.text_2)
             .children(of.map(|of| mark(of, cx)))
@@ -360,7 +358,7 @@ fn totals(totals: &Totals, view: &PartView, language: Language, cx: &App) -> Div
             .flex()
             .flex_wrap()
             .items_baseline()
-            .gap_x(u(6.0))
+            .gap_x(S)
             .child(value)
             .children(share);
         div().id(id).min_w_0().child(name).child(value)
@@ -377,18 +375,18 @@ fn totals(totals: &Totals, view: &PartView, language: Language, cx: &App) -> Div
     let difference_name = words::difference(language).into();
     let far = is_far.then(|| {
         div()
-            .mt(u(4.0))
+            .mt(XS)
             .max_w(u(PROSE))
             .child(said(words::far(language)))
     });
     div()
-        .mt(u(8.0))
+        .mt(S)
         .child(
             div()
                 .flex()
                 .flex_wrap()
-                .gap_x(u(32.0))
-                .gap_y(u(8.0))
+                .gap_x(XXL)
+                .gap_y(S)
                 .child(total("own", Some(Series::Own), you, own, None))
                 .child(total(
                     "group",
@@ -407,7 +405,7 @@ fn totals(totals: &Totals, view: &PartView, language: Language, cx: &App) -> Div
         )
         .child(
             div()
-                .mt(u(4.0))
+                .mt(XS)
                 .note()
                 .text_color(colors.text_2)
                 .child(said(over)),
@@ -428,7 +426,7 @@ impl Render for ResultView {
         let above = is_here.then(|| self.above(language, cx));
         let no_own = (is_here && !has_own).then(|| {
             div()
-                .mt(u(12.0))
+                .mt(M)
                 .max_w(u(PROSE))
                 .child(said(words::no_own(language)))
         });
@@ -444,11 +442,11 @@ impl Render for ResultView {
                 .look(Look::Quiet)
                 .busy(common::loading(language), self.asking.is_running())
                 .on_press(cx.listener(|result, _, window, cx| result.ask(true, window, cx)));
-            div().mt(u(24.0)).flex().child(button)
+            div().mt(XL).flex().child(button)
         });
         let fault = fault.map(|fault| {
             let text = faults::fault(language, fault);
-            div().mt(u(12.0)).child(problem(text, cx))
+            div().mt(M).child(problem(text, cx))
         });
         let waits = (!is_here && self.asking.is_running())
             .then(|| Late::new("result-loading", common::loading(language)).in_line());

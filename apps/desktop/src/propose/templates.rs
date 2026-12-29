@@ -5,7 +5,8 @@ use guild_app::Template;
 
 use crate::assets::Icon;
 use crate::parts::icon::icon;
-use crate::parts::row::{BETWEEN, Row};
+use crate::parts::row::{BETWEEN, Row, in_line};
+use crate::parts::space::L;
 use crate::parts::style::TextStyles;
 use crate::texts::{language, propose};
 use crate::theme::{theme, u};
@@ -35,7 +36,7 @@ pub fn templates(
             let line = div()
                 .flex()
                 .items_center()
-                .gap(u(16.0))
+                .gap(L)
                 .child(texts)
                 .child(icon(Icon::Next).text_color(colors.text_2));
             div().id(("line", index)).role(Role::ListItem).child(
@@ -45,14 +46,15 @@ pub fn templates(
             )
         });
     // The texts of the lines stand below the name of the page, and the space of a line is around them.
-    div().max_w(u(WIDTH)).mx(u(-9.0)).child(
+    in_line(
         div()
             .id("templates")
             .role(Role::List)
             .aria_label(propose::title(language))
             .flex()
             .flex_col()
-            .gap(u(BETWEEN))
+            .gap(BETWEEN)
             .children(lines),
     )
+    .max_w(u(WIDTH))
 }

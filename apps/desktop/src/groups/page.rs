@@ -16,6 +16,7 @@ use crate::parts::facts::fact;
 use crate::parts::heading::{section, title};
 use crate::parts::members::members;
 use crate::parts::said::said;
+use crate::parts::space::{M, S, XL, XXL};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{Language, common, groups, language, propose};
 use crate::theme::{theme, u};
@@ -77,15 +78,15 @@ impl GroupsPage {
         div()
             .flex()
             .flex_col()
-            .gap(u(8.0))
+            .gap(S)
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
                     .justify_between()
-                    .gap_x(u(24.0))
-                    .gap_y(u(8.0))
+                    .gap_x(XL)
+                    .gap_y(S)
                     .child(said(groups::administers(language)))
                     .child(
                         Self::leads("propose", propose::title(language), propose, cx)
@@ -136,7 +137,7 @@ impl GroupsPage {
                 div()
                     .flex()
                     .flex_col()
-                    .gap(u(12.0))
+                    .gap(M)
                     .children(waiting)
                     .children(administration)
                     .children(organizations)
@@ -161,7 +162,7 @@ impl Render for GroupsPage {
         let actions = div()
             .flex()
             .flex_wrap()
-            .gap(u(8.0))
+            .gap(S)
             .child(Self::leads(
                 "open-join",
                 groups::join_title(language),
@@ -178,15 +179,15 @@ impl Render for GroupsPage {
             .body()
             .flex()
             .flex_col()
-            .gap(u(32.0))
+            .gap(XXL)
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
                     .justify_between()
-                    .gap_x(u(24.0))
-                    .gap_y(u(8.0))
+                    .gap_x(XL)
+                    .gap_y(S)
                     .child(title(common::groups(language)))
                     .child(actions),
             )

@@ -15,6 +15,7 @@ use crate::parts::facts::fact;
 use crate::parts::late::Late;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
+use crate::parts::space::{L, M, S, XXL};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::result::{Contents, SaveTable};
 use crate::study::{Numbers, border, exposed, people, sees};
@@ -130,7 +131,7 @@ impl RecordView {
         let identifier = Text::new("identifier".into(), self.id.to_string().into());
         let identifier = fact(study_words::identifier(language), identifier, colors);
         let list = [purpose, approved, Some(identifier)].into_iter().flatten();
-        div().children(list.map(|fact| div().mt(u(8.0)).child(fact)))
+        div().children(list.map(|fact| div().mt(S).child(fact)))
     }
 
     /// Everything that left, before its protection.
@@ -148,11 +149,11 @@ impl RecordView {
             .aria_label(words::left_title(language))
             .children(lines);
         let protected = div()
-            .mt(u(16.0))
+            .mt(L)
             .max_w(u(PROSE))
             .child(said(words::protected(language)));
         let save = self.save.clone();
-        let save = save.map(|save| div().mt(u(16.0)).flex().justify_end().child(save));
+        let save = save.map(|save| div().mt(L).flex().justify_end().child(save));
         let numbers = self.numbers.as_ref().map(|(_, numbers)| numbers.clone());
         part.child(list)
             .child(protected)
@@ -170,7 +171,7 @@ impl RecordView {
         let again = faults::is_passing(fault).then(|| {
             let again = Button::new("again", common::try_again(language))
                 .on_press(cx.listener(|record, _, window, cx| record.ask(window, cx)));
-            div().mt(u(16.0)).flex().child(again)
+            div().mt(L).flex().child(again)
         });
         div()
             .body()
@@ -196,8 +197,8 @@ fn sum(index: usize, sent: SentSum, language: Language, cx: &App) -> impl IntoEl
         .role(Role::ListItem)
         .flex()
         .flex_wrap()
-        .gap_x(u(32.0))
-        .py(u(6.0))
+        .gap_x(XXL)
+        .py(S)
         .border_b_1()
         .border_color(colors.rule)
         .child(
@@ -229,11 +230,11 @@ impl Render for RecordView {
             .on_press(cx.listener(move |_, _, _, cx| cx.emit(Opens(View::Study(id)))));
         let stale = self.stale.as_ref().map(|fault| {
             let text = faults::fault(language, fault);
-            div().mt(u(12.0)).max_w(u(PROSE)).child(problem(text, cx))
+            div().mt(M).max_w(u(PROSE)).child(problem(text, cx))
         });
         div()
             .child(div().body().child(self.about(study, cx)))
-            .child(div().mt(u(16.0)).flex().child(look))
+            .child(div().mt(L).flex().child(look))
             .children(stale)
             .child(self.left(study, cx))
             .child(sees(study, cx))

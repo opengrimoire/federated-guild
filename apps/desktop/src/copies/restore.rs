@@ -11,6 +11,7 @@ use crate::parts::cut::cut;
 use crate::parts::doing::Doing;
 use crate::parts::field::{Field, FieldEvent, Lines, TextField};
 use crate::parts::problem::problem;
+use crate::parts::space::M;
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{common, copies, faults, file, language};
 use crate::theme::u;
@@ -157,14 +158,14 @@ impl Render for RestoreForm {
             .flex()
             .flex_col()
             .items_start()
-            .gap(u(12.0))
+            .gap(M)
             .child(
                 div()
                     .w_full()
                     .flex()
                     .flex_wrap()
                     .items_center()
-                    .gap(u(12.0))
+                    .gap(M)
                     .child(choose)
                     .children(name),
             )

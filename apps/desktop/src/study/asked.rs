@@ -7,9 +7,10 @@ use super::part;
 use crate::format::{count, period};
 use crate::parts::facts::fact;
 use crate::parts::said::said;
+use crate::parts::space::{S, stack};
 use crate::parts::style::TextStyles;
 use crate::texts::{Language, language, study as words};
-use crate::theme::{theme, u};
+use crate::theme::theme;
 
 /// The rules about one number, as sentences in one line.
 fn rules(field: &Field, row: RowUnit, language: Language) -> SharedString {
@@ -66,8 +67,7 @@ pub fn asked(study: &Study, cx: &App) -> impl IntoElement + use<> {
         count(study.rules.min_rows),
     );
     part("asked", words::asked(language), cx).body().child(
-        div()
-            .mt(u(-8.0))
+        stack(S)
             .children(fields)
             .children(segments)
             .child(line(
@@ -83,6 +83,6 @@ pub fn asked(study: &Study, cx: &App) -> impl IntoElement + use<> {
 
 /// One line of the facts. Two parts of a study can have the same name, so each line has its own identity.
 pub fn line(id: impl Into<gpui::ElementId>, fact: impl IntoElement) -> impl IntoElement {
-    let line: Div = div().mt(u(8.0));
+    let line: Div = div();
     line.id(id).child(fact)
 }

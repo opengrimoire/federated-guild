@@ -11,8 +11,8 @@ use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
 use crate::parts::problem::problem;
 use crate::parts::recent::Recent;
+use crate::parts::space::S;
 use crate::texts::{Language, common, faults, file, history, language, result as words, study};
-use crate::theme::u;
 use crate::work::{Chosen, NoDialog, Work, choose_place};
 
 /// Which table the file gets. The names of its columns are in the language of the app at the moment of the press.
@@ -131,7 +131,7 @@ impl Render for SaveTable {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let language = language(cx);
         let trouble = self.trouble(language);
-        let trouble = trouble.map(|text| div().mt(u(8.0)).child(problem(text, cx)));
+        let trouble = trouble.map(|text| div().mt(S).child(problem(text, cx)));
         let button = Button::new("save-table", common::save_table(language))
             .look(Look::Quiet)
             .busy(common::save_table(language), self.writing.is_running())

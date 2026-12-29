@@ -17,6 +17,7 @@ use crate::parts::focus::{Borrowed, own_focus, place_of};
 use crate::parts::frame::{inside, usual_width};
 use crate::parts::icon::icon;
 use crate::parts::scroll::Scroll;
+use crate::parts::space::{L, M, S, XS, XXL};
 use crate::parts::style::TextStyles;
 use crate::parts::tooltip::{TOOLTIP_DELAY, tooltip};
 use crate::texts::{Language, common, language, settings};
@@ -138,7 +139,7 @@ pub fn settings_dialog(
         .id(ElementId::Name(section.name(language(cx)).into()))
         .role(Role::TabPanel)
         .aria_label(section.name(language(cx)))
-        .p(u(if is_wide { 32.0 } else { 16.0 }))
+        .p(if is_wide { XXL } else { L })
         .child(sections::content(this, is_wide, window, cx));
     let panel = div()
         .id("settings")
@@ -193,18 +194,18 @@ fn list(
         .flex()
         .flex_none()
         .flex_col()
-        .gap(u(8.0))
+        .gap(S)
         .w(u(if is_wide { SECTIONS.0 } else { SECTIONS.1 }))
         .h_full()
-        .px(u(if is_wide { 12.0 } else { 9.0 }))
-        .py(u(16.0))
+        .px(if is_wide { M } else { S })
+        .py(L)
         .child(
             div()
                 .flex()
                 .items_center()
-                .gap(u(10.0))
+                .gap(M)
                 .when(is_wide, |row| {
-                    row.pl(u(12.0))
+                    row.pl(M)
                         .text_color(colors.text_2)
                         .child(icon(Icon::Settings).size(u(15.0)))
                         .child(
@@ -225,7 +226,7 @@ fn list(
                 .aria_label(common::settings(language))
                 .flex()
                 .flex_col()
-                .gap(u(4.0))
+                .gap(XS)
                 .children(sections),
         )
 }
@@ -254,9 +255,9 @@ fn line(
         .relative()
         .flex()
         .items_center()
-        .gap(u(10.0))
+        .gap(M)
         .min_h(u(30.0))
-        .px(u(if is_wide { 11.0 } else { 6.0 }))
+        .px(if is_wide { M } else { S })
         .rounded(u(6.0))
         .border_1()
         .border_color(transparent_black())

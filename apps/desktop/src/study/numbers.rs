@@ -13,6 +13,7 @@ use crate::parts::doing::Doing;
 use crate::parts::late::Late;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
+use crate::parts::space::{L, M, XL};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::parts::table::{Cell, Table};
 use crate::texts::{Language, common, faults, history, language, study as words};
@@ -220,7 +221,7 @@ impl Render for Numbers {
             let mut tables = Vec::new();
             for part in page.parts.iter().filter(|part| part.has_data) {
                 let table = table(index, part, &self.content, language);
-                tables.extend(table.map(|table| div().mt(u(24.0)).child(table)));
+                tables.extend(table.map(|table| div().mt(XL).child(table)));
                 index += 1;
             }
             let page = div()
@@ -248,17 +249,17 @@ impl Render for Numbers {
                 .look(Look::Quiet)
                 .busy(common::loading(language), self.asking.is_running())
                 .on_press(cx.listener(|numbers, _, window, cx| numbers.more(window, cx)));
-            div().mt(u(16.0)).flex().child(button)
+            div().mt(L).flex().child(button)
         });
         let fault = fault.map(|fault| {
             let text = faults::fault(language, fault);
-            div().mt(u(12.0)).child(problem(text, cx))
+            div().mt(M).child(problem(text, cx))
         });
         let waits = (!self.is_here() && self.asking.is_running())
             .then(|| Late::new("numbers-loading", common::loading(language)).in_line());
         let note = |text: SharedString, cx: &App| {
             div()
-                .mt(u(16.0))
+                .mt(L)
                 .max_w(u(PROSE))
                 .text_color(theme(cx).text_2)
                 .child(said(text))

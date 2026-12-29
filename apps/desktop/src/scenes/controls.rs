@@ -27,7 +27,7 @@ use crate::parts::scroll::{Scroll, keys_scroll, smooth_wheel};
 use crate::parts::segmented::Segmented;
 use crate::parts::select::Select;
 use crate::parts::setting::setting;
-use crate::parts::space::{L, XL, XS, line, stack};
+use crate::parts::space::{L, S, XL, XS, XXL, line, stack};
 use crate::parts::steps::Steps;
 use crate::parts::style::{MAIN_COLUMN, PROSE, TextStyles};
 use crate::parts::switch::switch;
@@ -199,7 +199,7 @@ impl Controls {
     }
 
     fn buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let line = || div().flex().flex_wrap().items_center().gap(u(8.0));
+        let line = || div().flex().flex_wrap().items_center().gap(S);
         column()
             .child(
                 line()
@@ -354,7 +354,7 @@ impl Render for Controls {
             .flex()
             .flex_wrap()
             .items_start()
-            .gap(u(32.0))
+            .gap(XXL)
             .child(self.fields(cx))
             .child(self.choices(cx))
             .child(self.buttons(cx));
@@ -364,8 +364,8 @@ impl Render for Controls {
             .aria_label("Controls")
             .flex()
             .flex_col()
-            .gap(u(32.0))
-            .p(u(24.0))
+            .gap(XXL)
+            .p(XL)
             .child(div().title().child("Controls"))
             .child(parts)
             .child(div().max_w(u(760.0)).child(table()))
@@ -390,12 +390,7 @@ impl Render for Controls {
 
 /// A column of the page.
 fn column() -> gpui::Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(u(20.0))
-        .w(u(360.0))
-        .max_w_full()
+    div().flex().flex_col().gap(XL).w(u(360.0)).max_w_full()
 }
 
 /// Numbers of an invented study.

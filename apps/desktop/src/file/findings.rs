@@ -18,6 +18,7 @@ use crate::assets::Icon;
 use crate::parts::button::Button;
 use crate::parts::focus::place_of;
 use crate::parts::icon::icon;
+use crate::parts::space::{M, S};
 use crate::parts::style::{PROSE, on_first_line};
 use crate::texts::findings::{can_choose_mark, finding as sentence};
 use crate::texts::{Language, file, language};
@@ -313,7 +314,7 @@ impl<'a> Found<'a> {
         let lines = here.into_iter().enumerate().map(|(line, (number, view))| {
             let focus = (self.first == Some(number)).then_some(&page.open);
             self.line(number, view, place, focus, entity, cx)
-                .when(line > 0, |line| line.mt(u(12.0)))
+                .when(line > 0, |line| line.mt(M))
         });
         Some(div().id("findings").role(Role::List).children(lines))
     }
@@ -358,14 +359,8 @@ impl<'a> Found<'a> {
                 })
             });
         let buttons: Vec<Button> = buttons.collect();
-        let buttons = (!buttons.is_empty()).then(|| {
-            div()
-                .mt(u(8.0))
-                .flex()
-                .flex_wrap()
-                .gap(u(8.0))
-                .children(buttons)
-        });
+        let buttons =
+            (!buttons.is_empty()).then(|| div().mt(S).flex().flex_wrap().gap(S).children(buttons));
         let text = div()
             .max_w(u(PROSE))
             .when(!is_open, |text| text.text_color(colors.text_2))
@@ -376,7 +371,7 @@ impl<'a> Found<'a> {
             .aria_label(spoken)
             .relative()
             .flex()
-            .gap(u(8.0))
+            .gap(S)
             .min_w_0()
             .child(on_first_line(picture))
             .child(div().flex_1().min_w_0().child(text).children(buttons))

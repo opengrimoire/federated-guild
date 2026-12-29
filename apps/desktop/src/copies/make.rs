@@ -14,6 +14,7 @@ use crate::parts::doing::Doing;
 use crate::parts::focus::Borrowed;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
+use crate::parts::space::{L, S};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{Language, common, copies, faults, file, language};
 use crate::theme::u;
@@ -178,7 +179,7 @@ pub fn offer(copies: &Entity<Copies>, cx: &App) -> Option<AnyElement> {
         .body()
         .flex()
         .flex_col()
-        .gap(u(8.0))
+        .gap(S)
         .child(div().max_w(u(PROSE)).child(said(reason)))
         .child(make(copies, cx));
     Some(offer.into_any_element())
@@ -205,7 +206,7 @@ pub fn make(copies: &Entity<Copies>, cx: &App) -> AnyElement {
         .flex()
         .flex_col()
         .items_start()
-        .gap(u(8.0))
+        .gap(S)
         .child(button)
         .children(no_dialog.or(fault).map(|text| problem(text, cx)))
         .into_any_element()
@@ -224,7 +225,7 @@ pub fn key_dialog(
     let content = div()
         .flex()
         .flex_col()
-        .gap(u(16.0))
+        .gap(L)
         .child(key.text.clone())
         .child(said(copies::key_note(language)))
         .children(warning);

@@ -16,6 +16,7 @@ use crate::parts::field::{Field, FieldEvent, Lines, TextField};
 use crate::parts::focus::Borrowed;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
+use crate::parts::space::{L, M, S, XS};
 use crate::parts::style::TextStyles;
 use crate::texts::{Language, common, faults, groups, language};
 use crate::theme::{theme, u};
@@ -141,7 +142,7 @@ impl Invitations {
         let content = div()
             .flex()
             .flex_col()
-            .gap(u(16.0))
+            .gap(L)
             .child(shown.text.clone())
             .child(said(groups::send_note(language, organization)));
         let done = Button::new("done", common::done(language))
@@ -180,8 +181,8 @@ impl Invitations {
                 .flex()
                 .items_center()
                 .justify_between()
-                .gap(u(16.0))
-                .py(u(4.0))
+                .gap(L)
+                .py(XS)
                 .border_b_1()
                 .border_color(colors.rule)
                 .child(cut("name", name.clone()))
@@ -225,14 +226,14 @@ impl Render for Invitations {
         let form = div()
             .flex()
             .items_end()
-            .gap(u(8.0))
+            .gap(S)
             .child(div().flex_1().min_w_0().child(name))
             .child(invite);
         div()
             .body()
             .flex()
             .flex_col()
-            .gap(u(12.0))
+            .gap(M)
             .w_full()
             .max_w(u(WIDTH))
             .child(form)

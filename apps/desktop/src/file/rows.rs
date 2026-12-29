@@ -19,6 +19,7 @@ use crate::parts::heading::small;
 use crate::parts::options::Choice;
 use crate::parts::said::said;
 use crate::parts::select::Select;
+use crate::parts::space::{L, S, XL, XS, XXL};
 use crate::parts::style::TextStyles;
 use crate::texts::{file, language};
 use crate::theme::{theme, u};
@@ -124,16 +125,16 @@ fn filter(
         .flex()
         .items_center()
         .justify_between()
-        .gap(u(8.0))
+        .gap(S)
         .min_w_0()
         .max_w(u(WIDTH))
         .child(div().min_w_0().child(small(name)))
         .child(remove);
     div()
         .id(("filter", place))
-        .mt(u(20.0))
+        .mt(XL)
         .child(top)
-        .children(texts.map(|texts| texts.mt(u(8.0))))
+        .children(texts.map(|texts| texts.mt(S)))
 }
 
 /// How many rows the file has, and why the app does not use some of them.
@@ -161,7 +162,7 @@ fn counts(report: &Report, is_waiting: bool, cx: &App) -> Div {
             .id(name)
             .flex()
             .justify_between()
-            .gap(u(32.0))
+            .gap(XXL)
             .map(|line| {
                 if is_result {
                     line.font_weight(FontWeight::SEMIBOLD)
@@ -183,7 +184,7 @@ fn counts(report: &Report, is_waiting: bool, cx: &App) -> Div {
         .max_w(u(COUNTS))
         .flex()
         .flex_col()
-        .gap(u(4.0))
+        .gap(XS)
         .children(lines)
 }
 
@@ -249,16 +250,16 @@ pub fn rows(
     let choices: Vec<Div> = choices.collect();
     let choices = (!choices.is_empty()).then(|| {
         div()
-            .mt(u(16.0))
+            .mt(L)
             .flex()
             .flex_wrap()
             .items_start()
-            .gap(u(16.0))
+            .gap(L)
             .children(choices)
     });
     page.part("rows", file::rows(language), &Place::Rows, cx)
         .children(found.show(&Place::Rows, page, entity, cx))
         .children(filters)
         .children(choices)
-        .child(counts(&file.report, found.open() > 0, cx).mt(u(20.0)))
+        .child(counts(&file.report, found.open() > 0, cx).mt(XL))
 }

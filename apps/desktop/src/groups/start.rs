@@ -7,6 +7,7 @@ use crate::copies::RestoreForm;
 use crate::parts::button::Button;
 use crate::parts::heading::section;
 use crate::parts::said::said;
+use crate::parts::space::{M, XXL};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{copies, groups, language};
 use crate::theme::u;
@@ -19,12 +20,12 @@ pub fn start(
     cx: &App,
 ) -> Div {
     let language = language(cx);
-    let text = |text: &'static str| div().max_w(u(PROSE)).mb(u(12.0)).child(said(text));
+    let text = |text: &'static str| div().max_w(u(PROSE)).mb(M).child(said(text));
     div()
         .body()
         .flex()
         .flex_col()
-        .gap(u(32.0))
+        .gap(XXL)
         .child(
             div()
                 .child(section(groups::join_title(language), cx))

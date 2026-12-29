@@ -1,16 +1,19 @@
 //! A line of a list that opens its page.
 
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, Role,
+    AnyElement, App, ClickEvent, Div, ElementId, IntoElement, ParentElement, RenderOnce, Role,
     SharedString, Window, div, prelude::*,
 };
 
 use crate::parts::focus::{own_focus, place_of};
+use crate::parts::space::{Space, XS};
 use crate::parts::style::{CONTROL, TextStyles};
 use crate::theme::{theme, u};
 
 /// Space between two lines of a list.
-pub const BETWEEN: f32 = 4.0;
+pub const BETWEEN: Space = XS;
+/// From the edge of a line to its text: the space inside it and its edge.
+const EDGE: f32 = 9.0;
 
 /// What a line does when it is pressed.
 type Press = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
@@ -83,4 +86,9 @@ impl RenderOnce for Row {
             })
             .children(self.content)
     }
+}
+
+/// A list whose texts stand in line with the page. The space of a line is around its text, so the list is wider than the page on both sides.
+pub fn in_line(list: impl IntoElement) -> Div {
+    div().mx(u(-EDGE)).child(list)
 }

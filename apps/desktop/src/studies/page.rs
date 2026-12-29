@@ -14,6 +14,7 @@ use crate::parts::button::Button;
 use crate::parts::heading::{section, title};
 use crate::parts::row::{BETWEEN, Row};
 use crate::parts::said::said;
+use crate::parts::space::{M, XS, XXL};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::faults::trouble;
 use crate::texts::{Language, common, groups, language, propose, result, studies};
@@ -161,8 +162,8 @@ impl StudiesPage {
                 div()
                     .flex()
                     .flex_wrap()
-                    .gap_x(u(32.0))
-                    .gap_y(u(4.0))
+                    .gap_x(XXL)
+                    .gap_y(XS)
                     .child(side(name))
                     .child(side(state)),
             );
@@ -190,9 +191,9 @@ impl StudiesPage {
             .aria_label(name)
             .flex()
             .flex_col()
-            .gap(u(BETWEEN))
+            .gap(BETWEEN)
             .children(lines);
-        let part = div().child(section(name, cx).mb(u(4.0))).child(list);
+        let part = div().child(section(name, cx).mb(XS)).child(list);
         Some(part.into_any_element())
     }
 
@@ -212,7 +213,7 @@ impl StudiesPage {
                     .flex()
                     .flex_col()
                     .items_start()
-                    .gap(u(12.0))
+                    .gap(M)
                     .child(sentence(studies::none_proposed(language)))
                     .child(propose)
                     .into_any_element()
@@ -242,7 +243,7 @@ impl Render for StudiesPage {
             .body()
             .flex()
             .flex_col()
-            .gap(u(32.0))
+            .gap(XXL)
             .child(title(common::studies(language)))
             .children(offer(&self.copies, cx))
             .children(content)

@@ -15,6 +15,7 @@ use super::view::{Column, PartView};
 use crate::app::keys::{ScrollBy, Step};
 use crate::format::number;
 use crate::parts::focus::{own_focus, place_of};
+use crate::parts::space::{M, S, Space, XS};
 use crate::parts::style::{NOTE, TextStyles, same_width_digits, shape};
 use crate::parts::tooltip::tooltip_card;
 use crate::texts::{Language, language, result as words};
@@ -25,7 +26,7 @@ const HEIGHT: f32 = 176.0;
 const EDGE_X: f32 = 16.0;
 const EDGE_Y: f32 = 8.0;
 /// Space between two texts, and between a period and its reading.
-const BETWEEN: f32 = 12.0;
+const BETWEEN: Space = M;
 /// Half of the width of the band of a period without neighbors.
 const ALONE: f32 = 8.0;
 /// Least width of the numbers of the axis, so the charts of a page line up when they can.
@@ -120,7 +121,7 @@ impl Chart {
             .flex_none()
             .w(widest)
             .h(u(HEIGHT))
-            .mr(u(4.0))
+            .mr(XS)
             .note()
             .numbers()
             .text_color(colors.text_2)
@@ -141,7 +142,8 @@ impl Chart {
                 let widest = texts.iter().map(|text| text.width);
                 let widest = widest.fold(px(0.0), Pixels::max);
                 let rem = window.rem_size();
-                let (edge, between) = (u(EDGE_X).to_pixels(rem), u(BETWEEN).to_pixels(rem));
+                let (edge, between) =
+                    (u(EDGE_X).to_pixels(rem), u(BETWEEN.pixels()).to_pixels(rem));
                 let count = texts.len();
                 let room = bounds.size.width - edge * 2.0;
                 let distance = room * (across(1, count.max(2)) - across(0, count.max(2)));
@@ -160,7 +162,7 @@ impl Chart {
         );
         div()
             .h(u(BELOW))
-            .pt(u(4.0))
+            .pt(XS)
             .note()
             .numbers()
             .text_color(colors.text_2)
@@ -206,7 +208,7 @@ impl Chart {
             div()
                 .flex()
                 .items_center()
-                .gap(u(8.0))
+                .gap(S)
                 .child(mark(of, cx))
                 .child(
                     div()
@@ -230,8 +232,8 @@ impl Chart {
             .debug_selector(|| "reading".into())
             .absolute()
             .top_0()
-            .px(u(12.0))
-            .py(u(8.0))
+            .px(M)
+            .py(S)
             .body()
             .numbers()
             .text_color(colors.text)
@@ -241,9 +243,9 @@ impl Chart {
             .children(most)
             .child(small(column.note.clone()));
         let card = if at > 0.5 {
-            card.right(relative(1.0 - at)).mr(u(BETWEEN))
+            card.right(relative(1.0 - at)).mr(BETWEEN)
         } else {
-            card.left(relative(at)).ml(u(BETWEEN))
+            card.left(relative(at)).ml(BETWEEN)
         };
         div()
             .absolute()

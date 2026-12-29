@@ -19,6 +19,7 @@ use crate::parts::late::Late;
 use crate::parts::news::silent_news;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
+use crate::parts::space::L;
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{Language, common, faults, groups, language};
 use crate::theme::{theme, u};
@@ -167,7 +168,7 @@ impl JoinForm {
         div()
             .flex()
             .flex_col()
-            .gap(u(16.0))
+            .gap(L)
             .child(facts(rows, &theme(cx)))
             .child(div().flex().child(next))
     }
@@ -203,7 +204,7 @@ impl Render for JoinForm {
             .body()
             .flex()
             .flex_col()
-            .gap(u(16.0))
+            .gap(L)
             .max_w(u(PROSE))
             .child(
                 TextField::new(&self.text, groups::invitation(language))

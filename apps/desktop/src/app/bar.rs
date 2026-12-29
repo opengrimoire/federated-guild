@@ -9,6 +9,7 @@ use crate::app::toggle_theme;
 use crate::assets::Icon;
 use crate::parts::button::{Button, Look};
 use crate::parts::frame::{moves_window, round_bottom_as_window, window_buttons};
+use crate::parts::space::{S, XS};
 use crate::texts::{common, language, settings};
 use crate::theme::{is_dark, theme, u};
 
@@ -29,7 +30,7 @@ pub fn bar(tabs: impl IntoElement, window: &Window, cx: &App) -> Div {
         .flex_none()
         .items_center()
         .h(u(HEIGHT))
-        .px(u(6.0))
+        .px(S)
         .child(tabs)
         .child(
             moves_window(div().id("title-space"))
@@ -42,7 +43,7 @@ pub fn bar(tabs: impl IntoElement, window: &Window, cx: &App) -> Div {
                 .flex()
                 .flex_none()
                 .items_center()
-                .gap(u(2.0))
+                .gap(XS)
                 .when(has_space, |buttons| {
                     let icon = if is_dark { Icon::Sun } else { Icon::Moon };
                     buttons.child(

@@ -11,6 +11,7 @@ use crate::parts::icon::icon;
 use crate::parts::late::{Late, in_the_middle};
 use crate::parts::news::{news, silent_news};
 use crate::parts::problem::problem;
+use crate::parts::space::{L, M, S, XL};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{common, faults, language};
 use crate::theme::{theme, u};
@@ -18,12 +19,7 @@ use crate::work::{Desk, Loaded};
 
 /// Texts and controls one below the other, never wider than the window.
 fn column() -> Div {
-    div()
-        .w_full()
-        .max_w(u(PROSE))
-        .flex()
-        .flex_col()
-        .gap(u(12.0))
+    div().w_full().max_w(u(PROSE)).flex().flex_col().gap(M)
 }
 
 /// The page while there is no data: nothing, a wait, or why the data did not open.
@@ -56,7 +52,7 @@ pub fn without_data(
                 // A copy can take the place of some lost data.
                 Some(restore) => column
                     .items_start()
-                    .child(div().w_full().mt(u(12.0)).child(restore.clone())),
+                    .child(div().w_full().mt(M).child(restore.clone())),
             };
             in_the_middle([column.into_any_element()]).into_any_element()
         }
@@ -142,9 +138,9 @@ fn line(index: usize, text: String, detail: Option<String>, mark: Mark, cx: &App
         .flex()
         .flex_none()
         .items_center()
-        .gap(u(8.0))
-        .px(u(20.0))
-        .py(u(8.0))
+        .gap(S)
+        .px(XL)
+        .py(S)
         .min_h(u(44.0))
         .border_b_1()
         .border_color(colors.rule)
@@ -156,7 +152,7 @@ fn line(index: usize, text: String, detail: Option<String>, mark: Mark, cx: &App
                 .flex()
                 .flex_wrap()
                 .items_center()
-                .gap_x(u(16.0))
+                .gap_x(L)
                 .child(div().min_w_0().child(text))
                 .children(
                     detail.map(|detail| div().note().text_color(colors.text_2).child(detail)),

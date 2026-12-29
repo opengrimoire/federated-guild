@@ -9,8 +9,9 @@ use super::date::date;
 use super::findings::{Found, Place};
 use super::number::number;
 use super::segment::segment;
+use crate::parts::heading::at_line;
+use crate::parts::space::M;
 use crate::texts::{file, language};
-use crate::theme::u;
 
 /// One row for the date, one for each field and one for each list of categories of the study. Each row has what the app found about it.
 pub fn sources(
@@ -27,9 +28,9 @@ pub fn sources(
     let with_found = |place: &Place, answer: Div, is_above: bool| {
         let found = found.show(place, page, entity, cx);
         let (above, below) = if is_above {
-            (found.map(|found| found.mb(u(12.0))), None)
+            (found.map(|found| found.mb(M)), None)
         } else {
-            (None, found.map(|found| found.mt(u(12.0))))
+            (None, found.map(|found| found.mt(M)))
         };
         div().children(above).child(answer).children(below)
     };
@@ -77,9 +78,5 @@ pub fn sources(
         in_place(row, &place)
     });
     // The first row stands right below the line of the heading.
-    div()
-        .mt(u(-12.0))
-        .child(when)
-        .children(fields)
-        .children(segments)
+    at_line().child(when).children(fields).children(segments)
 }

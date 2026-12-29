@@ -17,6 +17,7 @@ use crate::parts::button::Button;
 use crate::parts::cut::cut;
 use crate::parts::options::Choice;
 use crate::parts::select::{SMALL_WIDTH, Select};
+use crate::parts::space::{L, M, S, XS};
 use crate::parts::style::TextStyles;
 use crate::texts::{Language, file, language};
 use crate::theme::{theme, u};
@@ -359,8 +360,8 @@ pub fn joined(
             .flex()
             .flex_wrap()
             .items_center()
-            .gap_x(u(16.0))
-            .gap_y(u(4.0))
+            .gap_x(L)
+            .gap_y(XS)
             .min_w_0()
             .border_b_1()
     };
@@ -376,7 +377,7 @@ pub fn joined(
     };
     let heads = line(0)
         .items_end()
-        .pb(u(4.0))
+        .pb(XS)
         .border_color(colors.rule_strong)
         .note()
         .text_color(colors.text_2)
@@ -410,7 +411,7 @@ pub fn joined(
                 });
             });
         line(row)
-            .py(u(4.0))
+            .py(XS)
             .border_color(colors.rule)
             .when(list.fresh == Some(at), |line| line.track_focus(&list.focus))
             .child(
@@ -480,10 +481,10 @@ pub fn joined(
     let has_buttons = more.is_some() || leave.is_some();
     let buttons = has_buttons.then(|| {
         div()
-            .mt(u(12.0))
+            .mt(M)
             .flex()
             .flex_wrap()
-            .gap(u(8.0))
+            .gap(S)
             .children(more)
             .children(leave)
     });
