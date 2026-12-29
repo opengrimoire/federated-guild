@@ -20,7 +20,7 @@ texts! {
         "These are your numbers before their protection. Each one left hidden with random numbers, so the server can only read the total of the group. The quantities are larger than the tables, because parts without your data leave as zeros, and one more number for each part says if you have data in it.",
         "Estos son tus números antes de protegerlos. Cada uno salió oculto con números al azar, así que el servidor solo puede leer el total del grupo. Las cantidades son mayores que las tablas, porque las partes sin datos tuyos salen como ceros, y un número más por cada parte dice si tienes datos en ella.";
     no_parts:
-        "Only that you have no data in any part.",
-        "Solo que no tienes datos en ninguna parte.";
+        "Only that you do not have enough data in any part.",
+        "Solo que no tienes suficientes datos en ninguna parte.";
     file_name(title): "What left, {title}", "Lo que salió, {title}";
 }

@@ -14,7 +14,7 @@ use crate::parts::focus::Borrowed;
 use crate::parts::problem::problem;
 use crate::texts::{Language, common, faults, language, study as words};
 use crate::theme::u;
-use crate::work::Desk;
+use crate::work::{Desk, Work};
 
 /// The study has another state, because the person asked for it.
 pub struct Managed;
@@ -126,7 +126,7 @@ impl Manage {
             .as_ref()
             .is_some_and(|(act, _)| !self.line(cx).is_some_and(|line| act.can(line)));
         if is_old && !self.doing.is_running() {
-            self.close(window, cx);
+            self.leave(window, cx);
         }
         cx.notify();
     }
@@ -142,32 +142,50 @@ impl Manage {
         cx.notify();
     }
 
-    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Takes the question away. The problem of its act stays, and stands on the page then.
+    fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some((_, focus)) = self.asking.take() {
             focus.give_back(window, cx);
         }
-        self.doing.forget();
         cx.notify();
     }
 
+    /// The person goes back. An act that is on its way cannot go back, so its question stays until the answer.
+    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.doing.is_running() {
+            return;
+        }
+        self.doing.forget();
+        self.leave(window, cx);
+    }
+
     fn act(&mut self, act: Act, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.doing.begin() {
+            return;
+        }
         let study = self.id;
-        self.doing.starts(
-            |this: &mut Self| &mut this.doing,
-            move |core| async move {
-                match act {
-                    Act::Start => core.start(&study).await,
-                    Act::Stop => core.stop(&study).await,
-                    Act::Withdraw => core.withdraw(&study).await,
+        let answer = cx.global::<Work>().run(move |core| async move {
+            match act {
+                Act::Start => core.start(&study).await,
+                Act::Stop => core.stop(&study).await,
+                Act::Withdraw => core.withdraw(&study).await,
+            }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = answer.await;
+            // The view or the window can be closed.
+            let _ = this.update_in(cx, |this, window, cx| {
+                if this.doing.end(answer).is_some() {
+                    this.leave(window, cx);
+                    cx.emit(Managed);
+                } else {
+                    // The study can have moved on while the act was on its way.
+                    this.follow(window, cx);
                 }
-            },
-            |this, (), window, cx| {
-                this.close(window, cx);
-                cx.emit(Managed);
-            },
-            window,
-            cx,
-        );
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     fn problem(&self, language: Language, cx: &App) -> Option<Div> {
@@ -198,6 +216,7 @@ impl Manage {
             .gap(u(8.0))
             .child(
                 Button::new("cancel", words::cancel(language))
+                    .disabled(self.doing.is_running())
                     .on_press(cx.listener(|this, _, window, cx| this.close(window, cx))),
             )
             .child(

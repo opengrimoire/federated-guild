@@ -404,7 +404,7 @@ mod tests {
             [
                 vec!["January 2025", "4.00", "Too few participants"],
                 vec!["January 2025", "5.00", "6.00", "-1.00", "5.00", "7.00", "6"],
-                vec!["January 2025", "No data", "Too few participants"],
+                vec!["January 2025", "Not enough data", "Too few participants"],
             ]
         );
     }

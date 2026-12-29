@@ -236,7 +236,7 @@ impl Render for RecordView {
             .child(div().mt(u(16.0)).flex().child(look))
             .children(stale)
             .child(self.left(study, cx))
-            .child(sees(cx))
+            .child(sees(study, cx))
             .child(exposed(study, cx))
             .child(people(study, cx))
     }

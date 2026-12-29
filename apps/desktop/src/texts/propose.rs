@@ -141,6 +141,12 @@ texts! {
     group_average: "The average of the organizations", "El promedio de las organizaciones";
     spread: "How different the organizations are", "Qué tan distintas son las organizaciones";
     organizations: "How many organizations there are", "Cuántas organizaciones hay";
+    total_rows[RowUnit]: {
+        Record: "How many rows they have in total", "Cuántas filas tienen en total";
+        Day: "How many days they have in total", "Cuántos días tienen en total";
+        Week: "How many weeks they have in total", "Cuántas semanas tienen en total";
+        Month: "How many months they have in total", "Cuántos meses tienen en total";
+    }
     each_month #():
         "This for each month, option and number: 1 part.",
         "This for each month, option and number: {count} parts.";

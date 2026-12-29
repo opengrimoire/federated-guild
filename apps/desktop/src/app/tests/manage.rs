@@ -1,5 +1,6 @@
 //! What a person can do with a study that is on its way, and what the page says in each state.
 
+use gpui::{KeyDownEvent, KeyUpEvent, Keystroke, PlatformInput};
 use guild_app::{Fault, Language, Situation, StudyLine};
 use guild_member::Stop;
 use guild_protocol::Failure;
@@ -236,4 +237,64 @@ fn a_question_goes_away_when_the_study_moved_on(cx: &mut TestAppContext) {
     });
     assert!(!says(words::withdraw_title(EN), cx));
     assert!(acts(cx).is_empty());
+}
+
+#[gpui::test]
+fn the_problem_of_a_question_that_went_away_stands_on_the_page(cx: &mut TestAppContext) {
+    let (_, cx) = page_of(RUNNING, cx);
+    answer(words::stop(EN), cx);
+    refuse(Fault::Unreachable, cx);
+    answer(words::stop(EN), cx);
+    set(RUNNING, cx, |line| line.can_stop = false);
+    assert!(!says(words::stop_title(EN), cx));
+    assert!(says(&faults::fault(EN, &Fault::Unreachable), cx));
+}
+
+/// Presses keys without a pause, so nothing that is on its way arrives between them.
+fn at_once(names: &'static str, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        for name in names.split(' ') {
+            let keystroke = Keystroke::parse(name).unwrap();
+            let down = KeyDownEvent {
+                keystroke: keystroke.clone(),
+                is_held: false,
+                prefer_character_input: false,
+            };
+            window.dispatch_event(PlatformInput::KeyDown(down), cx);
+            window.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx);
+        }
+    });
+}
+
+#[gpui::test]
+fn a_question_stays_until_its_act_has_an_answer(cx: &mut TestAppContext) {
+    let (shell, cx) = page_of(RUNNING, cx);
+    answer(words::stop(EN), cx);
+    refuse(Fault::Unreachable, cx);
+    go_to(words::stop(EN), cx);
+    // The person leaves the question before the answer is here.
+    at_once("enter escape", cx);
+    cx.run_until_parked();
+    assert!(says(words::stop_title(EN), cx));
+    assert!(says(&faults::fault(EN, &Fault::Unreachable), cx));
+    assert_eq!(situation(RUNNING, &shell, cx), Situation::Running);
+}
+
+#[gpui::test]
+fn an_answer_that_comes_after_the_study_moved_on_closes_the_question(cx: &mut TestAppContext) {
+    let (_, cx) = page_of(RUNNING, cx);
+    answer(words::stop(EN), cx);
+    refuse(Fault::Unreachable, cx);
+    go_to(words::stop(EN), cx);
+    cx.update(|_, cx| {
+        cx.global::<Work>().change(|overview| {
+            let study = Example::numbered(RUNNING);
+            let line = overview.studies.iter_mut().find(|line| line.id == study);
+            line.unwrap().can_stop = false;
+        });
+    });
+    at_once("enter", cx);
+    cx.run_until_parked();
+    assert!(!says(words::stop_title(EN), cx));
+    assert!(says(&faults::fault(EN, &Fault::Unreachable), cx));
 }

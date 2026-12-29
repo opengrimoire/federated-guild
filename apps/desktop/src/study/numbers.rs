@@ -98,6 +98,13 @@ impl Numbers {
         !self.pages.is_empty()
     }
 
+    /// How many parts with data of the person are not on the page yet.
+    pub fn unseen(&self) -> usize {
+        let shown: usize = self.pages.iter().map(|page| page.parts.len()).sum();
+        let first = self.pages.first();
+        first.map_or(0, |page| page.with_data.saturating_sub(shown))
+    }
+
     /// Asks for the next parts.
     fn ask(&mut self, is_wanted: bool, window: &mut Window, cx: &mut Context<Self>) {
         if !self.asking.begin() {

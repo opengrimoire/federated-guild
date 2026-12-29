@@ -114,14 +114,15 @@ fn everything_about_what_leaves_and_who_sees_it_is_there_without_a_press(cx: &mu
         assert!(leaves.contains(sentence), "{sentence}: {leaves}");
     }
     let sees = inside(&tree, words::sees(en));
+    let study = page.read_with(cx, |page, _| page.study().cloned()).unwrap();
+    let members_see = words::members_see(en, words::unit_words(en, study.content.row));
     for sentence in [
         words::server_sees(en),
-        words::members_see(en),
+        &members_see,
         words::administrator_sees(en),
     ] {
         assert!(sees.contains(sentence), "{sentence}: {sees}");
     }
-    let study = page.read_with(cx, |page, _| page.study().cloned()).unwrap();
     let exposed = inside(&tree, words::exposed(en));
     assert_eq!(study.exposures.len(), 7);
     for exposure in &study.exposures {
@@ -160,7 +161,7 @@ fn a_person_approves_the_numbers_on_the_page(cx: &mut TestAppContext) {
     let leaves = inside(&tree(cx), LEAVES);
     assert!(leaves.contains("Artesanías, Gasto por cliente"), "{leaves}");
     assert!(
-        leaves.contains(OWN) && leaves.contains("No data"),
+        leaves.contains(OWN) && leaves.contains("Not enough data"),
         "{leaves}"
     );
     answer(APPROVE, cx);
@@ -314,16 +315,7 @@ fn wide_file() -> String {
 #[gpui::test]
 fn the_other_parts_come_with_a_press_and_none_is_forgotten(cx: &mut TestAppContext) {
     let folder = Folder::new();
-    let path = written(&folder, "ancho.csv", wide_file().as_bytes());
-    let core = Example::new(Start::Usual, Preferences::default()).asking(wide_study());
-    let (shell, cx) = with_core(core, cx);
-    shell.update(cx, |shell, cx| {
-        shell.open(View::Study(Example::undecided()), cx)
-    });
-    cx.run_until_parked();
-    go_to("Choose a file", cx);
-    choose(Some(path), cx);
-    press_keys("alt-left", cx);
+    let (_, cx) = wide_page(&folder, cx);
     let tables = |cx: &mut VisualTestContext| {
         let names = named("Table", &tree(cx));
         assert!(
@@ -335,7 +327,58 @@ fn the_other_parts_come_with_a_press_and_none_is_forgotten(cx: &mut TestAppConte
         names.len()
     };
     assert_eq!(tables(cx), 12);
+    let unseen = words::unseen_parts(Language::En, 4);
+    assert!(spoken(cx).contains(&unseen), "{unseen}");
     answer("Show more parts", cx);
     assert_eq!(tables(cx), 16);
+    assert!(!spoken(cx).contains("more parts have data of yours"));
     assert!(!has_button("Show more parts", cx));
+}
+
+/// The page of the wide study, back from the page of its file.
+fn wide_page<'a>(
+    folder: &Folder,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Shell>, &'a mut VisualTestContext) {
+    let path = written(folder, "ancho.csv", wide_file().as_bytes());
+    let core = Example::new(Start::Usual, Preferences::default()).asking(wide_study());
+    let (shell, cx) = with_core(core, cx);
+    shell.update(cx, |shell, cx| {
+        shell.open(View::Study(Example::undecided()), cx)
+    });
+    cx.run_until_parked();
+    go_to("Choose a file", cx);
+    choose(Some(path), cx);
+    press_keys("alt-left", cx);
+    (shell, cx)
+}
+
+#[gpui::test]
+fn another_file_takes_the_problem_of_the_last_decision_away(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (_, cx) = wide_page(&folder, cx);
+    cx.update(|_, cx| cx.global::<Work>().refuse(Fault::Unreachable));
+    answer(APPROVE, cx);
+    let problem = faults::fault(Language::En, &Fault::Unreachable);
+    assert!(spoken(cx).contains(&*problem));
+    go_to(file_texts::other(Language::En), cx);
+    choose(
+        Some(written(&folder, "otro.csv", wide_file().as_bytes())),
+        cx,
+    );
+    press_keys("alt-left", cx);
+    assert!(!spoken(cx).contains(&*problem));
+}
+
+#[gpui::test]
+fn a_file_that_opens_late_does_not_take_the_person_back(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = wide_page(&folder, cx);
+    go_to(file_texts::other(Language::En), cx);
+    press("choose-file", cx);
+    cx.simulate_path_prompt_response(|_| Some(vec![folder.join("ancho.csv")]));
+    // The person goes to another place before the file is open.
+    shell.update(cx, |shell, cx| shell.open(View::Groups, cx));
+    cx.run_until_parked();
+    assert_eq!(view_of(&shell, cx), View::Groups);
 }

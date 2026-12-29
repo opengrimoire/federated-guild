@@ -50,9 +50,9 @@ The page of a new study starts with the list of the templates. A template fills 
 This is the most important screen. It answers these questions in this order, on one page without tabs:
 
 1. **What is asked?** The question, the periods and the categories, with the words of the study. Each number also says whether the administrator marked it as a price, a sale or a cost, because only these numbers have a delay.
-2. **Who asks and who takes part?** The administrator, the server and the name of each organization.
+2. **Who asks and who takes part?** The group, its server and the name of each organization. The administrator can be a person without an organization in the group, so there is no name for it.
 3. **What do I use?** The file and the column for each field. This stands above the line: it stays on this computer.
-4. **What leaves this computer?** The line, and under it the own numbers for each period and category, in orange. They are the numbers before the protection. The protected ones do not exist yet, because each computer makes them when the group is complete.
+4. **What leaves this computer?** The line, and under it the own numbers for each period and category, in orange. They are the numbers before the protection. The protected ones do not exist yet, because each computer makes them when the group is complete. The page shows 12 parts at a time, those with own data first. While a part with own data is not on the page yet, a sentence beside the approval says how many are missing. A part without enough data says "Not enough data", because a part with fewer rows than the minimum of the study leaves nothing else.
 5. **Who sees what?** The server sees only totals and counts of the group. The members see the result.
 6. **What can others still find out?** The limits that fit this study, in plain sentences. The full list is in [privacy.md](privacy.md).
 

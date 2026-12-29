@@ -72,14 +72,14 @@ texts! {
         "At most these numbers. A part leaves only when enough organizations have data in it. Each number leaves hidden with random numbers, so the server can only read the total of the group.",
         "Como máximo estos números. Una parte sale solo cuando suficientes organizaciones tienen datos en ella. Cada número sale oculto con números al azar, así que el servidor solo puede leer el total del grupo.";
     other_parts #():
-        "For 1 other part, the only thing that leaves is that you have no data.",
-        "For {count} other parts, the only thing that leaves is that you have no data.";
-        "De la otra parte solo sale que no tienes datos.",
-        "De las otras {count} partes solo sale que no tienes datos.";
+        "For 1 other part, the only thing that leaves is that you do not have enough data.",
+        "For {count} other parts, the only thing that leaves is that you do not have enough data.";
+        "De la otra parte solo sale que no tienes suficientes datos.",
+        "De las otras {count} partes solo sale que no tienes suficientes datos.";
     no_parts:
-        "Only that you have no data in any part. The study would get no number of yours.",
-        "Solo que no tienes datos en ninguna parte. El estudio no recibiría ningún número tuyo.";
-    no_data: "No data", "Sin datos";
+        "Only that you do not have enough data in any part. The study would get no number of yours.",
+        "Solo que no tienes suficientes datos en ninguna parte. El estudio no recibiría ningún número tuyo.";
+    no_data: "Not enough data", "Datos insuficientes";
     only_counted: "Only that you have enough data", "Solo que tienes suficientes datos";
     squares_note:
         "The squares serve to calculate how different the organizations are.",
@@ -107,16 +107,16 @@ texts! {
 
     sees: "Who sees what", "Quién ve qué";
     server_sees:
-        "Who takes part, when and from which network address, this study, and the totals and counts of the group. Not your numbers.",
-        "Quién participa, cuándo y desde qué dirección de red, este estudio, y los totales y conteos del grupo. No ve tus números.";
+        "Who approves, who takes part and who stops, when and from which network address, this study, and the totals and counts of the group. Not your numbers.",
+        "Quién aprueba, quién participa y quién se sale, cuándo y desde qué dirección de red, este estudio, y los totales y conteos del grupo. No ve tus números.";
     members: "Organizations", "Organizaciones";
-    members_see:
-        "Who takes part, and the result: the averages, how different the organizations are, and how many there are. Not your numbers.",
-        "Quién participa, y el resultado: los promedios, qué tan distintas son las organizaciones y cuántas hay. No ven tus números.";
+    members_see(unit):
+        "How many approved, who takes part, and the result: the averages, how different the organizations are, how many there are, and the total of {unit}. Not your numbers.",
+        "Cuántas aprobaron, quién participa, y el resultado: los promedios, qué tan distintas son las organizaciones, cuántas hay y el total de {unit}. No ven tus números.";
     administrator: "Administrator", "Quien administra";
     administrator_sees:
-        "The same as the organizations, and how many approved.",
-        "Lo mismo que las organizaciones, y cuántas aprobaron.";
+        "The same as the organizations. The program of the administrator also knows which ones approved before the start, and the app shows only how many.",
+        "Lo mismo que las organizaciones. El programa de quien administra también sabe cuáles aprobaron antes del inicio, y la aplicación solo muestra cuántas.";
 
     exposed: "What the others can still find out", "Lo que otros todavía pueden averiguar";
     unit_words[RowUnit]: {
@@ -147,6 +147,11 @@ texts! {
         "If the server and one third of the organizations or more secretly work together, they could read your numbers. Look at who runs the server and who is in the group.",
         "Si el servidor y un tercio o más de las organizaciones se ponen de acuerdo en secreto, podrían leer tus números. Revisa quién opera el servidor y quién está en el grupo.";
 
+    unseen_parts #():
+        "1 more part has data of yours. “Show more parts” shows its numbers.",
+        "{count} more parts have data of yours. “Show more parts” shows their numbers.";
+        "1 parte más tiene datos tuyos. “Mostrar más partes” muestra sus números.",
+        "{count} partes más tienen datos tuyos. “Mostrar más partes” muestra sus números.";
     approve: "Approve and take part", "Aprobar y participar";
     decline: "Do not take part", "No participar";
     definition: "The exact text that you approve", "El texto exacto que apruebas";

@@ -161,9 +161,12 @@ fn now() -> i64 {
 /// The time to decide can end between two messages of the core.
 fn end_decisions(studies: &mut [StudyLine], now: i64) {
     for study in studies {
-        if study.situation == Situation::Proposed && now >= study.deadline {
+        if now < study.deadline {
+            continue;
+        }
+        study.can_decide = false;
+        if study.situation == Situation::Proposed {
             study.situation = Situation::Missed;
-            study.can_decide = false;
         }
     }
 }
@@ -231,5 +234,10 @@ mod tests {
         assert_eq!(proposed(&studies), 0);
         assert_eq!(studies[0].situation, Situation::Missed);
         assert_eq!(studies[1..], others);
+        // A person who said no can decide again only until then.
+        (studies[0].situation, studies[0].can_decide) = (Situation::Declined, true);
+        end_decisions(&mut studies, deadline);
+        assert_eq!(studies[0].situation, Situation::Declined);
+        assert_eq!(proposed(&studies), 0);
     }
 }

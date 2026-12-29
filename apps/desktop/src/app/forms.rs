@@ -163,7 +163,12 @@ impl Shell {
         let desk = self.desk.clone();
         let page = cx.new(|cx| StudyView::new(study, desk, window, cx));
         let changes = [
-            cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx)),
+            cx.subscribe(&page, move |shell, _, Opens(view), cx| {
+                // A large file can open after the person went to another place.
+                if shell.route.view() == View::Study(study) {
+                    shell.open(*view, cx);
+                }
+            }),
             cx.subscribe_in(&page, window, move |shell, _, _: &Decided, window, cx| {
                 // The person can be in another place already.
                 if shell.route.view() == View::Study(study) {

@@ -318,6 +318,8 @@ impl StudyView {
                 |page: &mut Self| &mut page.opening,
                 cx.global::<Work>().open_file(self.id, &file),
                 |page, _, window, cx| {
+                    // The problem of the last decision was about another file.
+                    page.deciding.forget();
                     page.load(window, cx);
                     cx.emit(Opens(View::File(page.id)));
                 },
@@ -566,8 +568,14 @@ impl StudyView {
         if approve.is_none() && decline.is_none() && fault.is_none() {
             return None;
         }
-        let buttons = buttons().mt(u(32.0)).children(approve).children(decline);
-        Some(div().body().child(buttons).children(fault))
+        let buttons = buttons().children(approve).children(decline);
+        let unseen = (self.numbers.as_ref()).map_or(0, |(numbers, _)| numbers.read(cx).unseen());
+        let unseen = (is_ready && unseen > 0).then(|| {
+            let text = said(words::unseen_parts(language, unseen));
+            div().max_w(u(PROSE)).mt(u(32.0)).child(text)
+        });
+        let buttons = buttons.mt(u(if unseen.is_some() { 12.0 } else { 32.0 }));
+        Some(div().body().children(unseen).child(buttons).children(fault))
     }
 
     /// What the page shows before the study is here.
@@ -649,7 +657,7 @@ impl Render for StudyView {
             .children(stays)
             .children(leaves)
             .children(self.left(&line, cx))
-            .child(sees(cx))
+            .child(sees(study, cx))
             .child(exposed(study, cx))
             .child(self.definition(study, cx))
             .children(decision.flatten())

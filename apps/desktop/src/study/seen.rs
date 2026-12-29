@@ -12,15 +12,17 @@ use crate::texts::{language, study as words};
 use crate::theme::{theme, u};
 
 /// The part of the page with what the server, the organizations and the administrator see.
-pub fn sees(cx: &App) -> impl IntoElement + use<> {
+pub fn sees(study: &StudyPage, cx: &App) -> impl IntoElement + use<> {
     let language = language(cx);
     let colors = &theme(cx);
+    let unit = words::unit_words(language, study.content.row);
+    let members_see = words::members_see(language, unit);
     let seers = [
-        (words::server(language), words::server_sees(language)),
-        (words::members(language), words::members_see(language)),
+        (words::server(language), words::server_sees(language).into()),
+        (words::members(language), members_see),
         (
             words::administrator(language),
-            words::administrator_sees(language),
+            words::administrator_sees(language).into(),
         ),
     ];
     let seers = seers.map(|(who, what)| {

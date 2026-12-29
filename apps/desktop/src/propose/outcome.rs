@@ -17,7 +17,12 @@ use crate::theme::{theme, u};
 const POINT: f32 = 4.0;
 
 /// A name with its lines, each one after a point.
-fn list(id: &'static str, name: &'static str, lines: [&'static str; 3], cx: &App) -> Stateful<Div> {
+fn list<const N: usize>(
+    id: &'static str,
+    name: &'static str,
+    lines: [&'static str; N],
+    cx: &App,
+) -> Stateful<Div> {
     let colors = theme(cx);
     let lines = lines.into_iter().enumerate().map(|(index, line)| {
         let point = div().size(u(POINT)).rounded_full().bg(colors.text_3);
@@ -55,6 +60,7 @@ pub fn outcome(written: &Written, check: Option<&DraftCheck>, cx: &App) -> State
         propose::group_average(language),
         propose::spread(language),
         propose::organizations(language),
+        propose::total_rows(language, written.row),
     ];
     let quiet = |text: String| div().text_color(colors.text_2).child(said(text));
     let known = check.map(|check| {
