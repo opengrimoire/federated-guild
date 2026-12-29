@@ -107,12 +107,12 @@ texts! {
 
     sees: "Who sees what", "Quién ve qué";
     server_sees:
-        "Who approves, who takes part and who stops, when and from which network address, this study, and the totals and counts of the group. Not your numbers.",
-        "Quién aprueba, quién participa y quién se sale, cuándo y desde qué dirección de red, este estudio, y los totales y conteos del grupo. No ve tus números.";
+        "The names of the group and of its organizations, their public keys, who approves, who takes part and who stops, when and from which network address, this study, and the totals and counts of the group. Not your numbers, except in the cases below.",
+        "Los nombres del grupo y de sus organizaciones, sus claves públicas, quién aprueba, quién participa y quién se sale, cuándo y desde qué dirección de red, este estudio, y los totales y conteos del grupo. No ve tus números, salvo en los casos de abajo.";
     members: "Organizations", "Organizaciones";
     members_see(unit):
-        "Who takes part, how many approved, and the result: the averages, how different the organizations are, how many there are, and the total of {unit}. The program of each organization can also know which ones approved, although the app shows only how many. Not your numbers.",
-        "Quién participa, cuántas aprobaron, y el resultado: los promedios, qué tan distintas son las organizaciones, cuántas hay y el total de {unit}. El programa de cada organización también puede saber cuáles aprobaron, aunque la aplicación solo muestra cuántas. No ven tus números.";
+        "Who takes part, how many approved, and the result: the averages, how different the organizations are, how many there are, and the total of {unit}. The program of each organization can also know which ones approved, although the app shows only how many. Not your numbers, except in the cases below.",
+        "Quién participa, cuántas aprobaron, y el resultado: los promedios, qué tan distintas son las organizaciones, cuántas hay y el total de {unit}. El programa de cada organización también puede saber cuáles aprobaron, aunque la aplicación solo muestra cuántas. No ven tus números, salvo en los casos de abajo.";
     administrator: "Administrator", "Quien administra";
     administrator_sees:
         "Every study of the group, who approved it and who takes part. The result, only when the organization of the administrator takes part. The program of the administrator signs the list of the ones that approved.",
@@ -132,14 +132,20 @@ texts! {
         "Somebody could add invented organizations and leave yours as the only real one. Look if you know the names of the organizations that take part.",
         "Alguien podría agregar organizaciones inventadas y dejar a la tuya como la única real. Revisa si conoces los nombres de las que participan.";
     counts:
-        "The group sees how many organizations have data in each part. Together with what they know, this can show if yours has data there. If your connection ends in the middle of the study, the change of these counts shows it too.",
-        "El grupo ve cuántas organizaciones tienen datos en cada parte. Junto con lo que ya saben, eso puede mostrar si la tuya tiene datos ahí. Si tu conexión se corta a la mitad del estudio, el cambio de estos conteos también lo muestra.";
+        "The group sees how many organizations have data in each part. Together with what they know, this can show if yours has data there. If your connection ends in the middle of the study, the change of these counts shows it too. The server can end your connection.",
+        "El grupo ve cuántas organizaciones tienen datos en cada parte. Junto con lo que ya saben, eso puede mostrar si la tuya tiene datos ahí. Si tu conexión se corta a la mitad del estudio, el cambio de estos conteos también lo muestra. El servidor puede cortar tu conexión.";
     rows(unit):
         "The group sees how many {unit} each visible part has in total.",
         "El grupo ve el total de {unit} de cada parte visible.";
     large_member(unit):
         "If most of the {unit} of a part are yours, its average of all {unit} describes mostly your organization.",
-        "Si la mayoría de las cifras de una parte son de tu organización, el promedio que junta todo ({unit}) describe sobre todo a la tuya.";
+        "Si casi todo el total de {unit} de una parte es de tu organización, el promedio que junta todo ({unit}) describe sobre todo a la tuya.";
+    few_averages:
+        "With few organizations in a part, their average and how different they are leave few possible values for each one. Somebody who knows the averages of some of them can come close to yours.",
+        "Con pocas organizaciones en una parte, su promedio y qué tan distintas son dejan pocos valores posibles para cada una. Quien conoce los promedios de algunas puede acercarse al tuyo.";
+    false_count:
+        "An organization that lies can say that it has data in a part where it has none. Then a part with too few organizations opens. If yours is the only real one in that part, its result shows your numbers.",
+        "Una organización que miente puede decir que tiene datos en una parte donde no los tiene. Entonces se abre una parte con muy pocas organizaciones. Si la tuya es la única real en esa parte, su resultado muestra tus números.";
     participation:
         "The server and the group know that you take part.",
         "El servidor y el grupo saben que participas.";
@@ -205,6 +211,8 @@ pub fn exposure(language: Language, exposure: Exposure, row: RowUnit) -> String 
         Exposure::Counts => counts(language),
         Exposure::Rows => return rows(language, unit),
         Exposure::LargeMember => return large_member(language, unit),
+        Exposure::FewAverages => few_averages(language),
+        Exposure::FalseCount => false_count(language),
         Exposure::Participation => participation(language),
         Exposure::Helpers => helpers(language),
     };

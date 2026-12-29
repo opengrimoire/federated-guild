@@ -385,6 +385,29 @@ fn an_invitation_survives_a_mail_program() {
     assert_eq!(read.name(), "Tienda Ñandú");
 }
 
+/// A field for an invitation needs no more room than this, so a very long paste never fills the memory.
+#[test]
+fn the_longest_invitation_fits_in_its_limit() {
+    const START: &str = "https://";
+    const END: &str = ".example/";
+    // Names of a server with every length up to the limit of an address. A part of a name has at most 63 letters.
+    let longest = (1..=200)
+        .filter_map(|letters| {
+            let labels: Vec<String> = "a"
+                .repeat(letters)
+                .as_bytes()
+                .chunks(63)
+                .map(|label| String::from_utf8_lossy(label).into_owned())
+                .collect();
+            let address = format!("{START}{}{END}", labels.join("."));
+            let name = "\u{10348}".repeat(limits::NAME);
+            Invitation::new(&address, GroupId([7; 32]), name, &mut random(1)).ok()
+        })
+        .map(|invitation| invitation.to_text().len())
+        .max();
+    assert_eq!(longest, Some(Invitation::LONGEST_TEXT));
+}
+
 #[test]
 fn an_invitation_with_one_wrong_character_is_refused() {
     let text = invitation(1).to_text();

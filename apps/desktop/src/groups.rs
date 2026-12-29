@@ -9,6 +9,8 @@ mod start;
 pub use create::CreateForm;
 pub use invitations::Invitations;
 pub use join::JoinForm;
+#[cfg(test)]
+pub use join::ROOM as JOIN_ROOM;
 pub use page::GroupsPage;
 pub use start::start;
 

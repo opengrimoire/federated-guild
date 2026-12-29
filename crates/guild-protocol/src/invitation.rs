@@ -83,6 +83,10 @@ pub fn server_address(text: &str) -> Result<Url, InvitationError> {
 }
 
 impl Invitation {
+    /// The largest number of characters of the text of an invitation, without the spaces and line breaks that a mail program adds. A name can have four bytes for each character.
+    pub const LONGEST_TEXT: usize = PREFIX.len()
+        + 2 * (32 + SECRET + 1 + ADDRESS + limits::NAME * char::MAX_LEN_UTF8 + CHECKSUM);
+
     /// Makes an invitation with a new secret.
     ///
     /// # Errors

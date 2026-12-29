@@ -11,6 +11,8 @@ use proptest::prelude::*;
 use super::*;
 
 const MONTHS: i32 = 15;
+/// The largest number of sets of averages that the example of the rounded averages leaves.
+const FEW_SETS: usize = 20;
 
 fn first_period(unit: PeriodUnit) -> Period {
     match unit {
@@ -394,7 +396,9 @@ fn attack_the_averages_behind_a_published_average_and_spread() {
     let total = value_total(&study, &tables, &selection);
     assert_eq!(total[..2], [5, 25]);
     assert_eq!(total[2], 43 + 33 + 48 + 38 + 34);
-    assert!(averages_behind(total[2], total[3], 10) > 1);
+    let sets = averages_behind(total[2], total[3], 10);
+    // The rounding leaves more than one set, but not many. The approval page says it.
+    assert!((2..=FEW_SETS).contains(&sets), "{sets}");
 
     let exact = |scale: i128| -> (i128, i128) {
         let averages = stars.iter().map(|stars| {
@@ -605,6 +609,53 @@ fn attack_a_cell_with_one_organization() {
         row
     });
     assert_total_ignores(&study, &tables, table(&study, changed.collect()));
+}
+
+/// A limit that no rule stops. Nobody can check the number that one organization adds to a protected sum.
+/// One that says "two" where it has no data opens a cell with one honest organization, and the result of that cell is the data of this one.
+#[test]
+fn one_false_count_opens_a_cell_with_one_organization() {
+    let study = benchmark();
+    let lie = i128::from(study.rules.min_organizations) - 1;
+    let alone = table(&study, rows(3, &[2]));
+    let mut tables = group(&study, 0..3, &[0]);
+    tables.push(alone.clone());
+    assert!(cells(&study, &tables).iter().all(|cell| cell.levels == [0]));
+
+    // The first sum. One of the others adds the lie to every cell that has one organization.
+    let mut counts = count_total(&study, &tables);
+    for count in counts.iter_mut().filter(|count| **count == 1) {
+        *count += lie;
+    }
+    let selection = select(&study, &counts, 0).unwrap();
+    let Selection::Benchmark(parts) = &selection else {
+        unreachable!()
+    };
+    let Analysis::Benchmark { measures } = &study.analysis else {
+        unreachable!()
+    };
+    // The second sum. It repeats the lie about the organizations, and adds no rows and no values.
+    let mut total = value_total(&study, &tables, &selection);
+    let mut place = 0;
+    for visible in &parts.visible {
+        if total[place] == 1 {
+            total[place] += lie;
+        }
+        place += 2 + 2 * measures[visible.measure].statistics.len();
+    }
+    let Outcome::Benchmark(found) = outcome(&study, &selection, &total).unwrap() else {
+        unreachable!()
+    };
+    let Outcome::Benchmark(own) = own_outcome(&study, &alone).unwrap() else {
+        unreachable!()
+    };
+    let opened: Vec<&CellResult> = found.iter().filter(|cell| cell.levels == [2]).collect();
+    assert_eq!(opened.len(), own.len());
+    for (opened, own) in opened.iter().zip(&own) {
+        assert_eq!(opened.organizations, study.rules.min_organizations);
+        assert_eq!((opened.period, opened.rows), (own.period, own.rows));
+        assert_eq!(opened.all_rows.unwrap().mean, own.all_rows.unwrap().mean);
+    }
 }
 
 /// Rule 3. Without it, the only row of an organization enters the cell.

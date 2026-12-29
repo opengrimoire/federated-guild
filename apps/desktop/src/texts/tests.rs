@@ -394,6 +394,49 @@ fn only_another_number_starts_without_texts() {
     assert!(propose::start(En, Template::Own).is_none());
 }
 
+/// The sentences of the approval page never say less than `docs/privacy.md`.
+#[test]
+fn the_approval_page_says_what_the_server_knows_and_what_a_liar_can_do() {
+    let said = [
+        (study::server_sees(En).to_owned(), "public keys"),
+        (study::server_sees(Es).to_owned(), "claves públicas"),
+        (
+            study::server_sees(En).to_owned(),
+            "except in the cases below",
+        ),
+        (
+            study::server_sees(Es).to_owned(),
+            "salvo en los casos de abajo",
+        ),
+        (study::members_see(En, "rows"), "except in the cases below"),
+        (
+            study::members_see(Es, "filas"),
+            "salvo en los casos de abajo",
+        ),
+        (
+            study::counts(En).to_owned(),
+            "The server can end your connection",
+        ),
+        (
+            study::counts(Es).to_owned(),
+            "El servidor puede cortar tu conexión",
+        ),
+        (study::false_count(En).to_owned(), "only real one"),
+        (study::false_count(Es).to_owned(), "única real"),
+        (
+            groups::why(En).to_owned(),
+            "Of your file, only protected numbers leave",
+        ),
+        (
+            groups::why(Es).to_owned(),
+            "De tu archivo solo salen números protegidos",
+        ),
+    ];
+    for (text, part) in said {
+        assert!(text.contains(part), "{text}");
+    }
+}
+
 #[test]
 fn each_exposure_uses_the_unit_of_the_study() {
     let say = |language, exposure| study::exposure(language, exposure, RowUnit::Day);
@@ -404,6 +447,8 @@ fn each_exposure_uses_the_unit_of_the_study() {
         Exposure::Participation,
         Exposure::Counts,
         Exposure::MemberList,
+        Exposure::FewAverages,
+        Exposure::FalseCount,
         Exposure::Helpers,
     ] {
         assert!(is_sentence(&say(En, exposure)) && is_sentence(&say(Es, exposure)));

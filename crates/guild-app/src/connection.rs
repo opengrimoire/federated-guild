@@ -406,8 +406,16 @@ impl FileDraft {
 }
 
 /// Reads a file of the person, but never more than the limit.
+///
+/// Only an ordinary file is read. A pipe or a device with the name of a file would make the program wait without end.
 pub(crate) fn read_file(path: &Path) -> Result<Vec<u8>> {
     use std::io::Read;
+    let is_file = std::fs::metadata(path)
+        .map_err(|_| Fault::FileAccess)?
+        .is_file();
+    if !is_file {
+        return Err(Fault::FileAccess);
+    }
     let file = std::fs::File::open(path).map_err(|_| Fault::FileAccess)?;
     let mut bytes = Vec::new();
     file.take(limits::FILE as u64 + 1)
@@ -573,6 +581,22 @@ mod tests {
             Finding::UnknownTexts { count, .. } => Some(*count),
             _ => None,
         })
+    }
+
+    /// A pipe with the name of a table has no end, and a device has no size. Neither is opened.
+    #[cfg(unix)]
+    #[test]
+    fn attack_the_reader_with_a_pipe_and_a_device_in_place_of_a_file() {
+        let place = crate::testing::Folder::new();
+        let pipe = place.0.join("table.csv");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.is_ok_and(|status| status.success()));
+        for path in [pipe.as_path(), Path::new("/dev/zero"), place.0.as_path()] {
+            assert!(matches!(read_file(path), Err(Fault::FileAccess)));
+        }
+        let file = place.0.join("real.csv");
+        std::fs::write(&file, b"a,b\n").unwrap();
+        assert_eq!(read_file(&file).unwrap(), b"a,b\n");
     }
 
     #[test]

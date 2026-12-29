@@ -8,6 +8,7 @@ use gpui::{
 };
 use guild_app::{Fault, Invited};
 use guild_member::Membership;
+use guild_protocol::Invitation;
 
 use super::Entered;
 use crate::parts::button::{Button, Look};
@@ -25,6 +26,9 @@ use crate::work::Work;
 
 /// How long the text stays still before the app asks the server. A paste is one change, so it only waits once.
 const PAUSE: Duration = Duration::from_millis(250);
+
+/// The room of the field. A mail program adds spaces, line breaks and marks of a quote, so the text can be longer than the invitation itself. A longer paste is cut and never fills the memory.
+pub const ROOM: usize = 2 * Invitation::LONGEST_TEXT;
 
 /// Shows what an invitation is for, before the person joins.
 pub struct JoinForm {
@@ -53,7 +57,7 @@ impl EventEmitter<Entered> for JoinForm {}
 
 impl JoinForm {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let text = cx.new(|cx| Field::new(Lines::Several, None, window, cx));
+        let text = cx.new(|cx| Field::new(Lines::Several, Some(ROOM), window, cx));
         let change = cx.subscribe(&text, |form, _, event, cx| {
             if matches!(event, FieldEvent::Changed) {
                 form.read(PAUSE, cx);
@@ -78,6 +82,12 @@ impl JoinForm {
     #[cfg(test)]
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&gpui::Focusable::focus_handle(self.text.read(cx), cx), cx);
+    }
+
+    /// The number of characters that the field keeps.
+    #[cfg(test)]
+    pub fn kept(&self, cx: &gpui::App) -> usize {
+        self.text.read(cx).text().chars().count()
     }
 
     /// The group of the invitation, when the server said it.

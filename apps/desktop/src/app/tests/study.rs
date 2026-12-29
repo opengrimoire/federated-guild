@@ -124,7 +124,8 @@ fn everything_about_what_leaves_and_who_sees_it_is_there_without_a_press(cx: &mu
         assert!(sees.contains(sentence), "{sentence}: {sees}");
     }
     let exposed = inside(&tree, words::exposed(en));
-    assert_eq!(study.exposures.len(), 7);
+    // The sentence about an organization that lies is on the page of every study.
+    assert!(study.exposures.contains(&guild_app::Exposure::FalseCount));
     for exposure in &study.exposures {
         let sentence = words::exposure(en, *exposure, study.content.row);
         assert!(exposed.contains(&*sentence), "{sentence}: {exposed}");

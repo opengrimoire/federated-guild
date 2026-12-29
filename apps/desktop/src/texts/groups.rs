@@ -19,8 +19,8 @@ texts! {
     group: "Group", "Grupo";
     own_organization: "Your organization", "Tu organización";
     why:
-        "Compare your numbers with other organizations. Your file stays on this computer, and only protected numbers leave it.",
-        "Compara tus números con los de otras organizaciones. Tu archivo se queda en esta computadora y solo salen números protegidos.";
+        "Compare your numbers with other organizations. Your file stays on this computer. Of your file, only protected numbers leave.",
+        "Compara tus números con los de otras organizaciones. Tu archivo se queda en esta computadora. De tu archivo solo salen números protegidos.";
     join: "Join", "Unirse";
     already: "This computer is already in this group.", "Esta computadora ya está en este grupo.";
 

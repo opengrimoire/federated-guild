@@ -174,6 +174,8 @@ pub fn page(line: StudyLine, group: &GroupView, content: Study, sent: Vec<SentSu
             Exposure::Counts,
             Exposure::Rows,
             Exposure::LargeMember,
+            Exposure::FewAverages,
+            Exposure::FalseCount,
             Exposure::Participation,
             Exposure::Helpers,
         ],

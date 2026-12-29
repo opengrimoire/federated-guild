@@ -45,6 +45,20 @@ fn a_person_sees_the_group_before_joining_it(cx: &mut TestAppContext) {
     shell.read_with(cx, |shell, _| assert!(shell.forms.join.is_none()));
 }
 
+/// A text of another person can have any length. The field keeps only what an invitation can need.
+#[gpui::test]
+fn attack_the_join_field_with_a_very_long_text(cx: &mut TestAppContext) {
+    use crate::groups::JOIN_ROOM;
+    let (shell, cx) = example(Start::Empty, cx);
+    let form = shell.update_in(cx, Shell::join_form);
+    form.update_in(cx, |form, window, cx| form.focus(window, cx));
+    paste(&"a".repeat(JOIN_ROOM * 3), cx);
+    form.read_with(cx, |form, cx| assert_eq!(form.kept(cx), JOIN_ROOM));
+    cx.executor().advance_clock(PAUSE);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("join").is_none());
+}
+
 #[gpui::test]
 fn another_text_takes_the_old_answer_away(cx: &mut TestAppContext) {
     let (shell, cx) = example(Start::Empty, cx);
