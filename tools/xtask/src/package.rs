@@ -100,6 +100,7 @@ pub fn run(names: &[&str]) -> Result<(), String> {
             .map(|name| Kind::from_name(name))
             .collect::<Result<_, _>>()?
     };
+    plain_version(VERSION)?;
     let target = target()?;
     run_program(
         env!("CARGO"),
@@ -203,12 +204,13 @@ fn deb(program: &Path, work: &Path, output: &Path) -> Result<PathBuf, String> {
         &files::root().join("LICENSE"),
         &root.join("usr/share/doc").join(APP).join("copyright"),
     )?;
-    #[cfg(unix)]
-    set_modes(&root)?;
     let linked = linked_packages(&root, work)?;
     let size = size_of(&root)?.div_ceil(1024);
     let control = control(architecture, size, &linked);
     write(&root.join("DEBIAN/control"), &control)?;
+    // After the last file, because `dpkg-deb` also refuses a folder of control files with other rights.
+    #[cfg(unix)]
+    set_modes(&root)?;
     let package = output.join(format!("{APP}_{VERSION}_{architecture}.deb"));
     run_program(
         "dpkg-deb",
@@ -326,6 +328,7 @@ fn spec_text() -> String {
          %attr(0755, root, root) /usr/bin/{APP}\n\
          %attr(0644, root, root) /usr/share/applications/{IDENTIFIER}.desktop\n\
          %attr(0644, root, root) /usr/share/icons/hicolor/*/apps/{APP}.png\n\
+         %dir %attr(0755, root, root) /usr/share/licenses/{APP}\n\
          %license %attr(0644, root, root) /usr/share/licenses/{APP}/LICENSE\n"
     );
     spec
@@ -339,6 +342,9 @@ fn installer(program: &Path, output: &Path) -> Result<PathBuf, String> {
         &makensis(),
         &[
             "/V2",
+            // Without it, NSIS on Windows reads the texts of the script in the code page of the system.
+            "/INPUTCHARSET",
+            "UTF8",
             &format!("/DVERSION={VERSION}"),
             &format!("/DPROGRAM={}", text(program)?),
             &format!("/DICON={}", text(&files.join("icon.ico"))?),
@@ -360,13 +366,39 @@ fn makensis() -> String {
     }
 }
 
-/// Writes the hash of each package of the folder, in the form that `sha256sum --check` reads.
+/// Refuses a version that is not three numbers. The version of a package for `rpm` and of a program for Windows has no other form,
+/// and `dpkg` puts `1.0.0-beta` after `1.0.0`.
+fn plain_version(version: &str) -> Result<(), String> {
+    let mut parts = version.split('.');
+    let is_number = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    if parts
+        .by_ref()
+        .take(3)
+        .filter(|part| is_number(part))
+        .count()
+        == 3
+        && parts.next().is_none()
+    {
+        return Ok(());
+    }
+    Err(format!(
+        "The packages need a version of three numbers, and `{version}` is not one."
+    ))
+}
+
+/// Tells whether a file of the folder of the packages is a package of this version. The folder can still have older ones.
+fn is_package_of(name: &str, version: &str) -> bool {
+    let starts = [format!("{APP}_{version}_"), format!("{APP}-{version}-")];
+    starts.iter().any(|start| name.starts_with(start)) && ENDS.iter().any(|end| name.ends_with(end))
+}
+
+/// Writes the hash of each package of this version in the folder, in the form that `sha256sum --check` reads.
 fn write_sums(output: &Path) -> Result<(), String> {
     let mut names: Vec<String> = fs::read_dir(output)
         .map_err(|error| problem(output, &error))?
         .filter_map(Result::ok)
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| ENDS.iter().any(|end| name.ends_with(end)))
+        .filter(|name| is_package_of(name, VERSION))
         .collect();
     names.sort_unstable();
     let mut sums = String::new();
@@ -521,6 +553,28 @@ mod tests {
             let file = files::root().join(format!("{FILES}/icons/{size}x{size}.png"));
             assert!(file.is_file(), "{}", file.display());
         }
+    }
+
+    #[test]
+    fn only_a_version_of_three_numbers_makes_packages() {
+        assert!(plain_version("0.1.0").is_ok());
+        assert!(plain_version("12.0.34").is_ok());
+        for wrong in ["0.2.0-beta.1", "1.0", "1.0.0.0", "1..0", "", "1.0.x"] {
+            assert!(plain_version(wrong).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn the_hashes_are_only_for_the_packages_of_this_version() {
+        assert!(is_package_of("federated-guild_0.1.0_amd64.deb", "0.1.0"));
+        assert!(is_package_of("federated-guild-0.1.0-1.x86_64.rpm", "0.1.0"));
+        assert!(is_package_of(
+            "federated-guild_0.1.0_x64-setup.exe",
+            "0.1.0"
+        ));
+        assert!(!is_package_of("federated-guild_0.1.0_amd64.deb", "0.2.0"));
+        assert!(!is_package_of("federated-guild_0.1.01_amd64.deb", "0.1.0"));
+        assert!(!is_package_of("SHA256SUMS", "0.1.0"));
     }
 
     #[test]

@@ -100,8 +100,7 @@ $null = Wait-Until 'the window' {
 Start-Sleep -Seconds 3
 Save-Image 'installed'
 Assert 'the data is in the folder of the person' (Test-Path $data)
-$hadKey = Test-Key
-Write-Output "the key of the local database is in Windows: $hadKey"
+Assert 'the key of the local database is in Windows' (Test-Key)
 $null = $app.CloseMainWindow()
 Assert 'the program ends' $app.WaitForExit(20000)
 Assert "exit code 0 (was $($app.ExitCode))" ($app.ExitCode -eq 0)
@@ -111,9 +110,11 @@ Install-App
 
 Uninstall-App @()
 Assert 'the data stays when nobody says to delete it' (Test-Path $data)
-Assert 'the key stays with the data' ((Test-Key) -eq $hadKey)
+Assert 'the key stays with the data' (Test-Key)
 
 Install-App
 Uninstall-App @($dataOption)
 Assert 'the data is gone when the command says so' (-not (Test-Path $data))
-Assert 'the key is gone with the data' (-not (Test-Key))
+# The uninstaller deletes the key last, and it can still run when its files are gone.
+$null = Wait-Until 'the key is gone with the data' { -not (Test-Key) } 10
+Write-Output 'ok: the key is gone with the data'

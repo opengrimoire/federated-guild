@@ -64,7 +64,7 @@ To update, install the new package over the old one. The data stays.
 
 Before you remove the app or change the computer, make a copy in Settings and keep its key in another place. Without the copy, an organization must join its groups again.
 
-The Windows uninstaller asks whether it also deletes the data of the app. The usual answer is no. With yes, it also deletes the key of the data from the Credential Manager. `uninstall.exe /S` removes the app without a window and keeps the data, and `/S /DATA` also deletes the data and the key.
+The Windows uninstaller asks whether it also deletes the data of the app. The usual answer is no. With yes, it also deletes the key of the data from the Credential Manager. When it cannot delete all the data, it says so and keeps the key. `uninstall.exe /S` removes the app without a window and keeps the data, and `/S /DATA` also deletes the data and the key.
 
 On Linux, the packages keep the data folder. The key stays in the keyring until you delete it there. Without the data, this key opens nothing.
 

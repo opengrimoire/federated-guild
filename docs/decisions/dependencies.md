@@ -60,7 +60,7 @@ Some tools are programs and not packages of a lock file:
 | --- | --- | --- |
 | `uv`, `cargo-audit` | Python packages, and advisories of the Rust packages | `.github/scripts/install-linux-tools.sh` downloads one exact version and checks its hash |
 | `dpkg-deb`, `dpkg-shlibdeps`, `rpmbuild` | Make the packages for Linux. `dpkg-shlibdeps` finds the packages of the linked libraries | The packages of Ubuntu 22.04 on the runner |
-| NSIS (`makensis`) | Makes the installer for Windows | The version of the runner image `windows-2022`. Its only plug-in is `nsExec`, which is part of NSIS |
+| NSIS (`makensis`) | Makes the installer for Windows | The version of the runner image `windows-2022`. Its only plug-in is `System`, which is part of NSIS |
 | Images of Ubuntu and Fedora | Clean systems where CI installs each package for Linux and opens the app | The hash of each image, in `.github/workflows/packages.yml` |
 | Actions of GitHub | Get the code, keep a build cache, and keep the files of a run | The hash of a commit, with the version in a comment |
 
