@@ -30,12 +30,16 @@ type Applies = fn(&str) -> bool;
 /// Finds the problems of a file with its content.
 type Check = fn(&str, &str) -> Vec<Problem>;
 
-/// Every rule about the content of one file.
-const RULES: &[(Applies, Check)] = &[
-    (colors::applies, colors::check),
-    (outside::applies, outside::check),
-    (packages::applies, packages::check),
-    (texts::applies, texts::check),
+/// Every rule about the content of one file, with what it looks at.
+const RULES: &[(&str, Applies, Check)] = &[
+    ("colors", colors::applies, colors::check),
+    (
+        "texts outside the catalogs",
+        outside::applies,
+        outside::check,
+    ),
+    ("packages", packages::applies, packages::check),
+    ("words", texts::applies, texts::check),
 ];
 
 /// Checks every file.
@@ -46,9 +50,15 @@ const RULES: &[(Applies, Check)] = &[
 pub fn run() -> Result<(), String> {
     let mut problems = Vec::new();
     let mut code = Vec::new();
+    let mut used = BTreeSet::new();
     for file in files::all()? {
-        let rules = RULES.iter().filter(|(applies, _)| applies(&file));
-        let rules: Vec<&Check> = rules.map(|(_, check)| check).collect();
+        let rules = RULES.iter().filter(|(_, applies, _)| applies(&file));
+        let rules: Vec<&Check> = rules
+            .map(|(name, _, check)| {
+                used.insert(*name);
+                check
+            })
+            .collect();
         let has_tests = promises::has_tests(&file);
         if rules.is_empty() && !has_tests {
             continue;
@@ -58,12 +68,21 @@ pub fn run() -> Result<(), String> {
             problems.extend(check(&file, &source));
         }
         if has_tests {
-            code.push(source);
+            code.push((file, source));
         }
+    }
+    // A rule without a file checks nothing, and it would still say that all is well.
+    if let Some((name, ..)) = RULES.iter().find(|(name, ..)| !used.contains(name)) {
+        return Err(format!(
+            "The rule about {name} found no file. Did its folder move?"
+        ));
+    }
+    if code.is_empty() {
+        return Err("No file can have the test of a promise. Did the code move?".to_owned());
     }
     let functions: BTreeSet<&str> = code
         .iter()
-        .flat_map(|source| promises::functions(source))
+        .flat_map(|(file, source)| promises::functions(file, source))
         .collect();
     problems.extend(promises::check(
         &files::read(promises::DOCUMENT)?,

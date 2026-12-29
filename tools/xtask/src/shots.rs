@@ -2,14 +2,23 @@
 
 use std::process::Command;
 
-use crate::files;
+use crate::{files, validate};
 
 /// The folder of the images. Git ignores it.
 const FOLDER: &str = "target/shots";
 /// The package of the desktop app.
 const APP: &str = "federated-guild";
-/// The test that draws the images.
-const TEST: &str = "scenes::images::save_the_images";
+/// The command of Cargo for the test that draws the images.
+const TEST: [&str; 8] = [
+    "test",
+    "--locked",
+    "--package",
+    APP,
+    "--",
+    "--ignored",
+    "--exact",
+    "scenes::images::save_the_images",
+];
 /// Runs a command with the highest number of open files that the system permits.
 /// Each image keeps files open, and all scenes together need more than the usual limit of a shell.
 const WITH_MORE_FILES: [&str; 3] = ["-c", "ulimit -n \"$(ulimit -Hn)\" && exec \"$@\"", "sh"];
@@ -27,12 +36,12 @@ pub fn run(scene: Option<&str>) -> Result<(), String> {
     }
     let folder = files::root().join(FOLDER);
     std::fs::create_dir_all(&folder).map_err(|error| format!("No folder for images: {error}"))?;
+    validate::named_tests(&TEST)?;
     let mut tests = Command::new("sh");
     tests
         .args(WITH_MORE_FILES)
         .arg(env!("CARGO"))
-        .args(["test", "--locked", "--package", APP, "--"])
-        .args(["--ignored", "--exact", TEST])
+        .args(TEST)
         .current_dir(files::root())
         .env("GUILD_SHOTS", &folder);
     if let Some(scene) = scene {

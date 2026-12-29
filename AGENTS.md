@@ -125,7 +125,7 @@ You need Rust, `uv`, `cargo-audit` and the system libraries that [docs/install.m
 | `cargo xtask package` | Builds the app for release and makes the packages of this system: `.deb` and `.rpm` on Linux, the installer on Windows |
 | `cargo fmt --all` | Formats Rust. `uv run --project tools/oracle ruff format tools/oracle` formats Python |
 | `cargo test --workspace` | Runs the fast tests. `cargo xtask oracle` compares the statistics with Python. `cargo run -p guild-lab -- federation --members 6` runs studies with real programs |
-| `cargo xtask rules` | Finds colors outside the theme, texts outside the catalogs, words that promise too much, words of the makers, dashes in prose, a crate other than the app that depends on GPUI, and privacy promises without a test |
+| `cargo xtask rules` | Finds colors outside the theme and texts outside the catalogs. In the texts of the app, it finds words that promise too much, words of the makers and dashes. It also finds a crate other than the app that depends on GPUI, and a privacy promise without a test |
 
 Two groups of tests are slow, so `cargo test` skips them. `cargo test -p federated-guild -- --ignored --test-threads 1 path::` uses the real interface with a real server and 20 organizations, and `validate` runs it. `existing::` opens data folders that an older version of the app made. It needs the folders in `GUILD_OLD_DATA` and `GUILD_USED_DATA`.
 

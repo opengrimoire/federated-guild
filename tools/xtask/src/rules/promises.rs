@@ -18,12 +18,68 @@ pub fn has_tests(file: &str) -> bool {
     file.ends_with(".rs") && CODE.iter().any(|folder| file.starts_with(folder))
 }
 
-/// The names of the functions of a file.
-pub fn functions(source: &str) -> impl Iterator<Item = &str> {
-    let is_word = |letter: char| letter.is_alphanumeric() || letter == '_';
-    source.split("fn ").skip(1).filter_map(move |rest| {
-        let end = rest.find(|letter| !is_word(letter))?;
-        (end > 0 && rest[end..].starts_with(['(', '<'])).then_some(&rest[..end])
+/// Tells whether a line marks the function after it as a test, as `#[test]` and `#[tokio::test(...)]` do.
+fn is_test_mark(line: &str) -> bool {
+    let Some(mark) = line.strip_prefix("#[") else {
+        return false;
+    };
+    let path = mark.split(['(', ']']).next().unwrap_or_default();
+    path.rsplit("::").next() == Some("test")
+}
+
+/// The file with the checks that `guild-lab` runs with real programs. They are functions in a list, not tests of Cargo.
+const LAB: &str = "crates/guild-lab/src/checks.rs";
+/// The start and the end of that list.
+const LIST: (&str, &str) = ("const CHECKS", "];");
+
+/// Tells whether a letter can be in a name.
+fn is_word(letter: char) -> bool {
+    letter.is_alphanumeric() || letter == '_'
+}
+
+/// The name of the function that a line starts, if it starts one.
+fn function(line: &str) -> Option<&str> {
+    let rest = line.split("fn ").nth(1)?;
+    let end = rest.find(|letter| !is_word(letter))?;
+    (end > 0 && rest[end..].starts_with(['(', '<'])).then_some(&rest[..end])
+}
+
+/// The names in a file that can prove a promise.
+pub fn functions<'a>(file: &str, source: &'a str) -> Vec<&'a str> {
+    let mut names: Vec<&str> = tests(source).collect();
+    if file == LAB {
+        names.extend(listed(source));
+    }
+    names
+}
+
+/// The functions of the file of `guild-lab` that its list of checks names.
+fn listed(source: &str) -> impl Iterator<Item = &str> {
+    let after = source.split_once(LIST.0).map_or("", |(_, after)| after);
+    let list = after.split_once(LIST.1).map_or("", |(list, _)| list);
+    let words: BTreeSet<&str> = list.split(|letter| !is_word(letter)).collect();
+    let lines = source
+        .lines()
+        .filter(|line| !line.starts_with(char::is_whitespace));
+    lines
+        .filter_map(function)
+        .filter(move |name| words.contains(name))
+}
+
+/// The names of the tests of a file. A function with the right name that is not a test proves nothing.
+fn tests(source: &str) -> impl Iterator<Item = &str> {
+    let mut is_test = false;
+    source.lines().filter_map(move |line| {
+        let line = line.trim_start();
+        // Other marks and comments can stand between the mark of a test and its function.
+        if line.starts_with("#[") || line.starts_with("//") {
+            is_test |= is_test_mark(line);
+            return None;
+        }
+        if !std::mem::take(&mut is_test) {
+            return None;
+        }
+        function(line)
     })
 }
 
@@ -42,6 +98,10 @@ pub fn check(document: &str, functions: &BTreeSet<&str>) -> Vec<Problem> {
     let mut problems = Vec::new();
     for (line, text) in rows {
         let Some(cells) = cells(text) else {
+            // Markdown shows such a line as a row, so its promise would pass without a test.
+            if text.trim_start().starts_with('|') {
+                problems.push(problem(line, "a row of a table without its end".to_owned()));
+            }
             continue;
         };
         let first = cells[0].trim();
@@ -82,7 +142,7 @@ fn names(cell: &str) -> impl Iterator<Item = &str> {
 mod tests {
     use super::*;
 
-    const CODE: &str = "#[test]\nfn stops_it() {}\n\nfn generic<T>(value: T) {}\n";
+    const CODE: &str = "#[test]\nfn stops_it() {}\n\n#[tokio::test(flavor = \"multi_thread\")]\n#[ignore = \"slow\"]\n// A note.\nasync fn generic<T>() {}\n\nfn helper() {}\n\n#[derive(Debug)]\nfn derived() {}\n";
 
     fn document(row: &str) -> String {
         format!(
@@ -91,7 +151,7 @@ mod tests {
     }
 
     fn problems(document: &str) -> Vec<String> {
-        let functions: BTreeSet<&str> = functions(CODE).collect();
+        let functions: BTreeSet<&str> = tests(CODE).collect();
         let problems = check(document, &functions);
         problems.iter().map(Problem::to_string).collect()
     }
@@ -117,6 +177,33 @@ mod tests {
     fn a_test_that_no_file_has_is_found() {
         let row = "| The server cannot do it | `stops_it`, `stops` |";
         let expected = "docs/privacy.md:11 a promise with a test that does not exist: stops";
+        assert_eq!(problems(&document(row)), [expected]);
+    }
+
+    #[test]
+    fn a_function_that_is_not_a_test_proves_nothing() {
+        for name in ["helper", "derived"] {
+            let row = format!("| The server cannot do it | `{name}` |");
+            let expected =
+                format!("docs/privacy.md:11 a promise with a test that does not exist: {name}");
+            assert_eq!(problems(&document(&row)), [expected]);
+        }
+    }
+
+    #[test]
+    fn a_check_of_the_lab_counts_only_from_its_list() {
+        let source = "fn leaks(settings: Settings) {}\n\nfn helper() {}\n\nconst CHECKS: [(&str, Check); 2] = [\n    (\"leaks\", leaks),\n    (\"rollback\", |settings| false_failure(settings, false)),\n];\n\nfn false_failure(settings: Settings, is_one: bool) {}\n\npub fn run(settings: Settings) {}\n";
+        assert_eq!(functions(LAB, source), ["leaks", "false_failure"]);
+        assert_eq!(
+            functions("crates/guild-lab/src/demo.rs", source),
+            [] as [&str; 0]
+        );
+    }
+
+    #[test]
+    fn a_row_without_its_end_is_found() {
+        let row = "| The server cannot do it | `nothing`";
+        let expected = "docs/privacy.md:11 a row of a table without its end";
         assert_eq!(problems(&document(row)), [expected]);
     }
 
