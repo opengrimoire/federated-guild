@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/client/src-tauri", "apps/desktop", "crates/*", "tools/xtask"]
+members = ["apps/desktop", "crates/*", "tools/xtask"]
 
 [workspace.package]
 version = "0.1.0"
@@ -63,10 +63,6 @@ zeroize = "1.9.2"
 # The versions of the interface change together, and each one can break the others.
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", default-features = false }
-
-tauri = "~2.12.5"
-tauri-build = "~2.7.4"
-tauri-plugin-dialog = { version = "~2.8.4", default-features = false, features = ["gtk3"] }
 
 [profile.dev]
 debug = "line-tables-only"

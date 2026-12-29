@@ -6,7 +6,7 @@ use std::process::Command;
 use crate::files;
 
 /// The package of the desktop app. Its program has the same name.
-const APP: &str = "guild-desktop";
+const APP: &str = "federated-guild";
 /// The package with the server and the simulated organizations.
 const LAB: &str = "guild-lab";
 

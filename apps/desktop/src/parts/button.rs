@@ -2,7 +2,7 @@
 
 use gpui::{
     App, ClickEvent, ElementId, FocusHandle, FontWeight, IntoElement, ParentElement, RenderOnce,
-    Role, SharedString, Toggled, Window, div, prelude::*,
+    Role, SharedString, Window, div, prelude::*,
 };
 
 use crate::assets::Icon;
@@ -67,7 +67,6 @@ pub struct Button {
     has_only_icon: bool,
     has_arrow: bool,
     look: Look,
-    is_selected: Option<bool>,
     is_open: Option<bool>,
     is_disabled: bool,
     busy: Option<Moment>,
@@ -87,7 +86,6 @@ impl Button {
             has_only_icon: false,
             has_arrow: false,
             look: Look::Quiet,
-            is_selected: None,
             is_open: None,
             is_disabled: false,
             busy: None,
@@ -124,12 +122,6 @@ impl Button {
         self
     }
 
-    /// Makes it one of several choices.
-    pub fn selected(mut self, is_selected: bool) -> Self {
-        self.is_selected = Some(is_selected);
-        self
-    }
-
     /// Makes it the button of a panel, which can be open.
     pub fn open(mut self, is_open: bool) -> Self {
         self.is_open = Some(is_open);
@@ -152,11 +144,6 @@ impl Button {
     pub fn done(mut self, text: impl Into<SharedString>, is_now: bool) -> Self {
         self.done = Some(Moment::new(text, is_now));
         self
-    }
-
-    /// Whether nobody can press it.
-    pub fn is_disabled(&self) -> bool {
-        self.is_disabled
     }
 
     /// Puts an arrow at the end, for a button that opens a list.
@@ -185,7 +172,6 @@ impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = theme(cx);
         let is_open = self.is_open == Some(true);
-        let is_selected = is_open || self.is_selected == Some(true);
         let hover = match self.look {
             Look::Frame => colors.frame_hover,
             Look::Quiet | Look::Plain | Look::Small | Look::Beside | Look::Answer => colors.hover,
@@ -232,13 +218,6 @@ impl RenderOnce for Button {
             .when_some(self.is_open, |button, is_open| {
                 button.aria_expanded(is_open)
             })
-            .when_some(self.is_selected, |button, is_selected| {
-                button.aria_toggled(if is_selected {
-                    Toggled::True
-                } else {
-                    Toggled::False
-                })
-            })
             .flex()
             .flex_none()
             .items_center()
@@ -273,7 +252,7 @@ impl RenderOnce for Button {
                     .border_color(colors.rule)
                     .bg(colors.dialog)
                     .text_color(colors.text),
-                Look::Quiet if !self.has_only_icon && self.is_selected.is_none() => button
+                Look::Quiet if !self.has_only_icon => button
                     .border_color(colors.rule_strong)
                     .text_color(colors.text),
                 Look::Beside => button
@@ -281,13 +260,11 @@ impl RenderOnce for Button {
                     .bg(colors.button)
                     .text_color(colors.text),
                 Look::Small | Look::Plain => button.text_color(colors.text_2),
-                Look::Quiet | Look::Frame => button.text_color(if is_selected {
-                    colors.text
-                } else {
-                    colors.text_2
-                }),
+                Look::Quiet | Look::Frame => {
+                    button.text_color(if is_open { colors.text } else { colors.text_2 })
+                }
             })
-            .when(is_selected, |button| button.bg(hover))
+            .when(is_open, |button| button.bg(hover))
             .when(self.is_disabled, |button| {
                 button.opacity(DISABLED).cursor_not_allowed()
             })

@@ -1,7 +1,7 @@
 //! One page with all controls.
 
 use gpui::{
-    App, Context, Entity, FocusHandle, FontWeight, IntoElement, Render, Role, ScrollHandle,
+    Context, Entity, FocusHandle, FontWeight, IntoElement, Render, Role, ScrollHandle,
     SharedString, Window, div, prelude::*,
 };
 use guild_study::Period;
@@ -9,12 +9,9 @@ use guild_study::Period;
 use crate::app::keys::{NextControl, PreviousControl};
 use crate::assets::{FONT, Icon};
 use crate::parts::button::{Button, Look};
-use crate::parts::checkbox::checkbox;
 use crate::parts::copy_field::CopyField;
 use crate::parts::field::{Field, Lines, TextField};
 use crate::parts::focus::{focus_next, focus_previous};
-use crate::parts::help::help;
-use crate::parts::menu::{Menu, MenuAction};
 use crate::parts::news::news;
 use crate::parts::options::Choice;
 use crate::parts::period::periods;
@@ -40,7 +37,6 @@ pub struct Controls {
     pub period: Period,
     pub decimals: u8,
     pub combine: usize,
-    pub is_checked: bool,
     /// What the person did last.
     pub done: SharedString,
 }
@@ -78,7 +74,6 @@ impl Controls {
             period: "2025-12".parse().expect("a correct period"),
             decimals: 0,
             combine: 0,
-            is_checked: true,
             done: "Nothing".into(),
         }
     }
@@ -103,7 +98,6 @@ impl Controls {
             )
             .child(
                 TextField::new(&self.nights, "Largest value")
-                    .unit("nights")
                     .note(Some("No row can have more.".into())),
             )
             .child(TextField::new(&self.notes, "Notes"))
@@ -114,20 +108,11 @@ impl Controls {
     fn choices(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let rows = vec![
             Choice::new(0, "One booking"),
-            Choice::new(1, "One night of a room").note("The usual one for hotels"),
-            Choice::new(2, "One guest").unavailable(Some("This file has no guests".into())),
+            Choice::new(1, "One night of a room"),
+            Choice::new(2, "One guest"),
             Choice::new(3, "One day"),
         ];
         let decimals = (0..=6).map(|count: u8| Choice::new(count, count.to_string()));
-        let page = cx.weak_entity();
-        let acts = ["Withdraw", "Save a copy"].map(|name| {
-            let page = page.clone();
-            MenuAction::new(name, move |_: &mut Window, cx: &mut App| {
-                let _ = page.update(cx, |page, cx| page.did(name, cx));
-            })
-        });
-        let stop = MenuAction::new("Stop", |_, _| ())
-            .unavailable(Some("Only the administrator can do it".into()));
         column()
             .child(
                 Select::new("row", "Each row is", rows, self.row)
@@ -176,15 +161,6 @@ impl Controls {
                     ),
             )
             .child(
-                Select::new(
-                    "closed",
-                    "Not possible now",
-                    vec![Choice::new((), "One")],
-                    Some(()),
-                )
-                .disabled(true),
-            )
-            .child(
                 Segmented::new(
                     "combine",
                     "How to combine",
@@ -201,21 +177,10 @@ impl Controls {
                     cx.notify();
                 })),
             )
-            .child(Menu::new(
-                "more",
-                "More actions",
-                Button::new("more-button", "More").arrow(),
-                acts.into_iter().chain([stop]).collect(),
-            ))
     }
 
-    fn buttons(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let line = || div().flex().flex_wrap().items_center().gap(u(8.0));
-        let check = cx.listener(|page, _, _, cx| {
-            page.is_checked = !page.is_checked;
-            cx.notify();
-        });
-        let checked = checkbox("check", "I read it", self.is_checked, check, window, cx);
         column()
             .child(
                 line()
@@ -249,9 +214,7 @@ impl Controls {
                         "settings",
                         Button::icon("settings", Icon::Settings, "Settings"),
                         cx,
-                    ))
-                    .child(help("why", "The server sees only the sum of the group."))
-                    .child(checked),
+                    )),
             )
             .child(problem(
                 "The server does not answer. The app tries again.",
@@ -262,7 +225,7 @@ impl Controls {
 }
 
 impl Render for Controls {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = theme(cx);
         let parts = div()
             .flex()
@@ -271,7 +234,7 @@ impl Render for Controls {
             .gap(u(32.0))
             .child(self.fields(cx))
             .child(self.choices(cx))
-            .child(self.buttons(window, cx));
+            .child(self.buttons(cx));
         let area = div()
             .id("controls")
             .role(Role::Main)

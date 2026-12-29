@@ -21,7 +21,6 @@ pub struct Face {
     pub is_wrong: bool,
     /// Something else draws the edge, or the text needs none.
     pub is_plain: bool,
-    pub unit: Option<SharedString>,
 }
 
 type OnEnter = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -32,7 +31,6 @@ pub struct TextField {
     field: Entity<Field>,
     around: Around,
     placeholder: SharedString,
-    unit: Option<SharedString>,
     is_plain: bool,
     on_enter: Option<OnEnter>,
 }
@@ -46,7 +44,6 @@ impl TextField {
                 ..Around::default()
             },
             placeholder: SharedString::default(),
-            unit: None,
             is_plain: false,
             on_enter: None,
         }
@@ -76,12 +73,6 @@ impl TextField {
         self
     }
 
-    /// What the number counts, after the text.
-    pub fn unit(mut self, unit: impl Into<SharedString>) -> Self {
-        self.unit = Some(unit.into());
-        self
-    }
-
     /// A text below that helps to answer.
     pub fn note(mut self, note: Option<SharedString>) -> Self {
         self.around.note = note;
@@ -97,17 +88,12 @@ impl TextField {
 
 impl RenderOnce for TextField {
     fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let description = match (&self.unit, self.around.description()) {
-            (Some(unit), Some(text)) => Some(format!("{unit}. {text}").into()),
-            (unit, text) => text.or_else(|| unit.clone()),
-        };
         let face = Face {
             label: self.around.label.clone(),
             placeholder: self.placeholder,
-            description,
+            description: self.around.description(),
             is_wrong: self.around.error.is_some(),
             is_plain: self.is_plain,
-            unit: self.unit,
         };
         // The field is drawn after this, so it needs no notice.
         self.field.update(cx, |field, _| field.face = face);

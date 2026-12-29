@@ -10,13 +10,11 @@ use gpui::{
 use crate::app::keys::{ScrollBy, Step};
 use crate::assets::Icon;
 use crate::parts::cut::cut;
-use crate::parts::disabled::{DISABLED, says_disabled};
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::icon::icon;
 use crate::parts::labelled::Around;
-use crate::parts::list::{self, Kind, Line, Lines, List};
+use crate::parts::list::{self, Line, Lines, List};
 use crate::parts::options::Choice;
-use crate::parts::popup::Side;
 use crate::parts::style::{CONTROL, SMALL_CONTROL, TextStyles};
 use crate::theme::{theme, u};
 
@@ -37,7 +35,6 @@ pub struct Select<T: Clone + PartialEq + 'static> {
     /// What it shows without a value.
     empty: SharedString,
     is_small: bool,
-    is_disabled: bool,
     focus: Option<FocusHandle>,
     choose: Option<Choose<T>>,
 }
@@ -60,7 +57,6 @@ impl<T: Clone + PartialEq + 'static> Select<T> {
             value,
             empty: SharedString::default(),
             is_small: false,
-            is_disabled: false,
             focus: None,
             choose: None,
         }
@@ -78,12 +74,6 @@ impl<T: Clone + PartialEq + 'static> Select<T> {
         self
     }
 
-    /// A text below that helps to choose.
-    pub fn note(mut self, note: Option<SharedString>) -> Self {
-        self.around.note = note;
-        self
-    }
-
     /// What is wrong with the value.
     pub fn error(mut self, error: Option<SharedString>) -> Self {
         self.around.error = error;
@@ -94,12 +84,6 @@ impl<T: Clone + PartialEq + 'static> Select<T> {
     pub fn small(mut self) -> Self {
         self.is_small = true;
         self.without_label()
-    }
-
-    /// Makes it impossible to open.
-    pub fn disabled(mut self, is_disabled: bool) -> Self {
-        self.is_disabled = is_disabled;
-        self
     }
 
     /// Uses this handle, for a view that gives the focus to the control. It has to be a tab stop.
@@ -132,8 +116,6 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
         let lines: Vec<Line> = (self.choices.iter().enumerate())
             .map(|(at, choice)| Line {
                 label: choice.label.clone(),
-                note: choice.note.clone(),
-                unavailable: choice.unavailable.clone(),
                 is_chosen: chosen == Some(at),
             })
             .collect();
@@ -149,13 +131,11 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
         let label = self.around.label.clone();
         let popup = list::show(
             &list,
-            Kind::Choice,
             label.clone(),
             Lines {
                 all: &lines,
                 choose: &choose,
             },
-            Side::Left,
             window,
             cx,
         );
@@ -198,27 +178,19 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
                 }
             })
             .when(is_open, |control| control.bg(colors.hover))
-            .when(self.is_disabled, |control| {
-                control.opacity(DISABLED).cursor_not_allowed()
+            .track_focus(&focus)
+            .child(place_of(&focus))
+            .focus_visible(move |style| style.border_color(colors.select))
+            .hover(move |style| style.bg(colors.hover))
+            .on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                let _ = pressed.update(cx, |list, cx| list.open(start, searches, window, cx));
             })
-            .when(!self.is_disabled, |control| {
-                control
-                    .track_focus(&focus)
-                    .child(place_of(&focus))
-                    .focus_visible(move |style| style.border_color(colors.select))
-                    .hover(move |style| style.bg(colors.hover))
-                    .on_click(move |_, window, cx| {
-                        cx.stop_propagation();
-                        let _ =
-                            pressed.update(cx, |list, cx| list.open(start, searches, window, cx));
-                    })
-                    .on_action(move |action: &ScrollBy, window, cx| match action.0 {
-                        Step::Up | Step::Down => {
-                            let _ = stepped
-                                .update(cx, |list, cx| list.open(start, searches, window, cx));
-                        }
-                        _ => cx.propagate(),
-                    })
+            .on_action(move |action: &ScrollBy, window, cx| match action.0 {
+                Step::Up | Step::Down => {
+                    let _ = stepped.update(cx, |list, cx| list.open(start, searches, window, cx));
+                }
+                _ => cx.propagate(),
             })
             .child(
                 div()
@@ -232,8 +204,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
                     .turned(is_open)
                     .text_color(colors.text_2),
             );
-        let control = says_disabled(control, self.is_disabled);
-        // The list stands beside the control, because the text of the control has another opacity and size.
+        // The list stands beside the control, because the text of the control has another size.
         let control = div()
             .relative()
             .when(is_small, |area| area.flex_none())

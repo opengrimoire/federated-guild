@@ -89,13 +89,7 @@ impl Default for Preferences {
 }
 
 /// One choice.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(
-    tag = "name",
-    content = "value",
-    rename_all = "snake_case",
-    deny_unknown_fields
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
     /// The language. Without one, the interface follows the system.
     Language(Option<Language>),
@@ -177,7 +171,7 @@ impl PreferenceFile {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::contract::Folder;
+    use crate::testing::Folder;
 
     #[test]
     fn a_choice_is_there_the_next_time_and_a_damaged_file_does_not_stop_the_app() {

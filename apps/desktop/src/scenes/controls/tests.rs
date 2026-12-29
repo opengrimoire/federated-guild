@@ -38,7 +38,7 @@ const ROW: usize = 3;
 const PERIOD: usize = 4;
 const DECIMALS: usize = 5;
 const COMBINE: usize = 6;
-const MORE: usize = 7;
+const APPROVE: usize = 7;
 
 fn go(page: &Entity<Controls>, tabs: usize, cx: &mut VisualTestContext) {
     let sentence = page.read_with(cx, |page, _| page.sentence.clone());
@@ -100,20 +100,6 @@ fn a_select_closes_without_a_choice(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn nobody_can_choose_what_is_not_possible(cx: &mut TestAppContext) {
-    let (page, cx) = page(cx);
-    go(&page, ROW, cx);
-    press("down down down enter", cx);
-    assert!(
-        list(cx).is_some(),
-        "the list stays open and shows the reason"
-    );
-    assert_eq!(read(&page, cx, |page| page.row), None);
-    press("escape", cx);
-    assert!(list(cx).is_none());
-}
-
-#[gpui::test]
 fn letters_find_a_choice(cx: &mut TestAppContext) {
     let (page, cx) = page(cx);
     go(&page, ROW, cx);
@@ -172,7 +158,7 @@ fn a_list_stays_in_a_small_window(cx: &mut TestAppContext) {
     let (page, cx) = page(cx);
     for (width, height) in [(480.0, 400.0), (800.0, 560.0), (1280.0, 300.0)] {
         cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(height)));
-        for control in [ROW, PERIOD, DECIMALS, MORE] {
+        for control in [ROW, PERIOD, DECIMALS] {
             go(&page, control, cx);
             frames(cx);
             press("down", cx);
@@ -186,19 +172,6 @@ fn a_list_stays_in_a_small_window(cx: &mut TestAppContext) {
             press("escape", cx);
         }
     }
-}
-
-#[gpui::test]
-fn a_menu_works_with_the_keyboard(cx: &mut TestAppContext) {
-    let (page, cx) = page(cx);
-    go(&page, MORE, cx);
-    press("down down enter", cx);
-    assert!(list(cx).is_none());
-    assert_eq!(read(&page, cx, |page| page.done.clone()), "Save a copy");
-    press("enter enter", cx);
-    assert_eq!(read(&page, cx, |page| page.done.clone()), "Withdraw");
-    press("space up enter", cx);
-    assert!(list(cx).is_some(), "the reason stays visible");
 }
 
 #[gpui::test]
@@ -292,11 +265,12 @@ fn a_field_a_list_and_a_button_have_the_same_height(cx: &mut TestAppContext) {
         });
         let (nights, sentence) =
             page.read_with(cx, |page, _| (page.nights.clone(), page.sentence.clone()));
-        let heights = [(&nights, 0), (&sentence, ROW), (&sentence, MORE)].map(|(field, tabs)| {
-            go_after(field, tabs, cx);
-            frames(cx);
-            cx.update(|_, cx| focused_place(cx)).unwrap().size.height
-        });
+        let heights =
+            [(&nights, 0), (&sentence, ROW), (&sentence, APPROVE)].map(|(field, tabs)| {
+                go_after(field, tabs, cx);
+                frames(cx);
+                cx.update(|_, cx| focused_place(cx)).unwrap().size.height
+            });
         assert_eq!(heights[0], heights[1], "field and list at {size}");
         assert_eq!(heights[1], heights[2], "list and button at {size}");
     }

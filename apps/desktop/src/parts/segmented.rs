@@ -7,7 +7,6 @@ use gpui::{
 };
 
 use crate::app::keys::{ScrollBy, Step};
-use crate::parts::disabled::{DISABLED, says_disabled};
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::labelled::Around;
 use crate::parts::options::after;
@@ -26,7 +25,6 @@ pub struct Segmented<T: Clone + PartialEq + 'static> {
     around: Around,
     choices: Vec<(T, SharedString)>,
     value: T,
-    is_disabled: bool,
     choose: Option<Choose<T>>,
 }
 
@@ -45,26 +43,13 @@ impl<T: Clone + PartialEq + 'static> Segmented<T> {
             },
             choices,
             value,
-            is_disabled: false,
             choose: None,
         }
-    }
-
-    /// The page shows what it asks for in another way. A screen reader still says it.
-    pub fn without_label(mut self) -> Self {
-        self.around.hides_label = true;
-        self
     }
 
     /// A text below that helps to choose.
     pub fn note(mut self, note: Option<SharedString>) -> Self {
         self.around.note = note;
-        self
-    }
-
-    /// Makes it impossible to change.
-    pub fn disabled(mut self, is_disabled: bool) -> Self {
-        self.is_disabled = is_disabled;
         self
     }
 
@@ -99,7 +84,6 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Segmented<T> {
                 choose(&choices[at].0, window, cx);
             }
         });
-        let is_disabled = self.is_disabled;
         let values = labels.into_iter().enumerate().map(|(at, label)| {
             let is_chosen = chosen == Some(at);
             let choose = choose.clone();
@@ -137,11 +121,8 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Segmented<T> {
                             .text_color(colors.text_2)
                     }
                 })
-                .when(!is_disabled, |value| {
-                    value
-                        .hover(move |style| style.bg(colors.hover))
-                        .on_click(move |_, window, cx| choose(at, window, cx))
-                })
+                .hover(move |style| style.bg(colors.hover))
+                .on_click(move |_, window, cx| choose(at, window, cx))
                 .child(label)
         });
         let label = self.around.label.clone();
@@ -162,22 +143,17 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Segmented<T> {
             .border_color(colors.rule_strong)
             .bg(colors.rule)
             .children(values)
-            .when(is_disabled, |control| control.opacity(DISABLED))
-            .when(!is_disabled, |control| {
-                control
-                    .track_focus(&focus)
-                    .child(place_of(&focus))
-                    .focus_visible(move |style| style.border_color(colors.select))
-                    .on_action(move |action: &ScrollBy, window, cx| match action.0 {
-                        step @ (Step::Up | Step::Down | Step::Left | Step::Right) => {
-                            if let Some(next) = after(step, chosen, count) {
-                                choose(next, window, cx);
-                            }
-                        }
-                        _ => cx.propagate(),
-                    })
+            .track_focus(&focus)
+            .child(place_of(&focus))
+            .focus_visible(move |style| style.border_color(colors.select))
+            .on_action(move |action: &ScrollBy, window, cx| match action.0 {
+                step @ (Step::Up | Step::Down | Step::Left | Step::Right) => {
+                    if let Some(next) = after(step, chosen, count) {
+                        choose(next, window, cx);
+                    }
+                }
+                _ => cx.propagate(),
             });
-        let control = says_disabled(control, is_disabled);
         self.around.show(control, cx).body()
     }
 }

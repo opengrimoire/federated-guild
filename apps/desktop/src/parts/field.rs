@@ -37,7 +37,7 @@ use text_field::Face;
 use writing::{Writing, from_utf16, to_utf16};
 
 use crate::parts::focus::place_of;
-use crate::parts::style::{CONTROL, TextStyles};
+use crate::parts::style::CONTROL;
 use crate::theme::{theme, u};
 
 /// How long the cursor stays visible or hidden.
@@ -694,7 +694,6 @@ impl Render for Field {
             .w_full()
             .flex()
             .items_center()
-            .gap(u(8.0))
             .when(!face.is_plain, |area| {
                 let edge = if face.is_wrong {
                     theme.problem
@@ -730,13 +729,6 @@ impl Render for Field {
             .child(div().flex_1().min_w_0().child(Letters {
                 field: cx.entity(),
                 colors,
-            }))
-            .children(face.unit.map(|unit| {
-                div()
-                    .flex_none()
-                    .note()
-                    .text_color(theme.text_2)
-                    .child(unit)
             }));
         #[cfg(target_os = "linux")]
         let area = area.on_mouse_down(MouseButton::Middle, cx.listener(Self::on_middle_press));

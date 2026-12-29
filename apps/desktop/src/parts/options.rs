@@ -1,4 +1,4 @@
-//! What a person can choose, and how the keyboard finds it. The select, the menu and the segmented choice use it.
+//! What a person can choose, and how the keyboard finds it. The select and the segmented choice use it.
 
 use std::time::{Duration, Instant};
 
@@ -17,33 +17,15 @@ pub struct Choice<T> {
     pub value: T,
     /// Its name.
     pub label: SharedString,
-    /// A short text that helps to know it, such as an example.
-    pub note: Option<SharedString>,
-    /// Why nobody can choose it now. It stays visible.
-    pub unavailable: Option<SharedString>,
 }
 
 impl<T> Choice<T> {
-    /// Something with only a name.
+    /// A value with its name.
     pub fn new(value: T, label: impl Into<SharedString>) -> Self {
         Self {
             value,
             label: label.into(),
-            note: None,
-            unavailable: None,
         }
-    }
-
-    /// Adds a short text that helps to know it.
-    pub fn note(mut self, note: impl Into<SharedString>) -> Self {
-        self.note = Some(note.into());
-        self
-    }
-
-    /// Says why nobody can choose it now, if there is a reason.
-    pub fn unavailable(mut self, reason: Option<SharedString>) -> Self {
-        self.unavailable = reason;
-        self
     }
 }
 

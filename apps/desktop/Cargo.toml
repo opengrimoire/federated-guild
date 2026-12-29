@@ -1,5 +1,5 @@
 [package]
-name = "guild-desktop"
+name = "federated-guild"
 description = "Desktop app to compare organizations without sharing raw data"
 version.workspace = true
 edition.workspace = true

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the system libraries of GPUI and Tauri, uv and cargo-audit on a CI runner.
+# Installs the system libraries that the build needs, uv and cargo-audit on a CI runner.
 set -euo pipefail
 
 uv_version=0.14.0

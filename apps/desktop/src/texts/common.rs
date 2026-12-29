@@ -18,8 +18,6 @@ texts! {
     minimize: "Minimize", "Minimizar";
     maximize: "Maximize", "Maximizar";
     restore: "Restore", "Restaurar";
-    help: "Explanation", "Explicación";
-    escape_key: "Esc", "Esc";
     enter_key: "Enter", "Entrar";
 
     opening: "Opening your groups and studies", "Abriendo tus grupos y estudios";

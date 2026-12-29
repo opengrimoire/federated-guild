@@ -22,7 +22,7 @@ impl Folder {
     pub fn new() -> Self {
         static LAST: AtomicUsize = AtomicUsize::new(0);
         let number = LAST.fetch_add(1, Ordering::Relaxed);
-        let name = format!("guild-desktop-{}-{number}", std::process::id());
+        let name = format!("federated-guild-{}-{number}", std::process::id());
         let path = std::env::temp_dir().join(name);
         std::fs::create_dir(&path).unwrap();
         Self(path)

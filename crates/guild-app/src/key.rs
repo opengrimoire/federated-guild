@@ -109,7 +109,7 @@ mod tests {
     use std::cell::RefCell;
 
     use super::*;
-    use crate::contract;
+    use crate::testing;
 
     #[derive(Default)]
     struct Memory {
@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn a_new_key_is_made_once_and_never_for_data_that_exists() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let folder = Folder::open(&place.0).unwrap();
         let keeper = Memory::default();
         let first = from_keeper(&folder, &keeper).unwrap().to_text();
@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn a_keyring_that_forgets_the_key_stops_the_app_before_there_is_data() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let folder = Folder::open(&place.0).unwrap();
         let keeper = Memory {
             forgets: true,

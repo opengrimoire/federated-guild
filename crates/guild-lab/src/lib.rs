@@ -2,7 +2,6 @@
 //!
 //! `docs/scenarios.md` explains where each number comes from.
 
-pub mod bridge;
 pub mod checks;
 pub mod demo;
 mod federation;

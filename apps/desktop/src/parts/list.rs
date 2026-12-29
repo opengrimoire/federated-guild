@@ -1,4 +1,4 @@
-//! The list that a control opens, with its keys. The select and the menu use it.
+//! The list of values that a control opens, with its keys.
 
 use std::rc::Rc;
 
@@ -10,39 +10,24 @@ use gpui::{
 use crate::app::keys::{Back, NextControl, PreviousControl, ScrollBy, Step};
 use crate::assets::Icon;
 use crate::parts::cut::cut;
-use crate::parts::disabled::says_disabled;
 use crate::parts::field::{self, Field, FieldEvent, TextField};
 use crate::parts::focus::Borrowed;
 use crate::parts::icon::icon;
 use crate::parts::news::silent_news;
 use crate::parts::options::{FirstLetters, after, contains};
-use crate::parts::popup::{EDGE, Side, popup};
+use crate::parts::popup::{EDGE, popup};
 use crate::parts::scroll::{Scroll, stop_scrolling};
 use crate::parts::style::{SMALL_CONTROL, TextStyles};
 use crate::texts::{common, language};
 use crate::theme::{theme, u};
 
-/// Largest width of a note below a name.
-const NOTE_WIDTH: f32 = 288.0;
 /// Height of the place to search.
 const SEARCH: f32 = 36.0;
-
-/// What a list is for a screen reader.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    /// It chooses one of several values.
-    Choice,
-    /// It does something.
-    Actions,
-}
 
 /// One line of the list.
 #[derive(Clone)]
 pub struct Line {
     pub label: SharedString,
-    pub note: Option<SharedString>,
-    /// Why it does nothing now.
-    pub unavailable: Option<SharedString>,
     /// It is the current value.
     pub is_chosen: bool,
 }
@@ -171,10 +156,8 @@ impl List {
 /// The open list below its control. The control needs a relative position.
 pub fn show(
     list: &Entity<List>,
-    kind: Kind,
     label: SharedString,
     Lines { all: lines, choose }: Lines<'_>,
-    side: Side,
     window: &Window,
     cx: &App,
 ) -> Option<Div> {
@@ -182,19 +165,15 @@ pub fn show(
     let open = state.open.as_ref()?;
     let visible = state.visible(lines, cx);
     let active = open.active.filter(|&active| active < visible.len());
-    let choose = chooser(list, lines, choose);
+    let choose = chooser(list, choose);
     let rows = visible.iter().enumerate().map(|(row, &line)| {
         let choose = choose.clone();
         let hovered = list.downgrade();
         let is_active = active == Some(row);
-        let is_unavailable = lines[line].unavailable.is_some();
-        let row_view = line_view(kind, &lines[line], is_active, cx)
+        line_view(&lines[line], is_active, cx)
             .id(("line", line))
             .debug_selector(move || format!("line-{line}"))
-            .role(match kind {
-                Kind::Choice => Role::ListBoxOption,
-                Kind::Actions => Role::MenuItem,
-            })
+            .role(Role::ListBoxOption)
             .aria_position_in_set(row + 1)
             .aria_size_of_set(visible.len())
             .when(is_active, |row| row.aria_active_descendant())
@@ -212,8 +191,7 @@ pub fn show(
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 choose(line, window, cx);
-            });
-        says_disabled(row_view, is_unavailable)
+            })
     });
     let area = div().id("lines").flex().flex_col().children(rows);
     let scroll = Scroll::new("scroll", area)
@@ -223,10 +201,6 @@ pub fn show(
         .floating()
         .without_focus();
     let count = visible.len();
-    let role = match kind {
-        Kind::Choice => Role::ListBox,
-        Kind::Actions => Role::Menu,
-    };
     let colors = theme(cx);
     let menu = div()
         .id("list")
@@ -238,7 +212,7 @@ pub fn show(
         .note()
         .map(|menu| keys(menu, list, lines, &visible, active, choose));
     let menu = match &open.search {
-        None => menu.role(role).child(scroll),
+        None => menu.role(Role::ListBox).child(scroll),
         // The field has the keyboard, so a screen reader hears the active line as news.
         Some((field, _)) => menu
             .role(Role::Dialog)
@@ -246,7 +220,7 @@ pub fn show(
             .child(
                 div()
                     .id("found")
-                    .role(role)
+                    .role(Role::ListBox)
                     .aria_label(label)
                     .flex()
                     .flex_col()
@@ -274,21 +248,14 @@ pub fn show(
     let close = move |window: &mut Window, cx: &mut App| {
         let _ = closed.update(cx, |list, cx| list.close(window, cx));
     };
-    Some(popup(menu, side, close, window, cx))
+    Some(popup(menu, close, window, cx))
 }
 
-/// Closes the list and does what a line says, if it is possible now.
-fn chooser(list: &Entity<List>, lines: &[Line], choose: &Choose) -> Choose {
+/// Closes the list and chooses a line.
+fn chooser(list: &Entity<List>, choose: &Choose) -> Choose {
     let list = list.downgrade();
     let choose = choose.clone();
-    let is_possible: Vec<bool> = lines
-        .iter()
-        .map(|line| line.unavailable.is_none())
-        .collect();
     Rc::new(move |line, window, cx| {
-        if is_possible.get(line) != Some(&true) {
-            return;
-        }
         let _ = list.update(cx, |list, cx| list.close(window, cx));
         choose(line, window, cx);
     })
@@ -380,16 +347,12 @@ fn search_view(field: &Entity<Field>, cx: &App) -> Div {
 }
 
 /// A line of the list. The current value has a check at its end.
-fn line_view(kind: Kind, line: &Line, is_active: bool, cx: &App) -> Stateful<Div> {
+fn line_view(line: &Line, is_active: bool, cx: &App) -> Stateful<Div> {
     let colors = theme(cx);
-    let below = line.unavailable.clone().or_else(|| line.note.clone());
     div()
         .id("line")
         .aria_label(line.label.clone())
-        .when_some(below.clone(), |row, below| row.aria_description(below))
-        .when(kind == Kind::Choice, |row| {
-            row.aria_selected(line.is_chosen)
-        })
+        .aria_selected(line.is_chosen)
         .flex()
         .flex_none()
         .items_center()
@@ -403,20 +366,8 @@ fn line_view(kind: Kind, line: &Line, is_active: bool, cx: &App) -> Stateful<Div
         .child(
             div()
                 .min_w_0()
-                .child(
-                    div()
-                        .when(line.unavailable.is_some(), |name| {
-                            name.text_color(colors.text_3)
-                        })
-                        .when(line.is_chosen, |name| name.font_weight(FontWeight::MEDIUM))
-                        .child(cut("name", line.label.clone())),
-                )
-                .children(below.map(|below| {
-                    div()
-                        .max_w(u(NOTE_WIDTH))
-                        .text_color(colors.text_3)
-                        .child(below)
-                })),
+                .when(line.is_chosen, |name| name.font_weight(FontWeight::MEDIUM))
+                .child(cut("name", line.label.clone())),
         )
         .children(line.is_chosen.then(|| icon(Icon::Check).size(u(12.0))))
 }

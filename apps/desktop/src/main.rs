@@ -2,7 +2,6 @@
 
 // On Windows, no console opens next to the window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-#![allow(dead_code, reason = "the screens that use every part are not all here")]
 
 mod app;
 mod assets;

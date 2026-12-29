@@ -58,8 +58,6 @@ pub struct Theme {
     pub selection: Hsla,
     /// Only the numbers of the own organization.
     pub own: Hsla,
-    /// Behind the numbers of the own organization.
-    pub own_soft: Hsla,
     /// The average of the group in a chart.
     pub group: Hsla,
     /// The spread of the group in a chart.
@@ -107,7 +105,6 @@ impl Theme {
             select: color(0x00_80_9A),
             selection: color(0x00_80_9A).opacity(SELECTION),
             own: color(0x94_47_00),
-            own_soft: color(0xFC_EB_D9),
             group: color(0x4A_6F_A5),
             group_soft: color(0xD3_DE_EC),
             problem: color(0xA8_28_3A),
@@ -141,7 +138,6 @@ impl Theme {
             select: color(0x0F_A3_BE),
             selection: color(0x0F_A3_BE).opacity(SELECTION),
             own: color(0xF2_A6_5A),
-            own_soft: color(0x35_26_1A),
             group: color(0x7E_9C_C4),
             group_soft: color(0x26_34_4A),
             problem: color(0xF0_8C_95),

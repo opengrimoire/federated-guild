@@ -273,11 +273,11 @@ impl Desk {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{KeyPlace, contract};
+    use crate::{KeyPlace, testing};
 
     #[tokio::test]
     async fn the_app_opens_its_data_once_and_a_second_app_waits_outside() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let app = || App::new(options(&place));
         let first = app();
         let overview = first.follow().await.unwrap();
@@ -291,12 +291,12 @@ mod tests {
 
     #[tokio::test]
     async fn the_window_never_waits_for_the_data() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let app = App::new(options(&place));
         assert!(!app.needs_computer());
         let desk = app.desk().await.unwrap();
         let mut running = Overview::default();
-        running.studies.push(contract::running_line());
+        running.studies.push(testing::running_line());
         desk.overview.send_replace(running);
         let _held = app.desk.lock().await;
         assert!(app.needs_computer());
@@ -304,7 +304,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_look_that_fails_on_this_computer_is_not_silent() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let desk = Desk::open(&options(&place)).await.unwrap();
         *desk.looked.lock().unwrap() = Err(Fault::Storage);
         desk.publish().await;
@@ -313,7 +313,7 @@ mod tests {
         assert_eq!(desk.overview.borrow().fault, None);
     }
 
-    fn options(place: &contract::Folder) -> Options {
+    fn options(place: &testing::Folder) -> Options {
         Options {
             folder: place.0.join("data"),
             key: KeyPlace::File,

@@ -38,7 +38,9 @@ pub struct JoinForm {
 enum Reading {
     Empty,
     /// The task ends with this state, so an old answer never takes the place of a newer one.
-    Waiting(Task<()>),
+    Waiting {
+        _task: Task<()>,
+    },
     /// The text can change after the answer, so the answer keeps its own one.
     Found {
         text: String,
@@ -97,7 +99,7 @@ impl JoinForm {
             return;
         }
         let work = cx.global::<Work>().clone();
-        self.reading = Reading::Waiting(cx.spawn(async move |form, cx| {
+        let task = cx.spawn(async move |form, cx| {
             if !pause.is_zero() {
                 cx.background_executor().timer(pause).await;
             }
@@ -112,7 +114,8 @@ impl JoinForm {
                 form.reading = reading;
                 cx.notify();
             });
-        }));
+        });
+        self.reading = Reading::Waiting { _task: task };
     }
 
     fn join(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -182,7 +185,7 @@ impl Render for JoinForm {
             ),
             _ => (String::new(), None),
         };
-        let waits = matches!(self.reading, Reading::Waiting(_));
+        let waits = matches!(self.reading, Reading::Waiting { .. });
         let late = waits.then(|| Late::new("reading", common::loading(language)).in_line());
         let failed = self.joining.fault();
         let failed = failed.map(|fault| problem(faults::fault(language, fault), cx));

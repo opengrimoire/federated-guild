@@ -55,9 +55,6 @@ fn pairs(theme: &Theme) -> Vec<(&'static str, Hsla, Hsla, f32)> {
         ("group on its spread", theme.group, theme.group_soft, MARK),
         ("text on the spread", theme.text, theme.group_soft, TEXT),
         ("own on the spread", theme.own, theme.group_soft, MARK),
-        ("own on own_soft", theme.own, theme.own_soft, TEXT),
-        ("text on own_soft", theme.text, theme.own_soft, TEXT),
-        ("text_2 on own_soft", theme.text_2, theme.own_soft, TEXT),
     ];
     for background in backgrounds {
         pairs.extend([

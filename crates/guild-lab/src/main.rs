@@ -3,7 +3,6 @@
 use std::process::ExitCode;
 
 use guild_lab::Scenario;
-use guild_lab::bridge;
 use guild_lab::checks;
 use guild_lab::demo::{self, Role};
 use guild_lab::files;
@@ -19,8 +18,6 @@ Commands:
   files                                        Connects difficult files and shows the help that each needs
   demo [region|shops|offices] [--role member|administrator] [--seed NUMBER] --app FILE
                                                Opens the desktop app in a local group with simulated organizations
-  bridge [region|shops|offices] [--role member|administrator] [--seed NUMBER]
-                                               Does the same for a browser test, with lines of JSON
   oracle                                       Prints cases for tools/oracle as JSON";
 
 /// Reads options such as `--seeds 200`. Every option has a number.
@@ -86,10 +83,6 @@ fn show(options: &[String]) -> Result<(), String> {
     wait(demo::run(demonstration(options)?, program.as_ref()))
 }
 
-fn answer_lines(options: &[String]) -> Result<(), String> {
-    wait(bridge::run(demonstration(options)?))
-}
-
 /// Works until the end of a task.
 fn wait(
     task: impl Future<Output = Result<(), Box<dyn std::error::Error + Send + Sync>>>,
@@ -114,7 +107,6 @@ fn main() -> ExitCode {
         Some((command, options)) if command == "federation" => federation(options),
         Some((command, [])) if command == "files" => files::run(),
         Some((command, options)) if command == "demo" => show(options),
-        Some((command, options)) if command == "bridge" => answer_lines(options),
         Some((command, [])) if command == "oracle" => print_cases(),
         _ => Err(HELP.to_owned()),
     };

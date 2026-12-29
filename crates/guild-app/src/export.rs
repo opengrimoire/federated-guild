@@ -375,7 +375,7 @@ mod tests {
 
     #[test]
     fn a_table_replaces_a_file_only_when_it_is_complete() {
-        let place = crate::contract::Folder::new();
+        let place = crate::testing::Folder::new();
         let path = place.0.join("table.csv");
         replace(&path, b"first").unwrap();
         replace(&path, b"second").unwrap();

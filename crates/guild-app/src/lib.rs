@@ -1,6 +1,6 @@
 //! What the desktop app does, without a window.
 //!
-//! The app is a thin layer over this crate: a command calls one function, and each answer is a type of this crate. The interface gets codes and values, never a sentence, because the sentences are in its catalogs. `contract.json` has an example of every answer, and the interface reads it in its own tests, so both sides cannot differ.
+//! The app is a thin layer over this crate: an act of a person calls one function, and each answer is a type of this crate. The interface gets codes and values, never a sentence, because the sentences are in its catalogs.
 
 mod connection;
 mod copies;
@@ -44,6 +44,6 @@ pub use view::{About, CopyState, GroupView, News, Overview, Situation, StudyLine
 pub type Result<T, E = Fault> = std::result::Result<T, E>;
 
 #[cfg(test)]
-mod contract;
-#[cfg(test)]
 mod samples;
+#[cfg(test)]
+mod testing;

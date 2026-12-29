@@ -1,25 +1,14 @@
 # Dependencies
-node_modules/
 .venv/
 
 # Build output
-dist/
 target/
-*.tsbuildinfo
-
-# Tauri output
-apps/client/src-tauri/gen/
 
 # Python caches
 __pycache__/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
-
-# Test output
-coverage/
-playwright-report/
-test-results/
 
 # Environment and keys
 .env

@@ -6,6 +6,9 @@ use crate::files;
 
 /// The folder of the images. Git ignores it.
 const FOLDER: &str = "target/shots";
+/// The package of the desktop app.
+const APP: &str = "federated-guild";
+/// The test that draws the images.
 const TEST: &str = "scenes::images::save_the_images";
 
 /// Saves the images of all scenes, or of one.
@@ -23,7 +26,7 @@ pub fn run(scene: Option<&str>) -> Result<(), String> {
     std::fs::create_dir_all(&folder).map_err(|error| format!("No folder for images: {error}"))?;
     let mut tests = Command::new(env!("CARGO"));
     tests
-        .args(["test", "--locked", "--package", "guild-desktop", "--"])
+        .args(["test", "--locked", "--package", APP, "--"])
         .args(["--ignored", "--exact", TEST])
         .current_dir(files::root())
         .env("GUILD_SHOTS", &folder);

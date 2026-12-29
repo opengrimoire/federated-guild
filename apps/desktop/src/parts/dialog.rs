@@ -9,7 +9,6 @@ use crate::app::keys::{
     Back, CloseApp, GoBack, GoForward, GoToArea, NextArea, NextControl, OpenSettings, PreviousArea,
     PreviousControl,
 };
-use crate::assets::Icon;
 use crate::parts::button::{Button, Look};
 use crate::parts::focus::{focus_next_inside, focus_previous_inside};
 use crate::parts::frame::{inside, round_as_window};
@@ -33,46 +32,8 @@ const TEXTS_SIDE: f32 = 32.0;
 const TEXT_WIDTH: f32 = 512.0;
 /// Space at each side of a dialog with texts.
 const TEXT_SIDE: f32 = 24.0;
-/// Width of a large dialog.
-const LARGE: f32 = 1280.0;
-/// Part of the height of the window that a large dialog uses.
-const LARGE_PART: f32 = 0.9;
 /// Radius of a panel.
 const RADIUS: f32 = 12.0;
-/// Space that the content of a large dialog leaves for the close button.
-pub const CLOSE_SPACE: f32 = 36.0;
-
-/// A large dialog, with its close button. Its content has the title and leaves space for the button.
-pub fn large_dialog(
-    label: impl Into<SharedString>,
-    focus: &FocusHandle,
-    content: impl IntoElement,
-    close: impl Fn(&mut Window, &mut App) + Clone + 'static,
-    window: &Window,
-    cx: &App,
-) -> AnyElement {
-    let press = close.clone();
-    let panel = div()
-        .id("dialog")
-        .relative()
-        .w(u(LARGE))
-        .h(inside(window).size.height * LARGE_PART)
-        .child(
-            div()
-                .size_full()
-                .rounded(u(RADIUS - 1.0))
-                .overflow_hidden()
-                .bg(theme(cx).inset)
-                .child(content),
-        )
-        .child(
-            div().absolute().top(u(12.0)).right(u(16.0)).child(
-                Button::icon("close-dialog", Icon::Close, common::close(language(cx)))
-                    .on_press(move |_, window, cx| press(window, cx)),
-            ),
-        );
-    modal(label, focus, panel, close, window, cx)
-}
 
 /// A dialog with a title, something to read or to copy, and what to do next. With large text the actions stay visible and the content scrolls.
 pub fn text_dialog(
@@ -125,30 +86,13 @@ pub struct Question {
     pub title: SharedString,
     /// What happens, if the title does not say it.
     pub why: Option<SharedString>,
-    /// The first answer. In a usual question it changes nothing.
+    /// The first answer.
     pub no: SharedString,
     /// The main answer.
     pub yes: SharedString,
 }
 
-/// A question over everything else. Enter says yes until the focus is on an answer, and the key to go back says no.
-pub fn question(
-    question: Question,
-    focus: &FocusHandle,
-    stay: impl Fn(&mut Window, &mut App) + Clone + 'static,
-    accept: impl Fn(&mut Window, &mut App) + Clone + 'static,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
-    let no = format!("{} ({})", question.no, common::escape_key(language(cx)));
-    let question = Question {
-        no: no.into(),
-        ..question
-    };
-    asked(question, focus, (stay.clone(), stay, accept), window, cx)
-}
-
-/// A question with two answers that both do something. Enter gives the second one until the focus is on an answer. The key to go back and a press outside take the question away without an answer.
+/// A question with two answers that both do something, over everything else. Enter gives the second one until the focus is on an answer. The key to go back and a press outside take the question away without an answer.
 pub fn choice(
     question: Question,
     focus: &FocusHandle,
@@ -160,23 +104,8 @@ pub fn choice(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    asked(question, focus, (leave, answers.0, answers.1), window, cx)
-}
-
-/// The panel of a question. The ways are: without an answer, the first answer and the main answer.
-fn asked(
-    question: Question,
-    focus: &FocusHandle,
-    ways: (
-        impl Fn(&mut Window, &mut App) + Clone + 'static,
-        impl Fn(&mut Window, &mut App) + Clone + 'static,
-        impl Fn(&mut Window, &mut App) + Clone + 'static,
-    ),
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
     let language = language(cx);
-    let (leave, stay, accept) = ways;
+    let (stay, accept) = answers;
     let Question {
         title,
         why,

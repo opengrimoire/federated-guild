@@ -7,11 +7,9 @@ use gpui::{
 
 use crate::app::keys;
 use crate::parts::button::Button;
-use crate::parts::checkbox::checkbox;
 use crate::parts::cut::cut;
-use crate::parts::dialog::{Question, modal, question};
+use crate::parts::dialog::{Question, choice, modal};
 use crate::parts::focus::{Borrowed, focus_next, focus_previous, focused_place};
-use crate::parts::help::help;
 use crate::parts::late::{Late, PATIENCE};
 use crate::parts::scroll::{Scroll, smooth_wheel};
 use crate::parts::tooltip::{TOOLTIP_DELAY, tooltip_text};
@@ -33,7 +31,6 @@ struct Sample {
     over: Option<(Over, Borrowed)>,
     is_disabled: bool,
     is_busy: bool,
-    is_checked: bool,
     pressed: Vec<SharedString>,
 }
 
@@ -48,7 +45,6 @@ impl Sample {
             over: None,
             is_disabled: false,
             is_busy: false,
-            is_checked: false,
             pressed: Vec::new(),
         }
     }
@@ -108,11 +104,11 @@ impl Render for Sample {
                     no: "No".into(),
                     yes: "Yes".into(),
                 };
-                Some(question(
+                Some(choice(
                     asked,
                     borrowed.handle(),
-                    close,
-                    accept,
+                    close.clone(),
+                    (close, accept),
                     window,
                     cx,
                 ))
@@ -155,17 +151,7 @@ impl Render for Sample {
                         .busy("a text that is even longer", self.is_busy),
                 ),
             )
-            .child(checkbox(
-                "check",
-                "Check",
-                self.is_checked,
-                cx.listener(|sample, _, _, cx| {
-                    sample.is_checked = !sample.is_checked;
-                    cx.notify();
-                }),
-                window,
-                cx,
-            ))
+            .child(Self::button("after", cx))
             .child(Scroll::new("scroll", area).track(&self.scroll).h(px(200.0)))
             .children(over)
     }
@@ -217,12 +203,9 @@ fn a_button_that_works_or_is_off_cannot_be_pressed(cx: &mut TestAppContext) {
         let start = sample.read(cx).focus.clone();
         window.focus(&start, cx);
     });
-    // The keyboard goes from the first button to the box, without the one that is off.
+    // The keyboard goes from the first button to the last one, without the one that is off.
     press("tab tab space", cx);
-    sample.read_with(cx, |sample, _| {
-        assert!(sample.pressed.is_empty());
-        assert!(sample.is_checked);
-    });
+    sample.read_with(cx, |sample, _| assert_eq!(sample.pressed, ["after"]));
 }
 
 #[gpui::test]
@@ -342,10 +325,7 @@ struct Waiting;
 
 impl Render for Waiting {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .child(help("why", "Because"))
-            .child(Late::new("late-1", "Loading"))
+        div().size_full().child(Late::new("late-1", "Loading"))
     }
 }
 
@@ -362,33 +342,15 @@ fn a_page_says_that_it_waits_only_after_a_while(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("late").is_some());
 }
 
-#[gpui::test]
-fn an_explanation_opens_with_the_keyboard(cx: &mut TestAppContext) {
-    cx.update(|cx| {
-        dress(cx);
-        keys::bind(cx);
-    });
-    let (_, cx) = cx.add_window_view(|_, _| Waiting);
-    assert!(cx.debug_bounds("explanation").is_none());
-    // Any key makes the keyboard the last thing that the person used.
-    press("a", cx);
-    cx.update(|window, cx| window.focus_next(cx));
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("explanation").is_some());
-    press("escape", cx);
-    assert!(cx.debug_bounds("explanation").is_none());
-}
-
 /// A tooltip with one line and one that wraps.
 struct Tooltips;
 
 impl Render for Tooltips {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tooltip = |name: &'static str, text: String, cx: &gpui::App| {
-            div().absolute().child(
-                tooltip_text(Some("A title".into()), text.into(), cx)
-                    .debug_selector(|| name.into()),
-            )
+            div()
+                .absolute()
+                .child(tooltip_text(text.into(), cx).debug_selector(|| name.into()))
         };
         div()
             .size_full()
@@ -405,8 +367,8 @@ fn the_box_of_a_tooltip_holds_all_its_lines(cx: &mut TestAppContext) {
         |name, cx: &mut VisualTestContext| f32::from(cx.debug_bounds(name).unwrap().size.height);
     let line = 16.0;
     let (short, long) = (height("short", cx), height("long", cx));
-    // Two lines, the space inside and the edge.
-    assert_eq!(short, 2.0 * line + 14.0);
+    // One line, the space inside and the edge.
+    assert_eq!(short, line + 14.0);
     let more = (long - short) / line;
     assert!(more >= 4.0 && more.fract() == 0.0, "{more} lines more");
 }
@@ -422,11 +384,14 @@ impl Render for Alone {
             no: "No, go on and wait until it is ready".into(),
             yes: "Yes".into(),
         };
-        div().size_full().child(smooth_wheel()).child(question(
+        div().size_full().child(smooth_wheel()).child(choice(
             asked,
             &self.0,
             |_, _| (),
-            |_, _| (),
+            (
+                |_: &mut Window, _: &mut gpui::App| (),
+                |_: &mut Window, _: &mut gpui::App| (),
+            ),
             window,
             cx,
         ))

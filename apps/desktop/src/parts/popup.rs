@@ -21,19 +21,11 @@ const HEIGHT: f32 = 306.0;
 /// Space between a popup and the edge of the window.
 const MARGIN: f32 = 8.0;
 
-/// The side of the control that a popup shares.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side {
-    Left,
-    Right,
-}
-
 /// A popup next to its control, over everything else. The control needs a relative position.
 ///
-/// It opens below, or above if it does not fit there and has more space above. It is at least as wide as the control. A press or the wheel outside of it only closes it: if the press also reached the control, it would open the popup again.
+/// It opens below, or above if it does not fit there and has more space above. It shares the left side of the control and is at least as wide. A press or the wheel outside of it only closes it: if the press also reached the control, it would open the popup again.
 pub fn popup(
     menu: Stateful<Div>,
-    side: Side,
     close: impl Fn(&mut Window, &mut App) + Clone + 'static,
     window: &Window,
     cx: &App,
@@ -75,13 +67,7 @@ pub fn popup(
             )
             .with_priority(POPUP),
         )
-        .child(
-            deferred(Beside {
-                side,
-                menu: Some(menu),
-            })
-            .with_priority(POPUP + 1),
-        )
+        .child(deferred(Beside { menu: Some(menu) }).with_priority(POPUP + 1))
 }
 
 /// Where a menu goes, beside its control.
@@ -106,16 +92,14 @@ impl Room {
     fn corner(
         &self,
         menu: gpui::Size<Pixels>,
-        side: Side,
         control: Bounds<Pixels>,
         window: Bounds<Pixels>,
         space: Pixels,
     ) -> gpui::Point<Pixels> {
-        let left = match side {
-            Side::Left => control.left(),
-            Side::Right => control.right() - menu.width,
-        };
-        let left = left.min(window.right() - menu.width).max(window.left());
+        let left = control
+            .left()
+            .min(window.right() - menu.width)
+            .max(window.left());
         let top = if menu.height <= self.below {
             control.bottom() + space
         } else {
@@ -127,7 +111,6 @@ impl Room {
 
 /// Puts a menu beside the area that it covers.
 struct Beside {
-    side: Side,
     menu: Option<Stateful<Div>>,
 }
 
@@ -179,7 +162,7 @@ impl Element for Beside {
             .into_any_element();
         let available = area.size.map(AvailableSpace::Definite);
         let size = menu.layout_as_root(available, window, cx);
-        let corner = room.corner(size, self.side, control, area, space);
+        let corner = room.corner(size, control, area, space);
         menu.prepaint_at(corner, window, cx);
         Some(menu)
     }
@@ -214,49 +197,30 @@ mod tests {
         Bounds::new(point(px(x), px(y)), size(px(176.0), px(32.0)))
     }
 
-    fn corner(x: f32, y: f32, side: Side, width: f32, height: f32) -> (f32, f32) {
+    fn corner(x: f32, y: f32, width: f32, height: f32) -> (f32, f32) {
         let room = Room::new(control(x, y), window(), SPACE);
         let height = px(height).min(room.height);
-        let corner = room.corner(
-            size(px(width), height),
-            side,
-            control(x, y),
-            window(),
-            SPACE,
-        );
+        let corner = room.corner(size(px(width), height), control(x, y), window(), SPACE);
         (corner.x.into(), corner.y.into())
     }
 
     #[test]
     fn a_menu_opens_below_while_it_fits() {
-        assert_eq!(
-            corner(100.0, 100.0, Side::Left, 200.0, 300.0),
-            (100.0, 138.0)
-        );
-        assert_eq!(
-            corner(100.0, 400.0, Side::Left, 200.0, 154.0),
-            (100.0, 438.0)
-        );
+        assert_eq!(corner(100.0, 100.0, 200.0, 300.0), (100.0, 138.0));
+        assert_eq!(corner(100.0, 400.0, 200.0, 154.0), (100.0, 438.0));
     }
 
     #[test]
     fn a_menu_opens_above_only_with_more_space_there() {
-        assert_eq!(
-            corner(100.0, 400.0, Side::Left, 200.0, 155.0),
-            (100.0, 239.0)
-        );
+        assert_eq!(corner(100.0, 400.0, 200.0, 155.0), (100.0, 239.0));
         // The menu gets the height above and touches the edge.
-        assert_eq!(corner(100.0, 400.0, Side::Left, 200.0, 900.0), (100.0, 8.0));
-        assert_eq!(
-            corner(100.0, 100.0, Side::Left, 200.0, 900.0),
-            (100.0, 138.0)
-        );
+        assert_eq!(corner(100.0, 400.0, 200.0, 900.0), (100.0, 8.0));
+        assert_eq!(corner(100.0, 100.0, 200.0, 900.0), (100.0, 138.0));
     }
 
     #[test]
     fn a_menu_stays_in_the_window() {
-        assert_eq!(corner(600.0, 100.0, Side::Left, 300.0, 50.0).0, 492.0);
-        assert_eq!(corner(20.0, 100.0, Side::Right, 300.0, 50.0).0, 8.0);
-        assert_eq!(corner(500.0, 100.0, Side::Right, 300.0, 50.0).0, 376.0);
+        assert_eq!(corner(600.0, 100.0, 300.0, 50.0).0, 492.0);
+        assert_eq!(corner(4.0, 100.0, 300.0, 50.0).0, 8.0);
     }
 }
