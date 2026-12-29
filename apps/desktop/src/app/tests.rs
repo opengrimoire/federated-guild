@@ -10,6 +10,7 @@ mod cases;
 mod closing;
 mod copies;
 mod entering;
+mod existing;
 mod file;
 mod findings;
 mod groups;
