@@ -6,11 +6,10 @@ use gpui::{
 };
 
 use crate::parts::said::said;
-use crate::parts::style::TextStyles;
+use crate::parts::space::{XS, XXL, stack};
+use crate::parts::style::{LABEL, TextStyles};
 use crate::theme::{Theme, u};
 
-/// Width of the names.
-const NAMES: f32 = 144.0;
 /// The least width of the values. With less space they go below their names.
 const VALUES: f32 = 200.0;
 
@@ -25,11 +24,11 @@ pub fn fact(
         .id(ElementId::Name(name.clone()))
         .flex()
         .flex_wrap()
-        .gap_x(u(32.0))
+        .gap_x(XXL)
         .child(
             div()
                 .flex_none()
-                .w(u(NAMES))
+                .w(u(LABEL))
                 .text_color(colors.text_2)
                 .child(said(name)),
         )
@@ -44,5 +43,5 @@ pub fn facts(list: impl IntoIterator<Item = (&'static str, SharedString)>, color
             .child(Text::new("value".into(), value));
         fact(name, value, colors)
     });
-    div().body().flex().flex_col().gap(u(4.0)).children(lines)
+    stack(XS).body().children(lines)
 }

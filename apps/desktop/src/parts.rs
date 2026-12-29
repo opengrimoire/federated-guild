@@ -29,6 +29,7 @@ pub mod said;
 pub mod scroll;
 pub mod segmented;
 pub mod select;
+pub mod space;
 pub mod style;
 pub mod switch;
 pub mod table;
