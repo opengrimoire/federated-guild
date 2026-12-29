@@ -1,6 +1,7 @@
 //! Texts of the list of studies: where each one is, and what happens next.
 
 use guild_app::{Situation, StudyLine};
+use guild_member::Stop;
 use guild_protocol::{Attempt, Failure, Sum};
 
 use super::faults::stop;
@@ -47,6 +48,9 @@ texts! {
         "The computers are working on it. Keep the app open",
         "Las computadoras están trabajando en él. Deja la aplicación abierta";
     stopped: "Your organization stopped", "Tu organización dejó de participar";
+    stopped_alone:
+        "The app took your organization out",
+        "La aplicación sacó a tu organización";
     done(count): "Result with {count} organizations", "Resultado con {count} organizaciones";
     done_unknown: "The result is here", "El resultado está aquí";
     finished: "The organizations have the result", "Las organizaciones tienen el resultado";
@@ -137,7 +141,10 @@ pub fn situation(language: Language, study: &StudyLine, now: i64) -> String {
         Situation::LeftOut => left_out(language),
         Situation::Elsewhere => elsewhere(language),
         Situation::Running => running(language),
-        Situation::Stopped { .. } => stopped(language),
+        Situation::Stopped {
+            reason: Stop::Person,
+        } => stopped(language),
+        Situation::Stopped { .. } => stopped_alone(language),
         Situation::Finished => finished(language),
         Situation::Failed { .. } => failed(language),
         Situation::Expired => expired(language),

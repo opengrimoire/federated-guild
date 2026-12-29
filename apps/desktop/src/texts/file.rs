@@ -10,6 +10,9 @@ texts! {
     title: "Connect a file", "Conectar un archivo";
     open: "Choose a file", "Elegir un archivo";
     other: "Choose another file", "Elegir otro archivo";
+    kinds:
+        "An Excel file (.xlsx) or a CSV file. The app only reads it, and the file stays on this computer.",
+        "Un archivo de Excel (.xlsx) o un CSV. La aplicación solo lo lee, y el archivo se queda en esta computadora.";
     drop: "You can also drop the file on this window.", "También puedes soltar el archivo en esta ventana.";
     one_file: "The app connects one file. Drop only one.", "La aplicación conecta un archivo. Suelta solo uno.";
     no_dialog:
@@ -51,8 +54,8 @@ texts! {
     all_rows(option): "All rows: {option}", "Todas las filas: {option}";
     factor: "Multiply by", "Multiplicar por";
     factor_note:
-        "For a column in another unit. Thousands need 1000.",
-        "Para una columna en otra unidad. Los miles necesitan 1000.";
+        "Only when the column has another unit than the study. For a column in thousands, write 1000.",
+        "Solo si la columna tiene otra unidad que el estudio. Si la columna está en miles, escribe 1000.";
     factor_error:
         "Write a positive number, with a point for the decimals.",
         "Escribe un número positivo, con punto para los decimales.";
@@ -106,8 +109,9 @@ texts! {
     chosen_totals: "Rows that could be totals", "Filas que podrían ser totales";
     chosen_equal: "Repeated rows", "Filas repetidas";
     missing #():
-        "1 answer is missing", "{count} answers are missing";
-        "Falta 1 respuesta", "Faltan {count} respuestas";
+        "The app needs 1 answer about your file", "The app needs {count} answers about your file";
+        "La aplicación necesita 1 respuesta sobre tu archivo",
+        "La aplicación necesita {count} respuestas sobre tu archivo";
     next: "Go on to the decision", "Continuar a la decisión";
 }
 

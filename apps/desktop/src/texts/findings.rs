@@ -119,8 +119,8 @@ texts! {
         "Rows that are equal to an earlier one: {rows}. They can be a mistake, or two cases with the same data.",
         "Filas iguales a una anterior: {rows}. Pueden ser un error, o dos casos con los mismos datos.";
     unknown_texts:
-        "Choose what each text of your file is in the study.",
-        "Elige qué es en el estudio cada texto de tu archivo.";
+        "For each text of your file, choose its category in the study, or leave it out.",
+        "Para cada texto de tu archivo, elige su categoría en el estudio, o déjalo fuera.";
     unknown_filter_texts: "Choose which rows to use.", "Elige qué filas usar.";
     too_many_texts(column):
         "“{column}” has too many different texts to be a category. Use another column.",

@@ -58,7 +58,7 @@ fn the_history_has_the_studies_that_got_numbers_from_the_last_one(cx: &mut TestA
     assert!(sent.len() > 1 && said.len() == sent.len());
     for (study, line) in sent.iter().zip(&said) {
         assert!(line.starts_with(&study.title), "{line}");
-        assert!(line.contains("Left on "), "{line}");
+        assert!(line.contains("Your numbers left on "), "{line}");
     }
     let first = sent[0].id;
     answer(&said[0], cx);

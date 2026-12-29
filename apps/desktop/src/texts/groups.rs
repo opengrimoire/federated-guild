@@ -34,8 +34,8 @@ texts! {
         "Déjalo vacío si solo administras el grupo y no aportas datos.";
     address: "Address of the server", "Dirección del servidor";
     address_note:
-        "The person who operates the server gives it to you.",
-        "Te la da quien opera el servidor.";
+        "The person who operates the server gives it to you. Anybody can operate one: the documentation of the project says how.",
+        "Te la da quien opera el servidor. Cualquiera puede operar uno: la documentación del proyecto dice cómo.";
     code: "Code", "Código";
     code_note: "Only if the server asks for one.", "Solo si el servidor pide uno.";
     create: "Create", "Crear";
@@ -46,6 +46,6 @@ texts! {
     show: "Show", "Mostrar";
     invitation_for(organization): "Invitation for {organization}", "Invitación para {organization}";
     send_note(organization):
-        "Send this text only to {organization}, which pastes it in its own app. Whoever has it can join with this name.",
-        "Envía este texto solo a {organization}, que lo pega en su propia aplicación. Cualquiera que lo tenga puede unirse con este nombre.";
+        "Send this text only to {organization}, which pastes it in its own app. Whoever has it can join with this name. It works only one time.",
+        "Envía este texto solo a {organization}, que lo pega en su propia aplicación. Cualquiera que lo tenga puede unirse con este nombre. Sirve una sola vez.";
 }

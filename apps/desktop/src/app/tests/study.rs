@@ -146,7 +146,7 @@ fn a_file_with_open_questions_cannot_be_approved(cx: &mut TestAppContext) {
     let missing = file_texts::missing(Language::En, 1);
     let end = missing.split_once(' ').unwrap().1;
     assert!(
-        stays.contains(end) || stays.contains("answers are missing."),
+        stays.contains(end) || stays.contains("about your file."),
         "{stays}"
     );
     assert!(!has_button(APPROVE, cx));
@@ -232,7 +232,7 @@ fn the_exact_text_is_one_step_deeper(cx: &mut TestAppContext) {
 #[gpui::test]
 fn after_the_file_the_page_shows_what_would_leave(cx: &mut TestAppContext) {
     let (shell, _, cx) = with_file(SHOP, cx);
-    answer("Look at the connection", cx);
+    answer("Look at the file", cx);
     shell.read_with(cx, |shell, _| {
         assert_eq!(shell.route.view(), View::File(Example::undecided()));
     });
@@ -260,13 +260,13 @@ fn after_the_file_the_page_shows_what_would_leave(cx: &mut TestAppContext) {
 #[gpui::test]
 fn back_from_the_file_shows_the_same_place_of_the_study(cx: &mut TestAppContext) {
     let (shell, _, cx) = with_file(SHOP, cx);
-    go_to("Look at the connection", cx);
+    go_to("Look at the file", cx);
     let place = shell.read_with(cx, |shell, _| shell.route.scroll().offset().y);
     press_keys("enter", cx);
     press_keys("alt-left", cx);
     let after = shell.read_with(cx, |shell, _| shell.route.scroll().offset().y);
     assert_eq!(place, after);
-    assert_ne!(focused(cx), "Look at the connection");
+    assert_ne!(focused(cx), "Look at the file");
     assert!(has_button(APPROVE, cx));
 }
 

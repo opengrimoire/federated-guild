@@ -97,7 +97,7 @@ fn a_finding_stands_in_the_part_of_the_page_that_it_is_about(cx: &mut TestAppCon
     // A finding is in one part only.
     assert!(!inside(&tree, ROWS).contains(&no_column));
     assert!(!inside(&tree, SPEND).contains(&totals));
-    assert!(spoken(cx).contains("2 answers are missing"));
+    assert!(spoken(cx).contains("The app needs 2 answers about your file"));
 }
 
 #[gpui::test]
@@ -105,7 +105,7 @@ fn the_answer_to_a_finding_changes_how_the_app_reads_the_file(cx: &mut TestAppCo
     let folder = Folder::new();
     let rows = ["03/04/25;1.234;30;Comida", "05/06/25;-;21;Ropa"];
     let (shell, cx) = with_text(&folder, &table(NAMES, &rows), cx);
-    assert!(spoken(cx).contains("3 answers are missing"));
+    assert!(spoken(cx).contains("The app needs 3 answers about your file"));
 
     answer(texts::orders(Language::En, DateOrder::MonthFirst), cx);
     let now = file(&shell, cx).unwrap();
@@ -135,14 +135,14 @@ fn the_answer_to_a_finding_changes_how_the_app_reads_the_file(cx: &mut TestAppCo
             Finding::UnclearNumbers { .. } | Finding::Dashes { .. }
         )
     }));
-    assert!(!spoken(cx).contains("3 answers are missing"));
+    assert!(!spoken(cx).contains("The app needs 3 answers about your file"));
 }
 
 #[gpui::test]
 fn the_person_says_that_a_finding_is_right_and_goes_on(cx: &mut TestAppContext) {
     let folder = Folder::new();
     let (shell, cx) = with_text(&folder, &table(NAMES, &TWO_DAYS), cx);
-    assert!(spoken(cx).contains("2 answers are missing"));
+    assert!(spoken(cx).contains("The app needs 2 answers about your file"));
     assert!(!file(&shell, cx).unwrap().is_ready);
 
     answer(CONFIRM, cx);
@@ -151,7 +151,7 @@ fn the_person_says_that_a_finding_is_right_and_goes_on(cx: &mut TestAppContext) 
     assert_eq!(confirmed.count(), 1);
     let spoken_now = spoken(cx);
     assert!(spoken_now.contains(CONFIRMED));
-    assert!(spoken_now.contains("1 answer is missing"));
+    assert!(spoken_now.contains("The app needs 1 answer about your file"));
     assert_eq!(focused(cx), ROWS);
 
     // The file is not ready, so the button goes to what is open.

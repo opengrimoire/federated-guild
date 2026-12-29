@@ -137,7 +137,7 @@ fn filter(
 }
 
 /// How many rows the file has, and why the app does not use some of them.
-fn counts(report: &Report, cx: &App) -> Div {
+fn counts(report: &Report, is_waiting: bool, cx: &App) -> Div {
     let language = language(cx);
     let colors = theme(cx);
     let parts = [
@@ -151,7 +151,10 @@ fn counts(report: &Report, cx: &App) -> Div {
     let parts = parts.into_iter().filter(|(_, rows)| *rows > 0);
     let all = [(file::rows_in_file(language), report.rows)].into_iter();
     let lines = all.chain(parts).map(|line| (line, false));
-    let lines = lines.chain([((file::used(language), report.used), true)]);
+    // While answers are missing, the core uses no row. A zero would look like a fault of the file.
+    let used =
+        (report.used > 0 || !is_waiting).then(|| ((file::used(language), report.used), true));
+    let lines = lines.chain(used);
     let lines = lines.map(|((name, rows), is_result)| {
         let rows = SharedString::from(count(rows));
         div()
@@ -257,5 +260,5 @@ pub fn rows(
         .children(found.show(&Place::Rows, page, entity, cx))
         .children(filters)
         .children(choices)
-        .child(counts(&file.report, cx).mt(u(20.0)))
+        .child(counts(&file.report, found.open() > 0, cx).mt(u(20.0)))
 }

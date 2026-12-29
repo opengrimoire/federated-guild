@@ -475,6 +475,7 @@ impl Render for FilePage {
             div()
                 .note()
                 .text_color(colors.text_2)
+                .child(said(file::kinds(language)))
                 .child(said(file::drop(language)))
         });
         let trouble = self.trouble(cx).map(|text| problem(text, cx));

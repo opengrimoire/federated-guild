@@ -41,17 +41,17 @@ texts! {
     hidden: "Hidden parts", "Partes ocultas";
     enough[RowUnit](organizations, rows): {
         Record:
-            "The ones with fewer than {organizations} organizations that have {rows} rows or more",
-            "Las que tienen menos de {organizations} organizaciones con al menos {rows} filas";
+            "A part with fewer than {organizations} organizations is hidden. An organization counts when it has {rows} rows or more in the part.",
+            "Se oculta la parte con menos de {organizations} organizaciones. Una organización cuenta si tiene al menos {rows} filas en esa parte.";
         Day:
-            "The ones with fewer than {organizations} organizations that have {rows} days or more",
-            "Las que tienen menos de {organizations} organizaciones con al menos {rows} días";
+            "A part with fewer than {organizations} organizations is hidden. An organization counts when it has {rows} days or more in the part.",
+            "Se oculta la parte con menos de {organizations} organizaciones. Una organización cuenta si tiene al menos {rows} días en esa parte.";
         Week:
-            "The ones with fewer than {organizations} organizations that have {rows} weeks or more",
-            "Las que tienen menos de {organizations} organizaciones con al menos {rows} semanas";
+            "A part with fewer than {organizations} organizations is hidden. An organization counts when it has {rows} weeks or more in the part.",
+            "Se oculta la parte con menos de {organizations} organizaciones. Una organización cuenta si tiene al menos {rows} semanas en esa parte.";
         Month:
-            "The ones with fewer than {organizations} organizations that have {rows} months or more",
-            "Las que tienen menos de {organizations} organizaciones con al menos {rows} meses";
+            "A part with fewer than {organizations} organizations is hidden. An organization counts when it has {rows} months or more in the part.",
+            "Se oculta la parte con menos de {organizations} organizaciones. Una organización cuenta si tiene al menos {rows} meses en esa parte.";
     }
 
     people: "Who takes part", "Quién participa";
@@ -66,11 +66,11 @@ texts! {
     no_file:
         "To decide, connect the file that has these numbers. You see what would leave before you approve.",
         "Para decidir, conecta el archivo que tiene estos números. Antes de aprobar ves lo que saldría de aquí.";
-    change: "Look at the connection", "Revisar la conexión";
+    change: "Look at the file", "Revisar el archivo";
     leaves: "Leaves this computer", "Sale de esta computadora";
     most:
-        "At most these numbers. A part leaves only when enough organizations have data in it. Each number leaves hidden with random numbers, so the server can only read the total of the group.",
-        "Como máximo estos números. Una parte sale solo cuando suficientes organizaciones tienen datos en ella. Cada número sale oculto con números al azar, así que el servidor solo puede leer el total del grupo.";
+        "These are your numbers before their protection, and at most these leave. A part leaves only when enough organizations have data in it. Before a number leaves, the app adds random numbers to it that can be removed only from the total of the group. So the server can read that total, and not your number.",
+        "Estos son tus números antes de protegerlos, y como máximo salen estos. Una parte sale solo cuando suficientes organizaciones tienen datos en ella. Antes de que un número salga, la aplicación le suma números al azar que solo se pueden quitar del total del grupo. Así el servidor puede leer ese total, y no tu número.";
     other_parts #():
         "For 1 other part, the only thing that leaves is that you do not have enough data.",
         "For {count} other parts, the only thing that leaves is that you do not have enough data.";
