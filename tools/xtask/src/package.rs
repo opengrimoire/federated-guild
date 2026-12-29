@@ -55,6 +55,10 @@ const RPM_OPENED: [&str; 4] = [
 const RPM_RECOMMENDED: [&str; 2] = ["mesa-vulkan-drivers", "xdg-desktop-portal"];
 /// The number of the package for one version of the program.
 const RPM_RELEASE: &str = "1";
+/// How `dpkg-deb` packs the files. Every Debian and Ubuntu reads `xz`. The usual way of the tool on Ubuntu gives a larger package that an older Debian refuses.
+const DEB_PACKING: &str = "-Zxz";
+/// How `rpmbuild` packs the files: `xz`, as `dpkg-deb` does. The usual way of the tool depends on the system that builds, and on Ubuntu it gives a much larger package.
+const RPM_PACKING: &str = "w6.xzdio";
 
 /// A kind of package.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -217,6 +221,7 @@ fn deb(program: &Path, work: &Path, output: &Path) -> Result<PathBuf, String> {
         &[
             "--build",
             "--root-owner-group",
+            DEB_PACKING,
             &text(&root)?,
             &text(&package)?,
         ],
@@ -309,9 +314,10 @@ fn spec_text() -> String {
     for package in RPM_RECOMMENDED {
         let _ = writeln!(spec, "Recommends: {package}");
     }
+    let _ = writeln!(spec, "\n%global _binary_payload {RPM_PACKING}");
     // The program is complete already, so the tool does not strip it or look for its source.
     spec.push_str(
-        "\n%global debug_package %{nil}\n\
+        "%global debug_package %{nil}\n\
          %global __os_install_post %{nil}\n\
          %global _build_id_links none\n\
          \n%description\n",
