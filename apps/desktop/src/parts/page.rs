@@ -2,6 +2,8 @@
 //!
 //! A page gives its content to [`Page`]. With enough room the page has two columns: the main column and the side panel, which stays in sight. With less room it has one column, and what a person can do now becomes the bar at the bottom, which never scrolls away.
 
+use std::rc::Rc;
+
 use gpui::{
     Action, AnyElement, App, Div, Global, IntoElement, ParentElement, RenderOnce, ScrollHandle,
     SharedString, Stateful, Window, div, prelude::*,
@@ -80,6 +82,19 @@ impl Global for Place {}
 /// Makes the pages that are drawn after this scroll with a handle of the app.
 pub fn scroll_with(handle: &ScrollHandle, cx: &mut App) {
     cx.set_global(Place(handle.clone()));
+}
+
+/// The lines that the app shows above every page. They are as wide as the window and scroll away with the page, so they take no room from a small window.
+struct Above(Lines);
+
+/// Makes the lines again for each frame, because an element is drawn once.
+type Lines = Rc<dyn Fn(&App) -> Vec<AnyElement>>;
+
+impl Global for Above {}
+
+/// Puts lines above the pages that are drawn after this.
+pub fn above_with(lines: impl Fn(&App) -> Vec<AnyElement> + 'static, cx: &mut App) {
+    cx.set_global(Above(Rc::new(lines)));
 }
 
 /// What a person can do now, with the line that says where things are. It is the end of a side panel or the bar at the bottom.
@@ -382,7 +397,6 @@ impl RenderOnce for Page {
             .children(self.has_back.then(|| way_back(cx)))
             .child(columns);
         let area = div()
-            .id("page-area")
             .flex()
             .flex_col()
             .items_center()
@@ -390,6 +404,9 @@ impl RenderOnce for Page {
             .pt(if self.has_back { M } else { XL })
             .pb(XXL)
             .child(content);
+        let above = cx.try_global::<Above>().map(|above| above.0.clone());
+        let above = above.map(|lines| lines(cx)).unwrap_or_default();
+        let area = div().id("page-area").children(above).child(area);
         let scroll = Scroll::new("page", area).flex_1();
         let scroll = match cx.try_global::<Place>() {
             Some(place) => scroll.track(&place.0),

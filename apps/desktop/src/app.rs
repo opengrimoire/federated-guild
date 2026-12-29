@@ -16,31 +16,25 @@ mod tabs;
 use std::time::Duration;
 
 use gpui::{
-    App, Context, Div, Entity, ExternalPaths, FocusHandle, IntoElement, MouseButton,
-    NavigationDirection, Render, Role, Subscription, Task, Window, div, prelude::*,
+    App, Context, Entity, FocusHandle, IntoElement, MouseButton, NavigationDirection, Render, Role,
+    Subscription, Task, Window, div, prelude::*,
 };
-use guild_app::{
-    GroupId, News, Overview, Percent, ProposalId, Setting, Template, Theme, WindowPlace,
-};
+use guild_app::{News, Percent, Setting, Theme, WindowPlace};
 
 use crate::APP_NAME;
 use crate::app::forms::Forms;
 use crate::app::news::{Unseen, answer_notifications};
-use crate::app::page::{asks, page, step};
 use crate::app::route::{Area, Route, View};
 use crate::app::settings::{Section, Settings, settings_dialog};
 use crate::assets::FONT;
 use crate::copies::{Copies, key_dialog};
-use crate::groups::start as start_page;
-use crate::parts::drop::{Held, takes_files};
+use crate::parts::drop::Held;
 use crate::parts::focus::{Borrowed, focus_next, focus_previous};
 use crate::parts::frame::frame;
-use crate::parts::scroll::{Scroll, keys_scroll, smooth_wheel, stop_scrolling};
+use crate::parts::scroll::{keys_scroll, smooth_wheel, stop_scrolling};
 use crate::parts::style::TextStyles;
-use crate::propose::templates;
-use crate::texts::{file as file_texts, groups as group_texts, language, propose as propose_texts};
 use crate::theme::{ZOOMS, is_dark, larger, nearest, smaller, theme};
-use crate::work::{Desk, Loaded};
+use crate::work::Desk;
 
 /// How long the window stays still before the app keeps its place.
 const STILL: Duration = Duration::from_millis(500);
@@ -171,6 +165,7 @@ impl Render for Shell {
         let area = self.route.view().area();
         let tabs = tabs::tabs(area, self.pointed, undecided, window, cx);
         self.prepare_forms(window, cx);
+        self.around_pages(cx);
         let page = self.page(cx);
         let inside = div()
             .id("app")
@@ -274,115 +269,6 @@ impl Shell {
             window.focus(&self.focus, cx);
             moved(cx);
         }
-    }
-
-    /// The page below the title bar.
-    fn page(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let area = self.route.view().area();
-        let content = div()
-            .id("main")
-            .role(Role::Main)
-            .aria_label(area.name(language(cx)));
-        let content = match self.desk.read(cx).overview() {
-            Loaded::Ready(overview) => content
-                .children(start::troubles(overview, cx))
-                .child(self.view(overview, cx)),
-            Loaded::Waiting | Loaded::Fault(_) => {
-                content.child(div().min_h_full().flex().flex_col().justify_center().child(
-                    start::without_data(&self.desk, self.forms.restore.as_ref(), cx),
-                ))
-            }
-        };
-        let scroll = Scroll::new("page", content)
-            .track(self.route.scroll())
-            .size_full();
-        // A file can fall anywhere on the page of the connection.
-        let file = self.forms.file.as_ref().map(|(_, page)| page.clone());
-        let over = theme(cx).hover;
-        let area = match file {
-            Some(page) => {
-                let take = move |files: &ExternalPaths, window: &mut Window, cx: &mut App| {
-                    page.update(cx, |page, cx| page.dropped(files, window, cx));
-                };
-                takes_files(&self.dragged, over, take, cx)
-            }
-            None => div(),
-        };
-        area.size_full().child(scroll)
-    }
-}
-
-impl Shell {
-    /// The view that the person opened.
-    fn view(&self, overview: &Overview, cx: &Context<Self>) -> Div {
-        let language = language(cx);
-        let Forms {
-            join,
-            create,
-            restore,
-            ..
-        } = &self.forms;
-        if let Some((_, file)) = &self.forms.file {
-            return step(file_texts::title(language), file.clone(), cx);
-        }
-        let question = |study: &ProposalId| {
-            let known = overview.studies.iter().find(|known| known.id == *study);
-            known.map(|known| known.title.clone()).unwrap_or_default()
-        };
-        if let (View::Study(_), Some((study, page, _))) = (self.route.view(), &self.forms.study) {
-            return asks(question(study), page.clone(), cx);
-        }
-        if let (View::Record(_), Some((study, page, _))) = (self.route.view(), &self.forms.record) {
-            return asks(question(study), page.clone(), cx);
-        }
-        if let View::Propose { group, template } = self.route.view() {
-            return self.propose_view(group, template, cx);
-        }
-        match (self.route.view(), join, create, restore) {
-            (View::Join, Some(form), ..) => {
-                step(group_texts::join_title(language), form.clone(), cx)
-            }
-            (View::Create, _, Some(form), _) => {
-                step(group_texts::create_title(language), form.clone(), cx)
-            }
-            (_, Some(join), _, Some(restore)) if self.is_at_start(cx) => {
-                let create = cx.listener(|shell, _, _, cx| shell.open(View::Create, cx));
-                page(start_page(join.clone(), restore.clone(), create, cx))
-            }
-            (View::Groups, ..) if self.forms.groups.is_some() => {
-                page(div().children(self.forms.groups.clone()))
-            }
-            (View::Studies, ..) if self.forms.studies.is_some() => {
-                let studies = self.forms.studies.as_ref();
-                page(div().children(studies.map(|(studies, _)| studies.clone())))
-            }
-            (View::History, ..) => {
-                let history = self.forms.history.as_ref();
-                page(div().children(history.map(|(history, _)| history.clone())))
-            }
-            // The page of this view comes with the next frame.
-            _ => page(div()),
-        }
-    }
-
-    /// The templates of a study, or the study that the person writes from one.
-    fn propose_view(&self, group: GroupId, template: Option<Template>, cx: &Context<Self>) -> Div {
-        let language = language(cx);
-        let Some(template) = template else {
-            let shell = cx.weak_entity();
-            let choose = move |template, _: &mut Window, cx: &mut App| {
-                let view = View::Propose {
-                    group,
-                    template: Some(template),
-                };
-                // The window is there, because the person pressed something in it.
-                let _ = shell.update(cx, |shell, cx| shell.open(view, cx));
-            };
-            return step(propose_texts::title(language), templates(choose, cx), cx);
-        };
-        let page = self.proposal(group, template, cx);
-        let name = propose_texts::templates(language, template);
-        step(name, div().children(page), cx)
     }
 }
 

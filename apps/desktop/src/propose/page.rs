@@ -15,7 +15,6 @@ use super::form::Written;
 use super::outcome::outcome;
 use crate::assets::Icon;
 use crate::format::count;
-use crate::parts::beside::Beside;
 use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
 use crate::parts::field::TextField;
@@ -23,6 +22,7 @@ use crate::parts::focus::reveal;
 use crate::parts::heading::{section, small};
 use crate::parts::late::Late;
 use crate::parts::options::Choice;
+use crate::parts::page::{Layout, Page, Side};
 use crate::parts::period::periods;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
@@ -30,18 +30,13 @@ use crate::parts::segmented::Segmented;
 use crate::parts::select::Select;
 use crate::parts::style::TextStyles;
 use crate::texts::{common, faults, language, propose};
-use crate::theme::{ROOT, theme, u};
+use crate::theme::{theme, u};
 use crate::work::{Loaded, Work};
 
 /// How long the form stays still before the core looks at the study.
 const PAUSE: Duration = Duration::from_millis(300);
 /// Years before the newest period that a study can begin.
 const YEARS: i32 = 10;
-/// From this width of the window on, what the study does stands beside the form.
-const WIDE: f32 = 808.0;
-/// Width of what the study does, and its space to the form.
-const SIDE: f32 = 272.0;
-const SPACE: f32 = 48.0;
 /// Space between two controls, and between two controls of the same line.
 const BETWEEN: f32 = 20.0;
 const NEXT: f32 = 16.0;
@@ -643,8 +638,8 @@ impl Shown<'_> {
 }
 
 impl ProposePage {
-    /// The whole form, with what the study does beside it.
-    fn form(&self, fields: &Fields, window: &Window, cx: &Context<Self>) -> AnyElement {
+    /// The whole form in its frame, with what the study does in the side panel.
+    fn form(&self, fields: &Fields, window: &Window, cx: &Context<Self>) -> Page {
         let language = language(cx);
         let written = fields.written(cx);
         let errors = self.errors(&written, language);
@@ -677,49 +672,46 @@ impl ProposePage {
             .child(send)
             .children(fault.map(|text: SharedString| problem(text, cx)));
         let outcome = outcome(&written, shown.check, cx);
-        let is_wide = window.viewport_size().width / window.rem_size() * ROOT >= WIDE;
-        if is_wide {
-            let left = div().flex_1().min_w_0().child(form).child(end.mt(u(32.0)));
-            div()
-                .flex()
-                .gap(u(SPACE))
-                .child(left)
-                .child(Beside::new(u(SIDE), u(0.0), outcome))
-                .into_any_element()
+        if Layout::in_window(window).has_side_panel() {
+            let main = div().child(form).child(end.mt(u(32.0)));
+            self.page(main, cx).side(Side::new().child(outcome))
         } else {
-            column()
-                .gap(u(32.0))
-                .child(form)
-                .child(outcome)
-                .child(end)
-                .into_any_element()
+            // In one column, what the study does comes after the form that changes it.
+            let main = column().gap(u(32.0)).child(form).child(outcome).child(end);
+            self.page(main, cx)
         }
+    }
+
+    /// The frame of the page, with the name of the template.
+    fn page(&self, main: impl IntoElement, cx: &App) -> Page {
+        let name = propose::templates(language(cx), self.template);
+        Page::new(div().body().child(main)).back().title(name)
     }
 }
 
 impl Render for ProposePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let language = language(cx);
-        let content = match &self.fields {
-            Loaded::Waiting => Late::new("start", common::loading(language))
-                .in_line()
-                .into_any_element(),
+        match &self.fields {
+            Loaded::Waiting => {
+                let waiting = Late::new("start", common::loading(language)).in_line();
+                self.page(waiting, cx)
+            }
             Loaded::Ready(fields) => self.form(fields, window, cx),
             Loaded::Fault(fault) => {
                 let again = faults::is_passing(fault).then(|| {
                     Button::new("start-again", common::try_again(language))
                         .on_press(cx.listener(|page, _, window, cx| page.start(window, cx)))
                 });
-                div()
+                let content = div()
                     .flex()
                     .flex_col()
                     .items_start()
                     .gap(u(12.0))
                     .child(problem(faults::fault(language, fault), cx))
-                    .children(again)
-                    .into_any_element()
+                    .children(again);
+                self.page(content, cx)
             }
-        };
-        div().body().child(content)
+        }
     }
 }
