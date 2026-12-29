@@ -31,6 +31,8 @@ texts! {
     nothing_found: "Nothing found", "Sin resultados";
     copy: "Copy", "Copiar";
     copied: "Copied", "Copiado";
+    help: "Help", "Ayuda";
+    step_of(at, count, name): "Step {at} of {count}: {name}", "Paso {at} de {count}: {name}";
     save_table: "Save as CSV", "Guardar como CSV";
     saved: "Saved.", "Guardado.";
 

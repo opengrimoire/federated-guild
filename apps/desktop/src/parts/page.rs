@@ -5,8 +5,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    Action, AnyElement, App, Div, Global, IntoElement, ParentElement, RenderOnce, ScrollHandle,
-    SharedString, Stateful, Window, div, prelude::*,
+    Action, AnyElement, App, Div, Global, IntoElement, ParentElement, Pixels, RenderOnce,
+    ScrollHandle, SharedString, Stateful, Window, div, point, prelude::*, px,
 };
 
 use crate::app::keys::Back;
@@ -16,7 +16,7 @@ use crate::parts::button::{Button, Look};
 use crate::parts::frame::usual_width;
 use crate::parts::heading::{question, small, title};
 use crate::parts::news::news;
-use crate::parts::scroll::Scroll;
+use crate::parts::scroll::{Scroll, stop_scrolling};
 use crate::parts::space::{L, M, S, Space, XL, XS, XXL, line, stack};
 use crate::parts::style::{MAIN_COLUMN, SIDE_PANEL};
 use crate::texts::{common, language};
@@ -82,6 +82,15 @@ impl Global for Place {}
 /// Makes the pages that are drawn after this scroll with a handle of the app.
 pub fn scroll_with(handle: &ScrollHandle, cx: &mut App) {
     cx.set_global(Place(handle.clone()));
+}
+
+/// Moves the page by a height, after a part of that height closed above something. What a person pressed below the part stays at the same place on the screen, as far as the page was scrolled.
+pub fn keep_below(height: Pixels, cx: &mut App) {
+    stop_scrolling(cx);
+    if let Some(Place(handle)) = cx.try_global::<Place>() {
+        let now = handle.offset();
+        handle.set_offset(point(now.x, (now.y + height).min(px(0.0))));
+    }
 }
 
 /// The lines that the app shows above every page. They are as wide as the window and scroll away with the page, so they take no room from a small window.

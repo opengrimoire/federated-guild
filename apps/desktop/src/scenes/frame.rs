@@ -11,6 +11,7 @@ use crate::parts::button::{Button, Look};
 use crate::parts::facts::facts;
 use crate::parts::focus::{focus_next, focus_previous};
 use crate::parts::heading::section;
+use crate::parts::marker::{Kind as State, marker};
 use crate::parts::page::{Actions, Page, Side, scroll_with};
 use crate::parts::said::said;
 use crate::parts::scroll::{keys_scroll, smooth_wheel};
@@ -61,6 +62,7 @@ impl Frame {
 
     fn actions(&self, main: &'static str, quiet: &'static str, cx: &mut Context<Self>) -> Actions {
         Actions::new()
+            .marker(marker(State::NeedsYou, "Needs your decision", cx))
             .line(self.done.clone())
             .main(Self::button(
                 main,
@@ -96,6 +98,7 @@ impl Frame {
         match self.kind {
             Kind::Decision => page
                 .title("How many nights did each hotel sell by month?")
+                .marker(marker(State::Waits, "Waits for 3 more", cx))
                 .action(Self::button("Record", Button::new("record", "Record"), cx))
                 .side(
                     Side::new()

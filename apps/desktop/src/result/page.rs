@@ -18,6 +18,7 @@ use super::view::{PartView, Totals, part_name, table};
 use crate::format::list;
 use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
+use crate::parts::fold::Fold;
 use crate::parts::heading::{section, small};
 use crate::parts::late::Late;
 use crate::parts::problem::problem;
@@ -219,23 +220,20 @@ impl ResultView {
             let periods = list(language, &view.hidden);
             quiet(words::too_few_in(language, periods).into()).mt(u(4.0))
         });
-        let is_open = self.tables.contains(&index);
-        let toggle = Button::new("table", words::table(language))
-            .look(Look::Plain)
+        let table = self.tables.contains(&index).then(|| {
+            let (heads, rows) = table(language, part, view.decimals);
+            let table = Table::new("numbers", view.name.clone(), heads, rows);
+            table.unit(view.unit.clone())
+        });
+        let table = Fold::new("table", words::table(language))
             .spoken(format!("{}, {}", view.name, words::table(language)))
-            .open(is_open)
-            .arrow()
+            .detail(table)
             .on_press(cx.listener(move |result, _, _, cx| {
                 if !result.tables.remove(&index) {
                     result.tables.insert(index);
                 }
                 cx.notify();
             }));
-        let table = is_open.then(|| {
-            let (heads, rows) = table(language, part, view.decimals);
-            let table = Table::new("numbers", view.name.clone(), heads, rows);
-            div().mt(u(4.0)).child(table.unit(view.unit.clone()))
-        });
         div()
             .id(("part", index))
             .min_w_0()
@@ -244,8 +242,7 @@ impl ResultView {
             .child(quiet(view.unit.clone()).mt(u(12.0)).mb(u(4.0)))
             .child(Chart::new(view, shown.axis.clone()))
             .children(hidden)
-            .child(div().mt(u(4.0)).flex().ml(u(-9.0)).child(toggle))
-            .children(table)
+            .child(div().mt(u(4.0)).child(table))
     }
 
     /// The parts of each page. The ones with numbers of the person come first.

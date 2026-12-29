@@ -100,6 +100,7 @@ fn the_page_answers_the_six_questions_in_their_order(cx: &mut TestAppContext) {
             LEAVES,
             "Who sees what",
             "What the others can still find out",
+            words::definition(Language::En),
         ]
     );
 }

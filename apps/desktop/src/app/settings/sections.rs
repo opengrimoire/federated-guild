@@ -19,6 +19,7 @@ use crate::parts::options::Choice;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
 use crate::parts::select::Select;
+use crate::parts::setting::setting as row;
 use crate::parts::style::TextStyles;
 use crate::parts::switch::switch;
 use crate::texts::{Language, copies, language, settings};
@@ -63,37 +64,6 @@ fn part(name: &'static str, is_first: bool, content: impl IntoElement, cx: &App)
         })
         .child(small(name))
         .child(content)
-}
-
-/// A setting with its control: in one line, or below the name when there is less space.
-fn row(
-    name: &'static str,
-    help: impl IntoElement,
-    control: impl IntoElement,
-    is_wide: bool,
-    cx: &App,
-) -> Div {
-    div()
-        .flex()
-        .map(|row| {
-            if is_wide {
-                row.items_center().justify_between().gap(u(16.0))
-            } else {
-                row.flex_col().gap(u(6.0))
-            }
-        })
-        .p(u(4.0))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .min_w_0()
-                .gap(u(2.0))
-                // The control says this name to a screen reader.
-                .child(name)
-                .child(div().note().text_color(theme(cx).text_2).child(help)),
-        )
-        .child(div().flex().flex_none().gap(u(6.0)).child(control))
 }
 
 /// A list of values, with the button that goes back to the usual one.

@@ -24,6 +24,7 @@ use crate::file::findings::is_open;
 use crate::format::record_moment;
 use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
+use crate::parts::fold::Fold;
 use crate::parts::late::Late;
 use crate::parts::problem::problem;
 use crate::parts::recent::Recent;
@@ -479,14 +480,6 @@ impl StudyView {
     fn definition(&self, asked: &StudyPage, cx: &Context<Self>) -> impl IntoElement + use<> {
         let language = language(cx);
         let colors = theme(cx);
-        let toggle = Button::new("definition", words::definition(language))
-            .look(Look::Plain)
-            .open(self.is_exact)
-            .arrow()
-            .on_press(cx.listener(|page, _, _, cx| {
-                page.is_exact = !page.is_exact;
-                cx.notify();
-            }));
         let text = self.is_exact.then(|| {
             let id = asked.line.id.to_string();
             let whole = asked.definition.clone();
@@ -498,7 +491,6 @@ impl StudyView {
                     page.copied.starts(|page| &mut page.copied, cx);
                 }));
             div()
-                .mt(u(8.0))
                 .child(
                     div()
                         .max_w(u(PROSE))
@@ -527,14 +519,18 @@ impl StudyView {
                 )
                 .child(div().mt(u(8.0)).flex().child(copy))
         });
+        let fold = Fold::new("exact-text", words::definition(language))
+            .detail(text)
+            .on_press(cx.listener(|page, _, _, cx| {
+                page.is_exact = !page.is_exact;
+                cx.notify();
+            }));
         div()
             .id("exact-text")
             .role(Role::Group)
             .aria_label(words::definition(language))
-            .body()
             .mt(u(24.0))
-            .child(div().flex().ml(u(-9.0)).child(toggle))
-            .children(text)
+            .child(fold)
     }
 
     /// The buttons of the decision. A person approves only numbers that are in sight.

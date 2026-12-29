@@ -512,3 +512,5 @@ fn the_page_below_a_dialog_stays_as_it_is(cx: &mut TestAppContext) {
         });
     }
 }
+
+mod pieces;
