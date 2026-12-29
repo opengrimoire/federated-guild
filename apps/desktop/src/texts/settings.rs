@@ -32,6 +32,8 @@ texts! {
         "Cuando un estudio necesita tu decisión o tiene un resultado. La notificación nunca dice el nombre del estudio.";
     shortcut: "Shortcut:", "Atajo:";
     shortcuts: "Shortcuts:", "Atajos:";
+    main_key: "Ctrl", "Ctrl";
+    shift_key: "Shift", "Mayús";
     reset: "Reset", "Restablecer";
     folder: "Folder", "Carpeta";
     place: "Where the data is", "Dónde están los datos";

@@ -1,6 +1,7 @@
 //! The rules that neither the compiler nor Clippy knows.
 
 mod colors;
+mod outside;
 mod texts;
 
 use std::fmt;
@@ -29,6 +30,7 @@ type Check = fn(&str, &str) -> Vec<Problem>;
 /// Every rule about the content of one file.
 const RULES: &[(Applies, Check)] = &[
     (colors::applies, colors::check),
+    (outside::applies, outside::check),
     (texts::applies, texts::check),
 ];
 

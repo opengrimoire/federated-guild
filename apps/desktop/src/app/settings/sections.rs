@@ -24,8 +24,6 @@ use crate::parts::switch::switch;
 use crate::texts::{Language, copies, language, settings};
 use crate::theme::{TEXT_SIZES, ZOOMS, nearest, theme, u};
 
-/// Name of the main key of the shortcuts.
-const MAIN_KEY: &str = "Ctrl";
 /// The project, for the license list.
 const ADDRESS: &str = env!("CARGO_PKG_REPOSITORY");
 
@@ -189,14 +187,15 @@ fn general(is_wide: bool, window: &mut Window, cx: &mut App) -> Div {
         now.notifications,
         Setting::Notifications,
     );
+    let main_key = settings::main_key(language);
     let theme_keys = shortcuts(
         settings::shortcut(language),
-        &[&[MAIN_KEY, "Shift", "L"]],
+        &[&[main_key, settings::shift_key(language), "L"]],
         cx,
     );
     let zoom_keys = shortcuts(
         settings::shortcuts(language),
-        &[&[MAIN_KEY, "+"], &[MAIN_KEY, "-"], &[MAIN_KEY, "0"]],
+        &[&[main_key, "+"], &[main_key, "-"], &[main_key, "0"]],
         cx,
     );
     let app_theme = settings::app_theme(language);

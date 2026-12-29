@@ -21,7 +21,7 @@ use crate::theme::{t, theme, u};
 actions!(table, [CopyCell]);
 
 /// The table that has the keyboard.
-const CONTEXT: &str = "Table";
+const CONTEXT: &str = "table";
 /// Space at each side of a cell.
 const SIDE: f32 = 16.0;
 /// Space above and below the text of a cell.

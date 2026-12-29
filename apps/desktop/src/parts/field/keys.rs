@@ -3,9 +3,9 @@
 use gpui::{Action, App, KeyBinding, actions};
 
 /// The name of a field for the keys.
-pub const CONTEXT: &str = "Field";
+pub const CONTEXT: &str = "field";
 /// The name of a field with several lines for the keys. It also has the first one.
-pub const SEVERAL: &str = "SeveralLines";
+pub const SEVERAL: &str = "several_lines";
 
 /// A place where the cursor can go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
