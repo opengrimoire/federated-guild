@@ -5,6 +5,7 @@ mod demo;
 mod files;
 mod licenses;
 mod oracle;
+mod package;
 mod rules;
 mod setup;
 mod shots;
@@ -22,6 +23,8 @@ const USAGE: &str = "Usage: cargo xtask <name>
   licenses       Checks the licenses of the Rust packages and the Python packages
   oracle         Compares the statistics with the ones of other programs, in Python
   shots [SCENE]  Saves an image of each example state of the app in target/shots
+  package [deb|rpm|installer]
+                 Builds the app for release and makes its packages in the folder `packages` of the build
   demo [region|shops|offices] [--role member|administrator] [--seed NUMBER]
                  Starts the app beside a local server and 19 simulated organizations";
 
@@ -39,6 +42,7 @@ fn main() -> ExitCode {
         ["shots"] => shots::run(None),
         ["shots", scene] => shots::run(Some(scene)),
         ["demo", options @ ..] => demo::run(options),
+        ["package", kinds @ ..] => package::run(kinds),
         _ => Err(USAGE.to_owned()),
     };
     match done {

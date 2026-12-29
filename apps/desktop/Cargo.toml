@@ -33,6 +33,10 @@ gpui_platform = { workspace = true, features = ["wayland", "x11"] }
 [build-dependencies]
 serde_json.workspace = true
 
+# The icon of the program for Windows.
+[target.'cfg(windows)'.build-dependencies]
+embed-resource.workspace = true
+
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
 guild-app = { workspace = true, features = ["examples"] }

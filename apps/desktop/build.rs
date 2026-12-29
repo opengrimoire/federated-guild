@@ -84,6 +84,24 @@ fn main() -> Result<(), Box<dyn Error>> {
     packages.sort_by_cached_key(|package| (package.name.to_lowercase(), package.version.clone()));
     let target = Path::new(&env::var("OUT_DIR")?).join("licenses.rs");
     fs::write(target, written(&packages, &texts.all)?)?;
+    #[cfg(windows)]
+    add_icon(&here)?;
+    Ok(())
+}
+
+/// Puts the icon and the description of the file into the program for Windows.
+#[cfg(windows)]
+fn add_icon(here: &Path) -> Result<(), Box<dyn Error>> {
+    let folder = here.join("package/windows");
+    println!("cargo::rerun-if-changed={}", folder.display());
+    let part = |name: &str| env::var(format!("CARGO_PKG_VERSION_{name}"));
+    let numbers = format!("{},{},{},0", part("MAJOR")?, part("MINOR")?, part("PATCH")?);
+    let macros = [
+        format!("VERSION_NUMBERS={numbers}"),
+        format!("VERSION_TEXT=\"{}\"", env::var("CARGO_PKG_VERSION")?),
+    ];
+    let parameters = embed_resource::ParamsMacrosAndIncludeDirs(macros, [folder.clone()]);
+    embed_resource::compile(folder.join("app.rc"), parameters).manifest_required()?;
     Ok(())
 }
 

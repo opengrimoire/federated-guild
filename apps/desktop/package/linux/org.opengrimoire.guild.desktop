@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Federated Guild
+Comment=Compare organizations without sharing raw data
+Comment[es]=Compara organizaciones sin compartir los datos originales
+Exec=federated-guild
+Icon=federated-guild
+Terminal=false
+Categories=Office;
+StartupWMClass=org.opengrimoire.guild
+StartupNotify=true
