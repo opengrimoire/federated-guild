@@ -69,8 +69,8 @@ texts! {
     change: "Look at the file", "Revisar el archivo";
     leaves: "Leaves this computer", "Sale de esta computadora";
     most:
-        "These are your numbers before their protection, and at most these leave. A part leaves only when enough organizations have data in it. Before a number leaves, the app adds random numbers to it that can be removed only from the total of the group. So the server can read that total, and not your number.",
-        "Estos son tus números antes de protegerlos, y como máximo salen estos. Una parte sale solo cuando suficientes organizaciones tienen datos en ella. Antes de que un número salga, la aplicación le suma números al azar que solo se pueden quitar del total del grupo. Así el servidor puede leer ese total, y no tu número.";
+        "These are your numbers before their protection, and at most these leave. The numbers of a part leave only when enough organizations have data in it. One more number for each part says if you have enough data in it, and it always leaves. Before a number leaves, the app adds random numbers to it that can be removed only from the total of the group. So the server can read that total, and not your number.",
+        "Estos son tus números antes de protegerlos, y como máximo salen estos. Los números de una parte salen solo cuando suficientes organizaciones tienen datos en ella. Un número más por cada parte dice si tienes suficientes datos en ella, y ese sale siempre. Antes de que un número salga, la aplicación le suma números al azar que solo se pueden quitar del total del grupo. Así el servidor puede leer ese total, y no tu número.";
     other_parts #():
         "For 1 other part, the only thing that leaves is that you do not have enough data.",
         "For {count} other parts, the only thing that leaves is that you do not have enough data.";
@@ -115,8 +115,8 @@ texts! {
         "Quién participa, cuántas aprobaron, y el resultado: los promedios, qué tan distintas son las organizaciones, cuántas hay y el total de {unit}. El programa de cada organización también puede saber cuáles aprobaron, aunque la aplicación solo muestra cuántas. No ven tus números.";
     administrator: "Administrator", "Quien administra";
     administrator_sees:
-        "The same as the organizations, for every study of the group. The program of the administrator signs the list of the ones that approved.",
-        "Lo mismo que las organizaciones, en todos los estudios del grupo. El programa de quien administra firma la lista de las que aprobaron.";
+        "Every study of the group, who approved it and who takes part. The result, only when the organization of the administrator takes part. The program of the administrator signs the list of the ones that approved.",
+        "Todos los estudios del grupo, quién los aprobó y quién participa. El resultado, solo cuando su organización participa. El programa de quien administra firma la lista de las que aprobaron.";
 
     exposed: "What the others can still find out", "Lo que otros todavía pueden averiguar";
     unit_words[RowUnit]: {

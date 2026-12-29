@@ -10,7 +10,7 @@ The [secure sum](secure-sum.md) follows a published protocol, but no external cr
 | --- | --- | --- |
 | Server | Names of groups and members, their public keys, who approves, who takes part and who stops, times, network addresses, study definitions, counts for each cell, totals | Rows, file names, column names, the values of one member |
 | Member | Study definitions, who approved, who takes part, the result of the group, its own data. The app shows only how many approved, but the program of each member on the list of a study can get the signed approvals | The values of another member |
-| Administrator | The same as a member, for every study of its group. Its program signs the list of the members that approved | The values of another member |
+| Administrator | Every study of its group, who approved it and who takes part. The result of a study, only when its own organization takes part. Its program signs the list of the members that approved | The values of another member |
 
 ## What is not protected
 
@@ -60,6 +60,7 @@ Each promise has the limits of the section above. `pnpm run check:rules` checks 
 | A copy of an installation shows nothing without its key | `a_copy_shows_nothing_and_opens_only_with_its_key` |
 | A restored computer does not answer again about the months of a study without a record, when the server shows that study | `a_restored_computer_does_not_answer_again_about_months_without_a_record`, `a_restored_computer_finds_an_approval_that_it_does_not_know` |
 | A restored administrator checks a new group against the groups that it signed before | `a_restored_administrator_knows_its_members_and_studies` |
+| An organization of another group on the same server cannot get the signed approvals of a study, and does not learn that the study exists | `the_signed_approvals_go_to_the_group_of_a_study_and_to_nobody_outside` |
 | A notification of the system says only that a study needs a decision or has a result. It names no study, no group and no organization | `a_notification_never_names_a_study_a_group_or_an_organization` |
 
 ## What the app says before an approval

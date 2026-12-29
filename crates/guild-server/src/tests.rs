@@ -807,3 +807,30 @@ fn each_message_limit_fits_the_largest_group() {
     let largest = 16 * guild_secagg::MAX_LENGTH + 64;
     assert!(Service::message_limit(Message::Contribution) >= largest);
 }
+
+#[tokio::test]
+async fn the_signed_approvals_go_to_the_group_of_a_study_and_to_nobody_outside() {
+    let server = Server::new(Limits::default()).await;
+    let group = server.group(6).await;
+    let other = server.group(6).await;
+    let running = server.start(&group, study()).await;
+    let service = &server.service;
+    // The app shows only how many approved, but the program of a member gets every signed approval.
+    let member = &running.seats[0].caller;
+    let approvals = service.approvals(member, &running.id).await.unwrap();
+    assert_eq!(approvals.len(), running.seats.len());
+    let signers = approvals.iter().map(|approval| {
+        let approval: Verified<Approval> = Verified::open(approval).unwrap();
+        approval.member
+    });
+    let seats = running.seats.iter().map(|seat| Identity::from(&seat.key));
+    assert_eq!(
+        signers.collect::<std::collections::BTreeSet<_>>(),
+        seats.collect()
+    );
+    // An organization of another group on the same server does not learn that the study exists.
+    for outsider in [other.caller(&key(1)), other.administrator()] {
+        let refused = service.approvals(&outsider, &running.id).await;
+        assert_eq!(answer(refused), ServerError::NotFound);
+    }
+}
