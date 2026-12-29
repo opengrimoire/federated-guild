@@ -19,6 +19,8 @@ const FORMAT: u32 = 1;
 const BYTES: usize = 1024 * 1024;
 /// Different texts of a column that can be connected to categories or used in a filter.
 pub(crate) const TEXTS: usize = 2_000;
+/// Bytes of these texts together. A page shows them, so one text of a hostile file must not be as long as the file.
+pub(crate) const TEXT_BYTES: usize = 128 * 1024;
 /// Filters of one mapping.
 const FILTERS: usize = 10;
 
@@ -285,7 +287,7 @@ impl Saved {
 
 impl DateSource {
     /// The columns of the date.
-    pub(crate) fn columns(&self) -> impl Iterator<Item = &ColumnRef> {
+    pub fn columns(&self) -> impl Iterator<Item = &ColumnRef> {
         let columns = match self {
             Self::Column { column, .. } => [Some(column), None, None],
             Self::Parts { year, month, day } => [Some(year), Some(month), day.as_ref()],

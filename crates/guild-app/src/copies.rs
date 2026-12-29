@@ -121,9 +121,9 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{KeyPlace, Options, contract};
+    use crate::{KeyPlace, Options, testing};
 
-    fn app(place: &contract::Folder, name: &str) -> App {
+    fn app(place: &testing::Folder, name: &str) -> App {
         App::new(Options {
             folder: place.0.join(name),
             key: KeyPlace::File,
@@ -133,7 +133,7 @@ mod tests {
 
     #[tokio::test]
     async fn only_the_key_of_a_copy_opens_it() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let target = place.0.join("copy");
         let first = app(&place, "first");
         let key = first.make_copy(&target).await.unwrap();
@@ -154,12 +154,13 @@ mod tests {
 
     #[tokio::test]
     async fn a_copy_takes_the_place_of_damaged_data_only() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let target = place.0.join("copy");
         let key = app(&place, "first").make_copy(&target).await.unwrap();
         let second = app(&place, "second");
         assert!(second.follow().await.is_ok());
         second.close().await;
+        let second = app(&place, "second");
         let folder = Folder::open(place.0.join("second")).unwrap();
         for part in &PARTS[1..] {
             let _ = std::fs::remove_file(with_end(&folder.database(), part));
@@ -178,7 +179,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_copy_takes_the_place_of_data_that_nobody_can_open() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let target = place.0.join("copy");
         let first = app(&place, "data");
         let key = first.make_copy(&target).await.unwrap();

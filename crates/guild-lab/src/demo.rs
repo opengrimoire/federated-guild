@@ -3,6 +3,7 @@
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use guild_app::{Answer, App, GroupId, KeyPlace, NewGroup, Options, ProposalId, Template};
@@ -138,7 +139,9 @@ impl Demo {
     ///
     /// Fails when the server or an organization cannot start.
     pub async fn start(settings: Settings) -> Result<Self> {
-        let name = format!("federated-guild-demo-{}", std::process::id());
+        static LAST: AtomicUsize = AtomicUsize::new(0);
+        let number = LAST.fetch_add(1, Ordering::Relaxed);
+        let name = format!("federated-guild-demo-{}-{number}", std::process::id());
         let folder = Folder(std::env::temp_dir().join(name));
         std::fs::create_dir(&folder.0)?;
         let words = question(settings.scenario);

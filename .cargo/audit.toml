@@ -1,14 +1,14 @@
 # Each entry has the date and the reason. An advisory with a fix that can be installed is never ignored.
 [advisories]
 ignore = [
-  # 2026-12-25, chrono, unmaintained. Optional part of serde_with, which Tauri uses. `cargo tree` shows that nothing compiles it.
-  "RUSTSEC-2026-0543",
-  # 2026-12-25, proc-macro-error, unmaintained. It runs only while glib 0.18 compiles, and Tauri needs that version for GTK 3.
-  "RUSTSEC-2024-0370",
-  # 2026-12-25, glib 0.18, unsound VariantStrIter. A search in the source of every locked package found no use outside glib.
-  "RUSTSEC-2024-0429",
-  # 2026-12-25, zvariant, zbus_names and zvariant_derive, unmaintained because zbus 6 contains them. No vulnerability is known. keyring 4.2.0 needs zbus 5, and only an alpha of keyring 5 uses zbus 6. Remove these when keyring 5 is stable.
+  # 2026-12-27, zbus 5, a message with an unknown field cuts a program off from D-Bus. GPUI 0.3.0 is the newest version and needs zbus 5 for screen readers and the dialogs of files, and there is no zbus 5 with the fix. Only a program of the same person can send such a message, and it stops those two services until the next start. It gives no access to data. The keyring uses zbus 6 with the fix. Remove this when GPUI uses zbus 6.
+  "RUSTSEC-2026-0724",
+  # 2026-12-27, zvariant, zbus_names and zvariant_derive, unmaintained because zbus 6 contains them. No vulnerability is known. GPUI 0.3.0 needs zbus 5. Remove these when GPUI uses zbus 6.
   "RUSTSEC-2026-0370",
   "RUSTSEC-2026-0371",
   "RUSTSEC-2026-0372",
+  # 2026-12-27, paste, unmaintained. It only writes code while the program compiles. GPUI needs it.
+  "RUSTSEC-2024-0436",
+  # 2026-12-27, ttf-parser, unmaintained. GPUI uses it for the fonts of the app and of the system. No vulnerability is known.
+  "RUSTSEC-2026-0192",
 ]

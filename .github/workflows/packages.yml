@@ -17,57 +17,80 @@ defaults:
 
 env:
   CARGO_INCREMENTAL: "0"
-  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  # The clean systems where the packages for Linux are tried, each by the hash of its image.
+  # Ubuntu 22.04
+  IMAGE_OLD_UBUNTU: ubuntu@sha256:9040fa528ca1bf83869d9572c53fa2047335e980ac5606774b369d3363d97591
+  # Ubuntu 24.04
+  IMAGE_UBUNTU: ubuntu@sha256:2cdbdced2e493da98397988c0b9d4da21e8d4e4294a9bda51ee17d2df95e246a
+  # Fedora 45
+  IMAGE_FEDORA: fedora@sha256:53d138f25f6738257c78553d51369b662efc0e0eb1cd1556a2fe0ad5a115be88
 
+# No job keeps compiled files from an earlier run, so that a package has only what this run compiled.
 jobs:
-  build:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.runner }}
+  linux:
+    name: Linux
+    runs-on: ubuntu-22.04
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Linux, runner: ubuntu-22.04, bundles: "deb,rpm" }
-          - { name: Windows, runner: windows-2022, bundles: nsis }
     steps:
       # actions/checkout v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
-      # actions/setup-node v7.2.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version-file: .node-version
-
       - name: Install tools
         run: |
-          corepack enable
           rustup show
-
-      - name: Install system libraries
-        if: runner.os == 'Linux'
-        run: .github/scripts/install-linux-tools.sh
-
-      # No cache of compiled files, so that a package has only what this run compiled.
-      - name: Install packages
-        run: pnpm install --frozen-lockfile
+          .github/scripts/install-linux-tools.sh
 
       - name: Build
-        run: pnpm --dir apps/client tauri build --bundles ${{ matrix.bundles }} -- --locked
+        run: cargo xtask package deb rpm
 
-      - name: Collect
+      - name: Install and open the packages
         run: |
-          mkdir packages
-          find target/release/bundle -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.exe' \) -exec cp {} packages/ \;
-          cd packages
-          sha256sum * | tee SHA256SUMS
+          .github/scripts/check-package.sh target/packages/*.deb "$IMAGE_OLD_UBUNTU"
+          .github/scripts/check-package.sh target/packages/*.deb "$IMAGE_UBUNTU"
+          .github/scripts/check-package.sh target/packages/*.rpm "$IMAGE_FEDORA"
 
       # actions/upload-artifact v7.0.2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: federated-guild-${{ matrix.name }}
-          path: packages
+          name: federated-guild-Linux
+          path: target/packages
           if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install tools
+        run: rustup show
+
+      - name: Build
+        run: cargo xtask package installer
+
+      - name: Install, open and remove the app
+        shell: pwsh
+        run: .github/scripts/check-installer.ps1 -Installer (Get-Item target/packages/*.exe).FullName -Output installer
+
+      # actions/upload-artifact v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: federated-guild-Windows
+          path: target/packages
+          if-no-files-found: error
+          retention-days: 14
+
+      # actions/upload-artifact v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: installer
+          path: installer
           retention-days: 14

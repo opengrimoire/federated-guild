@@ -531,9 +531,9 @@ async fn a_second_study_cannot_isolate_the_member_that_is_missing() {
     };
     let mut stopped = false;
     for _ in 0..15 {
-        for number in 0..8 {
-            world.shops[number].poll().await;
-            let state = world.shops[number].state(&second).await;
+        for shop in &mut world.shops {
+            shop.poll().await;
+            let state = shop.state(&second).await;
             stopped |= matches!(
                 state,
                 Some(StudyState::Stopped {
@@ -544,9 +544,9 @@ async fn a_second_study_cannot_isolate_the_member_that_is_missing() {
         }
     }
     assert!(stopped);
-    for number in 1..8 {
-        assert!(refused(world.shops[number].state(&second).await));
-        let runtime = &world.shops[number].runtime;
+    for shop in &world.shops[1..] {
+        assert!(refused(shop.state(&second).await));
+        let runtime = &shop.runtime;
         assert!(runtime.result(&second).await.unwrap().is_none());
         // The members stopped at the start, so not even a count left.
         assert!(runtime.disclosure(&second).await.unwrap().is_none());
@@ -595,8 +595,8 @@ async fn attack_counts_of_a_study_without_a_result() {
             }
         }
     }
-    for number in 1..5 {
-        world.shops[number].runtime.stop(&first).await.unwrap();
+    for shop in &world.shops[1..5] {
+        shop.runtime.stop(&first).await.unwrap();
     }
     let failed = |state| matches!(state, Some(StudyState::Failed { .. }));
     world.until(&everybody, &first, failed).await;
@@ -662,14 +662,14 @@ async fn two_studies_at_the_same_time_cannot_get_two_answers() {
         world.approved(study(), &[]).await,
         world.approved(content, &[]).await,
     ];
-    for number in 0..8 {
+    for (number, shop) in world.shops.iter().enumerate() {
         for (place, proposal) in proposals.iter().enumerate() {
             let mut rows = snapshot(number);
             if number == 1 && place == 1 {
                 let source = rows.sources.fields.get_mut("income").unwrap();
                 source.factor = "1000".to_owned();
             }
-            let runtime = &world.shops[number].runtime;
+            let runtime = &shop.runtime;
             runtime.approve(proposal, &rows).await.unwrap();
         }
     }
@@ -708,8 +708,8 @@ async fn a_person_can_decline_and_stop() {
             state.is_some_and(StudyState::is_over)
         })
         .await;
-    for number in 0..6 {
-        let result = world.shops[number].runtime.result(&proposal).await.unwrap();
+    for shop in &world.shops[..6] {
+        let result = shop.runtime.result(&proposal).await.unwrap();
         assert_eq!(result.unwrap().group, expected(&[0, 1, 2, 3, 4, 5]));
     }
     world.shops[7].poll().await;

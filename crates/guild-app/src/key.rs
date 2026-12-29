@@ -1,7 +1,11 @@
 use guild_member::{Folder, VaultKey};
 use guild_secagg::system_random;
-use keyring::{Entry, Error};
+use keyring_core::{Entry, Error, api::CredentialStoreApi};
 use serde::Serialize;
+#[cfg(target_os = "windows")]
+use windows_native_keyring_store::Store;
+#[cfg(target_os = "linux")]
+use zbus_secret_service_keyring_store::Store;
 use zeroize::Zeroizing;
 
 use crate::{Fault, Result};
@@ -41,6 +45,12 @@ impl Keeper for Entry {
     }
 }
 
+/// The place of the key in the keyring of the system.
+fn entry() -> Result<Entry> {
+    let store = Store::new().map_err(|_| Fault::Keyring)?;
+    store.build(SERVICE, NAME, None).map_err(|_| Fault::Keyring)
+}
+
 /// Reads the key of a folder, or makes one for a folder without a database.
 pub(crate) fn read(folder: &Folder, place: KeyPlace) -> Result<VaultKey> {
     match place {
@@ -48,7 +58,7 @@ pub(crate) fn read(folder: &Folder, place: KeyPlace) -> Result<VaultKey> {
             VaultKey::from_file(&folder.key(), &mut system_random()).map_err(|_| Fault::Folder)
         }
         KeyPlace::Keyring => {
-            let entry = Entry::new(SERVICE, NAME).map_err(|_| Fault::Keyring)?;
+            let entry = entry()?;
             from_keeper(folder, &entry)
         }
     }
@@ -59,7 +69,7 @@ pub(crate) fn for_restore(folder: &Folder, place: KeyPlace) -> Result<VaultKey> 
     match place {
         KeyPlace::File => read(folder, place),
         KeyPlace::Keyring => {
-            let entry = Entry::new(SERVICE, NAME).map_err(|_| Fault::Keyring)?;
+            let entry = entry()?;
             known_or_new(&entry)
         }
     }
@@ -99,7 +109,7 @@ mod tests {
     use std::cell::RefCell;
 
     use super::*;
-    use crate::contract;
+    use crate::testing;
 
     #[derive(Default)]
     struct Memory {
@@ -126,7 +136,7 @@ mod tests {
 
     #[test]
     fn a_new_key_is_made_once_and_never_for_data_that_exists() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let folder = Folder::open(&place.0).unwrap();
         let keeper = Memory::default();
         let first = from_keeper(&folder, &keeper).unwrap().to_text();
@@ -145,7 +155,7 @@ mod tests {
 
     #[test]
     fn a_keyring_that_forgets_the_key_stops_the_app_before_there_is_data() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let folder = Folder::open(&place.0).unwrap();
         let keeper = Memory {
             forgets: true,

@@ -1,0 +1,428 @@
+//! The page of a study, and the decision about it.
+
+use guild_app::{Fault, Language, Preferences, Situation};
+use guild_data::Finding;
+use guild_study::{Analysis, Study};
+use jiff::{ToSpan, civil::date};
+use serde_json::Value;
+
+use super::file::{choose, written};
+use super::findings::{answer, focused, inside, tree};
+use super::*;
+use crate::file::findings::is_open;
+use crate::scenes::{SALES, SHOP};
+use crate::study::StudyView;
+use crate::texts::{faults, file as file_texts, study as words};
+use crate::work::Chosen;
+
+const APPROVE: &str = "Approve and take part";
+const DECLINE: &str = "Do not take part";
+const LEAVES: &str = "Leaves this computer";
+/// The first average in the file of the shop, for each kind that it sells.
+const OWN: &str = "31";
+
+/// The page of the study that waits.
+fn study_page(
+    cx: &mut TestAppContext,
+) -> (Entity<Shell>, Entity<StudyView>, &mut VisualTestContext) {
+    let (shell, cx) = example(Start::Usual, cx);
+    let page = shell.update_in(cx, |shell, window, cx| {
+        shell.open(View::Study(Example::undecided()), cx);
+        shell.study_page(Example::undecided(), window, cx)
+    });
+    cx.run_until_parked();
+    (shell, page, cx)
+}
+
+/// Opens an invented file in the core, as another place of the app can do it.
+fn open(name: &'static str, cx: &mut VisualTestContext) {
+    cx.update(|_, cx| {
+        let file = cx
+            .global::<Work>()
+            .open_file(Example::undecided(), &Chosen::example(name));
+        cx.foreground_executor()
+            .spawn(async move { file.await.map(drop).unwrap() })
+            .detach();
+    });
+    cx.run_until_parked();
+}
+
+/// The page of the study that waits, with a file that it shows.
+fn with_file<'a>(
+    name: &'static str,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Shell>, Entity<StudyView>, &'a mut VisualTestContext) {
+    let (shell, page, cx) = study_page(cx);
+    open(name, cx);
+    page.update_in(cx, |page, window, cx| page.shown(window, cx));
+    cx.run_until_parked();
+    (shell, page, cx)
+}
+
+fn situation(shell: &Entity<Shell>, cx: &VisualTestContext) -> Situation {
+    shell.read_with(cx, |shell, cx| {
+        let line = shell.desk.read(cx).study(&Example::undecided());
+        line.unwrap().situation
+    })
+}
+
+/// The names with this role, from the top of the page to its end.
+fn named(role: &str, tree: &Value) -> Vec<String> {
+    let nodes = tree["nodes"].as_object().unwrap();
+    let mut waiting = vec![tree["root"].as_str().unwrap()];
+    let mut names = Vec::new();
+    while let Some(id) = waiting.pop() {
+        let node = &nodes[id];
+        if node["aria"]["role"] == role {
+            names.extend(node["aria"]["label"].as_str().map(str::to_owned));
+        }
+        let children = node["children"].as_array().into_iter().flatten();
+        waiting.extend(children.rev().filter_map(Value::as_str));
+    }
+    names
+}
+
+fn has_button(name: &str, cx: &mut VisualTestContext) -> bool {
+    named("Button", &tree(cx)).iter().any(|known| known == name)
+}
+
+#[gpui::test]
+fn the_page_answers_the_six_questions_in_their_order(cx: &mut TestAppContext) {
+    let (_, _, cx) = with_file(SHOP, cx);
+    let tree = tree(cx);
+    assert_eq!(
+        named("Heading", &tree),
+        [
+            "¿Cuánto gasta en promedio cada cliente, por mes y tipo de tienda?",
+            "What is asked",
+            "Who takes part",
+            "Stays on this computer",
+            LEAVES,
+            "Who sees what",
+            "What the others can still find out",
+        ]
+    );
+}
+
+#[gpui::test]
+fn everything_about_what_leaves_and_who_sees_it_is_there_without_a_press(cx: &mut TestAppContext) {
+    let (_, page, cx) = with_file(SHOP, cx);
+    let tree = tree(cx);
+    let en = Language::En;
+    let leaves = inside(&tree, LEAVES);
+    for sentence in [words::most(en), words::squares_note(en)] {
+        assert!(leaves.contains(sentence), "{sentence}: {leaves}");
+    }
+    let sees = inside(&tree, words::sees(en));
+    let study = page.read_with(cx, |page, _| page.study().cloned()).unwrap();
+    let members_see = words::members_see(en, words::unit_words(en, study.content.row));
+    for sentence in [
+        words::server_sees(en),
+        &members_see,
+        words::administrator_sees(en),
+    ] {
+        assert!(sees.contains(sentence), "{sentence}: {sees}");
+    }
+    let exposed = inside(&tree, words::exposed(en));
+    // The sentence about an organization that lies is on the page of every study.
+    assert!(study.exposures.contains(&guild_app::Exposure::FalseCount));
+    for exposure in &study.exposures {
+        let sentence = words::exposure(en, *exposure, study.content.row);
+        assert!(exposed.contains(&*sentence), "{sentence}: {exposed}");
+    }
+}
+
+#[gpui::test]
+fn without_a_file_a_person_can_only_say_no(cx: &mut TestAppContext) {
+    let (_, _, cx) = study_page(cx);
+    assert!(!has_button(APPROVE, cx) && has_button(DECLINE, cx));
+    let headings = named("Heading", &tree(cx));
+    assert!(!headings.iter().any(|name| name == LEAVES), "{headings:?}");
+}
+
+#[gpui::test]
+fn a_file_with_open_questions_cannot_be_approved(cx: &mut TestAppContext) {
+    let (_, page, cx) = with_file(SALES, cx);
+    let stays = inside(&tree(cx), "Stays on this computer");
+    let missing = file_texts::missing(Language::En, 1);
+    let end = missing.split_once(' ').unwrap().1;
+    assert!(
+        stays.contains(end) || stays.contains("about your file."),
+        "{stays}"
+    );
+    assert!(!has_button(APPROVE, cx));
+    page.update_in(cx, |page, window, cx| page.approve(window, cx));
+    cx.run_until_parked();
+    assert!(has_button(DECLINE, cx));
+}
+
+#[gpui::test]
+fn a_person_approves_the_numbers_on_the_page(cx: &mut TestAppContext) {
+    let (shell, _, cx) = with_file(SHOP, cx);
+    let leaves = inside(&tree(cx), LEAVES);
+    assert!(leaves.contains("Artesanías, Gasto por cliente"), "{leaves}");
+    assert!(
+        leaves.contains(OWN) && leaves.contains("Not enough data"),
+        "{leaves}"
+    );
+    answer(APPROVE, cx);
+    assert_eq!(situation(&shell, cx), Situation::Approved);
+    // Nothing is left to decide, and the page starts again at its top.
+    assert!(!has_button(APPROVE, cx) && !has_button(DECLINE, cx));
+    let top = shell.read_with(cx, |shell, _| shell.route.scroll().offset().y);
+    assert_eq!(top, px(0.0));
+}
+
+#[gpui::test]
+fn a_page_that_is_not_current_cannot_approve(cx: &mut TestAppContext) {
+    let (shell, _, cx) = with_file(SHOP, cx);
+    // The same file opens again in another place, and this page does not know it.
+    open(SHOP, cx);
+    answer(APPROVE, cx);
+    assert_eq!(situation(&shell, cx), Situation::Proposed);
+    let said = spoken(cx);
+    let sentence = faults::fault(Language::En, &Fault::Changed);
+    assert!(said.contains(&*sentence), "{said}");
+    // The page shows the numbers of now, and the person can approve these.
+    answer(APPROVE, cx);
+    assert_eq!(situation(&shell, cx), Situation::Approved);
+}
+
+#[gpui::test]
+fn a_page_without_its_numbers_cannot_approve(cx: &mut TestAppContext) {
+    let (shell, page, cx) = with_file(SHOP, cx);
+    open(SHOP, cx);
+    // The page knows that the file changed, and the new numbers are not here yet.
+    page.update_in(cx, |page, window, cx| {
+        page.shown(window, cx);
+        page.forget_numbers();
+        page.approve(window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(situation(&shell, cx), Situation::Proposed);
+}
+
+#[gpui::test]
+fn a_person_who_said_no_can_decide_again(cx: &mut TestAppContext) {
+    let (shell, page, cx) = with_file(SHOP, cx);
+    answer(DECLINE, cx);
+    assert_eq!(situation(&shell, cx), Situation::Declined);
+    // The no is said already, and the core forgot the file.
+    assert!(!has_button(DECLINE, cx) && !has_button(APPROVE, cx));
+    assert!(has_button("Choose a file", cx));
+    open(SHOP, cx);
+    page.update_in(cx, |page, window, cx| page.shown(window, cx));
+    cx.run_until_parked();
+    answer(APPROVE, cx);
+    assert_eq!(situation(&shell, cx), Situation::Approved);
+}
+
+#[gpui::test]
+fn the_exact_text_is_one_step_deeper(cx: &mut TestAppContext) {
+    let (_, page, cx) = study_page(cx);
+    let exact = page.read_with(cx, |page, _| page.study().unwrap().definition.clone());
+    let texts = |cx: &mut VisualTestContext| inside(&tree(cx), words::definition(Language::En));
+    answer(words::definition(Language::En), cx);
+    let open = texts(cx);
+    assert!(open.contains(&exact), "{open}");
+    assert!(open.contains(&Example::undecided().to_string()), "{open}");
+    press_keys("enter", cx);
+    assert!(!spoken(cx).contains("min_organizations"));
+}
+
+#[gpui::test]
+fn after_the_file_the_page_shows_what_would_leave(cx: &mut TestAppContext) {
+    let (shell, _, cx) = with_file(SHOP, cx);
+    answer("Look at the file", cx);
+    shell.read_with(cx, |shell, _| {
+        assert_eq!(shell.route.view(), View::File(Example::undecided()));
+    });
+    answer(file_texts::next(Language::En), cx);
+    shell.read_with(cx, |shell, _| {
+        assert_eq!(shell.route.view(), View::Study(Example::undecided()));
+        assert!(shell.route.scroll().offset().y < px(-200.0));
+    });
+    frames(cx);
+    let place = cx.debug_bounds("leaves").expect("the part is drawn");
+    assert!(
+        place.top() > px(0.0) && place.top() < px(200.0),
+        "{place:?}"
+    );
+    // The page goes there once.
+    shell.update_in(cx, |shell, _, cx| {
+        shell.route.scroll().set_offset(point(px(0.0), px(0.0)));
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let top = shell.read_with(cx, |shell, _| shell.route.scroll().offset().y);
+    assert_eq!(top, px(0.0));
+}
+
+#[gpui::test]
+fn back_from_the_file_shows_the_same_place_of_the_study(cx: &mut TestAppContext) {
+    let (shell, _, cx) = with_file(SHOP, cx);
+    go_to("Look at the file", cx);
+    let place = shell.read_with(cx, |shell, _| shell.route.scroll().offset().y);
+    press_keys("enter", cx);
+    press_keys("alt-left", cx);
+    let after = shell.read_with(cx, |shell, _| shell.route.scroll().offset().y);
+    assert_eq!(place, after);
+    assert_ne!(focused(cx), "Look at the file");
+    assert!(has_button(APPROVE, cx));
+}
+
+#[gpui::test]
+fn the_file_of_the_shop_has_no_open_question(cx: &mut TestAppContext) {
+    let (_, page, cx) = with_file(SHOP, cx);
+    let file = page.read_with(cx, |page, _| page.file().cloned()).unwrap();
+    let open = file.findings.iter().filter(|view| is_open(view));
+    assert_eq!(
+        open.map(|view| &view.finding).collect::<Vec<_>>(),
+        [] as [&Finding; 0]
+    );
+}
+
+/// A study with more parts than one page of numbers has.
+fn wide_study() -> Study {
+    let mut study = Example::asked();
+    let Analysis::Benchmark { measures } = &mut study.analysis else {
+        panic!("the study is a comparison");
+    };
+    for extra in 0..2 {
+        let (mut field, mut measure) = (study.fields[1].clone(), measures[1].clone());
+        field.id = format!("extra_{extra}");
+        field.label = format!("Extra {extra}");
+        measure.field.clone_from(&field.id);
+        study.fields.push(field);
+        measures.push(measure);
+    }
+    study
+}
+
+/// A file with every number of the wide study, and another kind each day.
+fn wide_file() -> String {
+    let kinds = Example::asked().segments.remove(0).levels;
+    let names = "Fecha;Gasto por cliente;Clientes;Extra 0;Extra 1;Tipo de tienda";
+    let mut rows = vec![names.to_owned()];
+    let first = date(2025, 1, 1);
+    for (day, date) in first.series(1.day()).take(365).enumerate() {
+        let (kind, number) = (&kinds[day % kinds.len()].label, 100 + day * 7 % 60);
+        let (one, other) = (number + 5, 20 + day % 9);
+        rows.push(format!("{date};{number}.50;{number};{one};{other};{kind}"));
+    }
+    rows.join("\n")
+}
+
+#[gpui::test]
+fn the_other_parts_come_with_a_press_and_none_is_forgotten(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (_, cx) = wide_page(&folder, cx);
+    let tables = |cx: &mut VisualTestContext| {
+        let names = named("Table", &tree(cx));
+        assert!(
+            names
+                .iter()
+                .enumerate()
+                .all(|(at, name)| !names[..at].contains(name))
+        );
+        names.len()
+    };
+    assert_eq!(tables(cx), 12);
+    let unseen = words::unseen_parts(Language::En, 4);
+    assert!(spoken(cx).contains(&unseen), "{unseen}");
+    answer("Show more parts", cx);
+    assert_eq!(tables(cx), 16);
+    assert!(!spoken(cx).contains("more parts have data of yours"));
+    assert!(!has_button("Show more parts", cx));
+}
+
+/// The page of the wide study, back from the page of its file.
+fn wide_page<'a>(
+    folder: &Folder,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Shell>, &'a mut VisualTestContext) {
+    let path = written(folder, "ancho.csv", wide_file().as_bytes());
+    let core = Example::new(Start::Usual, Preferences::default()).asking(wide_study());
+    let (shell, cx) = with_core(core, cx);
+    shell.update(cx, |shell, cx| {
+        shell.open(View::Study(Example::undecided()), cx)
+    });
+    cx.run_until_parked();
+    go_to("Choose a file", cx);
+    choose(Some(path), cx);
+    press_keys("alt-left", cx);
+    (shell, cx)
+}
+
+#[gpui::test]
+fn another_file_takes_the_problem_of_the_last_decision_away(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (_, cx) = wide_page(&folder, cx);
+    cx.update(|_, cx| cx.global::<Work>().refuse(Fault::Unreachable));
+    answer(APPROVE, cx);
+    let problem = faults::fault(Language::En, &Fault::Unreachable);
+    assert!(spoken(cx).contains(&*problem));
+    go_to(file_texts::other(Language::En), cx);
+    choose(
+        Some(written(&folder, "otro.csv", wide_file().as_bytes())),
+        cx,
+    );
+    press_keys("alt-left", cx);
+    assert!(!spoken(cx).contains(&*problem));
+}
+
+#[gpui::test]
+fn a_file_that_opens_late_does_not_take_the_person_back(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = wide_page(&folder, cx);
+    go_to(file_texts::other(Language::En), cx);
+    press("choose-file", cx);
+    cx.simulate_path_prompt_response(|_| Some(vec![folder.join("ancho.csv")]));
+    // The person goes to another place before the file is open.
+    shell.update(cx, |shell, cx| shell.open(View::Groups, cx));
+    cx.run_until_parked();
+    assert_eq!(view_of(&shell, cx), View::Groups);
+}
+
+#[gpui::test]
+fn before_the_decision_the_page_says_who_asks_what_and_from_which_file(cx: &mut TestAppContext) {
+    let (_, page, cx) = with_file(SHOP, cx);
+    let tree = tree(cx);
+    let en = Language::En;
+    let study = page.read_with(cx, |page, _| page.study().cloned()).unwrap();
+
+    let people = inside(&tree, words::people(en));
+    let names = study.asked.clone().unwrap();
+    assert!(!names.is_empty());
+    for text in [&study.group_name, &study.server] {
+        assert!(people.contains(text.as_str()), "{text}: {people}");
+    }
+    // A name stands alone, so the page never says which organization has not decided.
+    for name in &names {
+        assert!(people.lines().any(|line| line == name), "{name}: {people}");
+    }
+
+    let asked = inside(&tree, words::asked(en));
+    for field in &study.content.fields {
+        let mark = if field.commercial {
+            words::commercial(en)
+        } else {
+            words::not_commercial(en)
+        };
+        for text in [field.label.as_str(), field.meaning.as_str(), mark] {
+            assert!(asked.contains(text), "{text}: {asked}");
+        }
+    }
+    let stays = inside(&tree, words::stays(en));
+    assert!(stays.contains(SHOP), "{stays}");
+    for segment in &study.content.segments {
+        assert!(asked.contains(&segment.label), "{asked}");
+        for level in &segment.levels {
+            assert!(asked.contains(&level.label), "{}: {asked}", level.label);
+        }
+        assert!(stays.contains(&segment.label), "{stays}");
+    }
+    for field in &study.content.fields {
+        assert!(stays.contains(&field.label), "{stays}");
+    }
+}

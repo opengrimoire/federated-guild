@@ -17,7 +17,6 @@ defaults:
 
 env:
   CARGO_INCREMENTAL: "0"
-  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
   # The commit messages of the pull request are checked, not the temporary merge commit.
   PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
   PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -26,7 +25,7 @@ jobs:
   linux:
     name: Linux
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       # actions/checkout v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -34,14 +33,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # actions/setup-node v7.2.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version-file: .node-version
-
       - name: Install tools
         run: |
-          corepack enable
           rustup show
           .github/scripts/install-linux-tools.sh
 
@@ -54,34 +47,24 @@ jobs:
             target
           key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
 
-      - name: Install packages
-        run: |
-          pnpm install --frozen-lockfile
-          uv sync --locked --project tools/oracle
-          pnpm --dir apps/client exec playwright install --with-deps --only-shell chromium
+      - name: Install the packages of Python
+        run: uv sync --locked --project tools/oracle
 
       - name: Run every check
-        run: pnpm run validate
+        run: cargo xtask validate
 
   windows:
     name: Windows
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       # actions/checkout v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
-      # actions/setup-node v7.2.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version-file: .node-version
-
       - name: Install tools
-        run: |
-          corepack enable
-          rustup show
+        run: rustup show
 
       # actions/cache v6.1.0
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -92,18 +75,53 @@ jobs:
             target
           key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
 
-      - name: Install packages
-        run: pnpm install --frozen-lockfile
-
-      # The app embeds the built interface, so the interface comes first.
       - name: Build
-        run: pnpm run build
+        run: cargo build --workspace --locked
 
-      - name: Lint Rust
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Lint
+        run: |
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
       - name: Test
-        run: |
-          pnpm run test:rust
-          pnpm run test:federation
-          pnpm run test:web
+        run: cargo test --workspace --locked
+
+      - name: Studies with real programs
+        run: cargo run --locked --package guild-lab -- federation --members 6
+
+  window:
+    name: Window on Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install tools
+        run: rustup show
+
+      # actions/cache v6.1.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: window-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+
+      - name: Build
+        run: cargo build --release --locked --package federated-guild --all-features
+
+      - name: Open the window
+        shell: pwsh
+        run: .github/scripts/check-window.ps1 -Program target/release/federated-guild.exe -Output window
+
+      # actions/upload-artifact v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: window
+          path: window
+          retention-days: 14

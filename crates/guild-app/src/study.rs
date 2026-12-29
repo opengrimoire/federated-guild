@@ -22,6 +22,10 @@ pub enum Exposure {
     Rows,
     /// A very large organization is most of a total of rows.
     LargeMember,
+    /// The averages of a few organizations and their spread leave few possible values for each one.
+    FewAverages,
+    /// One organization that lies about where it has data opens a part with too few organizations.
+    FalseCount,
     /// An administrator can invite organizations that do not exist.
     MemberList,
     /// Organizations that help the server lower the protection.
@@ -54,16 +58,22 @@ pub struct StudyPage {
 }
 
 pub(crate) fn exposures(study: &Study) -> Vec<Exposure> {
-    use Exposure::{Counts, Helpers, LargeMember, MemberList, OthersTogether, Participation, Rows};
-    let has_rows = match &study.analysis {
+    use Exposure::{
+        Counts, FalseCount, FewAverages, Helpers, LargeMember, MemberList, OthersTogether,
+        Participation, Rows,
+    };
+    let has = |statistic: Statistic| match &study.analysis {
         Analysis::Benchmark { measures } => measures
             .iter()
-            .any(|measure| measure.statistics.contains(&Statistic::Rows)),
-        Analysis::Regression(_) => true,
+            .any(|measure| measure.statistics.contains(&statistic)),
+        Analysis::Regression(_) => statistic == Statistic::Rows,
     };
-    let mut found = vec![OthersTogether, MemberList, Counts, Rows];
-    if has_rows {
+    let mut found = vec![OthersTogether, MemberList, Counts, FalseCount, Rows];
+    if has(Statistic::Rows) {
         found.push(LargeMember);
+    }
+    if has(Statistic::Organizations) {
+        found.push(FewAverages);
     }
     found.extend([Participation, Helpers]);
     found
@@ -200,7 +210,30 @@ mod tests {
         }
         let found = exposures(&study);
         assert!(!found.contains(&Exposure::LargeMember));
-        assert_eq!(found.len(), 6);
+        assert_eq!(found.len(), 8);
+    }
+
+    #[test]
+    fn the_averages_of_a_few_are_only_exposed_by_an_average_of_organizations() {
+        let mut study = samples::study();
+        if let Analysis::Benchmark { measures } = &mut study.analysis {
+            measures[0].statistics = vec![Statistic::Organizations];
+        }
+        assert!(exposures(&study).contains(&Exposure::FewAverages));
+        if let Analysis::Benchmark { measures } = &mut study.analysis {
+            measures[0].statistics = vec![Statistic::Rows];
+        }
+        assert!(!exposures(&study).contains(&Exposure::FewAverages));
+    }
+
+    #[test]
+    fn every_study_says_that_one_organization_can_lie_about_its_data() {
+        let mut study = samples::study();
+        assert!(exposures(&study).contains(&Exposure::FalseCount));
+        if let Analysis::Benchmark { measures } = &mut study.analysis {
+            measures[0].statistics = vec![Statistic::Organizations];
+        }
+        assert!(exposures(&study).contains(&Exposure::FalseCount));
     }
 
     #[test]

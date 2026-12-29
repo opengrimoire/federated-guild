@@ -248,6 +248,25 @@ impl FileDraft {
         self.id == *study
     }
 
+    /// What this draft would send, when the person saw exactly this revision of the file of this study and nothing is open.
+    fn seen(&self, study: &ProposalId, revision: u32) -> Result<&Ready> {
+        if self.id != *study || self.revision != revision {
+            return Err(Fault::Changed);
+        }
+        self.reading.ready.as_ref().ok_or(Fault::Changed)
+    }
+
+    /// One page of the numbers that would leave this computer, before their protection.
+    pub(crate) fn planned_numbers(
+        &self,
+        study: &ProposalId,
+        revision: u32,
+        page: usize,
+    ) -> Result<NumbersPage> {
+        let ready = self.seen(study, revision)?;
+        Ok(NumbersPage::new(&self.study, &ready.numbers, page))
+    }
+
     /// Applies one answer and takes the new revision. After an error, everything is as before.
     pub(crate) fn answer(&mut self, answer: Answer, revision: u32) -> Result<()> {
         self.apply(answer)?;
@@ -387,8 +406,16 @@ impl FileDraft {
 }
 
 /// Reads a file of the person, but never more than the limit.
-fn read_file(path: &Path) -> Result<Vec<u8>> {
+///
+/// Only an ordinary file is read. A pipe or a device with the name of a file would make the program wait without end.
+pub(crate) fn read_file(path: &Path) -> Result<Vec<u8>> {
     use std::io::Read;
+    let is_file = std::fs::metadata(path)
+        .map_err(|_| Fault::FileAccess)?
+        .is_file();
+    if !is_file {
+        return Err(Fault::FileAccess);
+    }
     let file = std::fs::File::open(path).map_err(|_| Fault::FileAccess)?;
     let mut bytes = Vec::new();
     file.take(limits::FILE as u64 + 1)
@@ -498,12 +525,8 @@ impl App {
         page: usize,
     ) -> Result<NumbersPage> {
         let place = self.file.lock().await;
-        let draft = place
-            .as_ref()
-            .filter(|draft| draft.id == *study && draft.revision == revision);
-        let draft = draft.ok_or(Fault::Changed)?;
-        let ready = draft.reading.ready.as_ref().ok_or(Fault::Changed)?;
-        Ok(NumbersPage::new(&draft.study, &ready.numbers, page))
+        let draft = place.as_ref().ok_or(Fault::Changed)?;
+        draft.planned_numbers(study, revision, page)
     }
 
     /// Forgets the open file.
@@ -518,11 +541,8 @@ impl App {
     /// Fails when the person saw another revision, when the connection has open questions, or when the study does not accept the numbers. Then the file stays open.
     pub async fn approve(&self, study: &ProposalId, revision: u32) -> Result<()> {
         let mut place = self.file.lock().await;
-        let draft = place
-            .as_ref()
-            .filter(|draft| draft.id == *study && draft.revision == revision);
-        let draft = draft.ok_or(Fault::Changed)?;
-        let ready = draft.reading.ready.as_ref().ok_or(Fault::Changed)?;
+        let draft = place.as_ref().ok_or(Fault::Changed)?;
+        let ready = draft.seen(study, revision)?;
         let snapshot = Snapshot {
             sources: ready.prepared.sources.clone(),
             rows: ready.prepared.rows.clone(),
@@ -561,6 +581,22 @@ mod tests {
             Finding::UnknownTexts { count, .. } => Some(*count),
             _ => None,
         })
+    }
+
+    /// A pipe with the name of a table has no end, and a device has no size. Neither is opened.
+    #[cfg(unix)]
+    #[test]
+    fn attack_the_reader_with_a_pipe_and_a_device_in_place_of_a_file() {
+        let place = crate::testing::Folder::new();
+        let pipe = place.0.join("table.csv");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.is_ok_and(|status| status.success()));
+        for path in [pipe.as_path(), Path::new("/dev/zero"), place.0.as_path()] {
+            assert!(matches!(read_file(path), Err(Fault::FileAccess)));
+        }
+        let file = place.0.join("real.csv");
+        std::fs::write(&file, b"a,b\n").unwrap();
+        assert_eq!(read_file(&file).unwrap(), b"a,b\n");
     }
 
     #[test]

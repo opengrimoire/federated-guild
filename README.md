@@ -14,7 +14,7 @@ It is for administrators and analysts who have an Excel file, not a team of engi
 
 ## Try it
 
-`pnpm run demo` starts the app beside a local server and 19 simulated organizations, so that one person can see the complete path. [docs/try-it.md](docs/try-it.md) has the steps. Install the tools of [Development](#development) first.
+`cargo xtask demo` starts the app beside a local server and 19 simulated organizations, so that one person can see the complete path. [docs/try-it.md](docs/try-it.md) has the steps. Install the tools of [Development](#development) first.
 
 [docs/install.md](docs/install.md) explains the packages for Windows and Linux. [docs/run-a-server.md](docs/run-a-server.md) explains how to run a server.
 
@@ -30,12 +30,12 @@ It is for administrators and analysts who have an Excel file, not a team of engi
 
 ## Development
 
-You need Node 24, Rust, `uv`, `cargo-audit` and the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/). `rustup` installs the pinned version of Rust.
+Everything is Rust. You need Rust, `uv`, `cargo-audit` and the system libraries that [docs/install.md](docs/install.md) names for a build. `rustup` installs the pinned version of Rust.
 
 ```sh
-pnpm install
-pnpm run setup
-pnpm run validate
+cargo xtask setup
+cargo xtask validate
+cargo run -p federated-guild
 ```
 
 ## License

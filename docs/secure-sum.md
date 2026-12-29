@@ -20,7 +20,7 @@ Each member gets the identities of the others from the list that the administrat
 
 **What is not protected:**
 
-- **A member can send wrong numbers.** The protocol protects values, not their truth. This also applies to the first sum of a study, which counts the organizations of each cell. One member that helps the server can say that it has data in a cell where it has none, or send a count of 5. Then a cell with too few organizations can open. So the minimum of organizations for each cell holds against a server alone, and not against a server with a helper in the group.
+- **A member can send wrong numbers.** The protocol protects values, not their truth. This also applies to the first sum of a study, which counts the organizations of each cell. One member can say that it has data in a cell where it has none, or send a count of 5. It needs no help from the server. Then a cell with too few organizations can open, and the result of a cell with one honest organization shows the numbers of this one. So the minimum of organizations for each cell holds against a server alone, and not against a member that lies.
 - **Many members together.** The members see the data that proves the total. A coalition of `t` or more members can therefore open the others also without the server.
 - **Anybody can stop a sum.** A member that sends bad messages, or a server that sends none, makes it fail. A failure reveals no values.
 - **What the total says.** A correct total can still describe somebody. The disclosure rules in `guild-compute` decide which totals are allowed.

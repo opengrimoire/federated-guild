@@ -1,0 +1,50 @@
+[package]
+name = "federated-guild"
+description = "Desktop app to compare organizations without sharing raw data"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Example pages for images and for checks from outside. The app that ships does not have them.
+scenes = ["guild-app/examples"]
+
+[dependencies]
+dirs.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+guild-app.workspace = true
+guild-data.workspace = true
+guild-member.workspace = true
+guild-protocol.workspace = true
+guild-study.workspace = true
+jiff = { workspace = true, features = ["tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
+sys-locale.workspace = true
+tokio.workspace = true
+unicode-segmentation.workspace = true
+zeroize.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { workspace = true, features = ["wayland", "x11"] }
+
+[build-dependencies]
+serde_json.workspace = true
+
+# The icon of the program for Windows.
+[target.'cfg(windows)'.build-dependencies]
+embed-resource.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+guild-app = { workspace = true, features = ["examples"] }
+guild-lab.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_platform = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

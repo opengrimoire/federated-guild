@@ -16,9 +16,9 @@ The app has one signature, and it answers the only question that matters here: w
 ## What we do not do
 
 - Locks, shields, green check marks and other pictures that promise security. The app says what happens instead.
-- The words "anonymous", "guaranteed", "secure" or "audited". `pnpm run check:rules` finds them in the catalogs.
+- The words "anonymous", "guaranteed", "secure" or "audited". `cargo xtask rules` finds them in the catalogs.
 - Cards with one large number, cards inside cards, gradients, glows, colored shadows and large round corners. Space and a thin line are enough.
-- An icon beside each heading or menu entry. An icon is only for an action without room for a word.
+- An icon beside each heading. The tabs, the parts of the settings and some buttons have one, and a button with only an icon has a tooltip with its name.
 - Welcome messages, slogans, and pictures for an empty list.
 - Text that repeats what is visible, and a description under a heading.
 - Red and green for "worse" and "better". A higher number of days or a lower price is not good or bad by itself.
@@ -35,31 +35,56 @@ The app has one signature, and it answers the only question that matters here: w
 | Groups          | Who is in each group                      | The organizations, the server, and for the administrator the invitations and "Propose a study"                               |
 | Propose a study | A step for the administrator              | A template, the question, the categories, the periods, and at the side what each organization will send and what it will get |
 | History         | A record that a legal department can read | Each study with the numbers that left this computer, and an export                                                           |
-| Settings        |                                           | Language, theme, copy, version and licenses                                                                                  |
+| Settings        | A dialog over every page                  | Theme, zoom, text size, motion, language and notifications. Then the copy and the place of the data. Then version and licenses |
 
-The navigation has four words: Studies, Groups, History, Settings. The number of studies that need a decision stands beside "Studies".
+The navigation has three tabs in the title bar: Studies, Groups and History. Beside them, one icon changes the theme and another one opens the settings. The number of studies that need a decision stands beside "Studies".
+
+The list of studies has three parts in this order: "Your decision", "In progress" and "Ended". A part without studies is not there. A line has the name of the study, its months and its group on one side, and on the other side the sentence of its state, the reason of an end, and a problem with its server. In a narrow window the state stands below the name. The whole line opens the study, with the pointer or with Enter. A screen reader says the line as one button with all its texts.
+
+Without studies, the page says who proposes one. The administrator of a group with members gets the button "Propose a study". An organization that no group let in yet reads that it waits.
+
+The page of a new study starts with the list of the templates. A template fills the form with a question, a number and a category that a person can change. The form of each template stays as the person left it until the study goes to the group. The core looks at the study after each change, and each problem stands under its field. An empty field is a problem only after the person tried to propose the study, and then the first one gets the focus. What leaves and what everybody gets stands beside the form and stays visible while the form scrolls. In a narrow window it comes right before the button.
 
 ## The approval
 
 This is the most important screen. It answers these questions in this order, on one page without tabs:
 
 1. **What is asked?** The question, the periods and the categories, with the words of the study. Each number also says whether the administrator marked it as a price, a sale or a cost, because only these numbers have a delay.
-2. **Who asks and who takes part?** The administrator, the server and the name of each organization.
+2. **Who asks and who takes part?** The group, its server and the name of each organization. The administrator can be a person without an organization in the group, so there is no name for it.
 3. **What do I use?** The file and the column for each field. This stands above the line: it stays on this computer.
-4. **What leaves this computer?** The line, and under it the own numbers for each period and category, in orange. They are the numbers before the protection. The protected ones do not exist yet, because each computer makes them when the group is complete.
-5. **Who sees what?** The server sees only totals and counts of the group. The members see the result.
+4. **What leaves this computer?** The line, and under it the own numbers for each period and category, in orange. They are the numbers before the protection. The protected ones do not exist yet, because each computer makes them when the group is complete. The page shows 12 parts at a time, those with own data first. While a part with own data is not on the page yet, a sentence beside the approval says how many are missing. A part without enough data says "Not enough data", because a part with fewer rows than the minimum of the study leaves nothing else.
+5. **Who sees what?** The server sees who approves, who takes part and who stops, when and from which network address, the study, and the totals and counts of the group. It does not see the numbers of a member. The members see who takes part, how many approved and the result. The program of each member can also know which ones approved. The administrator sees every study of the group, who approved it and who takes part. It sees the result only when its own organization takes part. Its program signs the list of the ones that approved.
 6. **What can others still find out?** The limits that fit this study, in plain sentences. The full list is in [privacy.md](privacy.md).
 
-The button says "Approve and take part". The other one says "Do not take part". The approval signs the exact definition. The page can show that definition as text, one step deeper, with its identifier.
+The button says "Approve and take part". The other one says "Do not take part". The first one is there only when the file has no open question, and it works only while the numbers of exactly this file are on the page. When the file changed in the meantime, nothing is approved: the page says so and shows the new numbers. After "Go on to the decision" on the page of the file, this page opens at the line of the computer. A person who said no can decide again until the deadline.
+
+The approval signs the exact definition. The page can show that definition as text, one step deeper, with its identifier.
 
 ## Connecting a file
 
-- The app suggests the column of the date, of each field and of each category. The person sees each suggestion with examples from the file, and changes it with a list.
-- A question stands beside the thing that it is about, in one sentence with its possible answers. Questions about the whole file stand with the rows or with the way to read it.
-- "Go on to the decision" always works. While an answer is missing, it goes to the first open question, and the number of missing answers stands beside it.
+- The person chooses the file in the window of the system, or drops it anywhere on the page. More than one dropped file opens nothing, and the page says to drop only one. The page shows the name of the file and never its folder.
+- A file that the app cannot read leaves the file before open, with one sentence about the reason.
+- The first lines of the file stand in a table as they are in the file, with the line of the names in strong letters. A long text is cut and its tooltip has all of it. The table scrolls in both directions, and it draws only the columns that the window shows, so a file with hundreds of columns stays fast. The arrow keys go from cell to cell.
+- The system window for files has no filter by type, because the app explains each file that it cannot read. On Linux without `xdg-desktop-portal`, the page says that this package is missing.
+- The app suggests the column of the date, of each field and of each category. The person sees each suggestion with examples from the file, and changes it with a list. The columns that the app suggests come first in the list. A list stays empty when the app has no single suggestion.
+- Each thing that the study asks has one row: its name with its meaning and its unit, and the answer beside it. In a narrow window the answer stands below the name.
+- The date comes from one column, or from a column for each part: the year, the month and, if the file has it, the day. Nothing changes before the year and the month have a column.
+- A column of numbers has "Multiply by" for a column in another unit. The number counts when the person presses Enter or leaves the box. A text that is no positive number shows a sentence and changes nothing.
+- Only a field that the study adds can count each row as one. A category can also be the same for all rows.
+- A column without a name is "Column 3". Two columns with the same name show their number.
+- A finding stands beside the thing that it is about, in one sentence with its possible answers as buttons. A finding about the date, a field or a list of categories stands in its row. A finding about the rows stands under "Rows of your file", and one about the sheets or the shape of the table stands under "How the app reads it". A finding about something that the study does not ask stands with the rows, so no finding is hidden.
+- A finding that waits for the person has a warning sign. One that needs nothing has a quiet sign and quiet letters. One that the person confirmed has a check, and a screen reader says "You said that it is right".
+- After an answer, the finding usually disappears with its buttons. The focus then stays in the part of the page of that finding, so the next Tab goes on from there.
+- "Rows of your file" has the choices that the person made about totals and equal rows, so each one can be changed. It also has the columns by which the person leaves out rows, at most 10. Below, it counts the rows of the file, each reason to leave rows out, and the rows that the app uses.
+- "Go on to the decision" always works. While an answer is missing, it goes to the first open finding from the top of the page, and the number of missing answers stands beside it. A press while the app still sends an answer counts when the answer is back.
 - The app never leaves out or changes a value without a sentence about it. The page also shows how it reads decimal marks, dashes and dates.
 - Each answer counts at once, so there is no "Save".
-- A list that joins the texts of the file with the categories of the study shows each text once, with the number of rows only when the app counted them.
+- A list that joins the texts of the file with the categories of the study shows each text once, with the number of rows only when the app counted them. A column that leaves out rows has the same list, with "Use" and "Leave out".
+- A text keeps its line after its answer, so the person can change the answer. A new text goes to the end of the list.
+- The list shows 20 texts. "Show more" adds 20, and the focus goes to the first new line.
+- The app names at most 50 texts without an answer at a time. The others come when these have their answers.
+- "Leave out the ones without an answer" is there while more than one text has no answer. It also leaves out the texts that the app did not name yet.
+- In a place that is too narrow for the columns, the choice of a text stands below it.
 - The button goes back to the study, at the place with the exact numbers. Only that page has "Approve and take part".
 
 ## Words
@@ -87,17 +112,21 @@ The first column is the state in `guild-member`. Each state has one sentence and
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Proposed                 | "Decide by {date} ({time left})"                                                                                                 | Connect a file and approve                                 |
 | Proposed, after the date | "The time to decide ended on {date}"                                                                                             | None                                                       |
+| Open | "{n} of {invited} organizations are ready". Only for an administrator without an own organization in the group | None. "Start now" when enough are ready, or "Withdraw the study" |
 | Declined                 | "You do not take part"                                                                                                           | Decide again, while there is time                          |
-| Approved                 | "You approved. {n} of {invited} organizations are ready"                                                                         | None. For the administrator: "Start" when enough are ready |
+| Approved                 | "You approved. {n} of {invited} organizations are ready"                                                                         | Stop taking part. For the administrator: "Start now" when enough are ready, or "Withdraw the study"|
 | Left out                 | "The study started without your organization"                                                                                    | None                                                       |
 | Elsewhere                | "Your organization took part from another computer, or before this one came back from a copy. This computer has no record of it" | None                                                       |
 | Running                  | "The computers are working on it. Keep the app open"                                                                             | Stop taking part                                           |
-| Stopped                  | "Your organization stopped", with the reason of the next table                                                                   | None                                                       |
+| Stopped                  | "Your organization stopped", or "The app took your organization out" when the app did it, with the reason of the next table                                                                   | None                                                       |
 | Done                     | "Result with {n} organizations"                                                                                                  | Open                                                       |
-| Failed                   | "There is no result", with the reason of the next table                                                                          | None. For the administrator: propose it again              |
+| Finished | "The organizations have the result". Only for an administrator without an own organization in the group | None |
+| Failed                   | "There is no result", with the reason of the next table                                                                          | None             |
 | Expired                  | "The result is not available any more. Your computer was off for too long"                                                       | None                                                       |
 
 While a person can only wait, the page also says what happens next: when the study starts and with how many organizations, what the computers do now, and how long the computers that are off have to come back. A study that every organization approved starts by itself, and the page says so. It says how many organizations are ready and not which ones are missing, so that the page puts no pressure on anybody to take part.
+
+To start a study, to stop taking part in it and to withdraw it are final, so each one asks once more. The question says what happens then, with the numbers of that moment: how many organizations are ready, that the others stay out, and that numbers which already left can still count. A problem stays in the question. The question goes away when the study moves on by itself.
 
 | Reason                      | Sentence                                                                                                                                                              |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -153,7 +182,7 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 
 ## Results
 
-- Each number of the group stands beside the number of the person, in orange. The number of organizations is always visible.
+- Each number of the group stands beside the number of the person. In a chart the own number is orange. In the totals above a chart it has the color of the text, with an orange mark beside its name. The number of organizations is always visible.
 - The position of the organization is calculated on the device. The app shows the difference with the group, and does not show a rank, because the group does not know one.
 - A hidden cell says "Too few participants". It never shows how many there were.
 - A chart has one unit, one axis and at most two series: the group and the person. Several categories get several charts with the same axis, not more colors. The parts with numbers of the person come first, and the rest have their own title and their own axis. If not, a large part of others would make the line of the person flat.
@@ -167,72 +196,80 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 
 ## Copy
 
-- The app offers a copy at once after the first group, and again when a study ended after the last copy. The offer is one sentence and one button, and it never stops the person.
-- The key of the copy is shown once. Its window belongs to the app and not to a page, so nothing behind it can close it. Escape does not close it. A person who closes it without a copy of the key gets one warning, and can then close it, because the key can also be on paper.
+- The app offers a copy at once after the first group, and again when a study ended after the last copy. The offer is at most two sentences and one button, and it never stops the person.
+- The key of the copy is shown once. Its window belongs to the app and not to a page, so nothing behind it can close it. Escape does not close it. A person who closes it without a copy of the key gets one warning, and can then close it, because the key can also be on paper. Closing the app is the same act: the app stays open once and shows that warning.
 - The app can go on from a copy at the start, and also when its data has no key any more.
-- The app writes text to the clipboard. Without permission for the clipboard it tries the older command of the page. If that fails too, it selects the text, and says which keys copy it.
+- An invitation and the key of a copy stand in a field that nobody can change, with the button "Copy". The button writes the whole text to the clipboard of the system and says "Copied" for 3 seconds. The keyboard copies the selected part of the text.
 - The app can go on from a copy only when the data has no key, has another key or is damaged. It never replaces data that a newer version wrote.
 
 ## Closing the window
 
-An approved study needs the computer. When the person closes the window during such a study, the app says so and offers two actions: "Keep it open in the background", which makes the window small, and "Close". Without such a study the window closes at once.
+An approved study needs the computer. When the person closes the window during such a study, the app says so and offers two actions: "Keep it open in the background", which makes the window small, and "Close". The key to go back and a press outside take the question away, and the window stays. Without such a study the window closes at once.
 
 ## Color
 
-Components use the names and never a value. The values are in `apps/client/src/lib/styles/tokens.css`. A test checks their contrast.
+The code of a control uses the names and never a value. The values are in `apps/desktop/src/theme.rs`, one set for the light theme and one for the dark theme.
 
-| Token                      | Use                                                          |
-| -------------------------- | ------------------------------------------------------------ |
-| `frame`                    | Navigation and the area around the page                      |
-| `surface`                  | The page                                                     |
-| `raised`                   | Menus, dialogs and fields                                    |
-| `hover`                    | The row or control under the pointer, never a selected state |
-| `scrim`                    | Over the page, behind a dialog                               |
-| `rule`, `rule-strong`      | Thin lines, and the borders of controls                      |
-| `text`, `text-2`, `text-3` | Main text, labels, notes                                     |
-| `accent`, `on-accent`      | Main button, links, focus, the current place                 |
-| `own`, `own-soft`          | Only the numbers of this organization                        |
-| `group`, `group-soft`      | The group in a chart: average and spread                     |
-| `problem`                  | The mark of an error, never a whole sentence                 |
+| Token | Use |
+| --- | --- |
+| `frame`, `frame_hover` | The title bar, and a control of it under the pointer |
+| `surface` | The page, and the tab of the page |
+| `raised` | Menus and tooltips |
+| `dialog`, `inset` | A dialog, and the area behind the parts of the settings |
+| `button`, `key` | A small button beside a control, and a key of a shortcut |
+| `hover` | The row or control under the pointer, an open list, and the chosen part of the settings |
+| `scrim`, `shadow` | Over the page behind a dialog, and the shadow of the window |
+| `rule`, `rule_strong` | Thin lines, and the borders of controls |
+| `text`, `text_2`, `text_3` | Main text, labels, and notes and examples |
+| `thumb`, `thumb_hover` | The scrollbar, and the same under the pointer |
+| `accent`, `on_accent` | The main button, a switch that is on, and the edge of the chosen value |
+| `close`, `on_close` | The button that closes the window, under the pointer |
+| `select`, `selection` | The focus of the keyboard and the mark of the studies to decide, and the area behind selected text |
+| `own` | Only the numbers of this organization |
+| `group`, `group_soft` | The group in a chart: average and spread |
+| `problem` | The mark of an error, and the sentence of an error under its field. Never a paragraph |
 
-Text has a contrast of at least 4.5 with every background that it can have. Borders of controls, marks and lines of charts have at least 3. A color is never the only difference: the numbers of the person also have the name "You", and their mark in a chart has another shape.
+A test checks the contrast in both themes. Text has at least 4.5 with the backgrounds on which it stands. The borders of controls, the focus and the colors of a chart have at least 3. The test does not check thin lines, the scrollbar, disabled controls and the names of the tabs that are not open. A color is never the only difference: the numbers of the person also have the name "You", and their mark in a chart has another shape.
 
-There is a light and a dark theme. The app follows the system until the person chooses one.
+The app follows the light or dark theme of the system until the person chooses one.
 
 ## Type and space
 
-One family, Source Sans 3, is part of the app. Weight and space make the hierarchy. All sizes use `rem`, so the text size of the system works.
+One family, Source Sans 3, is part of the app. Weight and space make the hierarchy. All sizes follow the zoom of the app and the text size of the system. The zoom goes from 50% to 200%. The setting "Text size" changes only the text, from 85% to 130%.
 
 | Role                       | Size and line in px | Weight |
 | -------------------------- | ------------------- | ------ |
 | Question of a study        | 24 / 31             | 600    |
 | Title of a page            | 20 / 26             | 600    |
 | Section                    | 16 / 22             | 600    |
-| Body, table, field, button | 15 / 22             | 400    |
-| Note, unit, axis           | 13 / 18             | 400    |
+| Body, table, field, button | 14 / 20             | 400    |
+| Note, unit, axis           | 12.5 / 16           | 400    |
 
-- The body is a little larger than in a tool for professionals, because people read sentences here before they decide.
-- Prose is at most 68 characters wide.
-- Space has steps of 4 px. Related things are close, and separate things are clearly apart.
-- Controls are 34 px high, and 44 px for a finger. Corners are 4 px, and 6 px on floating surfaces. Only floating surfaces have a shadow.
+- Prose is at most 480 px wide.
+- Related things are close, and separate things are clearly apart.
+- Controls are 32 px high, and 28 px when they are small. The answers to a question are at least 48 px high.
+- Corners are 6 px on controls and tooltips, 8 px on menus and at the top of the page, and 12 px on dialogs and the window.
+- The window, menus, tooltips and dialogs have a shadow. In the page, only the key of a shortcut has a very small one.
 - Digits have equal width in a table and align right. A table says its unit once, above it.
-- Motion takes 120 ms, and does not exist when the system asks for less motion.
+- Only the scrolling moves. A setting turns it off.
 
 ## Window and behavior
 
-- The smallest window is 800 by 560. The layout works down to 480 px of width and with text at 200%. Without room for the navigation, a menu button opens it.
-- Everything works with the keyboard. A text field has no outline on focus, because the cursor shows it. Everything else has one of 2 px for the keyboard only.
-- Menus and dialogs close with Escape and give the focus back.
-- Loading shows nothing for 200 ms, and then the shape of the content. Each load ends: with content, with an empty state, or with an error and "Try again".
-- A pending button keeps its label and its width.
+- The first window is 1280 by 800, and the smallest one is 800 by 560. A smaller screen makes it smaller. The app opens again at its last place.
+- The layout works down to 480 px of width and with a zoom of 200%. The title bar has no menu button. Without room for the names, the tabs show only their icons, and a dot takes the place of the number of studies.
+- Everything works with the keyboard. A text field has no outline on focus, because the cursor shows it. On everything else, the edge of 1 px takes the color `select`, for the keyboard only.
+- Menus and dialogs close with Escape and give the focus back. The key of a copy is the exception.
+- Loading shows nothing for 500 ms, and then a short text such as "Loading". Each load ends: with content, with an empty state, or with an error. The error has "Try again" when another try can help.
+- A pending button keeps its width. Its label says "Loading".
 - An action that cannot be undone asks once, in a dialog of the app that says what will happen. Its button has the verb, never "OK".
-- The window asks for attention in the list of the system only when a person has something to do: a new study to decide, or a result. There are no other notifications.
-- Text and numbers can be selected.
+- The app tells a person who looks at another program only when that person has something to do: a new study to decide, or a result. The window asks for attention in the list of the system, where the system can do that. The system also shows a notification, which names no study, no group and no organization. A setting turns the notifications off. A press on a notification opens the study, or the list when it is about more than one study. What is in the app at its start is no news.
+- A person can copy a field, an invitation, the key of a copy, the exact definition of a study and the cells of a table. Other text of a page cannot be selected, because GPUI 0.3.0 has no selection for text that is not in a field.
 
 ## Looking at the result
 
-Nobody can judge a screen from its code.
+Nobody can judge a screen from its code. An example state of the app is a scene, and `apps/desktop/src/scenes.rs` has all of them.
 
-- `pnpm run shots` saves each screen of `apps/client/tests/browser/screens.ts` by width, theme and language, and with text at 200%.
-- `pnpm run shots:app` opens the real app on a virtual display and saves one image.
-- `pnpm run app` opens the app. `/src/dev/parts.html` of the development server shows all the controls.
+- `cargo xtask shots` saves an image of each scene in `target/shots`, by width, theme and language, and with a zoom of 200%. It works only on Linux. `cargo xtask shots NAME` saves the images of one scene.
+- `cargo run -p federated-guild` opens the app.
+- `cargo run -p federated-guild --features scenes -- --scene controls` opens the scene with all the controls. Another name opens another scene.
+- `cargo xtask demo` opens the app beside a local server and 19 simulated organizations.

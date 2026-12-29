@@ -1,0 +1,666 @@
+//! The file that a person connects, the choices about it, and the answers of the core.
+
+use std::collections::{BTreeMap, VecDeque};
+
+use gpui::{
+    App, Context, Div, EventEmitter, ExternalPaths, FocusHandle, FontWeight, IntoElement,
+    ParentElement, Render, Role, SharedString, Stateful, Styled, Task, Window, div, prelude::*,
+};
+use guild_app::{Answer, Fault, FileView, ProposalId, StudyPage};
+
+use super::columns::Columns;
+use super::date::Parts;
+use super::findings::{Found, Place, is_open};
+use super::joins::{Lists, Of};
+use super::number::FactorField;
+use super::reading::reading;
+use super::rows::rows;
+use super::sources::sources;
+use crate::parts::button::{Button, Look};
+use crate::parts::cut::cut;
+use crate::parts::doing::Doing;
+use crate::parts::focus::reveal;
+use crate::parts::heading::section;
+use crate::parts::late::Late;
+use crate::parts::news::news;
+use crate::parts::problem::problem;
+use crate::parts::said::said;
+use crate::parts::style::TextStyles;
+use crate::texts::{common, faults, file, language};
+use crate::theme::{theme, u};
+use crate::work::{Chosen, Loaded, NoDialog, Work, choose_file};
+
+/// The answer for the core. It gets the file as it is when its turn comes, because the choice before can change everything.
+type Make = Box<dyn FnOnce(&FileView) -> Option<Answer>>;
+
+/// One choice of the person.
+struct Choice {
+    answer: Make,
+    /// The list whose texts without an answer the choice leaves out. The core names only the first ones of many, so the choice comes again for the next ones.
+    again: Option<Of>,
+}
+
+/// The file has everything that the study asks for, and the person goes on to the decision.
+pub struct Connected;
+
+/// The page of the connection for one study.
+pub struct FilePage {
+    study: ProposalId,
+    /// The file that the core has open for the study. The person sees nothing of the page before the core says whether it has one.
+    file: Loaded<Option<FileView>>,
+    /// What the study asks for.
+    asked: Loaded<StudyPage>,
+    /// The dialog of the system is open.
+    choosing: Option<Task<()>>,
+    has_no_dialog: bool,
+    /// The person dropped more than one file.
+    has_too_many: bool,
+    opening: Doing,
+    /// The choices that wait for their turn. The core gets one at a time.
+    choices: VecDeque<Choice>,
+    is_answering: bool,
+    /// Why the last choice failed.
+    fault: Option<Fault>,
+    /// It counts the files, so the answer about an older file changes nothing.
+    opened: u32,
+    /// The parts of the date that the person chooses, while the core cannot use them yet.
+    pub(super) parts: Option<Parts>,
+    /// The place for the factor of each field that has a column, by the identifier of the field.
+    pub(super) factors: BTreeMap<String, FactorField>,
+    /// The focus of the first finding that waits for the person.
+    pub(super) open: FocusHandle,
+    /// The focus of each part of the page. An answer can remove the control that gave it, and then the focus stays in its part.
+    places: BTreeMap<Place, FocusHandle>,
+    /// The person wants to go on, and some choices still wait for the core.
+    goes_on: bool,
+    /// What the page remembers about each list of texts of the file.
+    pub(super) lists: Lists,
+    /// The list whose texts the answer that the core works on leaves out, and the first of these texts.
+    leaving: Option<(Of, String)>,
+}
+
+impl Choice {
+    /// The choice that leaves out the texts of a list that have no answer.
+    fn leaves(of: Of) -> Self {
+        let list = of.clone();
+        Self {
+            answer: Box::new(move |file| list.leave_out(file)),
+            again: Some(of),
+        }
+    }
+}
+
+impl EventEmitter<Connected> for FilePage {}
+
+impl FilePage {
+    pub fn new(study: ProposalId, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut page = Self {
+            study,
+            file: Loaded::Waiting,
+            asked: Loaded::Waiting,
+            choosing: None,
+            has_no_dialog: false,
+            has_too_many: false,
+            opening: Doing::default(),
+            choices: VecDeque::new(),
+            is_answering: false,
+            fault: None,
+            opened: 0,
+            parts: None,
+            factors: BTreeMap::new(),
+            open: cx.focus_handle(),
+            places: BTreeMap::new(),
+            goes_on: false,
+            lists: Lists::default(),
+            leaving: None,
+        };
+        page.load(window, cx);
+        page.ask(window, cx);
+        page
+    }
+
+    /// The file that the person sees.
+    pub fn file(&self) -> Option<&FileView> {
+        self.file.ready().and_then(Option::as_ref)
+    }
+
+    /// Whether the page waits for the core or for the dialog of the system.
+    pub fn is_busy(&self) -> bool {
+        self.choosing.is_some() || self.opening.is_running()
+    }
+
+    /// Asks the core for the file that it has open.
+    fn load(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let study = self.study;
+        let answer = cx
+            .global::<Work>()
+            .run(move |core| async move { Ok(core.file(&study).await) });
+        cx.spawn_in(window, async move |page, cx| {
+            let answer = answer.await;
+            // The page or the window can be closed.
+            let _ = page.update_in(cx, |page, window, cx| {
+                match answer {
+                    Ok(Some(file)) => page.take(file, window, cx),
+                    Ok(None) if page.file().is_none() => page.file = Loaded::Ready(None),
+                    // A file that came in the meantime is newer than this answer.
+                    Ok(None) => {}
+                    Err(fault) => page.file = Loaded::Fault(fault),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Asks the core what the study asks for.
+    fn ask(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let study = self.study;
+        let answer = cx
+            .global::<Work>()
+            .run(move |core| async move { core.study(&study).await });
+        cx.spawn_in(window, async move |page, cx| {
+            let answer = answer.await;
+            let _ = page.update(cx, |page, cx| {
+                page.asked = answer.into();
+                if let Loaded::Ready(asked) = &page.asked {
+                    let places = Place::all(&asked.content).into_iter();
+                    page.places = places.map(|place| (place, cx.focus_handle())).collect();
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Keeps a view of the file, unless the page already has a newer one.
+    fn take(&mut self, file: FileView, window: &mut Window, cx: &mut Context<Self>) {
+        if self.file().is_some_and(|now| now.revision >= file.revision) {
+            return;
+        }
+        // The core has the parts now, so the page does not need its own.
+        let chosen = self.parts.as_ref().and_then(Parts::source);
+        if chosen.is_some() && chosen == file.mapping.date {
+            self.parts = None;
+        }
+        self.lists.follow(&file, cx);
+        self.file = Loaded::Ready(Some(file));
+        self.arrange_factors(window, cx);
+    }
+
+    /// Opens the dialog of the system for a file.
+    pub fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_busy() {
+            return;
+        }
+        let answer = choose_file(cx);
+        self.choosing = Some(cx.spawn_in(window, async move |page, cx| {
+            let answer = answer.await;
+            let _ = page.update_in(cx, |page, window, cx| {
+                page.choosing = None;
+                page.chosen(answer, window, cx);
+            });
+        }));
+        cx.notify();
+    }
+
+    fn chosen(
+        &mut self,
+        answer: Result<Option<Chosen>, NoDialog>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.has_no_dialog = answer.is_err();
+        if let Ok(Some(file)) = answer {
+            self.open(&file, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Takes the files that the person dropped on the window.
+    pub fn dropped(&mut self, files: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
+        let file = Chosen::dropped(files);
+        self.has_too_many = file.is_none();
+        if let Some(file) = file {
+            self.open(&file, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Reads a file. A file that the core cannot read leaves the one before in its place.
+    pub fn open(&mut self, file: &Chosen, window: &mut Window, cx: &mut Context<Self>) {
+        // The person found a way to give a file, so what the dialog could not do is old.
+        self.has_no_dialog = false;
+        self.has_too_many = false;
+        if !self.opening.begin() {
+            return;
+        }
+        Doing::waits(
+            |page: &mut Self| &mut page.opening,
+            cx.global::<Work>().open_file(self.study, file),
+            |page, file, window, cx| {
+                // The choices were about the file before.
+                page.choices.clear();
+                page.goes_on = false;
+                page.parts = None;
+                // A factor that the person wrote was for the file before.
+                page.factors.clear();
+                page.fault = None;
+                page.lists = Lists::default();
+                page.leaving = None;
+                page.opened += 1;
+                page.take(file, window, cx);
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Sends a choice of the person to the core, after the choices that still wait.
+    pub fn answer(
+        &mut self,
+        choice: impl FnOnce(&FileView) -> Option<Answer> + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.choices.push_back(Choice {
+            answer: Box::new(choice),
+            again: None,
+        });
+        self.send(window, cx);
+    }
+
+    /// Leaves out every text of a list that has no answer.
+    pub(super) fn leave_others(&mut self, of: Of, window: &mut Window, cx: &mut Context<Self>) {
+        // The button goes away with the last text.
+        if let Some(focus) = self.places.get(&of.place()) {
+            window.focus(focus, cx);
+        }
+        self.choices.push_back(Choice::leaves(of));
+        self.send(window, cx);
+    }
+
+    /// Leaves out the next texts of a list, if the answer before brought other ones. The same first text means that the answer changed nothing.
+    fn leave_next(&mut self, of: Of, last: &str) {
+        let first = self.file().and_then(|file| of.first_open(file));
+        if first.is_some_and(|first| first != last) {
+            self.choices.push_front(Choice::leaves(of));
+        }
+    }
+
+    /// Sends a choice that a control of one part of the page gave. The answer can remove that control, so the focus goes to the part.
+    pub(super) fn answer_at(
+        &mut self,
+        place: &Place,
+        choice: impl FnOnce(&FileView) -> Option<Answer> + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(focus) = self.places.get(place) {
+            window.focus(focus, cx);
+        }
+        self.answer(choice, window, cx);
+    }
+
+    /// Goes on to the decision, or to the first finding that waits for the person.
+    pub fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The choices that wait can change what is open.
+        self.goes_on = self.is_answering || !self.choices.is_empty();
+        // The page still shows the file before, and nobody saw the new one.
+        if self.goes_on || self.opening.is_running() {
+            return;
+        }
+        let Some(file) = self.file() else {
+            return;
+        };
+        if file.is_ready {
+            cx.emit(Connected);
+        } else if file.findings.iter().any(is_open) {
+            window.focus(&self.open, cx);
+            reveal(cx);
+        }
+    }
+
+    /// A part of the page below the first one, with its name.
+    pub(super) fn part(
+        &self,
+        id: &'static str,
+        name: &'static str,
+        place: &Place,
+        cx: &App,
+    ) -> Stateful<Div> {
+        div()
+            .id(id)
+            .role(Role::Group)
+            .aria_label(name)
+            .mt(u(32.0))
+            .when_some(self.places.get(place), |part, focus| {
+                part.track_focus(focus)
+            })
+            .child(section(name, cx))
+    }
+
+    /// The focus of one part of the page.
+    pub(super) fn place(&self, place: &Place) -> Option<&FocusHandle> {
+        self.places.get(place)
+    }
+
+    /// Sends the next choice, if the core does not work on one.
+    fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_answering {
+            return;
+        }
+        let (revision, answer, leaving) = loop {
+            let Some(choice) = self.choices.pop_front() else {
+                return;
+            };
+            let Some(file) = self.file() else {
+                self.choices.clear();
+                return;
+            };
+            if let Some(answer) = (choice.answer)(file) {
+                let first = |of: Of| Some((of.first_open(file)?, of));
+                let leaving = choice.again.and_then(first);
+                break (file.revision, answer, leaving);
+            }
+        };
+        self.leaving = leaving.map(|(first, of)| (of, first));
+        let (study, opened) = (self.study, self.opened);
+        let answer = cx
+            .global::<Work>()
+            .run(move |core| async move { core.answer(&study, revision, answer).await });
+        self.is_answering = true;
+        self.fault = None;
+        // The person went on with the file that is here, so why another one did not open is old.
+        self.opening.forget();
+        cx.spawn_in(window, async move |page, cx| {
+            let answer = answer.await;
+            let _ = page.update_in(cx, |page, window, cx| {
+                page.is_answering = false;
+                page.answered(answer, opened, window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn answered(
+        &mut self,
+        answer: Result<FileView, Fault>,
+        opened: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let leaving = self.leaving.take();
+        match answer {
+            Ok(file) => {
+                self.take(file, window, cx);
+                if let Some((of, last)) = leaving {
+                    self.leave_next(of, &last);
+                }
+            }
+            // The core has another state than the page, so the choices that wait are about something old.
+            Err(Fault::Changed) if opened == self.opened => {
+                self.choices.clear();
+                self.goes_on = false;
+                self.load(window, cx);
+            }
+            Err(fault) if opened == self.opened => {
+                self.choices.clear();
+                self.goes_on = false;
+                self.fault = Some(fault);
+            }
+            // The fault is about the file before.
+            Err(_) => {}
+        }
+        self.send(window, cx);
+        if self.goes_on {
+            self.next(window, cx);
+        }
+    }
+
+    /// The sentence about what went wrong, if something did.
+    fn trouble(&self, cx: &Context<Self>) -> Option<SharedString> {
+        let language = language(cx);
+        if self.has_no_dialog {
+            return Some(file::no_dialog(language).into());
+        }
+        if self.has_too_many {
+            return Some(file::one_file(language).into());
+        }
+        let fault = match (&self.file, &self.asked) {
+            (Loaded::Fault(fault), _) | (_, Loaded::Fault(fault)) => Some(fault),
+            _ => None,
+        };
+        let fault = self.opening.fault().or(self.fault.as_ref()).or(fault);
+        fault.map(|fault| faults::fault(language, fault).into())
+    }
+}
+
+impl Render for FilePage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let language = language(cx);
+        let colors = theme(cx);
+        let is_known = !matches!(self.file, Loaded::Waiting);
+        let file = self.file();
+        let label = if file.is_some() {
+            file::other(language)
+        } else {
+            file::open(language)
+        };
+        let button = Button::new("choose-file", label)
+            .look(if file.is_some() {
+                Look::Quiet
+            } else {
+                Look::Main
+            })
+            .busy(common::loading(language), self.is_busy())
+            .on_press(cx.listener(|page, _, window, cx| page.choose(window, cx)));
+        let name = file.map(|file| {
+            div()
+                .min_w_0()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(cut("file-name", file.name.clone()))
+        });
+        let top = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_x(u(16.0))
+            .gap_y(u(8.0))
+            .min_w_0()
+            .children(name)
+            .child(button);
+        let hint = file.is_none().then(|| {
+            div()
+                .note()
+                .text_color(colors.text_2)
+                .child(said(file::kinds(language)))
+                .child(said(file::drop(language)))
+        });
+        let trouble = self.trouble(cx).map(|text| problem(text, cx));
+        let asked = file.zip(self.asked.ready());
+        let content = asked.map(|(file, asked)| {
+            let this = cx.entity();
+            let found = Found::new(file, &asked.content);
+            let columns = Columns::new(file, language);
+            let sources = sources(&found, &columns, self, &this, window, cx);
+            let read = found.show(&Place::Reading, self, &this, cx);
+            let open = found.open();
+            let missing = (open > 0).then(|| file::missing(language, open).into());
+            let next = Button::new("next", file::next(language))
+                .look(Look::Main)
+                .on_press(cx.listener(|page, _, window, cx| page.next(window, cx)));
+            let end = div()
+                .mt(u(32.0))
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap_x(u(16.0))
+                .gap_y(u(8.0))
+                .child(next)
+                .child(news("missing", missing).text_color(colors.text_2));
+            div()
+                .mt(u(16.0))
+                .child(section(file::connection(language), cx))
+                .child(sources)
+                .child(rows(file, &found, &columns, self, &this, cx))
+                .child(
+                    self.part("reading", file::reading(language), &Place::Reading, cx)
+                        .children(read.map(|read| read.mb(u(16.0))))
+                        .child(reading(file, &this, cx)),
+                )
+                .child(end)
+        });
+        // The study can come after the file.
+        let is_late = file.is_some() && matches!(self.asked, Loaded::Waiting);
+        let late = is_late.then(|| Late::new("asked", common::loading(language)).in_line());
+        div()
+            .flex()
+            .flex_col()
+            .gap(u(12.0))
+            .body()
+            .map(|page| {
+                if is_known {
+                    page.child(top).children(hint)
+                } else {
+                    page.child(Late::new("file", common::loading(language)).in_line())
+                }
+            })
+            .children(trouble)
+            .children(late)
+            .children(content)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Entity, TestAppContext, VisualTestContext};
+    use guild_app::Preferences;
+    use guild_data::{Dash, DateOrder, DateSource, Header, Keep, Mark, NumberSource};
+
+    use super::*;
+    use crate::file::date::source_column;
+    use crate::file::findings::about_table;
+    use crate::file::number::{column_of, number_column};
+    use crate::scenes::{Example, PICTURE, SALES, Start};
+    use crate::testing::dress;
+
+    #[gpui::test]
+    fn a_system_without_a_window_for_files_does_not_stay_silent(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dress(cx);
+            cx.set_global(
+                Work::example(Example::new(Start::Usual, Preferences::default())).unwrap(),
+            );
+        });
+        let (page, cx) =
+            cx.add_window_view(|window, cx| FilePage::new(Example::undecided(), window, cx));
+        cx.run_until_parked();
+        page.update_in(cx, |page, window, cx| {
+            page.chosen(Err(NoDialog), window, cx);
+            assert_eq!(
+                page.trouble(cx).as_deref(),
+                Some(file::no_dialog(language(cx)))
+            );
+            page.chosen(Ok(None), window, cx);
+            assert_eq!(page.trouble(cx), None);
+        });
+    }
+
+    /// The page alone in a window, with the invented file of a shop.
+    fn with_sales(cx: &mut TestAppContext) -> (Entity<FilePage>, &mut VisualTestContext) {
+        cx.update(|cx| {
+            dress(cx);
+            cx.set_global(
+                Work::example(Example::new(Start::Usual, Preferences::default())).unwrap(),
+            );
+        });
+        let (page, cx) =
+            cx.add_window_view(|window, cx| FilePage::new(Example::undecided(), window, cx));
+        cx.run_until_parked();
+        open(&page, SALES, cx);
+        (page, cx)
+    }
+
+    fn open(page: &Entity<FilePage>, name: &str, cx: &mut VisualTestContext) {
+        page.update_in(cx, |page, window, cx| {
+            page.open(&Chosen::example(name), window, cx);
+        });
+        cx.run_until_parked();
+    }
+
+    fn file(page: &Entity<FilePage>, cx: &VisualTestContext) -> FileView {
+        page.read_with(cx, |page, _| page.file().cloned()).unwrap()
+    }
+
+    #[gpui::test]
+    fn the_problem_of_a_new_file_takes_the_place_of_the_one_of_the_dialog(cx: &mut TestAppContext) {
+        let (page, cx) = with_sales(cx);
+        page.update_in(cx, |page, window, cx| {
+            page.chosen(Err(NoDialog), window, cx);
+        });
+        // The person drops a file that is no table.
+        open(&page, PICTURE, cx);
+        page.update_in(cx, |page, _, cx| {
+            let trouble = page.trouble(cx);
+            assert!(trouble.is_some());
+            assert_ne!(trouble.as_deref(), Some(file::no_dialog(language(cx))));
+        });
+    }
+
+    #[gpui::test]
+    fn a_choice_about_a_number_is_only_for_the_column_that_the_person_saw(cx: &mut TestAppContext) {
+        let (page, cx) = with_sales(cx);
+        let seen = file(&page, cx);
+        let before = number_column(&seen, "clients").cloned().unwrap();
+        let columns = seen.columns.iter().map(|view| &view.column);
+        let other = columns.clone().find(|column| **column != before);
+        let other = NumberSource::column(other.unwrap().clone());
+        let source = Some(other.clone());
+        page.update_in(cx, |page, window, cx| {
+            // The first choice is still on its way when the person makes the second one.
+            let field = "clients".to_owned();
+            page.answer(move |_| Some(Answer::Field { field, source }), window, cx);
+            let comma = |mark: &mut Option<Mark>, _: &mut Option<Dash>| *mark = Some(Mark::Comma);
+            page.read_number("clients".to_owned(), comma, window, cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(column_of(&file(&page, cx), "clients"), Some(&other));
+    }
+
+    #[gpui::test]
+    fn a_choice_about_the_date_is_only_for_the_column_that_the_person_saw(cx: &mut TestAppContext) {
+        let (page, cx) = with_sales(cx);
+        let seen = file(&page, cx);
+        let before = seen.mapping.date.as_ref().and_then(source_column).cloned();
+        let columns = seen.columns.iter().map(|view| &view.column);
+        let other = columns
+            .clone()
+            .find(|column| Some(*column) != before.as_ref());
+        let other = DateSource::Column {
+            column: other.unwrap().clone(),
+            order: None,
+        };
+        let source = Some(other.clone());
+        page.update_in(cx, |page, window, cx| {
+            page.answer(move |_| Some(Answer::Date { source }), window, cx);
+            page.choose_order(DateOrder::YearFirst, window, cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(file(&page, cx).mapping.date, Some(other));
+    }
+
+    #[gpui::test]
+    fn a_choice_about_rows_is_only_for_the_table_that_the_person_saw(cx: &mut TestAppContext) {
+        let (page, cx) = with_sales(cx);
+        let seen = file(&page, cx);
+        let answer = Answer::EqualRows { keep: Keep::Keep };
+        let choice = about_table(&seen, answer.clone());
+        assert_eq!(choice(&seen), Some(answer));
+        // The person chose another way to read the file, and it has other rows.
+        let mut other = seen.clone();
+        other.mapping.choices.header = Some(Header::None);
+        assert_eq!(choice(&other), None);
+    }
+}

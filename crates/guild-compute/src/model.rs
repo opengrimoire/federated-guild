@@ -188,7 +188,7 @@ pub(crate) fn fit(
         .unwrap_or_else(|| solve(10_f64.powf(f64::from(*PENALTY_STEPS.end()) / 4.0))),
     };
 
-    let noise = (rows > chosen.freedom).then(|| chosen.residual * rows / (rows - chosen.freedom));
+    let noise = (rows > chosen.freedom).then_some(chosen.residual * rows / (rows - chosen.freedom));
     let target_size = design.target_scale().half_range;
     let coefficients: Vec<Coefficient> = columns
         .into_iter()

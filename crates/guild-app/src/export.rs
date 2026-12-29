@@ -1,10 +1,14 @@
 //! Files that a person can open in another program or keep as a record.
 
-use std::path::{Path, PathBuf};
+use std::fs::OpenOptions;
+use std::io::{ErrorKind, Write};
+use std::path::Path;
 
 use guild_compute::Sums;
+use guild_secagg::system_random;
 use guild_study::{Field, Study};
 use jiff::Timestamp;
+use rand_core::Rng;
 use serde::Deserialize;
 
 use crate::numbers::{compare, fields, part};
@@ -13,8 +17,13 @@ use guild_protocol::ProposalId;
 
 /// With this mark, spreadsheets read the letters of the file correctly.
 const MARK: &str = "\u{feff}";
+/// The rights of an exported file where the system has such rights: only its owner reads and writes it.
+#[cfg(unix)]
+const PRIVATE: u32 = 0o600;
 /// A text that begins with one of these can be a formula in a spreadsheet.
 const FORMULA: [char; 6] = ['=', '+', '-', '@', '\t', '\r'];
+/// Some spreadsheets divide a line at one of these and not at the comma, so a formula can also begin after them.
+const DIVIDERS: [char; 2] = [';', '\t'];
 
 /// The names of the columns of an exported result, in the language of the person.
 #[derive(Clone, Debug, Deserialize)]
@@ -82,13 +91,18 @@ pub struct NumbersWords {
     pub average_square: String,
 }
 
-/// A text of another person can never start a formula.
+/// A text of another person can never start a formula, also not in a spreadsheet that divides the line at another sign.
 fn safe(text: &str) -> String {
-    if text.starts_with(FORMULA) {
-        format!("'{text}")
-    } else {
-        text.to_owned()
+    let mut safe = String::with_capacity(text.len() + 1);
+    let mut starts = true;
+    for letter in text.chars() {
+        if starts && FORMULA.contains(&letter) {
+            safe.push('\'');
+        }
+        safe.push(letter);
+        starts = DIVIDERS.contains(&letter);
     }
+    safe
 }
 
 /// The exact decimal form of `number / 10^decimals`.
@@ -179,11 +193,21 @@ fn write(path: &Path, rows: impl Iterator<Item = Vec<String>>) -> Result<()> {
 }
 
 /// Writes a complete file under another name first, so an error never damages the file that the person chose to replace.
+///
+/// The other name is random and must be new. So the numbers never go through a link that somebody put in the folder, and only this person can read the file.
 fn replace(path: &Path, content: &[u8]) -> std::io::Result<()> {
-    let mut name = path.to_owned().into_os_string();
-    name.push(format!(".{}.part", std::process::id()));
-    let draft = PathBuf::from(name);
-    let done = std::fs::write(&draft, content).and_then(|()| std::fs::rename(&draft, path));
+    let mut name = path.file_name().ok_or(ErrorKind::InvalidInput)?.to_owned();
+    name.push(format!(".{:08x}.part", system_random().next_u32()));
+    let draft = path.with_file_name(name);
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, PRIVATE);
+    let written = options.open(&draft).and_then(|mut file| {
+        file.write_all(content)?;
+        file.sync_all()
+    });
+    let done = written.and_then(|()| std::fs::rename(&draft, path));
     if done.is_err() {
         // The first error is the one to report.
         let _ = std::fs::remove_file(&draft);
@@ -375,7 +399,7 @@ mod tests {
 
     #[test]
     fn a_table_replaces_a_file_only_when_it_is_complete() {
-        let place = crate::contract::Folder::new();
+        let place = crate::testing::Folder::new();
         let path = place.0.join("table.csv");
         replace(&path, b"first").unwrap();
         replace(&path, b"second").unwrap();
@@ -393,6 +417,36 @@ mod tests {
             assert!(safe(text).starts_with('\''));
         }
         assert_eq!(safe("Hotels - north"), "Hotels - north");
+    }
+
+    /// Where a spreadsheet divides the line at a semicolon or a tab, the text after it is a cell of its own.
+    #[test]
+    fn attack_a_formula_behind_the_divider_of_another_spreadsheet() {
+        let safe_text = safe("A;=cmd|'/C calc'!A0;B");
+        assert_eq!(safe_text, "A;'=cmd|'/C calc'!A0;B");
+        assert_eq!(safe("a\t@SUM(A1)"), "a\t'@SUM(A1)");
+        assert_eq!(safe("Hotels; north"), "Hotels; north");
+    }
+
+    /// Somebody who can write in the folder puts links there, at the name of the table and at a name that the draft could have.
+    #[cfg(unix)]
+    #[test]
+    fn attack_an_exported_table_with_links_in_its_folder() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let place = crate::testing::Folder::new();
+        let (path, other) = (place.0.join("table.csv"), place.0.join("other.txt"));
+        std::fs::write(&other, b"other").unwrap();
+        symlink(&other, &path).unwrap();
+        let guess = format!("table.csv.{}.part", std::process::id());
+        symlink(place.0.join("stolen.txt"), place.0.join(guess)).unwrap();
+        replace(&path, b"numbers").unwrap();
+        assert_eq!(std::fs::read(&other).unwrap(), b"other");
+        assert!(!place.0.join("stolen.txt").exists());
+        let table = std::fs::symlink_metadata(&path).unwrap();
+        assert!(table.is_file());
+        // Only the person reads the numbers, also on a computer with other accounts.
+        assert_eq!(table.permissions().mode() & 0o777, PRIVATE);
+        assert_eq!(std::fs::read(&path).unwrap(), b"numbers");
     }
 
     #[test]

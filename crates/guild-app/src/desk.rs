@@ -1,4 +1,4 @@
-use std::sync::atomic::AtomicU32;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -20,6 +20,8 @@ const ACTIVE: Duration = Duration::from_secs(3);
 pub struct App {
     pub(crate) options: Options,
     preferences: PreferenceFile,
+    /// The program ends. An action that is late does not open the data again.
+    is_closed: AtomicBool,
     pub(crate) desk: AsyncMutex<Option<Open>>,
     /// What the interface shows. The window can read it while another task holds the desk.
     shown: Mutex<Option<watch::Receiver<Overview>>>,
@@ -64,6 +66,7 @@ impl App {
         Self {
             options,
             preferences,
+            is_closed: AtomicBool::default(),
             desk: AsyncMutex::default(),
             shown: Mutex::default(),
             file: AsyncMutex::default(),
@@ -114,6 +117,9 @@ impl App {
         if let Some(open) = &*place {
             return Ok(Arc::clone(&open.desk));
         }
+        if self.is_closed.load(Ordering::Relaxed) {
+            return Err(Fault::Storage);
+        }
         let desk = Arc::new(Desk::open(&self.options).await?);
         desk.overview.send_replace(desk.read().await?);
         self.show(Some(desk.overview.subscribe()));
@@ -145,9 +151,11 @@ impl App {
         }
     }
 
-    /// Stops the work and closes the data, so that another program can open it.
+    /// Stops the work and closes the data for good, so that another program can open it.
     pub async fn close(&self) {
-        self.shut(&mut *self.desk.lock().await).await;
+        let mut place = self.desk.lock().await;
+        self.is_closed.store(true, Ordering::Relaxed);
+        self.shut(&mut place).await;
     }
 
     /// Looks at the servers now.
@@ -265,11 +273,11 @@ impl Desk {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{KeyPlace, contract};
+    use crate::{KeyPlace, testing};
 
     #[tokio::test]
     async fn the_app_opens_its_data_once_and_a_second_app_waits_outside() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let app = || App::new(options(&place));
         let first = app();
         let overview = first.follow().await.unwrap();
@@ -277,17 +285,18 @@ mod tests {
         assert_eq!(app().follow().await.err(), Some(Fault::AlreadyOpen));
         assert_eq!(*overview.borrow(), Overview::default());
         first.close().await;
+        assert_eq!(first.follow().await.err(), Some(Fault::Storage));
         assert!(app().follow().await.is_ok());
     }
 
     #[tokio::test]
     async fn the_window_never_waits_for_the_data() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let app = App::new(options(&place));
         assert!(!app.needs_computer());
         let desk = app.desk().await.unwrap();
         let mut running = Overview::default();
-        running.studies.push(contract::running_line());
+        running.studies.push(testing::running_line());
         desk.overview.send_replace(running);
         let _held = app.desk.lock().await;
         assert!(app.needs_computer());
@@ -295,7 +304,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_look_that_fails_on_this_computer_is_not_silent() {
-        let place = contract::Folder::new();
+        let place = testing::Folder::new();
         let desk = Desk::open(&options(&place)).await.unwrap();
         *desk.looked.lock().unwrap() = Err(Fault::Storage);
         desk.publish().await;
@@ -304,7 +313,7 @@ mod tests {
         assert_eq!(desk.overview.borrow().fault, None);
     }
 
-    fn options(place: &contract::Folder) -> Options {
+    fn options(place: &testing::Folder) -> Options {
         Options {
             folder: place.0.join("data"),
             key: KeyPlace::File,
