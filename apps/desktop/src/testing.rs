@@ -57,14 +57,21 @@ impl Drop for Folder {
 
 /// Lets the window work until something is true.
 pub fn until(cx: &mut TestAppContext, mut is_true: impl FnMut(&mut TestAppContext) -> bool) {
+    until_within(PATIENCE, PAUSE, || {
+        cx.run_until_parked();
+        is_true(cx)
+    });
+}
+
+/// Tries again after each pause until something is true.
+pub fn until_within(limit: Duration, pause: Duration, mut is_true: impl FnMut() -> bool) {
     let start = Instant::now();
     loop {
-        cx.run_until_parked();
-        if is_true(cx) {
+        if is_true() {
             return;
         }
-        assert!(start.elapsed() < PATIENCE, "it did not happen in time");
-        std::thread::sleep(PAUSE);
+        assert!(start.elapsed() < limit, "it did not happen in time");
+        std::thread::sleep(pause);
     }
 }
 

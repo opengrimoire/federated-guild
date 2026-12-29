@@ -17,6 +17,7 @@ mod history;
 mod joins;
 mod manage;
 mod news;
+mod path;
 mod propose;
 mod result;
 mod settings;
@@ -30,6 +31,15 @@ fn open<'a>(
     cx: &'a mut TestAppContext,
 ) -> (Engine, Entity<Shell>, &'a mut VisualTestContext) {
     let engine = folder.engine();
+    let (shell, cx) = window(&engine, cx);
+    (engine, shell, cx)
+}
+
+/// The window of a core that runs.
+fn window<'a>(
+    engine: &Engine,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Shell>, &'a mut VisualTestContext) {
     // The core works on its own threads.
     cx.executor().allow_parking();
     cx.update(|cx| {
@@ -38,8 +48,7 @@ fn open<'a>(
         keys::bind(cx);
         crate::parts::bind(cx);
     });
-    let (shell, cx) = cx.add_window_view(Shell::new);
-    (engine, shell, cx)
+    cx.add_window_view(Shell::new)
 }
 
 fn saved(folder: &Folder) -> guild_app::Preferences {
