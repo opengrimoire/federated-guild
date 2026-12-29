@@ -13,6 +13,33 @@ const PROMISES: &[&str] = &[
     "audited", "secure", "secured", "securely", "safe", "safely", "seguro", "segura", "seguros",
     "seguras",
 ];
+/// Words of the makers of the program, which the person never reads. `docs/ui.md` has the words that the interface says in their place.
+const TECHNICAL: &[&str] = &[
+    "federation",
+    "node",
+    "client",
+    "tenant",
+    "job",
+    "task",
+    "round",
+    "session",
+    "payload",
+    "ciphertext",
+    "threshold",
+    "token",
+    "credential",
+    "seed",
+    "aggregating",
+    "federación",
+    "nodo",
+    "sesión",
+    "ronda",
+    "umbral",
+    "credencial",
+    "semilla",
+];
+/// The same, with more than one word.
+const TECHNICAL_PHRASES: &[&str] = &["masked vector", "key material"];
 /// Dashes and ellipses, which a text writes in another way.
 const REFUSED: &[&str] = &["\u{2013}", "\u{2014}", "\u{2026}", "--", "..."];
 
@@ -49,15 +76,18 @@ fn literals(line: &str) -> impl Iterator<Item = &str> {
 
 /// What is wrong in a text.
 fn faults(text: &str) -> impl Iterator<Item = &'static str> {
-    let has_promise = text
-        .split(|letter: char| !letter.is_alphabetic())
-        .map(str::to_lowercase)
-        .any(|word| {
-            PROMISES.contains(&word.as_str())
-                || PROMISING_STARTS.iter().any(|start| word.starts_with(start))
-        });
+    let lower = text.to_lowercase();
+    let words = || lower.split(|letter: char| !letter.is_alphabetic());
+    let has_promise = words().any(|word| {
+        PROMISES.contains(&word) || PROMISING_STARTS.iter().any(|start| word.starts_with(start))
+    });
+    let is_technical = words().any(|word| TECHNICAL.contains(&word))
+        || TECHNICAL_PHRASES
+            .iter()
+            .any(|phrase| lower.contains(phrase));
     [
         (has_promise, "a promise without a proof"),
+        (is_technical, "a word of the makers of the program"),
         (
             REFUSED.iter().any(|refused| text.contains(refused)),
             "a dash or an ellipsis",
@@ -88,6 +118,18 @@ mod tests {
     }
 
     #[test]
+    fn a_word_of_the_makers_of_the_program_is_found() {
+        for line in [
+            r#"note: "The round ended", "El estudio terminó";"#,
+            r#"note: "Protected", "El nodo no responde";"#,
+            r#"note: "The masked vector left", "Salió";"#,
+            r#"note: "Paste the Token", "Pega la invitación";"#,
+        ] {
+            assert_eq!(check(FILE, line).len(), 1, "{line}");
+        }
+    }
+
+    #[test]
     fn a_wrong_form_is_found() {
         for line in [
             r#"note: "Loading...", "Cargando";"#,
@@ -103,6 +145,7 @@ mod tests {
         for line in [
             r#"note: "Security", "Seguridad de la red";"#,
             r#"range(low, high): "{low} to {high}", "{low} a {high}";"#,
+            r#"note: "Around 5 clients", "Unos 5 clientes en la tienda";"#,
             "// The name is \"safe\" here.",
         ] {
             assert_eq!(check(FILE, line), [], "{line}");
