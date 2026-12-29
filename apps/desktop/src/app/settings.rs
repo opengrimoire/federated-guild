@@ -14,13 +14,13 @@ use crate::copies::Copies;
 use crate::parts::button::{Button, Look};
 use crate::parts::dialog::modal;
 use crate::parts::focus::{Borrowed, own_focus, place_of};
-use crate::parts::frame::inside;
+use crate::parts::frame::{inside, usual_width};
 use crate::parts::icon::icon;
 use crate::parts::scroll::Scroll;
 use crate::parts::style::TextStyles;
 use crate::parts::tooltip::{TOOLTIP_DELAY, tooltip};
 use crate::texts::{Language, common, language, settings};
-use crate::theme::{ROOT, theme, u};
+use crate::theme::{theme, u};
 use crate::work::{Desk, Work};
 
 /// Width of the settings.
@@ -122,7 +122,7 @@ impl Settings {
 
 /// Whether the window has space for the names of the sections.
 fn is_wide(window: &Window) -> bool {
-    inside(window).size.width / window.rem_size() * ROOT >= WIDE
+    usual_width(window) >= WIDE
 }
 
 /// The settings, if they are open.

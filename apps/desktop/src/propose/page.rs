@@ -684,7 +684,7 @@ impl ProposePage {
                 .flex()
                 .gap(u(SPACE))
                 .child(left)
-                .child(Beside::new(u(SIDE), outcome))
+                .child(Beside::new(u(SIDE), u(0.0), outcome))
                 .into_any_element()
         } else {
             column()

@@ -2,6 +2,7 @@
 
 mod controls;
 mod example;
+mod frame;
 #[cfg(all(test, target_os = "linux"))]
 mod images;
 #[cfg(feature = "scenes")]
@@ -243,6 +244,22 @@ const SCENES: &[Scene] = &[
         name: "controls",
         start: || Start::Empty,
         open: |window, cx| cx.new(|cx| controls::Controls::new(window, cx)).into(),
+    },
+    Scene {
+        name: "frame",
+        start: || Start::Empty,
+        open: |window, cx| {
+            cx.new(|cx| frame::Frame::new(frame::Kind::Decision, window, cx))
+                .into()
+        },
+    },
+    Scene {
+        name: "frame-steps",
+        start: || Start::Empty,
+        open: |window, cx| {
+            cx.new(|cx| frame::Frame::new(frame::Kind::Steps, window, cx))
+                .into()
+        },
     },
     app("studies", || Start::Usual),
     app("studies-empty", || Start::Empty),

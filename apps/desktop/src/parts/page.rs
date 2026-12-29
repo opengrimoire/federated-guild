@@ -1,0 +1,408 @@
+//! The frame of a page. It is the only part that writes the outer margins of a page, the widths of its columns and what stays in place while the rest scrolls.
+//!
+//! A page gives its content to [`Page`]. With enough room the page has two columns: the main column and the side panel, which stays in sight. With less room it has one column, and what a person can do now becomes the bar at the bottom, which never scrolls away.
+
+use gpui::{
+    Action, AnyElement, App, Div, Global, IntoElement, ParentElement, RenderOnce, ScrollHandle,
+    SharedString, Stateful, Window, div, prelude::*,
+};
+
+use crate::app::keys::Back;
+use crate::assets::Icon;
+use crate::parts::beside::Beside;
+use crate::parts::button::{Button, Look};
+use crate::parts::frame::usual_width;
+use crate::parts::heading::{question, small, title};
+use crate::parts::news::news;
+use crate::parts::scroll::Scroll;
+use crate::parts::space::{L, M, S, Space, XL, XS, XXL, line, stack};
+use crate::parts::style::{MAIN_COLUMN, SIDE_PANEL};
+use crate::texts::{common, language};
+use crate::theme::{theme, u};
+
+/// Least width of the page area that has two columns, in pixels of the usual zoom.
+const TWO_COLUMNS: f32 = 1000.0;
+/// Least width of the page area that has the middle margin.
+const MIDDLE: f32 = 600.0;
+/// Least width of a text that has buttons beside it. With less room the buttons go under it.
+const TEXT_LEAST: f32 = 240.0;
+/// How far the way back goes to the left, so that its picture stands on the edge of the texts. The button has its space and its edge around the picture.
+const BACK_EDGE: f32 = 9.0;
+
+/// How a page uses the width of its area.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layout {
+    /// One column with the smallest margin.
+    Narrow,
+    /// One column.
+    Middle,
+    /// The main column and the side panel.
+    Wide,
+}
+
+impl Layout {
+    /// The layout for a width of the page area, in pixels of the usual zoom.
+    fn of(width: f32) -> Self {
+        if width >= TWO_COLUMNS {
+            Self::Wide
+        } else if width >= MIDDLE {
+            Self::Middle
+        } else {
+            Self::Narrow
+        }
+    }
+
+    /// The layout of the pages of this window. A page asks here and never measures the window itself.
+    pub fn in_window(window: &Window) -> Self {
+        Self::of(usual_width(window))
+    }
+
+    /// Whether the side panel is beside the main column. Without it, a page puts the content of its panel where it reads best.
+    pub fn has_side_panel(self) -> bool {
+        self == Self::Wide
+    }
+
+    /// The space at the left and at the right of a page.
+    fn margin(self) -> Space {
+        match self {
+            Self::Narrow => L,
+            Self::Middle => XL,
+            Self::Wide => XXL,
+        }
+    }
+}
+
+/// Where the page of the window is scrolled. The app keeps one place for each view.
+struct Place(ScrollHandle);
+
+impl Global for Place {}
+
+/// Makes the pages that are drawn after this scroll with a handle of the app.
+pub fn scroll_with(handle: &ScrollHandle, cx: &mut App) {
+    cx.set_global(Place(handle.clone()));
+}
+
+/// What a person can do now, with the line that says where things are. It is the end of a side panel or the bar at the bottom.
+#[derive(Default)]
+pub struct Actions {
+    marker: Option<AnyElement>,
+    line: Option<SharedString>,
+    main: Option<AnyElement>,
+    quiet: Option<AnyElement>,
+}
+
+impl Actions {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The state in one or two words, before the line.
+    pub fn marker(mut self, marker: impl IntoElement) -> Self {
+        self.marker = Some(marker.into_any_element());
+        self
+    }
+
+    /// One line that says what happens or what is missing. A screen reader says its changes.
+    pub fn line(mut self, text: impl Into<SharedString>) -> Self {
+        self.line = Some(text.into());
+        self
+    }
+
+    /// The button of the main action.
+    pub fn main(mut self, button: impl IntoElement) -> Self {
+        self.main = Some(button.into_any_element());
+        self
+    }
+
+    /// The button of the other action.
+    pub fn quiet(mut self, button: impl IntoElement) -> Self {
+        self.quiet = Some(button.into_any_element());
+        self
+    }
+
+    fn is_empty(&self) -> bool {
+        self.marker.is_none() && self.line.is_none() && self.main.is_none() && self.quiet.is_none()
+    }
+
+    /// The marker and the line. The line is there without a text too, because a screen reader only says changes of what it knows.
+    fn text(marker: Option<AnyElement>, text: Option<SharedString>) -> Div {
+        line(S).items_start().children(marker).child(
+            news("page-line", text)
+                .debug_selector(|| "page-line".into())
+                .flex_1()
+                .min_w_0(),
+        )
+    }
+
+    /// The bar at the bottom of a page, as wide as the content above it.
+    fn bar(self, layout: Layout, width: f32, cx: &App) -> Stateful<Div> {
+        let text = beside_buttons(Self::text(self.marker, self.line));
+        let buttons = line(S)
+            .flex_none()
+            .ml_auto()
+            .children(self.quiet)
+            .children(self.main);
+        let inside = div()
+            .w_full()
+            .max_w(u(width))
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_x(L)
+            .gap_y(S)
+            .child(text)
+            .child(buttons);
+        div()
+            .id("page-bar")
+            .debug_selector(|| "page-bar".into())
+            .flex_none()
+            .flex()
+            .justify_center()
+            .border_t_1()
+            .border_color(theme(cx).rule)
+            .px(layout.margin())
+            .py(M)
+            .child(inside)
+    }
+}
+
+/// The panel beside the main column.
+#[derive(Default)]
+pub struct Side {
+    name: Option<SharedString>,
+    actions: Actions,
+    rest: Vec<AnyElement>,
+}
+
+impl Side {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The name of the panel, which is a heading.
+    pub fn name(mut self, name: impl Into<SharedString>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+
+    /// What a person can do now. In one column it becomes the bar of the page.
+    pub fn actions(mut self, actions: Actions) -> Self {
+        self.actions = actions;
+        self
+    }
+
+    /// The whole panel: its name, the marker and the line, its other content, then the buttons.
+    fn panel(self) -> Div {
+        let Actions {
+            marker,
+            line: text,
+            main,
+            quiet,
+        } = self.actions;
+        let has_text = marker.is_some() || text.is_some();
+        let has_buttons = main.is_some() || quiet.is_some();
+        stack(M)
+            .children(self.name.map(small))
+            .children(has_text.then(|| Actions::text(marker, text)))
+            .children(self.rest)
+            .children(has_buttons.then(|| stack(S).items_start().children(main).children(quiet)))
+    }
+}
+
+impl ParentElement for Side {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.rest.extend(elements);
+    }
+}
+
+/// One page of the app.
+#[derive(IntoElement)]
+pub struct Page {
+    has_back: bool,
+    heading: Option<Stateful<Div>>,
+    below_head: Space,
+    marker: Option<AnyElement>,
+    actions: Vec<AnyElement>,
+    main: AnyElement,
+    side: Option<Side>,
+    bar: Option<Actions>,
+}
+
+impl Page {
+    /// A page with this content in its main column.
+    pub fn new(main: impl IntoElement) -> Self {
+        Self {
+            has_back: false,
+            heading: None,
+            below_head: XL,
+            marker: None,
+            actions: Vec::new(),
+            main: main.into_any_element(),
+            side: None,
+            bar: None,
+        }
+    }
+
+    /// Shows the way back, for a page inside an area.
+    pub fn back(mut self) -> Self {
+        self.has_back = true;
+        self
+    }
+
+    /// The name of the page.
+    pub fn title(mut self, text: impl Into<SharedString>) -> Self {
+        self.heading = Some(title(text));
+        self.below_head = XL;
+        self
+    }
+
+    /// The question of a study as the name of the page. What the answer is for comes right below it.
+    pub fn question(mut self, text: impl Into<SharedString>) -> Self {
+        self.heading = Some(question(text));
+        self.below_head = S;
+        self
+    }
+
+    /// The state of the thing of this page, at the right of its name.
+    pub fn marker(mut self, marker: impl IntoElement) -> Self {
+        self.marker = Some(marker.into_any_element());
+        self
+    }
+
+    /// A button at the right of the name: at most two quiet ones, or one main button.
+    pub fn action(mut self, button: impl IntoElement) -> Self {
+        self.actions.push(button.into_any_element());
+        self
+    }
+
+    /// The side panel.
+    pub fn side(mut self, side: Side) -> Self {
+        self.side = Some(side);
+        self
+    }
+
+    /// The bar at the bottom, for a page that has its actions in no side panel.
+    pub fn bar(mut self, bar: Actions) -> Self {
+        self.bar = Some(bar);
+        self
+    }
+}
+
+/// Where the parts of a side panel and the bar go in a layout: the panel beside the main column, what comes right under the head, and the bar.
+fn arrange(
+    layout: Layout,
+    side: Option<Side>,
+    bar: Option<Actions>,
+) -> (Option<Div>, Option<Div>, Option<Actions>) {
+    let Some(side) = side else {
+        return (None, None, bar);
+    };
+    if layout.has_side_panel() {
+        return (Some(side.panel()), None, bar);
+    }
+    if bar.is_some() || side.actions.is_empty() {
+        return (None, Some(side.panel()), bar);
+    }
+    let under = (!side.rest.is_empty()).then(|| stack(M).children(side.rest));
+    (None, under, Some(side.actions))
+}
+
+/// Gives a text the room beside buttons. When that room is less than the least width, the buttons go under the text. The text is never wider than its place.
+fn beside_buttons<Part: Styled>(text: Part) -> Part {
+    text.flex_grow_1().flex_basis(u(TEXT_LEAST)).min_w_0()
+}
+
+/// The way back of a page inside an area.
+fn way_back(cx: &App) -> Div {
+    let back = Button::new("back", common::back(language(cx)))
+        .with_icon(Icon::Back)
+        .look(Look::Plain)
+        .on_press(|_, window, cx| window.dispatch_action(Back.boxed_clone(), cx));
+    div().flex().mb(XS).ml(u(-BACK_EDGE)).child(back)
+}
+
+impl RenderOnce for Page {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let layout = Layout::in_window(window);
+        let has_head = self.heading.is_some() || self.marker.is_some() || !self.actions.is_empty();
+        let head =
+            has_head.then(|| {
+                let beside = line(S)
+                    .flex_none()
+                    .ml_auto()
+                    .children(self.marker)
+                    .children(self.actions);
+                div()
+                    .debug_selector(|| "page-head".into())
+                    .flex()
+                    .flex_wrap()
+                    .items_start()
+                    .gap_x(L)
+                    .gap_y(S)
+                    .children(self.heading.map(|heading| {
+                        beside_buttons(heading).debug_selector(|| "page-name".into())
+                    }))
+                    .child(beside)
+            });
+        let (panel, under, bar) = arrange(layout, self.side, self.bar);
+        let width = if panel.is_some() {
+            MAIN_COLUMN + XXL.pixels() + SIDE_PANEL
+        } else {
+            MAIN_COLUMN
+        };
+        let under = under.map(|under| {
+            div()
+                .debug_selector(|| "page-under".into())
+                .when(has_head, |under| under.mt(L))
+                .child(under)
+        });
+        let has_above = has_head || under.is_some();
+        let main = div()
+            .debug_selector(|| "page-main".into())
+            .when(has_above, |main| main.mt(self.below_head))
+            .child(self.main);
+        let column = div()
+            .flex_1()
+            .min_w_0()
+            .max_w(u(MAIN_COLUMN))
+            .children(head)
+            .children(under)
+            .child(main);
+        let columns = div()
+            .flex()
+            .gap(XXL)
+            .child(column)
+            .children(panel.map(|panel| {
+                let panel = panel.debug_selector(|| "page-side".into());
+                Beside::new(u(SIDE_PANEL), XL.into(), panel)
+            }));
+        let content = div()
+            .w_full()
+            .max_w(u(width))
+            .children(self.has_back.then(|| way_back(cx)))
+            .child(columns);
+        let area = div()
+            .id("page-area")
+            .flex()
+            .flex_col()
+            .items_center()
+            .px(layout.margin())
+            .pt(if self.has_back { M } else { XL })
+            .pb(XXL)
+            .child(content);
+        let scroll = Scroll::new("page", area).flex_1();
+        let scroll = match cx.try_global::<Place>() {
+            Some(place) => scroll.track(&place.0),
+            None => scroll,
+        };
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(scroll)
+            .children(bar.map(|bar| bar.bar(layout, width, cx)))
+    }
+}
+
+#[cfg(test)]
+mod tests;

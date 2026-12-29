@@ -20,6 +20,7 @@ pub mod list;
 pub mod members;
 pub mod news;
 pub mod options;
+pub mod page;
 pub mod period;
 pub mod popup;
 pub mod problem;

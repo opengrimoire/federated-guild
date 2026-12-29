@@ -8,12 +8,12 @@ use crate::app::Shell;
 use crate::app::route::Area;
 use crate::format::count;
 use crate::parts::focus::{own_focus, place_of};
-use crate::parts::frame::inside;
+use crate::parts::frame::usual_width;
 use crate::parts::icon::icon;
 use crate::parts::style::{SMALL_CONTROL, TextStyles};
 use crate::parts::tooltip::{TOOLTIP_DELAY, tooltip};
 use crate::texts::{common, language};
-use crate::theme::{ROOT, theme, u};
+use crate::theme::{theme, u};
 
 /// Width of a tab with its name.
 const TAB: f32 = 200.0;
@@ -43,7 +43,7 @@ impl Space {
     }
 
     pub fn in_window(window: &Window) -> Self {
-        Self::of(inside(window).size.width / window.rem_size() * ROOT)
+        Self::of(usual_width(window))
     }
 }
 
