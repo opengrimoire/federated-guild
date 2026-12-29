@@ -128,6 +128,19 @@ fn with_open_study(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shel
     with_connected(SALES, shell, window, cx);
 }
 
+/// A study that the person declined while the others can still decide, so the decision can change.
+fn with_declined_study(_: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    let study = Example::undecided();
+    let work = cx.global::<Work>();
+    let declined = work.run(move |core| async move { core.decline(&study).await });
+    cx.spawn_in(window, async move |shell, cx| {
+        // A scene without the decision shows the study that waits, and a person sees it in the image.
+        let _ = declined.await;
+        let _ = shell.update_in(cx, |shell, _, cx| shell.open(View::Study(study), cx));
+    })
+    .detach();
+}
+
 /// The question before the person leaves a study.
 fn with_question(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
     let study = Example::numbered(RUNNING);
@@ -327,6 +340,11 @@ const SCENES: &[Scene] = &[
         name: "study-open",
         start: || Start::Usual,
         open: |window, cx| with_shell(window, cx, with_open_study),
+    },
+    Scene {
+        name: "study-declined",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_declined_study),
     },
     Scene {
         name: "study-ready",

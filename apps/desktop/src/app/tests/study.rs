@@ -382,3 +382,46 @@ fn a_file_that_opens_late_does_not_take_the_person_back(cx: &mut TestAppContext)
     cx.run_until_parked();
     assert_eq!(view_of(&shell, cx), View::Groups);
 }
+
+#[gpui::test]
+fn before_the_decision_the_page_says_who_asks_what_and_from_which_file(cx: &mut TestAppContext) {
+    let (_, page, cx) = with_file(SHOP, cx);
+    let tree = tree(cx);
+    let en = Language::En;
+    let study = page.read_with(cx, |page, _| page.study().cloned()).unwrap();
+
+    let people = inside(&tree, words::people(en));
+    let names = study.asked.clone().unwrap();
+    assert!(!names.is_empty());
+    for text in [&study.group_name, &study.server] {
+        assert!(people.contains(text.as_str()), "{text}: {people}");
+    }
+    // A name stands alone, so the page never says which organization has not decided.
+    for name in &names {
+        assert!(people.lines().any(|line| line == name), "{name}: {people}");
+    }
+
+    let asked = inside(&tree, words::asked(en));
+    for field in &study.content.fields {
+        let mark = if field.commercial {
+            words::commercial(en)
+        } else {
+            words::not_commercial(en)
+        };
+        for text in [field.label.as_str(), field.meaning.as_str(), mark] {
+            assert!(asked.contains(text), "{text}: {asked}");
+        }
+    }
+    let stays = inside(&tree, words::stays(en));
+    assert!(stays.contains(SHOP), "{stays}");
+    for segment in &study.content.segments {
+        assert!(asked.contains(&segment.label), "{asked}");
+        for level in &segment.levels {
+            assert!(asked.contains(&level.label), "{}: {asked}", level.label);
+        }
+        assert!(stays.contains(&segment.label), "{stays}");
+    }
+    for field in &study.content.fields {
+        assert!(stays.contains(&field.label), "{stays}");
+    }
+}

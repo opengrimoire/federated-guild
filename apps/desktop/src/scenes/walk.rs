@@ -12,8 +12,12 @@ use crate::testing::{frames, keys};
 
 /// The smallest window and the usual one.
 const SIZES: [(f32, f32); 2] = [(800.0, 560.0), (1280.0, 800.0)];
-/// The usual size, and twice as large as with the largest text of the system.
-const ZOOMS: [Percent; 2] = [Percent(100), Percent(200)];
+/// Spanish, which has the longer texts, at the usual size and twice as large as with the largest text of the system. English at the usual size.
+const LOOKS: [(Language, Percent); 3] = [
+    (Language::Es, Percent(100)),
+    (Language::Es, Percent(200)),
+    (Language::En, Percent(100)),
+];
 /// Controls that a person uses, by the name of their role. Each one needs a name.
 const CONTROLS: [&str; 16] = [
     "Button",
@@ -107,12 +111,13 @@ fn has_name(node: &Value) -> bool {
 
 fn open<'a>(
     scene: &Scene,
+    language: Language,
     zoom: Percent,
     window: Size<Pixels>,
     cx: &'a mut TestAppContext,
 ) -> &'a mut VisualTestContext {
     let look = Preferences {
-        language: Some(Language::Es),
+        language: Some(language),
         zoom,
         ..Preferences::default()
     };
@@ -186,12 +191,12 @@ fn check_keyboard(window: Size<Pixels>, at: &str, cx: &mut VisualTestContext) {
 #[gpui::test]
 fn every_scene_works_with_a_keyboard_and_a_screen_reader(cx: &mut TestAppContext) {
     for scene in SCENES {
-        for zoom in ZOOMS {
+        for (language, zoom) in LOOKS {
             for (width, height) in SIZES {
-                let at = format!("{} at {width} with {zoom:?}", scene.name);
+                let at = format!("{} at {width} with {zoom:?} in {language:?}", scene.name);
                 let window = size(px(width), px(height));
                 let mut cx = cx.new_app();
-                let cx = open(scene, zoom, window, &mut cx);
+                let cx = open(scene, language, zoom, window, &mut cx);
                 check_names(&Tree::of(cx), &at);
                 check_keyboard(window, &at, cx);
             }

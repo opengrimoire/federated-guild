@@ -111,12 +111,12 @@ texts! {
         "Quién aprueba, quién participa y quién se sale, cuándo y desde qué dirección de red, este estudio, y los totales y conteos del grupo. No ve tus números.";
     members: "Organizations", "Organizaciones";
     members_see(unit):
-        "How many approved, who takes part, and the result: the averages, how different the organizations are, how many there are, and the total of {unit}. Not your numbers.",
-        "Cuántas aprobaron, quién participa, y el resultado: los promedios, qué tan distintas son las organizaciones, cuántas hay y el total de {unit}. No ven tus números.";
+        "Who takes part, how many approved, and the result: the averages, how different the organizations are, how many there are, and the total of {unit}. The program of each organization can also know which ones approved, although the app shows only how many. Not your numbers.",
+        "Quién participa, cuántas aprobaron, y el resultado: los promedios, qué tan distintas son las organizaciones, cuántas hay y el total de {unit}. El programa de cada organización también puede saber cuáles aprobaron, aunque la aplicación solo muestra cuántas. No ven tus números.";
     administrator: "Administrator", "Quien administra";
     administrator_sees:
-        "The same as the organizations. The program of the administrator also knows which ones approved before the start, and the app shows only how many.",
-        "Lo mismo que las organizaciones. El programa de quien administra también sabe cuáles aprobaron antes del inicio, y la aplicación solo muestra cuántas.";
+        "The same as the organizations, for every study of the group. The program of the administrator signs the list of the ones that approved.",
+        "Lo mismo que las organizaciones, en todos los estudios del grupo. El programa de quien administra firma la lista de las que aprobaron.";
 
     exposed: "What the others can still find out", "Lo que otros todavía pueden averiguar";
     unit_words[RowUnit]: {

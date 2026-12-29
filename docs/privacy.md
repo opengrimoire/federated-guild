@@ -9,8 +9,8 @@ The [secure sum](secure-sum.md) follows a published protocol, but no external cr
 | Party | Sees | Does not see |
 | --- | --- | --- |
 | Server | Names of groups and members, their public keys, who approves, who takes part and who stops, times, network addresses, study definitions, counts for each cell, totals | Rows, file names, column names, the values of one member |
-| Member | Study definitions, how many members approved, who takes part, the result of the group, its own data | The values of another member |
-| Administrator | The same as a member, and who approved before the start. The app shows only how many, but the program signs their list | The values of another member |
+| Member | Study definitions, who approved, who takes part, the result of the group, its own data. The app shows only how many approved, but the program of each member on the list of a study can get the signed approvals | The values of another member |
+| Administrator | The same as a member, for every study of its group. Its program signs the list of the members that approved | The values of another member |
 
 ## What is not protected
 

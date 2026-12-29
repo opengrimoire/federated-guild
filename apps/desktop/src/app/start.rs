@@ -1,7 +1,7 @@
 //! What the page shows while the data is not open, and the problems that the app meets while it works.
 
 use gpui::{AnyElement, App, Div, Entity, IntoElement, ParentElement, Styled, div, prelude::*};
-use guild_app::{Fault, GroupView, Overview};
+use guild_app::{Fault, GroupView, Language, Overview};
 
 use crate::assets::Icon;
 use crate::copies::RestoreForm;
@@ -78,20 +78,40 @@ pub fn troubles(overview: &Overview, cx: &App) -> Vec<AnyElement> {
         let names: Vec<&str> = groups.iter().map(|group| group.name.as_str()).collect();
         let problem = faults::trouble(language, fault);
         let text = common::problem_of(language, list(language, &names), problem);
-        // The time of one group says nothing about the others.
-        let answered = match groups.as_slice() {
-            [group] => group.answered,
-            _ => None,
+        let mark = if faults::is_passing(fault) {
+            Mark::Passing
+        } else {
+            Mark::Problem
         };
-        let answered =
-            answered.map(|answered| common::last_answer(language, moment(language, answered)));
-        (text, answered)
+        (text, answers(language, &groups), mark)
     });
+    let own = own.map(|(text, detail)| (text, detail, Mark::Problem));
     own.into_iter()
         .chain(groups)
         .enumerate()
-        .map(|(index, (text, detail))| line(index, text, detail, cx))
+        .map(|(index, (text, detail, mark))| line(index, text, detail, mark, cx))
         .collect()
+}
+
+/// How a line looks. A problem that ends without the person is not a warning.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mark {
+    Problem,
+    Passing,
+}
+
+/// When each server of these groups gave its last answer. One group needs no name, because the line has it.
+fn answers(language: Language, groups: &[&GroupView]) -> Option<String> {
+    let said = |group: &GroupView| group.answered.map(|answered| moment(language, answered));
+    if let [group] = groups {
+        return said(group).map(|moment| common::last_answer(language, moment));
+    }
+    let times = groups.iter().filter_map(|group| {
+        said(group).map(|moment| common::problem_of(language, group.name.as_str(), moment))
+    });
+    let times: Vec<String> = times.collect();
+    let times: Vec<&str> = times.iter().map(String::as_str).collect();
+    (!times.is_empty()).then(|| common::last_answer(language, list(language, &times)))
 }
 
 /// The groups with a problem. Groups with the same problem share one line, because one lost connection reaches all of them.
@@ -107,8 +127,12 @@ fn by_fault(groups: &[GroupView]) -> Vec<(&Fault, Vec<&GroupView>)> {
     problems
 }
 
-fn line(index: usize, text: String, detail: Option<String>, cx: &App) -> AnyElement {
+fn line(index: usize, text: String, detail: Option<String>, mark: Mark, cx: &App) -> AnyElement {
     let colors = theme(cx);
+    let mark = match mark {
+        Mark::Problem => icon(Icon::Warning).text_color(colors.problem),
+        Mark::Passing => icon(Icon::Info).text_color(colors.text_2),
+    };
     let spoken = match &detail {
         Some(detail) => format!("{text} {detail}"),
         None => text.clone(),
@@ -124,7 +148,7 @@ fn line(index: usize, text: String, detail: Option<String>, cx: &App) -> AnyElem
         .min_h(u(44.0))
         .border_b_1()
         .border_color(colors.rule)
-        .child(icon(Icon::Warning).text_color(colors.problem))
+        .child(mark)
         .child(
             div()
                 .flex_1()
@@ -158,5 +182,28 @@ mod tests {
         let problems = by_fault(&groups);
         let sizes: Vec<usize> = problems.iter().map(|(_, groups)| groups.len()).collect();
         assert_eq!(sizes, [2, 1]);
+    }
+
+    #[test]
+    fn a_line_says_the_last_answer_of_each_server() {
+        let mut groups = Example::groups();
+        groups[0].answered = Some(1_700_000_000);
+        groups[1].answered = None;
+        let one = answers(Language::En, &[&groups[0]]).unwrap();
+        assert!(!one.contains(&groups[0].name), "{one}");
+        assert_eq!(answers(Language::En, &[&groups[1]]), None);
+        let known = answers(Language::En, &[&groups[0], &groups[1]]).unwrap();
+        assert!(known.contains(&groups[0].name), "{known}");
+        assert!(!known.contains(&groups[1].name), "{known}");
+        groups[1].answered = Some(1_700_000_600);
+        let both = answers(Language::En, &[&groups[0], &groups[1]]).unwrap();
+        assert!(both.contains(&groups[1].name), "{both}");
+    }
+
+    #[test]
+    fn only_a_problem_that_ends_alone_is_not_a_warning() {
+        assert!(faults::is_passing(&Fault::Unreachable));
+        assert!(faults::is_passing(&Fault::Busy));
+        assert!(!faults::is_passing(&Fault::Untrusted));
     }
 }

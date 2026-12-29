@@ -72,7 +72,7 @@ impl Drop for Others {
 }
 
 /// All names and texts of the parts with this role that a screen reader can say now. Without a role, those of all parts.
-fn names(role: Option<&str>, cx: &mut VisualTestContext) -> Vec<String> {
+pub(super) fn names(role: Option<&str>, cx: &mut VisualTestContext) -> Vec<String> {
     let tree = tree(cx);
     let nodes = tree["nodes"].as_object().unwrap().values();
     let nodes = nodes.map(|node| &node["aria"]);
@@ -82,7 +82,7 @@ fn names(role: Option<&str>, cx: &mut VisualTestContext) -> Vec<String> {
 }
 
 /// Lets the app and the others work until something is true.
-fn wait(
+pub(super) fn wait(
     limit: Duration,
     cx: &mut VisualTestContext,
     mut is_true: impl FnMut(&mut VisualTestContext) -> bool,
@@ -95,12 +95,12 @@ fn wait(
 }
 
 /// Waits until the page says this.
-fn wait_for(text: &str, limit: Duration, cx: &mut VisualTestContext) {
+pub(super) fn wait_for(text: &str, limit: Duration, cx: &mut VisualTestContext) {
     find(None, limit, cx, text, |name| name.contains(text));
 }
 
 /// Waits until a part with this role has the right name, and gives the name.
-fn find(
+pub(super) fn find(
     role: Option<&str>,
     limit: Duration,
     cx: &mut VisualTestContext,
@@ -121,7 +121,7 @@ fn find(
 }
 
 /// Waits for a button and presses it with the keyboard.
-fn use_button(start: &str, limit: Duration, cx: &mut VisualTestContext) {
+pub(super) fn use_button(start: &str, limit: Duration, cx: &mut VisualTestContext) {
     let name = find(Some("Button"), limit, cx, start, |name| {
         name.starts_with(start)
     });
@@ -202,7 +202,13 @@ fn a_member_joins_takes_part_and_reads_the_result_and_the_record(cx: &mut TestAp
     cx.simulate_new_path_selection(|_| Some(place));
     wait_for("Saved", ARRIVAL, cx);
     let table = std::fs::read_to_string(&table).unwrap();
-    assert!(table.contains("Independent shops"), "{table}");
+    // Each line says its group and its server, so that nobody needs the app to understand the file.
+    let lines: Vec<&str> = table.lines().skip(1).collect();
+    assert!(!lines.is_empty(), "{table}");
+    for line in lines {
+        let has_place = line.contains("Independent shops") && line.contains("http://127.0.0.1:");
+        assert!(has_place, "{line}");
+    }
     engine.close();
 }
 

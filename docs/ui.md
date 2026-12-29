@@ -53,7 +53,7 @@ This is the most important screen. It answers these questions in this order, on 
 2. **Who asks and who takes part?** The group, its server and the name of each organization. The administrator can be a person without an organization in the group, so there is no name for it.
 3. **What do I use?** The file and the column for each field. This stands above the line: it stays on this computer.
 4. **What leaves this computer?** The line, and under it the own numbers for each period and category, in orange. They are the numbers before the protection. The protected ones do not exist yet, because each computer makes them when the group is complete. The page shows 12 parts at a time, those with own data first. While a part with own data is not on the page yet, a sentence beside the approval says how many are missing. A part without enough data says "Not enough data", because a part with fewer rows than the minimum of the study leaves nothing else.
-5. **Who sees what?** The server sees only totals and counts of the group. The members see the result.
+5. **Who sees what?** The server sees who approves, who takes part and who stops, when and from which network address, the study, and the totals and counts of the group. It does not see the numbers of a member. The members see who takes part, how many approved and the result. The program of each member can also know which ones approved. The administrator sees the same for every study of the group, and its program signs the list of the ones that approved.
 6. **What can others still find out?** The limits that fit this study, in plain sentences. The full list is in [privacy.md](privacy.md).
 
 The button says "Approve and take part". The other one says "Do not take part". The first one is there only when the file has no open question, and it works only while the numbers of exactly this file are on the page. When the file changed in the meantime, nothing is approved: the page says so and shows the new numbers. After "Go on to the decision" on the page of the file, this page opens at the line of the computer. A person who said no can decide again until the deadline.
@@ -112,14 +112,16 @@ The first column is the state in `guild-member`. Each state has one sentence and
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Proposed                 | "Decide by {date} ({time left})"                                                                                                 | Connect a file and approve                                 |
 | Proposed, after the date | "The time to decide ended on {date}"                                                                                             | None                                                       |
+| Open | "{n} of {invited} organizations are ready". Only for an administrator without an own organization in the group | None. "Start now" when enough are ready, or "Withdraw the study" |
 | Declined                 | "You do not take part"                                                                                                           | Decide again, while there is time                          |
-| Approved                 | "You approved. {n} of {invited} organizations are ready"                                                                         | None. For the administrator: "Start" when enough are ready |
+| Approved                 | "You approved. {n} of {invited} organizations are ready"                                                                         | Stop taking part. For the administrator: "Start now" when enough are ready, or "Withdraw the study"|
 | Left out                 | "The study started without your organization"                                                                                    | None                                                       |
 | Elsewhere                | "Your organization took part from another computer, or before this one came back from a copy. This computer has no record of it" | None                                                       |
 | Running                  | "The computers are working on it. Keep the app open"                                                                             | Stop taking part                                           |
 | Stopped                  | "Your organization stopped", with the reason of the next table                                                                   | None                                                       |
 | Done                     | "Result with {n} organizations"                                                                                                  | Open                                                       |
-| Failed                   | "There is no result", with the reason of the next table                                                                          | None. For the administrator: propose it again              |
+| Finished | "The organizations have the result". Only for an administrator without an own organization in the group | None |
+| Failed                   | "There is no result", with the reason of the next table                                                                          | None             |
 | Expired                  | "The result is not available any more. Your computer was off for too long"                                                       | None                                                       |
 
 While a person can only wait, the page also says what happens next: when the study starts and with how many organizations, what the computers do now, and how long the computers that are off have to come back. A study that every organization approved starts by itself, and the page says so. It says how many organizations are ready and not which ones are missing, so that the page puts no pressure on anybody to take part.
@@ -180,7 +182,7 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 
 ## Results
 
-- Each number of the group stands beside the number of the person, in orange. The number of organizations is always visible.
+- Each number of the group stands beside the number of the person. In a chart the own number is orange. In the totals above a chart it has the color of the text, with an orange mark beside its name. The number of organizations is always visible.
 - The position of the organization is calculated on the device. The app shows the difference with the group, and does not show a rank, because the group does not know one.
 - A hidden cell says "Too few participants". It never shows how many there were.
 - A chart has one unit, one axis and at most two series: the group and the person. Several categories get several charts with the same axis, not more colors. The parts with numbers of the person come first, and the rest have their own title and their own axis. If not, a large part of others would make the line of the person flat.
@@ -194,7 +196,7 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 
 ## Copy
 
-- The app offers a copy at once after the first group, and again when a study ended after the last copy. The offer is one sentence and one button, and it never stops the person.
+- The app offers a copy at once after the first group, and again when a study ended after the last copy. The offer is at most two sentences and one button, and it never stops the person.
 - The key of the copy is shown once. Its window belongs to the app and not to a page, so nothing behind it can close it. Escape does not close it. A person who closes it without a copy of the key gets one warning, and can then close it, because the key can also be on paper. Closing the app is the same act: the app stays open once and shows that warning.
 - The app can go on from a copy at the start, and also when its data has no key any more.
 - The app writes text to the clipboard. Without permission for the clipboard it tries the older command of the page. If that fails too, it selects the text, and says which keys copy it.
@@ -220,7 +222,7 @@ Components use the names and never a value. The values are in `apps/client/src/l
 | `accent`, `on-accent`      | Main button, links, focus, the current place                 |
 | `own`, `own-soft`          | Only the numbers of this organization                        |
 | `group`, `group-soft`      | The group in a chart: average and spread                     |
-| `problem`                  | The mark of an error, never a whole sentence                 |
+| `problem`                  | The mark of an error, and the sentence of an error under its field. Never a paragraph                |
 
 Text has a contrast of at least 4.5 with every background that it can have. Borders of controls, marks and lines of charts have at least 3. A color is never the only difference: the numbers of the person also have the name "You", and their mark in a chart has another shape.
 
@@ -248,13 +250,13 @@ One family, Source Sans 3, is part of the app. Weight and space make the hierarc
 ## Window and behavior
 
 - The smallest window is 800 by 560. The layout works down to 480 px of width and with text at 200%. Without room for the navigation, a menu button opens it.
-- Everything works with the keyboard. A text field has no outline on focus, because the cursor shows it. Everything else has one of 2 px for the keyboard only.
+- Everything works with the keyboard. A text field has no outline on focus, because the cursor shows it. On everything else, the edge of 1 px takes the color `select`, for the keyboard only.
 - Menus and dialogs close with Escape and give the focus back.
 - Loading shows nothing for 200 ms, and then the shape of the content. Each load ends: with content, with an empty state, or with an error and "Try again".
-- A pending button keeps its label and its width.
+- A pending button keeps its width. Its label says what it does now.
 - An action that cannot be undone asks once, in a dialog of the app that says what will happen. Its button has the verb, never "OK".
 - The app tells a person who looks at another program only when that person has something to do: a new study to decide, or a result. The window asks for attention in the list of the system, where the system can do that. The system also shows a notification, which names no study, no group and no organization. A setting turns the notifications off. A press on a notification opens the study, or the list when it is about more than one study. What is in the app at its start is no news.
-- Text and numbers can be selected.
+- A person can copy a field, an invitation, the key of a copy and the cells of a table. Other text of a page cannot be selected, because GPUI 0.3.0 has no selection for text that is not in a field.
 
 ## Looking at the result
 
