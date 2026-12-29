@@ -10,6 +10,9 @@ const FOLDER: &str = "target/shots";
 const APP: &str = "federated-guild";
 /// The test that draws the images.
 const TEST: &str = "scenes::images::save_the_images";
+/// Runs a command with the highest number of open files that the system permits.
+/// Each image keeps files open, and all scenes together need more than the usual limit of a shell.
+const WITH_MORE_FILES: [&str; 3] = ["-c", "ulimit -n \"$(ulimit -Hn)\" && exec \"$@\"", "sh"];
 
 /// Saves the images of all scenes, or of one.
 ///
@@ -24,8 +27,10 @@ pub fn run(scene: Option<&str>) -> Result<(), String> {
     }
     let folder = files::root().join(FOLDER);
     std::fs::create_dir_all(&folder).map_err(|error| format!("No folder for images: {error}"))?;
-    let mut tests = Command::new(env!("CARGO"));
+    let mut tests = Command::new("sh");
     tests
+        .args(WITH_MORE_FILES)
+        .arg(env!("CARGO"))
         .args(["test", "--locked", "--package", APP, "--"])
         .args(["--ignored", "--exact", TEST])
         .current_dir(files::root())

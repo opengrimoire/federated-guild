@@ -8,11 +8,13 @@ mod oracle;
 mod rules;
 mod setup;
 mod shots;
+mod validate;
 
 use std::process::ExitCode;
 
 const USAGE: &str = "Usage: cargo xtask <name>
 
+  validate       Runs every check, one after the other
   setup          Prepares this copy: the check of commit messages and the Python packages
   rules          Checks the rules of the repository
   commit-message [FILE]
@@ -27,6 +29,7 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let done = match arguments.as_slice() {
+        ["validate"] => validate::run(),
         ["setup"] => setup::run(),
         ["rules"] => rules::run(),
         ["commit-message"] => commits::check_branch(),
