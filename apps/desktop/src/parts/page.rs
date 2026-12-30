@@ -20,7 +20,7 @@ use crate::parts::heading::{question, small, title};
 use crate::parts::news::news;
 use crate::parts::scroll::{Scroll, stop_scrolling};
 use crate::parts::space::{L, M, S, Space, XL, XS, XXL, line, stack};
-use crate::parts::style::{MAIN_COLUMN, SIDE_PANEL, TextStyles};
+use crate::parts::style::{MAIN_COLUMN, PROSE, SIDE_PANEL, TextStyles};
 use crate::texts::{common, language};
 use crate::theme::{theme, u};
 
@@ -343,6 +343,7 @@ pub struct Page {
     main: AnyElement,
     side: Option<Side>,
     bar: Option<Actions>,
+    column: f32,
 }
 
 impl Page {
@@ -357,7 +358,14 @@ impl Page {
             main: main.into_any_element(),
             side: None,
             bar: None,
+            column: MAIN_COLUMN,
         }
+    }
+
+    /// Makes the page as wide as a text that a person reads, for a page with one form.
+    pub fn narrow(mut self) -> Self {
+        self.column = PROSE;
+        self
     }
 
     /// Shows the way back, for a page inside an area.
@@ -476,9 +484,9 @@ impl RenderOnce for Page {
             });
         let (panel, under, bar) = arrange(layout, self.side, self.bar, cx);
         let width = if panel.is_some() {
-            MAIN_COLUMN + XXL.pixels() + SIDE_PANEL
+            self.column + XXL.pixels() + SIDE_PANEL
         } else {
-            MAIN_COLUMN
+            self.column
         };
         let under = under.map(|under| {
             div()
@@ -494,7 +502,7 @@ impl RenderOnce for Page {
         let column = div()
             .flex_1()
             .min_w_0()
-            .max_w(u(MAIN_COLUMN))
+            .max_w(u(self.column))
             .children(head)
             .children(under)
             .child(main);

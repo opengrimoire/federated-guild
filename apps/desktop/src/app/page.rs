@@ -15,7 +15,9 @@ use crate::parts::drop::takes_files;
 use crate::parts::page::{Page, above_with, scroll_with};
 use crate::parts::scroll::Scroll;
 use crate::propose::templates;
-use crate::texts::{groups as group_texts, language, propose as propose_texts};
+use crate::texts::{
+    copies as copy_texts, groups as group_texts, language, propose as propose_texts,
+};
 use crate::theme::theme;
 use crate::work::Loaded;
 
@@ -77,6 +79,7 @@ impl Shell {
             restore,
             ..
         } = &self.forms;
+        let form = |form: AnyElement, name| Page::new(form).back().title(name).narrow();
         if let Some((_, file)) = &self.forms.file {
             // The page of a file has its own frame, because it has a bar with its steps.
             return file.clone().into_any_element();
@@ -100,15 +103,27 @@ impl Shell {
             return self.propose_view(group, template, cx);
         }
         let page = match (self.route.view(), join, create, restore) {
-            (View::Join, Some(form), ..) => Page::new(form.clone())
-                .back()
-                .title(group_texts::join_title(language)),
-            (View::Create, _, Some(form), _) => Page::new(form.clone())
-                .back()
-                .title(group_texts::create_title(language)),
-            (_, Some(join), _, Some(restore)) if self.is_at_start(cx) => {
-                let create = cx.listener(|shell, _, _, cx| shell.open(View::Create, cx));
-                Page::new(start_page(join.clone(), restore.clone(), create, cx))
+            (View::Join, Some(join), ..) => form(
+                join.clone().into_any_element(),
+                group_texts::join_title(language),
+            ),
+            (View::Create, _, Some(create), _) => form(
+                create.clone().into_any_element(),
+                group_texts::create_title(language),
+            ),
+            (View::Restore, .., Some(restore)) => form(
+                restore.clone().into_any_element(),
+                copy_texts::go_on(language),
+            ),
+            (_, Some(join), ..) if self.is_at_start(cx) => {
+                let shell = cx.weak_entity();
+                let open = move |view, _: &mut Window, cx: &mut App| {
+                    // The window is there, because the person pressed something in it.
+                    let _ = shell.update(cx, |shell, cx| shell.open(view, cx));
+                };
+                Page::new(start_page(join.clone(), open, cx))
+                    .title(group_texts::join_title(language))
+                    .narrow()
             }
             (View::Groups, ..) if self.forms.groups.is_some() => {
                 Page::new(div().children(self.forms.groups.clone()))

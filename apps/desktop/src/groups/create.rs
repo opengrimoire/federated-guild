@@ -15,10 +15,6 @@ use crate::parts::problem::problem;
 use crate::parts::space::{M, XL};
 use crate::parts::style::TextStyles;
 use crate::texts::{common, faults, groups, language};
-use crate::theme::u;
-
-/// Width of the form.
-const WIDTH: f32 = 448.0;
 
 /// Asks for what a new group needs.
 pub struct CreateForm {
@@ -117,7 +113,6 @@ impl Render for CreateForm {
             .flex()
             .flex_col()
             .gap(XL)
-            .max_w(u(WIDTH))
             .child(field(&self.name, groups::group_name(language), None))
             .child(field(
                 &self.organization,
@@ -125,12 +120,9 @@ impl Render for CreateForm {
                 Some(groups::own_organization_note(language).into()),
             ))
             .child(
-                field(
-                    &self.server,
-                    groups::address(language),
-                    Some(groups::address_note(language).in_sight()),
-                )
-                .error(address.map(|text| text.in_sight())),
+                field(&self.server, groups::address(language), None)
+                    .help("address-help", groups::address_note(language))
+                    .error(address.map(|text| text.in_sight())),
             )
             .child(field(
                 &self.code,

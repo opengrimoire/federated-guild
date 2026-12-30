@@ -428,6 +428,7 @@ const SCENES: &[Scene] = &[
         },
     },
     at!("create", Start::Usual, View::Create),
+    at!("start-restore", Start::Empty, View::Restore),
     Scene {
         name: "restore",
         start: || Start::Fault(Fault::DamagedData),

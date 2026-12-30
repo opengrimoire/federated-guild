@@ -122,8 +122,9 @@ fn a_real_copy_opens_only_with_its_key(cx: &mut TestAppContext) {
     std::fs::write(&other, "This is a letter.").unwrap();
     let (engine, shell, cx) = open(&folder, cx);
     until(cx, |cx| {
-        shell.read_with(cx, |shell, _| shell.forms.restore.is_some())
+        shell.read_with(cx, |shell, _| shell.forms.join.is_some())
     });
+    press("open-restore", cx);
     let mut attempt = |path: &PathBuf, key: &str| {
         press("choose-copy", cx);
         cx.simulate_path_prompt_response(|_| Some(vec![path.clone()]));

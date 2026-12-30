@@ -465,11 +465,11 @@ fn the_approval_page_says_what_the_server_knows_and_what_a_liar_can_do() {
         (study::false_count(En).to_owned(), "only real one"),
         (study::false_count(Es).to_owned(), "única real"),
         (
-            groups::why(En).to_owned(),
+            groups::why(En).into(),
             "Of your file, only protected numbers leave",
         ),
         (
-            groups::why(Es).to_owned(),
+            groups::why(Es).into(),
             "De tu archivo solo salen números protegidos",
         ),
     ];

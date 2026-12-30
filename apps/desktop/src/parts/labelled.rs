@@ -5,7 +5,10 @@ use gpui::{
     Styled, div, prelude::*,
 };
 
+use crate::parts::detail::Detail;
+use crate::parts::help::help;
 use crate::parts::news::silent_news;
+use crate::parts::space::{XS, line};
 use crate::parts::style::TextStyles;
 use crate::theme::{theme, u};
 
@@ -16,6 +19,8 @@ pub struct Around {
     pub label: SharedString,
     /// Only a screen reader says the label, because the page shows it in another way.
     pub hides_label: bool,
+    /// What explains the control, behind a question mark beside the label.
+    pub help: Option<(ElementId, Detail)>,
     /// What helps to answer.
     pub note: Option<SharedString>,
     /// What is wrong with the answer. It takes the place of the note.
@@ -27,7 +32,12 @@ pub struct Around {
 impl Around {
     /// What a screen reader says after the name of the control.
     pub fn description(&self) -> Option<SharedString> {
-        self.error.clone().or_else(|| self.note.clone())
+        let help = self.help.as_ref();
+        let help = || help.map(|(_, text)| text.in_one_line());
+        self.error
+            .clone()
+            .or_else(|| self.note.clone())
+            .or_else(help)
     }
 
     /// Puts the texts around the control.
@@ -53,6 +63,7 @@ impl Around {
             ),
             (None, None) => None,
         };
+        let mark = self.help.map(|(id, text)| help(id, text));
         div()
             .flex()
             .flex_col()
@@ -61,18 +72,20 @@ impl Around {
             .min_w_0()
             .body()
             .when(!self.hides_label, |area| {
-                area.child(
-                    div()
-                        .text_color(colors.text_2)
-                        .when_some(focus, |label, focus| {
-                            label.on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                                cx.stop_propagation();
-                                window.prevent_default();
-                                window.focus(&focus, cx);
-                            })
+                let label = div()
+                    .text_color(colors.text_2)
+                    .when_some(focus, |label, focus| {
+                        label.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                            cx.stop_propagation();
+                            window.prevent_default();
+                            window.focus(&focus, cx);
                         })
-                        .child(self.label),
-                )
+                    })
+                    .child(self.label);
+                area.child(match mark {
+                    Some(mark) => line(XS).child(label).child(mark),
+                    None => label,
+                })
             })
             .child(control)
             .children(below.map(|below| div().note().child(below)))

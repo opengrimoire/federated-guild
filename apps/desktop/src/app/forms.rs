@@ -13,6 +13,7 @@ use crate::copies::RestoreForm;
 use crate::file::{Connected, FilePage};
 use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm};
 use crate::history::{HistoryPage, RecordView};
+use crate::parts::scroll::stop_scrolling;
 use crate::propose::{ProposePage, Proposed};
 use crate::studies::StudiesPage;
 use crate::study::{Decided, StudyView};
@@ -52,7 +53,7 @@ fn can_restore(fault: &Fault) -> bool {
 }
 
 impl Shell {
-    /// Whether the page shows the three ways to begin.
+    /// Whether the page shows how to begin.
     pub(super) fn is_at_start(&self, cx: &Context<Self>) -> bool {
         let overview = self.desk.read(cx).overview().ready();
         matches!(self.route.view(), View::Studies | View::Groups)
@@ -61,9 +62,22 @@ impl Shell {
 
     /// Makes the forms that the page shows, and drops the key of a copy when the page does not show it.
     pub(super) fn prepare_forms(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let is_at_start = self.is_at_start(cx);
-        if is_at_start || self.route.view() == View::Join {
-            self.join_form(window, cx);
+        let has_groups = {
+            let overview = self.desk.read(cx).overview().ready();
+            overview.is_some_and(|overview| !overview.groups.is_empty())
+        };
+        // A copy never takes the place of data that works. This is also the end of a copy that is in its place.
+        if has_groups && self.route.view() == View::Restore {
+            self.route.finish(View::Studies);
+            window.focus(&self.focus, cx);
+            stop_scrolling(cx);
+        }
+        if (self.is_at_start(cx) || self.route.view() == View::Join) && self.forms.join.is_none() {
+            let form = self.join_form(window, cx);
+            // The person did not begin with something else.
+            if self.focus.is_focused(window) {
+                form.update(cx, |form, cx| form.focus(window, cx));
+            }
         }
         if self.route.view() == View::Create && self.forms.create.is_none() {
             let form = cx.new(|cx| CreateForm::new(window, cx));
@@ -90,7 +104,7 @@ impl Shell {
             Loaded::Ready(_) => (false, true),
             Loaded::Waiting => (false, false),
         };
-        if is_at_start || is_lost {
+        if self.route.view() == View::Restore || is_lost {
             self.restore_form(window, cx);
         } else if let Some(form) = &self.forms.restore
             && is_known

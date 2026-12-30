@@ -94,7 +94,7 @@ fn a_group_without_organizations_has_nobody_to_ask(cx: &mut TestAppContext) {
     let (shell, cx) = example(Start::Empty, cx);
     press_keys("alt-2", cx);
     // Without groups, the page shows the ways into one.
-    assert!(cx.debug_bounds("choose-copy").is_some());
+    assert!(cx.debug_bounds("open-create").is_some());
     let group = NewGroup {
         server: "https://norte.example/".to_owned(),
         name: "Red del norte".to_owned(),

@@ -3,10 +3,12 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Entity, Focusable, KeyDownEvent, RenderOnce, SharedString, Window, div, prelude::*,
+    App, ElementId, Entity, Focusable, KeyDownEvent, RenderOnce, SharedString, Window, div,
+    prelude::*,
 };
 
 use super::Field;
+use crate::parts::detail::Detail;
 use crate::parts::labelled::Around;
 
 /// What the page says about the text of a field.
@@ -70,6 +72,12 @@ impl TextField {
     /// What Enter does in a field with one line, such as sending its form.
     pub fn on_enter(mut self, act: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_enter = Some(Rc::new(act));
+        self
+    }
+
+    /// A question mark beside the label that explains the field.
+    pub fn help(mut self, id: impl Into<ElementId>, text: impl Into<Detail>) -> Self {
+        self.around.help = Some((id.into(), text.into()));
         self
     }
 

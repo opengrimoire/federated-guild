@@ -20,6 +20,16 @@ fn groups_of(shell: &Entity<Shell>, cx: &VisualTestContext) -> Vec<String> {
     })
 }
 
+/// Whether the button "Join" does something now.
+fn can_join(cx: &mut VisualTestContext) -> bool {
+    let tree: serde_json::Value = serde_json::from_str(&spoken(cx)).unwrap();
+    let nodes = tree["nodes"].as_object().unwrap();
+    let join = nodes.values().find(|node| node["aria"]["label"] == "Join");
+    let join = &join.expect("the way in is always in sight")["aria"];
+    let actions = join["on_action"].as_array().into_iter().flatten();
+    actions.into_iter().any(|action| action == "Click")
+}
+
 /// Opens the page for a new group and writes its name.
 fn name_group(shell: &Entity<Shell>, name: &str, cx: &mut VisualTestContext) {
     shell.update(cx, |shell, cx| shell.open(View::Create, cx));
@@ -30,10 +40,9 @@ fn name_group(shell: &Entity<Shell>, name: &str, cx: &mut VisualTestContext) {
 #[gpui::test]
 fn a_person_sees_the_group_before_joining_it(cx: &mut TestAppContext) {
     let (shell, cx) = example(Start::Empty, cx);
-    let form = shell.update_in(cx, Shell::join_form);
-    form.update_in(cx, |form, window, cx| form.focus(window, cx));
+    // The field has the focus from the start.
     paste(&format!("  {INVITATION}\n"), cx);
-    assert!(cx.debug_bounds("join").is_none());
+    assert!(!can_join(cx));
     cx.executor().advance_clock(PAUSE);
     cx.run_until_parked();
     let page = spoken(cx);
@@ -56,7 +65,7 @@ fn attack_the_join_field_with_a_very_long_text(cx: &mut TestAppContext) {
     form.read_with(cx, |form, cx| assert_eq!(form.kept(cx), JOIN_ROOM));
     cx.executor().advance_clock(PAUSE);
     cx.run_until_parked();
-    assert!(cx.debug_bounds("join").is_none());
+    assert!(!can_join(cx));
 }
 
 #[gpui::test]
@@ -67,12 +76,12 @@ fn another_text_takes_the_old_answer_away(cx: &mut TestAppContext) {
     paste(INVITATION, cx);
     cx.executor().advance_clock(PAUSE);
     cx.run_until_parked();
-    assert!(cx.debug_bounds("join").is_some());
+    assert!(can_join(cx));
     paste("x", cx);
-    assert!(cx.debug_bounds("join").is_none());
+    assert!(!can_join(cx));
     cx.executor().advance_clock(PAUSE);
     cx.run_until_parked();
-    assert!(cx.debug_bounds("join").is_none());
+    assert!(!can_join(cx));
     let page = spoken(cx);
     assert!(page.contains("The invitation is not complete"), "{page}");
 }
@@ -140,12 +149,33 @@ fn a_copy_takes_the_place_of_lost_data(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_key_of_a_copy_does_not_wait_for_the_person(cx: &mut TestAppContext) {
     let (shell, cx) = example(Start::Empty, cx);
+    press("open-restore", cx);
+    assert_eq!(view_of(&shell, cx), View::Restore);
     choose(Some("/one.guildcopy"), cx);
     paste(COPY_KEY, cx);
     press_keys("alt-3", cx);
     shell.read_with(cx, |shell, _| assert!(shell.forms.restore.is_none()));
-    press_keys("alt-1", cx);
+    press_keys("alt-left", cx);
+    assert_eq!(view_of(&shell, cx), View::Restore);
     assert!(cx.debug_bounds("restore").is_none());
+}
+
+#[gpui::test]
+fn a_person_without_an_invitation_goes_on_from_a_copy(cx: &mut TestAppContext) {
+    let (shell, cx) = example(Start::Empty, cx);
+    press("open-restore", cx);
+    choose(Some("/one.guildcopy"), cx);
+    paste(COPY_KEY, cx);
+    press_keys("enter", cx);
+    assert_eq!(groups_of(&shell, cx).len(), 2);
+    assert_eq!(view_of(&shell, cx), View::Studies);
+    // Nothing leads back to a copy, which would take the place of data that works.
+    press_keys("alt-left", cx);
+    assert_ne!(view_of(&shell, cx), View::Restore);
+    shell.update(cx, |shell, cx| shell.open(View::Restore, cx));
+    cx.run_until_parked();
+    assert_eq!(view_of(&shell, cx), View::Studies);
+    assert!(cx.debug_bounds("choose-copy").is_none());
 }
 
 #[gpui::test]

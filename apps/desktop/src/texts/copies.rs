@@ -24,6 +24,7 @@ texts! {
         "No copiaste la clave, y sin ella nadie puede abrir esta copia.";
     keep: button "I have the key", "Ya tengo la clave";
     go_on: title "Go on from a copy", "Continuar desde una copia";
+    go_on_with: line "You need the copy and its key.", "Necesitas la copia y su clave.";
     choose: button "Choose the file of the copy", "Elegir el archivo de la copia";
     restore: button "Go on from this copy", "Continuar desde esta copia";
 }
