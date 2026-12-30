@@ -137,7 +137,7 @@ impl ResultView {
     ) -> Self {
         let contents = Contents::Result(content.row);
         let title = content.title.clone();
-        let save = cx.new(|_| SaveTable::new(study, title, contents, Look::Main));
+        let save = cx.new(|_| SaveTable::new(study, title, contents));
         let mut result = Self {
             study,
             content,

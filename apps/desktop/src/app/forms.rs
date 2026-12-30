@@ -156,7 +156,7 @@ impl Shell {
             && self.forms.record.is_none()
         {
             let desk = self.desk.clone();
-            let record = cx.new(|cx| RecordView::new(study, &desk, window, cx));
+            let record = cx.new(|cx| RecordView::new(study, desk, window, cx));
             let opens = cx.subscribe(&record, |shell, _, Opens(view), cx| shell.open(*view, cx));
             self.forms.record = Some((study, record, opens));
         }

@@ -4,7 +4,7 @@ use gpui::{
     AnyElement, App, Context, ExternalPaths, IntoElement, ParentElement, Role, Window, div,
     prelude::*,
 };
-use guild_app::{GroupId, Overview, ProposalId, Template};
+use guild_app::{GroupId, Template};
 
 use super::Shell;
 use super::forms::Forms;
@@ -42,7 +42,7 @@ impl Shell {
             .aria_label(area.name(language(cx)))
             .size_full();
         let content = match self.desk.read(cx).overview() {
-            Loaded::Ready(overview) => content.child(self.view(overview, cx)),
+            Loaded::Ready(_) => content.child(self.view(cx)),
             Loaded::Waiting | Loaded::Fault(_) => {
                 let restore = self.forms.restore.as_ref();
                 content.child(start::without_data(&self.desk, restore, cx))
@@ -64,7 +64,7 @@ impl Shell {
     }
 
     /// The view that the person opened, in its frame.
-    fn view(&self, overview: &Overview, cx: &Context<Self>) -> AnyElement {
+    fn view(&self, cx: &Context<Self>) -> AnyElement {
         let language = language(cx);
         let Forms {
             join,
@@ -77,27 +77,22 @@ impl Shell {
             // The page of a file has its own frame, because it has a bar with its steps.
             return file.clone().into_any_element();
         }
-        let question = |study: &ProposalId| {
-            let known = overview.studies.iter().find(|known| known.id == *study);
-            known.map(|known| known.title.clone()).unwrap_or_default()
-        };
-        let asks = |study: &ProposalId, page: AnyElement| {
-            let page = Page::new(page).back();
-            page.question(question(study)).into_any_element()
-        };
-        // The page of a study has its own frame, because it puts the decision in the side panel.
+        // The page of a study and its record have their own frames, because they have a side panel.
         if let (View::Study(_), Some((_, page, _))) = (self.route.view(), &self.forms.study) {
             return page.clone().into_any_element();
         }
-        // The lists of the studies and of the groups have their own frames, because the buttons of their heads are theirs.
+        if let (View::Record(_), Some((_, page, _))) = (self.route.view(), &self.forms.record) {
+            return page.clone().into_any_element();
+        }
+        // The lists have their own frames, because the names and the buttons of their heads are theirs.
+        if let (View::History, Some((history, _))) = (self.route.view(), &self.forms.history) {
+            return history.clone().into_any_element();
+        }
         if let (View::Studies, Some((studies, _))) = (self.route.view(), &self.forms.studies) {
             return studies.clone().into_any_element();
         }
         if let (View::Groups, Some(groups)) = (self.route.view(), &self.forms.groups) {
             return groups.clone().into_any_element();
-        }
-        if let (View::Record(_), Some((study, page, _))) = (self.route.view(), &self.forms.record) {
-            return asks(study, page.clone().into_any_element());
         }
         if let View::Propose { group, template } = self.route.view() {
             return self.propose_view(group, template, cx);
@@ -124,10 +119,6 @@ impl Shell {
                 Page::new(start_page(join.clone(), open, cx))
                     .title(group_texts::join_title(language))
                     .narrow()
-            }
-            (View::History, ..) => {
-                let history = self.forms.history.as_ref();
-                Page::new(div().children(history.map(|(history, _)| history.clone())))
             }
             // The page of this view comes with the next frame.
             _ => Page::new(div()),

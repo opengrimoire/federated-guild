@@ -39,7 +39,6 @@ pub struct SaveTable {
     study: ProposalId,
     title: String,
     contents: Contents,
-    look: Look,
     /// The dialog of the system. Without this value, its answer goes nowhere.
     choosing: Option<Task<()>>,
     has_no_dialog: bool,
@@ -48,12 +47,11 @@ pub struct SaveTable {
 }
 
 impl SaveTable {
-    pub fn new(study: ProposalId, title: String, contents: Contents, look: Look) -> Self {
+    pub fn new(study: ProposalId, title: String, contents: Contents) -> Self {
         Self {
             study,
             title,
             contents,
-            look,
             choosing: None,
             has_no_dialog: false,
             writing: Doing::default(),
@@ -135,7 +133,7 @@ impl Render for SaveTable {
         let trouble = self.trouble(language);
         let trouble = trouble.map(|text| div().mt(S).child(problem(text, cx)));
         let button = Button::new("save-table", common::save_table(language))
-            .look(self.look)
+            .look(Look::Main)
             .busy(common::save_table(language), self.writing.is_running())
             .done(common::saved(language), self.saved.is_shown())
             .on_press(cx.listener(|this, _, window, cx| this.start(window, cx)));

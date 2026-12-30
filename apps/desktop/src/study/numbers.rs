@@ -4,7 +4,7 @@ use gpui::{
     App, Context, EventEmitter, FocusHandle, IntoElement, Render, Role, SharedString, Window, div,
     prelude::*,
 };
-use guild_app::{Fault, NumbersLine, NumbersPage, NumbersPart, ProposalId, SumView};
+use guild_app::{Fault, NumbersLine, NumbersPage, NumbersPart, ProposalId, SumView, ValuesView};
 use guild_study::Study;
 
 use crate::format::{average_decimals, count, number, period};
@@ -204,12 +204,8 @@ impl Numbers {
 fn table(index: usize, part: &NumbersPart, study: &Study, language: Language) -> Option<Table> {
     let field = study.field(&part.part.field)?;
     let decimals = usize::from(field.decimals);
-    let has = |sum: fn(&guild_app::ValuesView) -> bool| {
-        let mut values = part.lines.iter().filter_map(|line| line.values.as_ref());
-        values.any(|values| values.has_data && sum(values))
-    };
-    let has_rows = has(|values| values.all_rows.is_some());
-    let has_averages = has(|values| values.by_organization.is_some());
+    let has_rows = has_values(part, |values| values.all_rows.is_some());
+    let has_averages = has_values(part, |values| values.by_organization.is_some());
     let mut heads: Vec<SharedString> = vec![
         words::time(language).into(),
         words::units(language, study.row).into(),
@@ -249,7 +245,18 @@ fn table(index: usize, part: &NumbersPart, study: &Study, language: Language) ->
     };
     let rows = part.lines.iter().map(row).collect();
     let table = Table::new(("part", index), name(part, study)?, heads, rows);
-    Some(table.unit(field.unit.clone()))
+    // Without a sum, no number of the table has the unit of the field.
+    Some(if has_rows || has_averages {
+        table.unit(field.unit.clone())
+    } else {
+        table
+    })
+}
+
+/// Says whether a line of the part has numbers of this kind from data of the person.
+fn has_values(part: &NumbersPart, kind: impl Fn(&ValuesView) -> bool) -> bool {
+    let mut values = part.lines.iter().filter_map(|line| line.values.as_ref());
+    values.any(|values| values.has_data && kind(values))
 }
 
 /// The name of a part: its categories and its measure.
@@ -331,7 +338,11 @@ impl Render for Numbers {
         });
         let first = self.pages.first();
         let has_more = first.is_some_and(|page| shown < page.with_data);
-        let has_squares = first.is_some_and(|page| page.with_data > 0);
+        let has_squares = self.parts().any(|part| {
+            has_values(part, |values| {
+                values.all_rows.is_some() || values.by_organization.is_some()
+            })
+        });
         // The page of the study takes other numbers when the file changed.
         let fault = self
             .asking

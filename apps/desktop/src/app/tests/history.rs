@@ -85,15 +85,20 @@ fn a_record_says_what_left_and_who_sees_it(cx: &mut TestAppContext) {
     for text in [
         words::counts(EN),
         words::values(EN),
-        &words::protected(EN).in_sight(),
+        words::protected_line(EN),
         study_words::column_sum(EN),
     ] {
         assert!(said.contains(text), "no {text} in {said}");
     }
+    // The mark beside the line has the whole text, also for a screen reader.
+    let whole = words::protected(EN).words().replace('\n', " ");
+    let nodes = tree(cx)["nodes"].clone();
+    let mut nodes = nodes.as_object().unwrap().values();
+    assert!(nodes.any(|node| node["aria"]["description"].as_str() == Some(&whole)));
     let page = spoken(cx);
     let id = Example::numbered(DONE).to_string();
     for text in [
-        words::purpose(EN),
+        "Left on ",
         words::approved(EN),
         &id,
         study_words::sees(EN),
@@ -102,6 +107,14 @@ fn a_record_says_what_left_and_who_sees_it(cx: &mut TestAppContext) {
     ] {
         assert!(page.contains(text), "no {text}");
     }
+}
+
+#[gpui::test]
+fn the_identifier_of_a_record_goes_to_the_clipboard(cx: &mut TestAppContext) {
+    let cx = record(usual(), DONE, cx);
+    answer(common::copy(EN), cx);
+    let copied = cx.update(|_, cx| cx.read_from_clipboard()?.text());
+    assert_eq!(copied, Some(Example::numbered(DONE).to_string()));
 }
 
 #[gpui::test]

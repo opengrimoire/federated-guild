@@ -317,7 +317,7 @@ impl Table {
             Kind::Texts => u(TEXT).to_pixels(rem),
         };
         let count = self.heads.len();
-        (0..count)
+        let mut widths: Vec<_> = (0..count)
             .map(|column| {
                 // A short line of a file, such as a title above the table, does not make a column wide. Its last text has the rest of the table.
                 let counts = |row: &&Vec<Pixels>| {
@@ -328,7 +328,31 @@ impl Table {
                 let widest = widths.fold(px(0.0), |widest, width| widest.max(*width));
                 widest.min(limit) + sides
             })
+            .collect();
+        for (column, note) in self.notes(window) {
+            fit(&mut widths, column, note + sides);
+        }
+        widths
+    }
+
+    /// The column where each text in place of the numbers begins, and the width that it needs.
+    fn notes(&self, window: &Window) -> Vec<(usize, Pixels)> {
+        let mut style = window.text_style();
+        style.font_size = t(NOTE).into();
+        let rows = self.rows.iter().map(|row| row.iter().enumerate());
+        let notes = rows.flatten().filter(|(_, cell)| cell.is_note);
+        notes
+            .map(|(column, cell)| (column, shape(&cell.text, &style, window).width.ceil()))
             .collect()
+    }
+}
+
+/// Makes the last column wider when a text from this column to the end of the table has too little room.
+fn fit(widths: &mut [Pixels], column: usize, needed: Pixels) {
+    let room = widths.iter().skip(column).copied();
+    let room = room.fold(px(0.0), |sum, width| sum + width);
+    if let Some(last) = widths.last_mut() {
+        *last += (needed - room).max(px(0.0));
     }
 }
 
@@ -691,6 +715,15 @@ mod tests {
         assert_eq!(go(Step::Right), Some((2, 1)));
         assert_eq!(go(Step::Right), Some((2, 2)));
         assert_eq!(go(Step::Right), Some((2, 2)));
+    }
+
+    #[test]
+    fn a_text_in_place_of_the_numbers_has_room() {
+        let mut widths = [80.0, 40.0, 50.0].map(px);
+        fit(&mut widths, 1, px(70.0));
+        assert_eq!(widths, [80.0, 40.0, 50.0].map(px), "it fits");
+        fit(&mut widths, 1, px(120.0));
+        assert_eq!(widths, [80.0, 40.0, 80.0].map(px));
     }
 
     #[test]
