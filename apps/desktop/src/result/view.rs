@@ -70,6 +70,8 @@ pub struct PartView {
     pub decimals: usize,
     /// The periods with too few participants.
     pub hidden: Vec<String>,
+    /// What the person must know about the part before they choose it.
+    pub remark: Option<SharedString>,
 }
 
 /// The name of a part, for example "Food, spend per customer".
@@ -205,6 +207,7 @@ impl PartView {
             group,
             difference,
             organizations,
+            self.remark.as_ref().map(ToString::to_string),
         ];
         texts.into_iter().flatten().collect::<Vec<_>>().join(". ")
     }
@@ -229,7 +232,17 @@ impl PartView {
             },
         };
         let hidden = lines.iter().filter(|line| line.group.is_none());
+        let organizations = organizations(language, lines);
+        let totals = totals(language, lines, field);
+        let own = totals.as_ref().and_then(|totals| totals.own.as_ref());
+        let remark = if organizations.is_none() {
+            Some(words::too_few(language))
+        } else {
+            let is_far = own.is_some_and(|own| own.is_far);
+            is_far.then(|| words::is_far(language))
+        };
         Some(Self {
+            remark: remark.map(Into::into),
             name: part_name(&part.part, study).into(),
             unit: field.unit.clone().into(),
             group_name: if has_averages {
@@ -238,8 +251,8 @@ impl PartView {
                 words::all(language, study.row)
             }
             .into(),
-            organizations: organizations(language, lines),
-            totals: totals(language, lines, field),
+            organizations,
+            totals,
             columns: lines.iter().map(column).collect(),
             decimals: format::average_decimals(field),
             hidden: hidden.map(|line| period(language, line.period)).collect(),
@@ -417,6 +430,24 @@ mod tests {
         let said = percent.spoken(ENGLISH);
         let difference = "Your difference: -50.00 percentage points.";
         assert!(said.contains(difference), "{said}");
+    }
+
+    #[test]
+    fn a_part_says_in_its_row_what_the_person_must_know_before_they_choose_it() {
+        let remark = |lines: &[ResultLine]| {
+            let view = view(lines, |_| ());
+            let spoken = view.spoken(ENGLISH);
+            if let Some(remark) = &view.remark {
+                assert!(spoken.ends_with(&**remark), "{spoken}");
+            }
+            view.remark
+        };
+        // Only the person has numbers here, because the group is too small in every period.
+        let alone = remark(&[line(Some(50.0), None)]);
+        assert_eq!(alone, Some("Too few participants".into()));
+        let far = remark(&[both(300.0, 100.0)]);
+        assert_eq!(far, Some("Check this large difference".into()));
+        assert_eq!(remark(&[both(90.0, 100.0)]), None);
     }
 
     #[test]

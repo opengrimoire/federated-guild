@@ -16,6 +16,7 @@ use super::save::{Contents, SaveTable};
 use super::scale::Axis;
 use super::view::{PartView, part_name, table};
 use crate::app::keys::{ScrollBy, Step};
+use crate::assets::Icon;
 use crate::format::list;
 use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
@@ -23,6 +24,7 @@ use crate::parts::focus::reveal;
 use crate::parts::fold::Fold;
 use crate::parts::heading::small;
 use crate::parts::help::help;
+use crate::parts::icon::icon;
 use crate::parts::late::Late;
 use crate::parts::options::after;
 use crate::parts::page::Layout;
@@ -31,7 +33,7 @@ use crate::parts::row::{Row, in_line};
 use crate::parts::said::said;
 use crate::parts::segmented::Segmented;
 use crate::parts::space::{L, M, S, XL, XS, XXL, line, stack};
-use crate::parts::style::{PROSE, TextStyles};
+use crate::parts::style::{PROSE, TextStyles, on_first_line};
 use crate::parts::table::Table;
 use crate::texts::{Language, common, faults, language, result as words, study as study_words};
 use crate::theme::{theme, u};
@@ -48,7 +50,7 @@ const LONG: f32 = 104.0;
 const DIGIT: f32 = 8.0;
 /// Width of the choice between the chart and the table.
 const SHAPES: f32 = 200.0;
-/// Largest width of the columns with numbers.Longer numbers go below the name of their part.
+/// Largest width of the columns with numbers. Longer numbers go below the name of their part.
 const NUMBERS: f32 = 480.0;
 
 /// One part, ready for the screen in one language.
@@ -501,13 +503,22 @@ fn heads(columns: Columns, language: Language, cx: &App) -> Div {
         ))
 }
 
-/// The name of a part and what its numbers count.
+/// The name of a part, what its numbers count, and what the person must know about it.
 fn name_and_unit(view: &PartView, cx: &App) -> Div {
-    let unit = div().note().text_color(theme(cx).text_2);
+    let note = |text: SharedString| div().note().text_color(theme(cx).text_2).child(text);
+    let remark = view.remark.clone().map(|remark| {
+        // The numbers are there, so the person has something to check.
+        let sign = view.totals.is_some().then(|| {
+            let sign = icon(Icon::Warning).text_color(theme(cx).problem);
+            on_first_line(sign)
+        });
+        line(XS).items_start().children(sign).child(note(remark))
+    });
     div()
         .min_w_0()
         .child(view.name.clone())
-        .child(unit.child(view.unit.clone()))
+        .child(note(view.unit.clone()))
+        .children(remark)
 }
 
 /// The averages of a part below the names of the columns.

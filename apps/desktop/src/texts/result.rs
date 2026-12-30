@@ -54,6 +54,7 @@ texts! {
     far: line
         "With a difference this large, check that your column means the same as in the study.",
         "Con una diferencia tan grande, revisa que tu columna signifique lo mismo que en el estudio.";
+    is_far: label "Check this large difference", "Revisa esta diferencia tan grande";
     organizations(count): label "{count} organizations", "{count} organizaciones";
     organizations_from(least, most): label
         "{least} to {most} organizations",
