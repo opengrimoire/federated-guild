@@ -182,6 +182,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
                 if is_small {
                     control
                         .w(u(SMALL_WIDTH))
+                        .max_w_full()
                         .h(u(SMALL_CONTROL))
                         .note()
                         .font_weight(FontWeight::MEDIUM)
@@ -219,7 +220,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
         // The list stands beside the control, because the text of the control has another size.
         let control = div()
             .relative()
-            .when(is_small, |area| area.flex_none())
+            .when(is_small, |area| area.flex_shrink(1.0).min_w_0())
             .child(control)
             .children(popup);
         if is_small {

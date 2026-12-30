@@ -11,7 +11,7 @@ use crate::parts::empty::empty;
 use crate::parts::page::Page;
 use crate::parts::row::{BETWEEN, Row, in_line};
 use crate::parts::space::{L, XS, line};
-use crate::parts::style::TextStyles;
+use crate::parts::style::{TextStyles, on_first_line};
 use crate::texts::{common, history as words, language};
 use crate::theme::{theme, u};
 use crate::work::Desk;
@@ -62,7 +62,10 @@ impl HistoryPage {
                     .items_start()
                     .gap_y(XS)
                     .child(name)
-                    .child(note(words::left_on(language, day(language, sent)))),
+                    .child(on_first_line(note(words::left_on(
+                        language,
+                        day(language, sent),
+                    )))),
             );
         div().id(("line", index)).role(Role::ListItem).child(row)
     }

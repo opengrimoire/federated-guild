@@ -60,7 +60,7 @@ texts! {
     invitation_for(organization): line "Invitation for {organization}", "Invitación para {organization}";
     send_note(organization): detail
         "Send this text only to {organization}, which pastes it in its own app. Whoever has it can join with this name. It works only one time.",
-        "Envía este texto solo a {organization}, que lo pega en su propia aplicación. Cualquiera que lo tenga puede unirse con este nombre. Sirve una sola vez.";
+        "Envía este texto solo a {organization}, que lo pega en su aplicación. Quien lo tenga puede unirse con este nombre. Sirve una sola vez.";
 }
 
 /// Says what the app is for, before the first group: a gain, and what happens with the file.

@@ -14,8 +14,8 @@ texts! {
     make: button "Make a copy", "Hacer una copia";
     key_title: label "Key of the copy", "Clave de la copia";
     key_note: line
-        "Nobody can open the copy without this key, and the app does not show it again.",
-        "Nadie puede abrir la copia sin esta clave, y la aplicación no la muestra otra vez.";
+        "Nobody can open the copy without this key, which you see only now.",
+        "Nadie puede abrir la copia sin esta clave, que solo ves ahora.";
     key_apart: line "Keep it apart from the file.", "Guárdala aparte del archivo.";
     not_copied: line
         "You did not copy the key, and without it nobody can open this copy.",

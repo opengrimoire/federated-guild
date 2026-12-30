@@ -78,6 +78,7 @@ fn values<T: Copy + PartialEq + 'static>(
 ) -> Div {
     div()
         .flex()
+        .min_w_0()
         .gap(S)
         .child(Select::new(id, name, list, Some(now)).small().on_choose(
             move |value, window, cx| {
@@ -239,7 +240,7 @@ fn shortcuts(label: &'static str, shortcuts: &[&[&'static str]], cx: &App) -> St
         .gap_x(L)
         .gap_y(XS)
         .children(shortcuts.iter().enumerate().map(|(index, shortcut)| {
-            let mut keys = div().flex().items_center().gap(XS);
+            let mut keys = div().flex().flex_wrap().items_center().gap(XS);
             if index == 0 {
                 keys = keys.child(div().mr(XS).child(label));
             }

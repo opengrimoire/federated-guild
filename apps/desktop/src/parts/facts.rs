@@ -10,7 +10,7 @@ use crate::parts::space::{XS, XXL, stack};
 use crate::parts::style::{LABEL, LINE, SMALL_CONTROL, TextStyles};
 use crate::theme::{Theme, u};
 
-/// The least width of the values. With less space they go below their names.
+/// The least width of the values beside their names. With less space they go below them.
 const VALUES: f32 = 200.0;
 
 /// One name with its value.
@@ -42,7 +42,14 @@ fn named(
                 .text_color(colors.text_2)
                 .child(label),
         )
-        .child(div().flex_1().min_w(u(VALUES)).child(value))
+        .child(
+            div()
+                .flex_grow(1.0)
+                .flex_shrink(1.0)
+                .flex_basis(u(VALUES))
+                .min_w_0()
+                .child(value),
+        )
 }
 
 /// One name with a list whose rows have small buttons. The name stands in one line with the first row.

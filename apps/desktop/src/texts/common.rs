@@ -39,8 +39,8 @@ texts! {
 
     closing_title: title "A study needs this computer", "Un estudio necesita esta computadora";
     closing_why: detail
-        "Your organization is in a study that has not ended. If the app is closed, your computer does not answer, and your numbers can stay out of the result.",
-        "Tu organización está en un estudio que no ha terminado. Si la aplicación está cerrada, tu computadora no responde y tus números pueden quedar fuera del resultado.";
+        "If you close the app, your computer does not answer, and your numbers can stay out of the result.",
+        "Si cierras la aplicación, tu computadora no responde y tus números pueden quedar fuera del resultado.";
     close: button "Close", "Cerrar";
     keep_open: button "Keep it open in the background", "Dejarla abierta en segundo plano";
 }
