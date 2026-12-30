@@ -24,6 +24,28 @@ use crate::parts::heading::{plain_section, section};
 use crate::parts::space::{L, XXL};
 use crate::theme::theme;
 
+/// The rows of the page that open. One is open at a time.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Row {
+    /// What is asked.
+    Asked,
+    /// Who takes part.
+    People,
+    /// What stays on this computer.
+    Stays,
+}
+
+impl Row {
+    /// The identity of the row on the page.
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            Self::Asked => "asked",
+            Self::People => "people",
+            Self::Stays => "stays",
+        }
+    }
+}
+
 /// A part of the page with its name.
 pub(crate) fn part(
     id: &'static str,

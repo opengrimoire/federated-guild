@@ -9,11 +9,12 @@ use gpui::{
 };
 use guild_app::{Fault, FileView, ProposalId, Situation, StudyLine, StudyPage};
 
-use super::asked::asked;
+use super::Row;
+use super::asked::{asked, asked_line};
 use super::manage::{Act, Manage, Managed};
 use super::numbers::{Numbers, Outdated};
-use super::own_file::own_file;
-use super::people::people;
+use super::own_file::{columns_in_use, own_file};
+use super::people::{people, people_line};
 use super::seen::{exposed, sees};
 use super::shows::{Action, First, OwnFile, Shows, Step, shows};
 use super::state::state;
@@ -24,7 +25,7 @@ use crate::format::{count, record_moment};
 use crate::parts::button::{Button, Look};
 use crate::parts::cut::cut;
 use crate::parts::doing::Doing;
-use crate::parts::fold::Fold;
+use crate::parts::fold::{Fold, Folds};
 use crate::parts::late::Late;
 use crate::parts::marker::marker;
 use crate::parts::page::{Actions, Layout, Page, Side};
@@ -74,6 +75,8 @@ pub struct StudyView {
     opening: Doing,
     deciding: Doing,
     decision: Option<Decision>,
+    /// Which row of the page is open.
+    folds: Folds<Row>,
     /// Whether the exact text is open.
     is_exact: bool,
     copied: Recent,
@@ -118,6 +121,7 @@ impl StudyView {
             opening: Doing::default(),
             deciding: Doing::default(),
             decision: None,
+            folds: Folds::default(),
             is_exact: false,
             copied: Recent::default(),
             manage,
@@ -419,14 +423,9 @@ impl StudyView {
     }
 
     /// What stays here: the file and how it is connected.
-    fn stays(
-        &self,
-        asked: &StudyPage,
-        layout: Layout,
-        cx: &Context<Self>,
-    ) -> impl IntoElement + use<> {
+    fn stays(&self, asked: &StudyPage, layout: Layout, cx: &Context<Self>) -> Div {
         let language = language(cx);
-        let inside = match &self.file {
+        match &self.file {
             Loaded::Waiting => {
                 div().child(Late::new("file-loading", common::loading(language)).in_line())
             }
@@ -451,12 +450,51 @@ impl StudyView {
                     .max_w(u(PROSE))
                     .child(said(words::no_file(language).in_sight())),
             ),
-        };
-        let trouble = self.trouble(cx).map(|text| problem_line(text, cx));
-        part("stays", words::stays(language), cx)
-            .body()
-            .child(inside)
-            .children(trouble)
+        }
+    }
+
+    /// The file in one line: its name and how many columns the study uses, or what the app still needs.
+    fn stays_line(&self, asked: &StudyPage, cx: &App) -> SharedString {
+        let language = language(cx);
+        match &self.file {
+            Loaded::Waiting => common::loading(language).into(),
+            Loaded::Ready(Some(file)) => {
+                let open = file.findings.iter().filter(|view| is_open(view)).count();
+                if !file.is_ready && open > 0 {
+                    let answers = file_texts::missing(language, open);
+                    words::file_open(language, &file.name, answers).into()
+                } else {
+                    let columns = columns_in_use(file, &asked.content);
+                    words::file_line(language, columns, &file.name).into()
+                }
+            }
+            Loaded::Ready(None) | Loaded::Fault(_) => words::no_file_line(language).into(),
+        }
+    }
+
+    /// One row of the page: its name, its line, and its detail when it is the open one.
+    fn row(
+        &self,
+        row: Row,
+        name: &'static str,
+        line: SharedString,
+        detail: impl FnOnce() -> Div,
+        cx: &Context<Self>,
+    ) -> gpui::Stateful<Div> {
+        let detail = self.folds.is_open(&row).then(detail);
+        let fold = Fold::new(row.id(), name)
+            .answer(line)
+            .detail(detail)
+            .of(&self.folds)
+            .on_press(cx.listener(move |page, event, _, cx| {
+                page.folds.press(row, event, cx);
+                cx.notify();
+            }));
+        div()
+            .id(("row", row as usize))
+            .role(Role::Group)
+            .aria_label(name)
+            .child(fold)
     }
 
     /// Why the person has no file or not the one that they chose.
@@ -754,7 +792,37 @@ impl Render for StudyView {
                 .body()
                 .child(div().mt(M).child(result))
         });
-        let stays = line.can_decide.then(|| self.stays(study, layout, cx));
+        let content = &study.content;
+        let asked_row = self.row(
+            Row::Asked,
+            words::asked(language),
+            asked_line(content, language),
+            || asked(content, cx),
+            cx,
+        );
+        let people_row = self.row(
+            Row::People,
+            words::people(language),
+            people_line(study, line.invited as usize, language),
+            || people(study, cx),
+            cx,
+        );
+        let stays = line.can_decide.then(|| {
+            self.row(
+                Row::Stays,
+                words::stays(language),
+                self.stays_line(study, cx),
+                || self.stays(study, layout, cx),
+                cx,
+            )
+        });
+        let trouble = self.trouble(cx).map(|text| problem_line(text, cx));
+        let rows = div()
+            .mt(XL)
+            .child(asked_row)
+            .child(people_row)
+            .children(stays)
+            .children(trouble);
         // The way to the record is an action of the page when the study is done.
         let left = (!shows.can(Action::Record))
             .then(|| self.left(&line, cx))
@@ -767,9 +835,7 @@ impl Render for StudyView {
             .children(stale)
             .children(fault)
             .children(result)
-            .child(asked(&study.content, cx))
-            .child(people(study, cx))
-            .children(stays)
+            .child(rows)
             .children(leaves)
             .children(left)
             .child(sees(study, cx))

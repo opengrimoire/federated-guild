@@ -492,6 +492,28 @@ fn each_exposure_uses_the_unit_of_the_study() {
 /// The longest value that a text realistically gets for each name in braces, in English and in Spanish. A count has five digits, and a name is the name of an organization. A name with the name of a text before it is the value in that text only.
 const LONGEST: &[(&str, &str, &str)] = &[
     ("day_of.day", "30", "30"),
+    (
+        "asked_line.fields",
+        "Gasto por cliente and Clientes",
+        "Gasto por cliente y Clientes",
+    ),
+    (
+        "asked_line.times",
+        "Each quarter from September 2026 to September 2026",
+        "Cada trimestre de septiembre de 2026 a septiembre de 2026",
+    ),
+    (
+        "people_line.group",
+        "Comercios del centro histórico",
+        "Comercios del centro histórico",
+    ),
+    ("file_line.file", "ventas por día.csv", "ventas por día.csv"),
+    ("file_open.file", "ventas por día.csv", "ventas por día.csv"),
+    (
+        "file_open.answers",
+        "The app needs 12,345 answers about your file",
+        "La aplicación necesita 12,345 respuestas sobre tu archivo",
+    ),
     ("near_day_of.day", "30", "30"),
     ("step_of.count", "9", "9"),
     ("large_member_line.unit", "weeks", "semanas"),

@@ -1,10 +1,10 @@
 //! Who takes part in a study.
 
-use gpui::{App, div, prelude::*};
+use gpui::{App, Div, SharedString, div, prelude::*};
 use guild_app::StudyPage;
 
 use super::asked::line;
-use super::{part, strong};
+use super::strong;
 use crate::format::count;
 use crate::parts::cut::cut;
 use crate::parts::facts::fact;
@@ -12,11 +12,18 @@ use crate::parts::members::members;
 use crate::parts::said::said;
 use crate::parts::space::{L, S, XS, stack};
 use crate::parts::style::TextStyles;
-use crate::texts::{language, study as words};
+use crate::texts::{Language, language, study as words};
 use crate::theme::theme;
 
-/// The part of the page with the group, its server and the names of the organizations.
-pub fn people(study: &StudyPage, cx: &App) -> impl IntoElement + use<> {
+/// Who takes part in one line: how many organizations, and of which group.
+pub fn people_line(study: &StudyPage, invited: usize, language: Language) -> SharedString {
+    let names = study.participants.as_ref().or(study.asked.as_ref());
+    let organizations = names.map_or(invited, Vec::len);
+    words::people_line(language, organizations, &study.group_name).into()
+}
+
+/// The group, its server and the names of the organizations.
+pub fn people(study: &StudyPage, cx: &App) -> Div {
     let language = language(cx);
     let colors = &theme(cx);
     let known = match (&study.participants, &study.asked) {
@@ -35,8 +42,7 @@ pub fn people(study: &StudyPage, cx: &App) -> impl IntoElement + use<> {
             .text_color(colors.text_2)
             .child(said(words::unknown_people(language))),
     };
-    part("people", words::people(language), cx)
-        .body()
+    div()
         .child(
             stack(S)
                 .child(line(

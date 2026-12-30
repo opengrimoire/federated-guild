@@ -10,6 +10,7 @@ use crate::study::{Mark, Step};
 
 texts! {
     asked: title "What is asked", "Lo que se pide";
+    asked_line(fields, times): given "{fields}. {times}", "{fields}. {times}";
     row[RowUnit]: line {
         Record: "Each row counts", "Cuenta cada fila";
         Day: "One number for each day", "Un número para cada día";
@@ -56,6 +57,9 @@ texts! {
     }
 
     people: title "Who takes part", "Quién participa";
+    people_line #(group): given
+        "1 organization of {group}", "{count} organizations of {group}";
+        "1 organización de {group}", "{count} organizaciones de {group}";
     group: label "Group", "Grupo";
     server: label "Server", "Servidor";
     invited(count): title "{count} asked", "{count} invitadas";
@@ -63,6 +67,11 @@ texts! {
     unknown_people: line "The names are not here yet.", "Los nombres todavía no llegan.";
 
     stays: title "Stays on this computer", "Se queda en esta computadora";
+    file_line #(file): given
+        "{file}, 1 column", "{file}, {count} columns";
+        "{file}, 1 columna", "{file}, {count} columnas";
+    file_open(file, answers): given "{file}. {answers}", "{file}. {answers}";
+    no_file_line: line "No file connected", "Sin archivo conectado";
     file: label "File", "Archivo";
     no_file: detail
         "To decide, connect the file that has these numbers. You see what would leave before you approve.",

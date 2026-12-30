@@ -14,6 +14,21 @@ use crate::parts::space::{S, stack};
 use crate::texts::{Language, file as file_texts, study as words};
 use crate::theme::Theme;
 
+/// How many columns of the file the study uses.
+pub fn columns_in_use(file: &FileView, study: &Study) -> usize {
+    let date = file.mapping.date.as_ref();
+    let date = date.map_or(0, |date| date.columns().count());
+    let fields = study.fields.iter().filter(|field| {
+        let link = file.mapping.fields.get(&field.id);
+        link.is_some_and(|link| matches!(link.source, NumberSource::Column { .. }))
+    });
+    let segments = study.segments.iter().filter(|segment| {
+        let link = file.mapping.segments.get(&segment.id);
+        matches!(link, Some(SegmentLink::Column { .. }))
+    });
+    date + fields.count() + segments.count()
+}
+
 /// The file, and the column of each thing that the study asks for.
 pub fn own_file(file: &FileView, study: &Study, language: Language, colors: &Theme) -> Div {
     let columns = Columns::new(file, language);

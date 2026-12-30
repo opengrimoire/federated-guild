@@ -82,6 +82,19 @@ fn named(role: &str, tree: &Value) -> Vec<String> {
     names
 }
 
+/// Opens a row of the page with the keyboard, and gives what a screen reader says inside of it.
+fn unfold(part: &str, cx: &mut VisualTestContext) -> String {
+    let row = format!("{part}, ");
+    for _ in 0..40 {
+        press_keys("tab", cx);
+        if focused(cx).starts_with(&row) {
+            press_keys("enter", cx);
+            return inside(&tree(cx), part);
+        }
+    }
+    panic!("no row {part}: {}", spoken(cx));
+}
+
 fn has_button(name: &str, cx: &mut VisualTestContext) -> bool {
     named("Button", &tree(cx)).iter().any(|known| known == name)
 }
@@ -151,7 +164,7 @@ fn a_file_with_open_questions_cannot_be_approved(cx: &mut TestAppContext) {
     let missing = file_texts::missing(Language::En, 1);
     let end = missing.split_once(' ').unwrap().1;
     assert!(
-        stays.contains(end) || stays.contains("about your file."),
+        stays.contains(end) || stays.contains("about your file"),
         "{stays}"
     );
     assert!(!has_button(APPROVE, cx));
@@ -371,6 +384,7 @@ fn another_file_takes_the_problem_of_the_last_decision_away(cx: &mut TestAppCont
     answer(APPROVE, cx);
     let problem = faults::fault(Language::En, &Fault::Unreachable).in_sight();
     assert!(spoken(cx).contains(&*problem));
+    unfold(words::stays(Language::En), cx);
     go_to(file_texts::other(Language::En), cx);
     choose(
         Some(written(&folder, "otro.csv", wide_file().as_bytes())),
@@ -384,6 +398,7 @@ fn another_file_takes_the_problem_of_the_last_decision_away(cx: &mut TestAppCont
 fn a_file_that_opens_late_does_not_take_the_person_back(cx: &mut TestAppContext) {
     let folder = Folder::new();
     let (shell, cx) = wide_page(&folder, cx);
+    unfold(words::stays(Language::En), cx);
     go_to(file_texts::other(Language::En), cx);
     press("choose-file", cx);
     cx.simulate_path_prompt_response(|_| Some(vec![folder.join("ancho.csv")]));
@@ -396,11 +411,10 @@ fn a_file_that_opens_late_does_not_take_the_person_back(cx: &mut TestAppContext)
 #[gpui::test]
 fn before_the_decision_the_page_says_who_asks_what_and_from_which_file(cx: &mut TestAppContext) {
     let (_, page, cx) = with_file(SHOP, cx);
-    let tree = tree(cx);
     let en = Language::En;
     let study = page.read_with(cx, |page, _| page.study().cloned()).unwrap();
 
-    let people = inside(&tree, words::people(en));
+    let people = unfold(words::people(en), cx);
     let names = study.asked.clone().unwrap();
     assert!(!names.is_empty());
     for text in [&study.group_name, &study.server] {
@@ -411,7 +425,7 @@ fn before_the_decision_the_page_says_who_asks_what_and_from_which_file(cx: &mut 
         assert!(people.lines().any(|line| line == name), "{name}: {people}");
     }
 
-    let asked = inside(&tree, words::asked(en));
+    let asked = unfold(words::asked(en), cx);
     for field in &study.content.fields {
         let mark = if field.commercial {
             words::commercial(en)
@@ -422,7 +436,7 @@ fn before_the_decision_the_page_says_who_asks_what_and_from_which_file(cx: &mut 
             assert!(asked.contains(text), "{text}: {asked}");
         }
     }
-    let stays = inside(&tree, words::stays(en));
+    let stays = unfold(words::stays(en), cx);
     assert!(stays.contains(SHOP), "{stays}");
     for segment in &study.content.segments {
         assert!(asked.contains(&segment.label), "{asked}");
@@ -434,4 +448,24 @@ fn before_the_decision_the_page_says_who_asks_what_and_from_which_file(cx: &mut 
     for field in &study.content.fields {
         assert!(stays.contains(&field.label), "{stays}");
     }
+}
+
+#[gpui::test]
+fn one_row_is_open_at_a_time_and_its_line_stays(cx: &mut TestAppContext) {
+    let (_, page, cx) = with_file(SHOP, cx);
+    let en = Language::En;
+    let study = page.read_with(cx, |page, _| page.study().cloned()).unwrap();
+    let rule = "Accepts from";
+    // A closed row has the facts of this study in one line, and not the rules of a number.
+    let closed = inside(&tree(cx), words::asked(en));
+    assert!(closed.contains(&study.content.fields[0].label), "{closed}");
+    assert!(!closed.contains(rule), "{closed}");
+    let open = unfold(words::asked(en), cx);
+    assert!(open.contains(rule), "{open}");
+    assert!(open.contains(&study.content.fields[0].label), "{open}");
+    // Another row closes the first one.
+    let people = unfold(words::people(en), cx);
+    assert!(people.contains(&study.server), "{people}");
+    let closed = inside(&tree(cx), words::asked(en));
+    assert!(!closed.contains(rule), "{closed}");
 }
