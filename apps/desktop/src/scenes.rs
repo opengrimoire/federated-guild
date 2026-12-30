@@ -10,6 +10,7 @@ mod open;
 #[cfg(test)]
 mod walk;
 
+use std::cell::Cell;
 use std::io;
 
 use gpui::{AnyView, App, AppContext, Context, Entity, IntoElement, Render, Window};
@@ -32,6 +33,7 @@ use crate::app::route::View;
 use crate::app::settings::Section;
 use crate::app::settings::licenses::PACKAGES;
 use crate::app::{Shell, choices};
+use crate::file::{FilePage, Step};
 use crate::propose::ProposePage;
 use crate::study::{Act, Row, Seen, StudyView};
 use crate::work::{Chosen, Work};
@@ -238,6 +240,51 @@ fn with_invented(name: &str, shell: &mut Shell, window: &mut Window, cx: &mut Co
     });
 }
 
+/// The same, at a step that the person went to after the app read the file.
+fn with_invented_at(
+    name: &str,
+    step: Step,
+    then: fn(&mut FilePage, &mut Context<FilePage>),
+    shell: &mut Shell,
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) {
+    with_invented(name, shell, window, cx);
+    let page = shell.file_page(Example::undecided(), window, cx);
+    let is_there = Cell::new(false);
+    cx.observe(&page, move |_, page, cx| {
+        // The page chooses its step when the file comes, and the person goes to another one after that.
+        if page.read(cx).file().is_none() || is_there.replace(true) {
+            return;
+        }
+        page.update(cx, |page, cx| {
+            page.go(step, cx);
+            then(page, cx);
+        });
+    })
+    .detach();
+}
+
+/// The step of the file, for a file that the app read without a question about it.
+fn with_chosen_file(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_invented_at(SALES, Step::File, |_, _| (), shell, window, cx);
+}
+
+/// The same step with how the app reads the file in sight.
+fn with_reading(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_invented_at(SALES, Step::File, FilePage::show_reading, shell, window, cx);
+}
+
+/// The rows of a file that has a question about them.
+fn with_rows(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_invented_at(MARKET, Step::Rows, |_, _| (), shell, window, cx);
+}
+
+/// A file that needs no answer, so the page opens at its rows with the button to go on.
+fn with_complete_file(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_invented(SHOP, shell, window, cx);
+}
+
 /// The group that the person administers.
 fn administered() -> Option<GroupId> {
     let mut groups = Example::groups().into_iter();
@@ -390,6 +437,26 @@ const SCENES: &[Scene] = &[
         name: "file-read",
         start: || Start::Usual,
         open: |window, cx| with_shell(window, cx, with_file),
+    },
+    Scene {
+        name: "file-chosen",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_chosen_file),
+    },
+    Scene {
+        name: "file-reading",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_reading),
+    },
+    Scene {
+        name: "file-rows",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_rows),
+    },
+    Scene {
+        name: "file-ready",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_complete_file),
     },
     Scene {
         name: "file-texts",

@@ -44,6 +44,15 @@ pub(super) fn at_step(shell: &Entity<Shell>, step: Step, cx: &mut VisualTestCont
     cx.run_until_parked();
 }
 
+/// Goes to the step of the file and opens how the app reads it.
+fn at_reading(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    at_step(shell, Step::File, cx);
+    // A question about the reading has it open already.
+    if !spoken(cx).contains("Names of the columns") {
+        press("reading-fold", cx);
+    }
+}
+
 /// The step that the person sees.
 pub(super) fn step(shell: &Entity<Shell>, cx: &VisualTestContext) -> Step {
     let page = shell.read_with(cx, |shell, _| shell.forms.file.clone());
@@ -94,6 +103,13 @@ fn a_person_chooses_a_file_and_sees_its_name_without_its_folder(cx: &mut TestApp
     // The file has no date, so the page opens at its columns.
     assert_eq!(step(&shell, cx), Step::Columns);
     at_step(&shell, Step::File, cx);
+    // The app read the file without a question, so how it reads it is one closed row.
+    let page = spoken(cx);
+    assert!(
+        page.contains("Semicolon · In line 2") && !page.contains("Letters"),
+        "{page}"
+    );
+    press("reading-fold", cx);
     let page = spoken(cx);
     assert!(page.contains("sales.csv") && page.contains(OTHER), "{page}");
     assert!(!page.contains(DROP));
@@ -227,7 +243,7 @@ fn the_person_says_how_to_read_the_file_with_the_keyboard(cx: &mut TestAppContex
     let folder = Folder::new();
     let (shell, cx) = file_page(cx);
     choose(Some(written(&folder, "sales.csv", OLD)), cx);
-    at_step(&shell, Step::File, cx);
+    at_reading(&shell, cx);
     let format = |shell: &Entity<Shell>, cx: &VisualTestContext| {
         let file = file(shell, cx).unwrap();
         match file.format {
@@ -268,6 +284,28 @@ fn the_person_says_how_to_read_the_file_with_the_keyboard(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn a_question_about_the_reading_opens_how_the_app_reads_the_file(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = file_page(cx);
+    let short = "Fecha;Zona;Ingresos\n2025-01-02;Norte;10\n2025-01-03;Sur\n2025-01-04;Sur;7\n";
+    choose(Some(written(&folder, "short.csv", short.as_bytes())), cx);
+    let file = file(&shell, cx).unwrap();
+    assert!(
+        file.findings
+            .iter()
+            .any(|view| matches!(view.finding, guild_data::Finding::ShortRows { .. })),
+        "{:?}",
+        file.findings
+    );
+    assert_eq!(step(&shell, cx), Step::File);
+    let page = spoken(cx);
+    assert!(page.contains("Letters") && page.contains("Sur"), "{page}");
+    // The person can close it.
+    press("reading-fold", cx);
+    assert!(!spoken(cx).contains("Letters"));
+}
+
+#[gpui::test]
 fn a_workbook_asks_for_its_sheet(cx: &mut TestAppContext) {
     use guild_lab::files::workbook::{Value, xlsx};
     let folder = Folder::new();
@@ -287,7 +325,7 @@ fn a_workbook_asks_for_its_sheet(cx: &mut TestAppContext) {
             Format::Text { .. } => panic!("a workbook became a text file"),
         };
     assert_eq!(sheet(&shell, cx), "Enero");
-    at_step(&shell, Step::File, cx);
+    at_reading(&shell, cx);
     let page = spoken(cx);
     assert!(
         page.contains("\"Sheet\"") && page.contains("Norte"),
@@ -312,7 +350,7 @@ fn the_widest_table_shows_only_the_columns_in_the_window(cx: &mut TestAppContext
         .collect();
     let content = format!("{}\n{}\n", names.join(","), values.join(","));
     choose(Some(written(&folder, "wide.csv", content.as_bytes())), cx);
-    at_step(&shell, Step::File, cx);
+    at_reading(&shell, cx);
     let last = format!("name{}", limits::COLUMNS);
     let page = spoken(cx);
     assert!(page.contains("name1\"") && !page.contains(&last), "{page}");

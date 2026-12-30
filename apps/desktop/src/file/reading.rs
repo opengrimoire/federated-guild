@@ -116,6 +116,20 @@ pub fn reading(file: &FileView, page: &Entity<FilePage>, cx: &App) -> Div {
         .child(preview(file, cx))
 }
 
+/// How the app reads the file now, in a few words: what separates its columns or its sheet, and where the names are.
+pub fn summary(file: &FileView, cx: &App) -> SharedString {
+    let language = language(cx);
+    let first: SharedString = match &file.format {
+        Format::Text { delimiter, .. } => file::delimiters(language, *delimiter).into(),
+        Format::Workbook { sheet, .. } => sheet.clone().into(),
+    };
+    let names: SharedString = match file.header {
+        Header::Line { line } => file::header_line(language, count(line)).into(),
+        Header::None => file::no_names(language).into(),
+    };
+    file::reading_now(language, first, names).into()
+}
+
 /// What a select does with another value: one answer about the reading, with the other choices as they are when its turn comes.
 fn reads<T: Clone + 'static>(
     page: &Entity<FilePage>,

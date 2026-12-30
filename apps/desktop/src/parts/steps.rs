@@ -25,13 +25,14 @@ type Go = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 /// The steps of a process in one line, each with a mark and a name.
 ///
-/// The step of now has a filled mark and a heavier name, a step before has a check, and a step after has an empty mark. A screen reader hears the step of now with its place, such as "Step 2 of 4: Wait for the others".
+/// The step of now has a filled mark and a heavier name, a step that is done has a check, and another step has an empty mark. A screen reader hears the step of now with its place, such as "Step 2 of 4: Wait for the others".
 #[derive(IntoElement)]
 pub struct Steps {
     id: ElementId,
     names: Vec<SharedString>,
     now: usize,
     go: Option<Go>,
+    done: Option<Vec<bool>>,
 }
 
 impl Steps {
@@ -46,7 +47,14 @@ impl Steps {
             names: names.into_iter().map(Into::into).collect(),
             now,
             go: None,
+            done: None,
         }
+    }
+
+    /// Says which steps are done, for a process without an order. Without it, the steps before the one of now are done.
+    pub fn done(mut self, done: impl IntoIterator<Item = bool>) -> Self {
+        self.done = Some(done.into_iter().collect());
+        self
     }
 
     /// Makes each step a button, for a process where a person can go to any step.
@@ -65,6 +73,12 @@ impl RenderOnce for Steps {
             SharedString::from(text)
         });
         let group = self.id.to_string();
+        let done = self.done;
+        let now = self.now;
+        let is_done = move |at: usize| match &done {
+            Some(done) => done.get(at).copied().unwrap_or_default(),
+            None => at < now,
+        };
         let steps = self.names.into_iter().enumerate().map(|(at, name)| {
             let mark = div()
                 .flex()
@@ -77,15 +91,15 @@ impl RenderOnce for Steps {
                 .text_size(t(NUMBER))
                 .line_height(t(NUMBER))
                 .font_weight(FontWeight::SEMIBOLD);
-            let mark = if at < self.now {
-                mark.border_color(colors.text)
-                    .text_color(colors.text)
-                    .child(icon(Icon::Check).size(u(NUMBER)))
-            } else if at == self.now {
+            let mark = if at == self.now {
                 mark.border_color(colors.accent)
                     .bg(colors.accent)
                     .text_color(colors.on_accent)
                     .child((at + 1).to_string())
+            } else if is_done(at) {
+                mark.border_color(colors.text)
+                    .text_color(colors.text)
+                    .child(icon(Icon::Check).size(u(NUMBER)))
             } else {
                 mark.border_color(colors.rule_strong)
                     .text_color(colors.text_2)
@@ -104,7 +118,7 @@ impl RenderOnce for Steps {
                 .map(|step| {
                     if at == self.now {
                         step.font_weight(FontWeight::SEMIBOLD)
-                    } else if at < self.now {
+                    } else if is_done(at) {
                         step
                     } else {
                         step.text_color(colors.text_2)

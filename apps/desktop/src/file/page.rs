@@ -14,7 +14,7 @@ use super::date::Parts;
 use super::findings::{Found, Place, is_open};
 use super::joins::{Lists, Of};
 use super::number::FactorField;
-use super::reading::reading;
+use super::reading::{reading, summary};
 use super::rows::rows;
 use super::sources::sources;
 use super::steps::{Step, Way};
@@ -22,6 +22,7 @@ use crate::parts::button::{Button, Look};
 use crate::parts::cut::cut;
 use crate::parts::doing::Doing;
 use crate::parts::focus::reveal;
+use crate::parts::fold::Fold;
 use crate::parts::heading::section;
 use crate::parts::late::Late;
 use crate::parts::page::{Actions, Page};
@@ -85,6 +86,8 @@ pub struct FilePage {
     way: Way,
     /// The first finding that waits for the person gets the focus when the page is drawn again.
     seeks: bool,
+    /// Whether the person opened or closed how the app reads the file. Without a press, it is open when the app has a question about the reading.
+    reads: Option<bool>,
 }
 
 impl Choice {
@@ -123,6 +126,7 @@ impl FilePage {
             leaving: None,
             way: Way::default(),
             seeks: false,
+            reads: None,
         };
         page.load(window, cx);
         page.ask(window, cx);
@@ -270,6 +274,7 @@ impl FilePage {
                 page.leaving = None;
                 page.opened += 1;
                 page.way.forget();
+                page.reads = None;
                 page.take(file, window, cx);
             },
             window,
@@ -349,6 +354,11 @@ impl FilePage {
         place: &Place,
         cx: &App,
     ) -> Stateful<Div> {
+        self.group(id, name, place).child(section(name, cx))
+    }
+
+    /// A part of the page that keeps the focus when an answer removes its control.
+    fn group(&self, id: &'static str, name: &'static str, place: &Place) -> Stateful<Div> {
         div()
             .id(id)
             .role(Role::Group)
@@ -356,7 +366,6 @@ impl FilePage {
             .when_some(self.places.get(place), |part, focus| {
                 part.track_focus(focus)
             })
-            .child(section(name, cx))
     }
 
     /// The focus of one part of the page.
@@ -464,7 +473,15 @@ impl FilePage {
         cx.notify();
     }
 
+    /// Opens how the app reads the file, to show it in a scene.
+    #[cfg(any(test, feature = "scenes"))]
+    pub fn show_reading(&mut self, cx: &mut Context<Self>) {
+        self.reads = Some(true);
+        cx.notify();
+    }
+
     /// The step that the person sees.
+    #[cfg(test)]
     pub fn step(&self) -> Step {
         self.way.now()
     }
@@ -475,9 +492,38 @@ impl FilePage {
             return;
         };
         self.way.go(step);
+        // A question about the reading is in sight again.
+        self.reads = None;
         // The finding gets the focus when its step is drawn.
         self.seeks = true;
         cx.notify();
+    }
+
+    /// Whether the page shows how the app reads the file.
+    fn shows_reading(&self) -> bool {
+        let asks = self.way.open_at(Step::File) > 0;
+        self.reads.unwrap_or(asks)
+    }
+
+    /// How the app reads the file: one row that says it in a few words, and the choices under it.
+    fn read(&self, file: &FileView, found: &Found, cx: &Context<Self>) -> Stateful<Div> {
+        let language = language(cx);
+        let this = cx.entity();
+        let findings = found.show(&Place::Reading, self, &this, cx);
+        let is_open = self.shows_reading();
+        let fold = Fold::new("reading-fold", file::reading(language))
+            .answer(summary(file, cx))
+            .detail(is_open.then(|| reading(file, &this, cx)))
+            .on_press(cx.listener(move |page, _, _, cx| {
+                page.reads = Some(!is_open);
+                cx.notify();
+            }));
+        self.group("reading", file::reading(language), &Place::Reading)
+            .flex()
+            .flex_col()
+            .gap(L)
+            .children(findings)
+            .child(fold)
     }
 
     /// The file that the person chose, with the button for another one. Without a file it says which files the app reads.
@@ -569,7 +615,9 @@ impl Render for FilePage {
         let file = self.file();
         let asked = file.zip(self.asked.ready());
         let names = Step::ALL.map(|step| file::steps(language, step));
-        let steps = Steps::new("file-steps", names, now.number());
+        // A step with a question that waits has no check.
+        let done = Step::ALL.map(|step| file.is_some() && self.way.open_at(step) == 0);
+        let steps = Steps::new("file-steps", names, now.number()).done(done);
         // Without a file the other steps have nothing.
         let steps = if asked.is_some() {
             let page = cx.weak_entity();
@@ -598,10 +646,7 @@ impl Render for FilePage {
             (asked, _) => {
                 let read = asked.map(|(file, asked)| {
                     let found = Found::new(file, &asked.content);
-                    let findings = found.show(&Place::Reading, self, &this, cx);
-                    self.part("reading", file::reading(language), &Place::Reading, cx)
-                        .children(findings.map(|findings| findings.mb(L)))
-                        .child(reading(file, &this, cx))
+                    self.read(file, &found, cx)
                 });
                 // The study can come after the file.
                 let is_late = file.is_some() && matches!(self.asked, Loaded::Waiting);

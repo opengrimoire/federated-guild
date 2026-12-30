@@ -39,6 +39,8 @@ texts! {
     header: label "Names of the columns", "Nombres de las columnas";
     header_line(line): label "In line {line}", "En la línea {line}";
     no_header: label "The file has none", "El archivo no tiene";
+    reading_now(what, text): given "{what} · {text}", "{what} · {text}";
+    no_names: label "No names of columns", "Sin nombres de columnas";
     preview: label "First lines of the file", "Primeras líneas del archivo";
     line: label "Line", "Línea";
     unnamed(number): label "Column {number}", "Columna {number}";
