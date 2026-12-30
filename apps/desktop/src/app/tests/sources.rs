@@ -82,6 +82,8 @@ fn each_thing_of_the_study_has_its_row_with_examples_of_the_file(cx: &mut TestAp
         "01/01/2025 · 02/01/2025",
         "Alimentos · Bebidas",
         FACTOR,
+        // The question mark beside the factor says it.
+        "For a column in thousands, write 1000.",
     ] {
         assert!(spoken.contains(text), "{text} in {spoken}");
     }

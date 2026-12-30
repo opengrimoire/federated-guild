@@ -266,6 +266,10 @@ struct List {
     /// The first line that came when the person asked for more. It has the focus then, so the next control is its choice.
     fresh: Option<usize>,
     focus: FocusHandle,
+    /// A text of the list needed an answer at some time. Such a list stays in sight, so the last answer does not take the list away from the person.
+    was_asked: bool,
+    /// The person opened a list that needed no answer.
+    is_open: bool,
 }
 
 impl List {
@@ -275,6 +279,8 @@ impl List {
             shown: STEP,
             fresh: None,
             focus,
+            was_asked: false,
+            is_open: false,
         }
     }
 }
@@ -314,13 +320,29 @@ impl Lists {
             let mut list = before
                 .remove(&of)
                 .unwrap_or_else(|| List::new(cx.focus_handle()));
-            list.lines.follow(&known.texts(), of.open(file).0);
+            let (open, count) = of.open(file);
+            list.lines.follow(&known.texts(), open);
+            list.was_asked |= count > 0;
             self.0.insert(of, list);
         }
     }
 }
 
 impl FilePage {
+    /// Whether a list that never needed an answer is open. A list that needed one is always in sight and has no answer here.
+    pub(super) fn folded_list(&self, of: &Of) -> Option<bool> {
+        let list = self.lists.0.get(of)?;
+        (!list.was_asked).then_some(list.is_open)
+    }
+
+    /// Opens or closes a list that needed no answer.
+    pub(super) fn fold_list(&mut self, of: &Of, cx: &mut Context<Self>) {
+        if let Some(list) = self.lists.0.get_mut(of) {
+            list.is_open = !list.is_open;
+            cx.notify();
+        }
+    }
+
     /// Shows more lines of a list. The focus goes to the first new line.
     fn show_more(&mut self, of: &Of, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(list) = self.lists.0.get_mut(of) {

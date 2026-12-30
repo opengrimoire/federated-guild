@@ -2,7 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use gpui::{App, AppContext, Context, Div, Entity, Focusable, IntoElement, Subscription, Window};
+use gpui::{
+    App, AppContext, Context, Div, Entity, Focusable, IntoElement, Subscription, Window, div,
+    prelude::*,
+};
 use guild_app::{Answer, FileView};
 use guild_data::{ColumnRef, Dash, Factor, Mark, NumberSource};
 use guild_study::{Combine, Field as Asked};
@@ -11,9 +14,13 @@ use super::FilePage;
 use super::asked::answer;
 use super::columns::{Columns, examples, has};
 use crate::parts::field::{Field, FieldEvent, Lines, TextField};
+use crate::parts::help::help;
 use crate::parts::options::Choice;
 use crate::parts::select::Select;
+use crate::parts::space::{S, line};
+use crate::parts::style::CONTROL;
 use crate::texts::{file, language};
+use crate::theme::u;
 
 /// More letters than any factor has. The core says which texts are factors.
 const FACTOR_LETTERS: usize = 32;
@@ -243,13 +250,24 @@ pub fn number(
     let factor = factor.map(|place| {
         let is_wrong = place.written(cx).is_none();
         let (page, id) = (page.downgrade(), id.clone());
-        TextField::new(&place.field, file::factor(language))
-            .note(Some(file::factor_note(language).in_sight()))
+        let field = TextField::new(&place.field, file::factor(language))
             .error(is_wrong.then(|| file::factor_error(language).into()))
             .on_enter(move |window, cx| {
                 // The page is there, because its field has the focus.
                 let _ = page.update(cx, |page, cx| page.multiply(&id, window, cx));
-            })
+            });
+        // The question mark stands at the height of the field. A wrong text has its own sentence below, which says what to write.
+        let note = (!is_wrong).then(|| {
+            div()
+                .flex()
+                .items_center()
+                .h(u(CONTROL))
+                .child(help("factor-note", file::factor_note(language)))
+        });
+        line(S)
+            .items_end()
+            .child(div().flex_1().min_w_0().child(field))
+            .children(note)
             .into_any_element()
     });
     let mark = mark.map(|mark| {

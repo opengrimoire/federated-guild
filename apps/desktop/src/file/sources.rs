@@ -24,15 +24,13 @@ pub fn sources(
 ) -> Div {
     let language = language(cx);
     let (file, study) = (found.file, found.study);
-    // The findings stand below the answer. A list of categories has them above, because its texts can be many.
-    let with_found = |place: &Place, answer: Div, is_above: bool| {
+    // The findings stand below the answer, and above the texts of a list of categories, which can be many.
+    let with_found = |place: &Place, answer: Div, texts: Option<gpui::AnyElement>| {
         let found = found.show(place, page, entity, cx);
-        let (above, below) = if is_above {
-            (found.map(|found| found.mb(M)), None)
-        } else {
-            (None, found.map(|found| found.mt(M)))
-        };
-        div().children(above).child(answer).children(below)
+        div()
+            .child(answer)
+            .children(found.map(|found| found.mt(M)))
+            .children(texts.map(|texts| div().mt(M).child(texts)))
     };
     let in_place = |row: gpui::Stateful<Div>, place: &Place| {
         row.when_some(page.place(place), |row, focus| row.track_focus(focus))
@@ -42,23 +40,24 @@ pub fn sources(
     let when = asked(
         ("date", 0),
         file::date(language),
-        [],
-        with_found(&place, answer, false),
+        None,
+        None,
+        with_found(&place, answer, None),
         window,
         cx,
     );
     let when = in_place(when, &place);
     let fields = study.fields.iter().enumerate().map(|(number_of, field)| {
-        let notes = [&field.meaning, &field.unit].into_iter();
-        let notes = notes.filter(|note| !note.is_empty());
+        let note = |note: &String| (!note.is_empty()).then(|| SharedString::from(note));
         let factor = page.factors.get(&field.id);
         let place = Place::Field(field.id.clone());
         let answer = number(file, columns, field, factor, entity, cx);
         let row = asked(
             ("field", number_of),
             field.label.clone(),
-            notes.map(SharedString::from).collect::<Vec<_>>(),
-            with_found(&place, answer, false),
+            note(&field.meaning),
+            note(&field.unit),
+            with_found(&place, answer, None),
             window,
             cx,
         );
@@ -66,12 +65,13 @@ pub fn sources(
     });
     let segments = study.segments.iter().enumerate().map(|(number_of, list)| {
         let place = Place::Segment(list.id.clone());
-        let answer = segment(found, columns, list, page, entity, cx);
+        let (answer, texts) = segment(found, columns, list, page, entity, cx);
         let row = asked(
             ("segment", number_of),
             list.label.clone(),
-            [],
-            with_found(&place, answer, true),
+            None,
+            None,
+            with_found(&place, answer, texts),
             window,
             cx,
         );

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use gpui::{App, Context, Div, Entity, ParentElement, Styled, Window};
+use gpui::{AnyElement, App, Context, Div, Entity, IntoElement, Window};
 use guild_app::{Answer, FileView};
 use guild_data::{ColumnRef, SegmentLink};
 use guild_study::Segment;
@@ -12,9 +12,9 @@ use super::asked::answer;
 use super::columns::{Columns, examples, has};
 use super::findings::Found;
 use super::joins::{Of, joined};
+use crate::parts::fold::Fold;
 use crate::parts::options::Choice;
 use crate::parts::select::Select;
-use crate::parts::space::M;
 use crate::texts::{file, language};
 
 /// What the person can choose for a list of categories.
@@ -53,7 +53,7 @@ impl FilePage {
     }
 }
 
-/// The choice of the categories of one list, with what the file has in its column and what each of its texts is in the study.
+/// The choice of the categories of one list with what the file has in its column, and what each of its texts is in the study.
 pub fn segment(
     found: &Found,
     columns: &Columns,
@@ -61,7 +61,7 @@ pub fn segment(
     page: &FilePage,
     entity: &Entity<FilePage>,
     cx: &App,
-) -> Div {
+) -> (Div, Option<AnyElement>) {
     let file = found.file;
     let language = language(cx);
     let id = &asked.id;
@@ -100,9 +100,22 @@ pub fn segment(
                 segment: id.clone(),
                 column: column.clone(),
             };
-            joined(&of, asked.label.clone(), found, page, entity, cx)
+            let table = joined(&of, asked.label.clone(), found, page, entity, cx);
+            table.map(|table| texts(of, table, page, entity, cx))
         }
         Some(SegmentLink::Constant { .. }) | None => None,
     };
-    answer(main, examples, Vec::new(), cx).children(texts.map(|texts| texts.mt(M)))
+    (answer(main, examples, Vec::new(), cx), texts)
+}
+
+/// The table of the texts of a column. While no text needs an answer, the table is behind a row that opens it.
+fn texts(of: Of, table: Div, page: &FilePage, entity: &Entity<FilePage>, cx: &App) -> AnyElement {
+    let Some(is_open) = page.folded_list(&of) else {
+        return table.into_any_element();
+    };
+    let entity = entity.clone();
+    Fold::new("texts-fold", file::texts_of(language(cx)))
+        .detail(is_open.then_some(table))
+        .on_press(move |_, _, cx| entity.update(cx, |page, cx| page.fold_list(&of, cx)))
+        .into_any_element()
 }

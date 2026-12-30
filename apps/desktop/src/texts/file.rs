@@ -67,6 +67,7 @@ texts! {
         YearFirst: "Year, month, day", "Año, mes, día";
     }
 
+    texts_of: label "What each text is in the study", "Qué es cada texto en el estudio";
     in_file: label "In your file", "En tu archivo";
     text_rows: label "Rows", "Filas";
     in_study: label "In the study", "En el estudio";

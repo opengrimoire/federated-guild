@@ -1,13 +1,17 @@
 //! The list that joins the texts of a column of the file with what they are in the study.
 
+use std::path::PathBuf;
+
 use guild_app::{FileView, Language};
 use guild_data::{Finding, Keep, SegmentLink};
 use serde_json::Value;
 
-use super::file::file;
+use super::file::{at_step, choose, file, file_page};
 use super::findings::{answer, focused, has, inside, table, tree};
 use super::sources::{with_sales, with_text};
 use super::*;
+use crate::file::Step;
+use crate::scenes::SHOP;
 use crate::texts::file as texts;
 
 const KIND: &str = "Tipo de tienda";
@@ -89,6 +93,24 @@ fn the_person_says_what_a_text_of_the_file_is_in_the_study(cx: &mut TestAppConte
     let now = file(&shell, cx).unwrap();
     assert!(kinds(&now).contains(&("Bebidas".to_owned(), None)));
     assert_eq!(kinds(&now).len(), 2);
+}
+
+#[gpui::test]
+fn a_list_without_a_new_text_is_closed_until_the_person_opens_it(cx: &mut TestAppContext) {
+    let (shell, cx) = file_page(cx);
+    choose(Some(PathBuf::from(SHOP)), cx);
+    at_step(&shell, Step::Columns, cx);
+    let part = inside(&tree(cx), KIND);
+    assert!(part.contains(texts::texts_of(Language::En)), "{part}");
+    assert!(!part.contains("In your file"), "{part}");
+
+    press("texts-fold", cx);
+    let part = inside(&tree(cx), KIND);
+    for said in ["In your file", "In the study"] {
+        assert!(part.contains(said), "{said} in {part}");
+    }
+    press("texts-fold", cx);
+    assert!(!inside(&tree(cx), KIND).contains("In your file"));
 }
 
 #[gpui::test]
