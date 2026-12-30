@@ -28,6 +28,8 @@ const TWO_COLUMNS: f32 = 1000.0;
 const MIDDLE: f32 = 600.0;
 /// Least width of a text that has buttons beside it. With less room the buttons go under it.
 const TEXT_LEAST: f32 = 240.0;
+/// The least width of the line beside the marker of a bar.
+const LINE: f32 = 160.0;
 
 /// How a page uses the width of its area.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,11 +171,12 @@ impl Actions {
 
     /// The marker and the line, side by side. The line is there without a text too, because a screen reader only says changes of what it knows.
     fn text(marker: Option<AnyElement>, text: Option<SharedString>) -> Div {
-        line(S).items_start().children(marker).child(
+        line(S).flex_wrap().items_start().children(marker).child(
             news("page-line", text)
                 .debug_selector(|| "page-line".into())
                 .flex_1()
-                .min_w_0(),
+                // A line with less room than this goes under the marker.
+                .min_w(u(LINE)),
         )
     }
 
