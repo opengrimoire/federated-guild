@@ -118,15 +118,23 @@ fn with_wrong_file(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shel
     with_invented(PICTURE, shell, window, cx);
 }
 
-/// A study whose file has no open question, so that the person sees what would leave and decides. The exact text is open too.
+/// A study whose file has no open question, so that the person decides. Every row is closed.
 fn with_ready_study(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
-    with_connected(SHOP, with_exact_text, shell, window, cx);
+    with_connected(SHOP, StudyView::shown, shell, window, cx);
 }
 
-/// The page takes the file of the scene, and its exact text is open.
-fn with_exact_text(page: &mut StudyView, window: &mut Window, cx: &mut Context<StudyView>) {
-    page.shown(window, cx);
-    page.show_exact_text(cx);
+/// The same study with the dialog of its exact text.
+fn with_exact_text(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_connected(
+        SHOP,
+        |page, window, cx| {
+            page.shown(window, cx);
+            page.show_exact_text(cx);
+        },
+        shell,
+        window,
+        cx,
+    );
 }
 
 /// The same study after the page of its file: the numbers of one part that would leave are in sight.
@@ -136,7 +144,7 @@ fn with_numbers(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>)
 
 /// A study whose file still has open questions.
 fn with_open_study(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
-    with_connected(SALES, with_exact_text, shell, window, cx);
+    with_connected(SALES, StudyView::shown, shell, window, cx);
 }
 
 /// A study that the person declined while the others can still decide, so the decision can change.
@@ -380,6 +388,11 @@ const SCENES: &[Scene] = &[
         name: "study-ready",
         start: || Start::Usual,
         open: |window, cx| with_shell(window, cx, with_ready_study),
+    },
+    Scene {
+        name: "study-exact",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_exact_text),
     },
     Scene {
         name: "study-leaves",

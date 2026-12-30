@@ -24,8 +24,11 @@ use crate::file::findings::is_open;
 use crate::format::{count, record_moment};
 use crate::parts::button::{Button, Look};
 use crate::parts::cut::cut;
+use crate::parts::dialog::text_dialog;
 use crate::parts::doing::Doing;
+use crate::parts::focus::Borrowed;
 use crate::parts::fold::{Fold, Folds};
+use crate::parts::help::help;
 use crate::parts::late::Late;
 use crate::parts::marker::marker;
 use crate::parts::page::{Actions, Layout, Page, Side};
@@ -80,7 +83,10 @@ pub struct StudyView {
     /// The line about who sees what, or about what the others find out, whose whole text is open.
     lines: Folds<Seen>,
     /// Whether the exact text is open.
-    is_exact: bool,
+    /// The dialog with the exact text, when it is open, with the focus that it gives back.
+    exact: Option<Borrowed>,
+    /// The dialog opens when the study is here. A dialog that is not drawn cannot keep the focus.
+    opens_exact: bool,
     copied: Recent,
     /// What the person can do with the study on its way.
     manage: Entity<Manage>,
@@ -125,7 +131,8 @@ impl StudyView {
             decision: None,
             folds: Folds::default(),
             lines: Folds::default(),
-            is_exact: false,
+            exact: None,
+            opens_exact: false,
             copied: Recent::default(),
             manage,
             leaves: cx.focus_handle(),
@@ -159,7 +166,7 @@ impl StudyView {
     /// Opens the exact text, to show it in a scene.
     #[cfg(any(test, feature = "scenes"))]
     pub fn show_exact_text(&mut self, cx: &mut Context<Self>) {
-        self.is_exact = true;
+        self.opens_exact = true;
         cx.notify();
     }
 
@@ -600,61 +607,93 @@ impl StudyView {
         )
     }
 
-    /// The exact text that a person approves, one step deeper.
-    fn definition(&self, asked: &StudyPage, cx: &Context<Self>) -> impl IntoElement + use<> {
+    /// The way to the exact text that a person approves, and the dialog with it.
+    fn definition(
+        &self,
+        asked: &StudyPage,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let language = language(cx);
-        let colors = theme(cx);
-        let text = self.is_exact.then(|| {
-            let id = asked.line.id.to_string();
-            let whole = asked.definition.clone();
-            let copy = Button::new("copy-definition", common::copy(language))
-                .look(Look::Quiet)
-                .done(common::copied(language), self.copied.is_shown())
-                .on_press(cx.listener(move |page, _, _, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(whole.clone()));
-                    page.copied.starts(|page| &mut page.copied, cx);
-                }));
-            div()
-                .child(
-                    div()
-                        .max_w(u(PROSE))
-                        .child(said(words::definition_note(language).in_sight())),
-                )
-                .child(
-                    div()
-                        .mt(M)
-                        .text_color(colors.text_2)
-                        .child(said(words::identifier(language))),
-                )
-                .child(
-                    div()
-                        .note()
-                        .child(Text::new("identifier".into(), id.into())),
-                )
-                .child(
-                    div()
-                        .mt(M)
-                        .p(M)
-                        .border_1()
-                        .border_color(colors.rule)
-                        .rounded(u(6.0))
-                        .note()
-                        .child(Text::new("exact".into(), asked.definition.clone().into())),
-                )
-                .child(div().mt(S).flex().child(copy))
-        });
-        let fold = Fold::new("exact-text", words::definition(language))
-            .detail(text)
-            .on_press(cx.listener(|page, _, _, cx| {
-                page.is_exact = !page.is_exact;
+        let name = words::definition(language);
+        let open = Button::new("exact-text", name)
+            .look(Look::Quiet)
+            .on_press(cx.listener(|page, _, window, cx| {
+                page.exact = Some(Borrowed::take(window, cx));
                 cx.notify();
             }));
-        div()
-            .id("exact-text")
-            .role(Role::Group)
-            .aria_label(words::definition(language))
-            .mt(XL)
-            .child(fold)
+        let dialog = self.exact_text(asked, window, cx);
+        div().mt(XL).flex().child(open).children(dialog)
+    }
+
+    /// The dialog with the identifier of the study and the text that the computers compare.
+    fn exact_text(
+        &self,
+        asked: &StudyPage,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::AnyElement> {
+        let focus = self.exact.as_ref()?;
+        let language = language(cx);
+        let colors = theme(cx);
+        let whole = asked.definition.clone();
+        let copy = Button::new("copy-definition", common::copy(language))
+            .done(common::copied(language), self.copied.is_shown())
+            .on_press(cx.listener(move |page, _, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(whole.clone()));
+                page.copied.starts(|page| &mut page.copied, cx);
+            }));
+        let done = Button::new("done", common::done(language))
+            .look(Look::Main)
+            .on_press(cx.listener(|page, _, window, cx| page.hide_exact_text(window, cx)));
+        let identifier = stack(XS)
+            .child(
+                div()
+                    .text_color(colors.text_2)
+                    .child(said(words::identifier(language))),
+            )
+            .child(div().note().child(Text::new(
+                "identifier".into(),
+                asked.line.id.to_string().into(),
+            )));
+        let text = div()
+            .flex()
+            .items_center()
+            .gap(S)
+            .text_color(colors.text_2)
+            .child(said(words::definition_text(language)))
+            .child(help("exact-note", words::definition_note(language)));
+        let exact = div()
+            .p(M)
+            .border_1()
+            .border_color(colors.rule)
+            .rounded(u(6.0))
+            .note()
+            .child(Text::new("exact".into(), asked.definition.clone().into()));
+        let content = stack(M)
+            .child(identifier)
+            .child(stack(XS).child(text).child(exact));
+        let page = cx.weak_entity();
+        let hide = move |window: &mut Window, cx: &mut App| {
+            // The dialog is on the page, so the page is there.
+            let _ = page.update(cx, |page, cx| page.hide_exact_text(window, cx));
+        };
+        Some(text_dialog(
+            words::definition(language),
+            focus.handle(),
+            content,
+            div().flex().flex_wrap().gap(S).child(copy).child(done),
+            hide,
+            window,
+            cx,
+        ))
+    }
+
+    fn hide_exact_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(focus) = self.exact.take() {
+            focus.give_back(window, cx);
+            cx.notify();
+        }
     }
 
     /// The button of an action. A person approves only numbers that are in sight.
@@ -797,6 +836,10 @@ impl Render for StudyView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let line = self.line(cx).cloned();
         let is_arriving = mem::take(&mut self.is_arriving);
+        if self.opens_exact && self.asked.ready().is_some() {
+            self.opens_exact = false;
+            self.exact = Some(Borrowed::take(window, cx));
+        }
         let title = line.as_ref().map(|line| line.title.clone());
         let frame = |main: Div| Page::new(main).back().question(title.unwrap_or_default());
         let (Some(study), Some(line)) = (self.asked.ready(), line) else {
@@ -884,7 +927,7 @@ impl Render for StudyView {
             .children(left)
             .child(sees(study, &self.lines, cx))
             .child(exposed(study, &self.lines, cx))
-            .child(self.definition(study, cx));
+            .child(self.definition(study, window, cx));
         let page = frame(main);
         if has_side {
             page.side(self.side(&shows, &line, layout, cx))

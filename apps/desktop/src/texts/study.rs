@@ -214,7 +214,8 @@ texts! {
     approve: button "Approve and take part", "Aprobar y participar";
     decline: button "Do not take part", "No participar";
     definition: label "The exact text that you approve", "El texto exacto que apruebas";
-    definition_note: detail
+    definition_text: label "Text", "Texto";
+    definition_note: help
         "The computers compare this text, so every organization approves the same study. Its numbers have no decimal point, so 2000000 can mean 20,000.00.",
         "Las computadoras comparan este texto, así que todas las organizaciones aprueban el mismo estudio. Sus números no llevan punto decimal, así que 2000000 puede ser 20,000.00.";
     identifier: label "Identifier", "Identificador";

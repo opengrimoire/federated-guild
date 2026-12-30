@@ -181,7 +181,6 @@ fn the_page_answers_the_six_questions_in_their_order(cx: &mut TestAppContext) {
             LEAVES,
             "Who sees what",
             "What the others can still find out",
-            words::definition(Language::En),
             words::side_decision(Language::En),
         ]
     );
@@ -393,14 +392,36 @@ fn a_person_who_said_no_can_decide_again(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_exact_text_is_one_step_deeper(cx: &mut TestAppContext) {
     let (_, page, cx) = study_page(cx);
+    let en = Language::En;
     let exact = page.read_with(cx, |page, _| page.study().unwrap().definition.clone());
-    let texts = |cx: &mut VisualTestContext| inside(&tree(cx), words::definition(Language::En));
-    answer(words::definition(Language::En), cx);
-    let open = texts(cx);
+    assert!(exact.contains("min_organizations"));
+    assert!(!spoken(cx).contains("min_organizations"));
+    answer(words::definition(en), cx);
+    let open = in_order(&tree(cx)).join("\n");
     assert!(open.contains(&exact), "{open}");
     assert!(open.contains(&Example::undecided().to_string()), "{open}");
-    press_keys("enter", cx);
+    // The keyboard stays in the dialog.
+    let mut stops = Vec::new();
+    for _ in 0..4 {
+        press_keys("tab", cx);
+        stops.push(focused(cx));
+    }
+    let copy = crate::texts::common::copy(en);
+    assert!(stops.iter().any(|stop| stop == copy), "{stops:?}");
+    assert!(!stops.iter().any(|stop| stop == DECLINE), "{stops:?}");
+    assert!(
+        !stops.iter().any(|stop| stop.starts_with("Studies")),
+        "{stops:?}"
+    );
+    // The note about the text is what a screen reader says at its question mark.
+    let note = words::definition_note(en).replace('\n', " ");
+    let nodes = tree(cx)["nodes"].as_object().cloned().unwrap();
+    let is_said = |node: &Value| node["aria"]["description"].as_str() == Some(&note);
+    assert!(nodes.values().any(is_said), "{note}");
+    answer(crate::texts::common::done(en), cx);
     assert!(!spoken(cx).contains("min_organizations"));
+    // The focus is on the button that opened the text again.
+    assert_eq!(focused(cx), words::definition(en));
 }
 
 #[gpui::test]
