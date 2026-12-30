@@ -48,10 +48,10 @@ fn a_name_can_be_in_a_group_only_once(cx: &mut TestAppContext) {
     let page = spoken(cx);
     assert!(!page.contains(INVITATION), "{page}");
     let problem = crate::texts::faults::fault(guild_app::Language::En, &Fault::BadName);
-    assert!(page.contains(&problem), "{page}");
+    assert!(page.contains(&*problem), "{page}");
     // The problem is about the old name.
     paste(" 2", cx);
-    assert!(!spoken(cx).contains(&problem));
+    assert!(!spoken(cx).contains(&*problem));
 }
 
 #[gpui::test]

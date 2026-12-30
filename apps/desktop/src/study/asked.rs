@@ -76,7 +76,7 @@ pub fn asked(study: &Study, cx: &App) -> impl IntoElement + use<> {
             ))
             .child(line(
                 "hidden",
-                fact(words::hidden(language), said(hidden), colors),
+                fact(words::hidden(language), said(hidden.in_sight()), colors),
             )),
     )
 }

@@ -151,7 +151,7 @@ impl RecordView {
         let protected = div()
             .mt(L)
             .max_w(u(PROSE))
-            .child(said(words::protected(language)));
+            .child(said(words::protected(language).in_sight()));
         let save = self.save.clone();
         let save = save.map(|save| div().mt(L).flex().justify_end().child(save));
         let numbers = self.numbers.as_ref().map(|(_, numbers)| numbers.clone());
@@ -175,7 +175,7 @@ impl RecordView {
         });
         div()
             .body()
-            .child(problem(faults::fault(language, fault), cx))
+            .child(problem(faults::fault(language, fault).in_sight(), cx))
             .children(again)
     }
 }
@@ -230,7 +230,10 @@ impl Render for RecordView {
             .on_press(cx.listener(move |_, _, _, cx| cx.emit(Opens(View::Study(id)))));
         let stale = self.stale.as_ref().map(|fault| {
             let text = faults::fault(language, fault);
-            div().mt(M).max_w(u(PROSE)).child(problem(text, cx))
+            div()
+                .mt(M)
+                .max_w(u(PROSE))
+                .child(problem(text.in_sight(), cx))
         });
         div()
             .child(div().body().child(self.about(study, cx)))

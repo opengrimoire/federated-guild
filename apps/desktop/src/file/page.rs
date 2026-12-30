@@ -424,17 +424,17 @@ impl FilePage {
     fn trouble(&self, cx: &Context<Self>) -> Option<SharedString> {
         let language = language(cx);
         if self.has_no_dialog {
-            return Some(file::no_dialog(language).into());
+            return Some(file::no_dialog(language).in_sight());
         }
         if self.has_too_many {
-            return Some(file::one_file(language).into());
+            return Some(file::one_file(language).in_sight());
         }
         let fault = match (&self.file, &self.asked) {
             (Loaded::Fault(fault), _) | (_, Loaded::Fault(fault)) => Some(fault),
             _ => None,
         };
         let fault = self.opening.fault().or(self.fault.as_ref()).or(fault);
-        fault.map(|fault| faults::fault(language, fault).into())
+        fault.map(|fault| faults::fault(language, fault).in_sight())
     }
 }
 
@@ -476,7 +476,7 @@ impl Render for FilePage {
             div()
                 .note()
                 .text_color(colors.text_2)
-                .child(said(file::kinds(language)))
+                .child(said(file::kinds(language).in_sight()))
                 .child(said(file::drop(language)))
         });
         let trouble = self.trouble(cx).map(|text| problem(text, cx));
@@ -561,8 +561,8 @@ mod tests {
         page.update_in(cx, |page, window, cx| {
             page.chosen(Err(NoDialog), window, cx);
             assert_eq!(
-                page.trouble(cx).as_deref(),
-                Some(file::no_dialog(language(cx)))
+                page.trouble(cx),
+                Some(file::no_dialog(language(cx)).in_sight())
             );
             page.chosen(Ok(None), window, cx);
             assert_eq!(page.trouble(cx), None);
@@ -606,7 +606,7 @@ mod tests {
         page.update_in(cx, |page, _, cx| {
             let trouble = page.trouble(cx);
             assert!(trouble.is_some());
-            assert_ne!(trouble.as_deref(), Some(file::no_dialog(language(cx))));
+            assert_ne!(trouble, Some(file::no_dialog(language(cx)).in_sight()));
         });
     }
 

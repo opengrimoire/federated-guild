@@ -1,8 +1,8 @@
 //! Making a copy and showing its key.
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription,
-    Task, Window, div,
+    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
+    Subscription, Task, Window, div,
 };
 use guild_app::Overview;
 
@@ -155,19 +155,22 @@ impl Copies {
 }
 
 /// Why a copy is useful now.
-fn reason(language: Language, overview: &Overview) -> Option<String> {
+fn reason(language: Language, overview: &Overview) -> Option<SharedString> {
     let copy = overview.copy;
     if overview.groups.is_empty() {
         return None;
     }
     match copy.made {
-        None => Some(copies::never(language).to_owned()),
+        None => Some(copies::never(language).in_sight()),
         Some(_) if copy.studies_after == 0 => None,
-        Some(made) => Some(copies::old(
-            language,
-            usize::try_from(copy.studies_after).unwrap_or(usize::MAX),
-            day(language, made),
-        )),
+        Some(made) => Some(
+            copies::old(
+                language,
+                usize::try_from(copy.studies_after).unwrap_or(usize::MAX),
+                day(language, made),
+            )
+            .in_sight(),
+        ),
     }
 }
 
@@ -197,9 +200,7 @@ pub fn make(copies: &Entity<Copies>, cx: &App) -> AnyElement {
         });
     let fault = state.making.fault();
     let fault = fault.map(|fault| faults::fault(language, fault));
-    let no_dialog = state
-        .has_no_dialog
-        .then(|| file::no_dialog(language).into());
+    let no_dialog = state.has_no_dialog.then(|| file::no_dialog(language));
     div()
         .w_full()
         .max_w(u(PROSE))
@@ -208,7 +209,7 @@ pub fn make(copies: &Entity<Copies>, cx: &App) -> AnyElement {
         .items_start()
         .gap(S)
         .child(button)
-        .children(no_dialog.or(fault).map(|text| problem(text, cx)))
+        .children(no_dialog.or(fault).map(|text| problem(text.in_sight(), cx)))
         .into_any_element()
 }
 
@@ -221,13 +222,13 @@ pub fn key_dialog(
     let language = language(cx);
     let key = copies.read(cx).key.as_ref()?;
     let warning = (key.is_warned && !key.is_copied)
-        .then(|| problem(copies::not_copied(language), cx).into_any_element());
+        .then(|| problem(copies::not_copied(language).in_sight(), cx).into_any_element());
     let content = div()
         .flex()
         .flex_col()
         .gap(L)
         .child(key.text.clone())
-        .child(said(copies::key_note(language)))
+        .child(said(copies::key_note(language).in_sight()))
         .children(warning);
     let focus = key.focus.handle().clone();
     let this = copies.clone();

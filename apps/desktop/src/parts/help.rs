@@ -2,13 +2,11 @@
 
 use std::time::Duration;
 
-use gpui::{
-    App, ElementId, IntoElement, RenderOnce, Role, ScrollHandle, SharedString, Window, div,
-    prelude::*,
-};
+use gpui::{App, ElementId, IntoElement, RenderOnce, Role, ScrollHandle, Window, div, prelude::*};
 
 use crate::app::keys::Back;
 use crate::assets::Icon;
+use crate::parts::detail::{Detail, seen};
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::icon::icon;
 use crate::parts::popup::{EDGE, popup};
@@ -29,11 +27,11 @@ const WIDTH: f32 = 320.0;
 #[derive(IntoElement)]
 pub struct Help {
     id: ElementId,
-    text: SharedString,
+    text: Detail,
 }
 
 /// A question mark that explains with this text.
-pub fn help(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Help {
+pub fn help(id: impl Into<ElementId>, text: impl Into<Detail>) -> Help {
     Help {
         id: id.into(),
         text: text.into(),
@@ -69,7 +67,7 @@ impl RenderOnce for Help {
                     .debug_selector(|| "help-lines".into())
                     .max_w(u(WIDTH))
                     .p(u(4.0))
-                    .child(self.text.clone()),
+                    .child(seen(&self.text)),
             );
             // A text that is higher than the room beside the mark scrolls, so no part of it is lost. The focus stays on the mark, and its keys scroll the text.
             let lines = Scroll::new("help-scroll", lines)
@@ -89,7 +87,7 @@ impl RenderOnce for Help {
             popup(text, close.clone(), window, cx)
         });
         let view = window.current_view();
-        let (pressed, left, shown) = (open.clone(), close, self.text.clone());
+        let (pressed, left, shown) = (open.clone(), close, self.text.in_one_line());
         let selector = self.id.clone();
         div()
             .id(self.id)
@@ -97,7 +95,7 @@ impl RenderOnce for Help {
             .relative()
             .role(Role::Button)
             .aria_label(common::help(language(cx)))
-            .aria_description(self.text)
+            .aria_description(self.text.in_one_line())
             .aria_expanded(is_open)
             .track_focus(&focus)
             .child(place_of(&focus))

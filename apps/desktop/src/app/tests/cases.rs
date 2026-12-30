@@ -52,7 +52,7 @@ fn every_difficult_file_opens_and_each_finding_has_its_sentence(cx: &mut TestApp
             let reason = DataFile::open(case.file(), &Choices::default()).err();
             let reason = reason.unwrap_or_else(|| panic!("{name}: no file and no reason"));
             let reason = fault(Language::En, &Fault::File { reason });
-            assert!(page.contains(&reason), "{name}: {reason} in {page}");
+            assert!(page.contains(&*reason), "{name}: {reason} in {page}");
             refused += 1;
             continue;
         };
@@ -63,7 +63,7 @@ fn every_difficult_file_opens_and_each_finding_has_its_sentence(cx: &mut TestApp
                 assert!(!sentence.trim().is_empty(), "{name}: {:?}", view.finding);
             }
             let sentence = sentence(Language::En, &view.finding, &study, &file.columns);
-            assert!(page.contains(&sentence), "{name}: {sentence} in {page}");
+            assert!(page.contains(&*sentence), "{name}: {sentence} in {page}");
         }
         // A file that cannot go on says what the person has to do.
         assert_ne!(

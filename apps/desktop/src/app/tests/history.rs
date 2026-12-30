@@ -85,7 +85,7 @@ fn a_record_says_what_left_and_who_sees_it(cx: &mut TestAppContext) {
     for text in [
         words::counts(EN),
         words::values(EN),
-        words::protected(EN),
+        &words::protected(EN).in_sight(),
         study_words::column_sum(EN),
     ] {
         assert!(said.contains(text), "no {text} in {said}");
@@ -153,7 +153,7 @@ fn the_numbers_that_left_go_to_a_file(cx: &mut TestAppContext) {
         (None, common::saved(EN).to_owned()),
         (
             Some(Fault::FileAccess),
-            faults::fault(EN, &Fault::FileAccess),
+            faults::fault(EN, &Fault::FileAccess).to_string(),
         ),
     ] {
         if let Some(fault) = fault {
@@ -179,5 +179,5 @@ fn a_record_that_does_not_open_says_why(cx: &mut TestAppContext) {
         shell.open(View::Record(Example::numbered(DONE)), cx);
     });
     cx.run_until_parked();
-    assert!(spoken(cx).contains(&faults::fault(EN, &Fault::Unknown)));
+    assert!(spoken(cx).contains(&*faults::fault(EN, &Fault::Unknown)));
 }

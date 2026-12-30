@@ -46,7 +46,7 @@ pub fn content(
     };
     let unsaved = is_unsaved(cx).then(|| {
         let text = settings::not_saved(language(cx));
-        div().pb(L).child(problem(text, cx))
+        div().pb(L).child(problem(text.in_sight(), cx))
     });
     div().children(unsaved).child(content).into_any_element()
 }
@@ -175,7 +175,7 @@ fn general(is_wide: bool, window: &mut Window, cx: &mut App) -> Div {
     let size_help = said(settings::text_size_help(language));
     let app_language = settings::app_language(language);
     let smooth_help = said(settings::smooth_help(language));
-    let notify_help = said(settings::notify_help(language));
+    let notify_help = said(settings::notify_help(language).in_sight());
     let rows = [
         (
             settings::theme(language),
@@ -338,7 +338,7 @@ fn about(this: &Entity<Settings>, cx: &App) -> Div {
                 })
                 .collect();
             if texts.is_empty() {
-                texts.push(div().child(said(settings::no_text(language))));
+                texts.push(div().child(said(settings::no_text(language).in_sight())));
             }
             div()
                 .id(ElementId::Name(package.label()))

@@ -244,7 +244,7 @@ pub fn number(
         let is_wrong = place.written(cx).is_none();
         let (page, id) = (page.downgrade(), id.clone());
         TextField::new(&place.field, file::factor(language))
-            .note(Some(file::factor_note(language).into()))
+            .note(Some(file::factor_note(language).in_sight()))
             .error(is_wrong.then(|| file::factor_error(language).into()))
             .on_enter(move |window, cx| {
                 // The page is there, because its field has the focus.

@@ -1,8 +1,8 @@
 //! What a person can do with a study that is on its way: start it, stop taking part in it, or withdraw it.
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, EventEmitter, Render, SharedString, Subscription, Text,
-    Window, div, prelude::*,
+    AnyElement, App, Context, Div, Entity, EventEmitter, Render, Subscription, Text, Window, div,
+    prelude::*,
 };
 use guild_app::{ProposalId, StudyLine};
 
@@ -13,7 +13,7 @@ use crate::parts::doing::Doing;
 use crate::parts::focus::Borrowed;
 use crate::parts::problem::problem;
 use crate::parts::space::{L, M, S};
-use crate::texts::{Language, common, faults, language, study as words};
+use crate::texts::{Detail, Language, common, faults, language, study as words};
 use crate::work::{Desk, Work};
 
 /// The study has another state, because the person asked for it.
@@ -69,17 +69,17 @@ impl Act {
     }
 
     /// What happens then, with the numbers of this moment.
-    fn note(self, language: Language, line: &StudyLine) -> SharedString {
+    fn note(self, language: Language, line: &StudyLine) -> Detail {
         match self {
-            Self::Stop => words::stop_note(language).into(),
-            Self::Withdraw => words::withdraw_note(language).into(),
+            Self::Stop => words::stop_note(language),
+            Self::Withdraw => words::withdraw_note(language),
             Self::Start => {
                 let ready = count(line.approvals.unwrap_or_default());
                 let note = words::start_note(language, ready, count(line.invited));
                 if line.can_decide {
-                    format!("{note} {}", words::start_without_own(language)).into()
+                    note.then(words::start_without_own(language))
                 } else {
-                    note.into()
+                    note
                 }
             }
         }
@@ -193,7 +193,7 @@ impl Manage {
         Some(
             div()
                 .mt(M)
-                .child(problem(faults::fault(language, fault), cx)),
+                .child(problem(faults::fault(language, fault).in_sight(), cx)),
         )
     }
 
@@ -207,7 +207,10 @@ impl Manage {
         let (act, focus) = self.asking.as_ref()?;
         let act = *act;
         let content = div()
-            .child(Text::new("note".into(), act.note(language, line)))
+            .child(Text::new(
+                "note".into(),
+                act.note(language, line).in_sight(),
+            ))
             .children(self.problem(language, cx));
         let actions = div()
             .flex()

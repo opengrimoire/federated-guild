@@ -66,7 +66,7 @@ fn said(file: &FileView, is_it: impl Fn(&Finding) -> bool) -> String {
     let found = file.findings.iter().find(|view| is_it(&view.finding));
     let found = found.unwrap_or_else(|| panic!("not in {:?}", file.findings));
     let study = Example::asked();
-    sentence(Language::En, &found.finding, &study, &file.columns)
+    sentence(Language::En, &found.finding, &study, &file.columns).to_string()
 }
 
 pub(super) fn has(file: &FileView, is_it: impl Fn(&Finding) -> bool) -> bool {

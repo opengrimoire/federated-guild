@@ -455,7 +455,7 @@ impl Shown<'_> {
             answers,
             fields.commercial,
         )
-        .note((fields.commercial).then(|| propose::commercial_note(language).into()))
+        .note((fields.commercial).then(|| propose::commercial_note(language).in_sight()))
         .on_choose(cx.listener(move |page, &commercial, _, cx| {
             page.change_measure(index, |measure| measure.commercial = commercial, cx);
         }));
@@ -552,7 +552,7 @@ impl Shown<'_> {
             .child(label)
             .child(
                 text(&fields.lines, propose::levels(language), &errors.levels)
-                    .note(Some(propose::levels_note(language).into())),
+                    .note(Some(propose::levels_note(language).in_sight())),
             )
             .into_any_element()
     }
@@ -662,7 +662,7 @@ impl ProposePage {
             .busy(common::loading(language), self.proposing.is_running())
             .on_press(cx.listener(|page, _, window, cx| page.propose(window, cx)));
         let fault = self.proposing.fault().or(self.fault.as_ref());
-        let fault = fault.map(|fault| faults::fault(language, fault).into());
+        let fault = fault.map(|fault| faults::fault(language, fault).in_sight());
         let problems = errors.study.iter().cloned();
         let end = div()
             .flex()
@@ -709,7 +709,7 @@ impl Render for ProposePage {
                     .flex_col()
                     .items_start()
                     .gap(M)
-                    .child(problem(faults::fault(language, fault), cx))
+                    .child(problem(faults::fault(language, fault).in_sight(), cx))
                     .children(again);
                 self.page(content, cx)
             }

@@ -1,6 +1,6 @@
 //! The page of an organization without a group: the three ways to begin.
 
-use gpui::{App, ClickEvent, Div, Entity, ParentElement, Styled, Window, div};
+use gpui::{App, ClickEvent, Div, Entity, ParentElement, SharedString, Styled, Window, div};
 
 use super::JoinForm;
 use crate::copies::RestoreForm;
@@ -20,7 +20,7 @@ pub fn start(
     cx: &App,
 ) -> Div {
     let language = language(cx);
-    let text = |text: &'static str| div().max_w(u(PROSE)).mb(M).child(said(text));
+    let text = |text: SharedString| div().max_w(u(PROSE)).mb(M).child(said(text));
     div()
         .body()
         .flex()
@@ -29,13 +29,13 @@ pub fn start(
         .child(
             div()
                 .child(section(groups::join_title(language), cx))
-                .child(text(groups::why(language)))
+                .child(text(groups::why(language).in_sight()))
                 .child(join),
         )
         .child(
             div()
                 .child(section(groups::create_title(language), cx))
-                .child(text(groups::create_who(language)))
+                .child(text(groups::create_who(language).into()))
                 .child(div().flex().child(
                     Button::new("open-create", groups::create_title(language)).on_press(create),
                 )),

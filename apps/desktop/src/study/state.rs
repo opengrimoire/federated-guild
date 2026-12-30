@@ -14,8 +14,8 @@ use crate::theme::{theme, u};
 pub fn state(line: &StudyLine, now: i64, cx: &App) -> impl IntoElement + use<> {
     let language = language(cx);
     let colors = theme(cx);
-    let situation: SharedString = studies::situation(language, line, now).into();
-    let reason = studies::reason(language, line.situation).map(str::to_owned);
+    let situation: SharedString = studies::situation(language, line, now).in_sight();
+    let reason = studies::reason(language, line.situation);
     let sentences = reason
         .into_iter()
         .chain(studies::next(language, line, now))
@@ -23,14 +23,14 @@ pub fn state(line: &StudyLine, now: i64, cx: &App) -> impl IntoElement + use<> {
         .map(|(index, sentence)| {
             div()
                 .mt(XS)
-                .child(Text::new(("sentence", index).into(), sentence.into()))
+                .child(Text::new(("sentence", index).into(), sentence.in_sight()))
         });
     let trouble = line.fault.as_ref().map(|fault| {
         let trouble = faults::trouble(language, fault);
         div()
             .mt(XS)
             .text_color(colors.text_2)
-            .child(Text::new("trouble".into(), trouble.into()))
+            .child(Text::new("trouble".into(), trouble.in_sight()))
     });
     div()
         .body()

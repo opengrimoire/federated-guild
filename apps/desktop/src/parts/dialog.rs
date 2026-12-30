@@ -10,6 +10,7 @@ use crate::app::keys::{
     PreviousControl,
 };
 use crate::parts::button::{Button, Look};
+use crate::parts::detail::{Detail, seen};
 use crate::parts::focus::{focus_next_inside, focus_previous_inside};
 use crate::parts::frame::{inside, round_as_window};
 use crate::parts::popup::POPUP;
@@ -85,7 +86,7 @@ pub struct Question {
     /// What it asks.
     pub title: SharedString,
     /// What happens, if the title does not say it.
-    pub why: Option<SharedString>,
+    pub why: Option<Detail>,
     /// The first answer.
     pub no: SharedString,
     /// The main answer.
@@ -119,12 +120,12 @@ pub fn choice(
     let texts = div()
         .id("texts")
         .child(div().section().child(title.clone()))
-        .children(why.clone().map(|why| {
+        .children(why.as_ref().map(|why| {
             div()
                 .pt(u(8.0))
                 .body()
                 .text_color(theme(cx).text_2)
-                .child(why)
+                .child(seen(why))
         }));
     let (press_no, press_yes, itself) = (stay.clone(), accept.clone(), focus.clone());
     let panel = keys_scroll(div().id("question"), &scroll, window.current_view())
@@ -145,7 +146,7 @@ pub fn choice(
             }
         })
         .on_action(|_: &CloseApp, _, _| {})
-        .when_some(why, |panel, why| panel.aria_description(why))
+        .when_some(why, |panel, why| panel.aria_description(why.in_one_line()))
         // With large text the answers stay visible and the texts scroll.
         .child(
             Scroll::new("question-texts", texts)

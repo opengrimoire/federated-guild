@@ -144,7 +144,7 @@ impl Invitations {
             .flex_col()
             .gap(L)
             .child(shown.text.clone())
-            .child(said(groups::send_note(language, organization)));
+            .child(said(groups::send_note(language, organization).in_sight()));
         let done = Button::new("done", common::done(language))
             .look(Look::Main)
             .on_press(cx.listener(|this, _, window, cx| this.hide(window, cx)));
@@ -222,7 +222,7 @@ impl Render for Invitations {
             .busy(common::loading(language), self.asking.is_running())
             .on_press(cx.listener(|this, _, window, cx| this.invite(window, cx)));
         let fault = self.asking.fault();
-        let fault = fault.map(|fault| problem(faults::fault(language, fault), cx));
+        let fault = fault.map(|fault| problem(faults::fault(language, fault).in_sight(), cx));
         let form = div()
             .flex()
             .items_end()

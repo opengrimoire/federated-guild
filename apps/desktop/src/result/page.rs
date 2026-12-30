@@ -178,7 +178,7 @@ impl ResultView {
             div()
                 .mt(XS)
                 .max_w(u(PROSE))
-                .child(said(words::most_note(language)))
+                .child(said(words::most_note(language).in_sight()))
         });
         div()
             .child(
@@ -446,7 +446,7 @@ impl Render for ResultView {
         });
         let fault = fault.map(|fault| {
             let text = faults::fault(language, fault);
-            div().mt(M).child(problem(text, cx))
+            div().mt(M).child(problem(text.in_sight(), cx))
         });
         let waits = (!is_here && self.asking.is_running())
             .then(|| Late::new("result-loading", common::loading(language)).in_line());

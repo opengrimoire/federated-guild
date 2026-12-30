@@ -1,8 +1,8 @@
 //! Creating a group on a server.
 
 use gpui::{
-    App, AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
-    Subscription, Window, div,
+    App, AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render,
+    SharedString, Styled, Subscription, Window, div,
 };
 use guild_app::{Fault, NewGroup};
 use guild_protocol::limits;
@@ -91,10 +91,10 @@ impl Render for CreateForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let language = language(cx);
         let form = cx.weak_entity();
-        let field = |field, label: &'static str, note: Option<&'static str>| {
+        let field = |field, label: &'static str, note: Option<SharedString>| {
             let form = form.clone();
             TextField::new(field, label)
-                .note(note.map(Into::into))
+                .note(note)
                 .on_enter(move |window, cx| {
                     // The form is there, because its field has the focus.
                     let _ = form.update(cx, |form, cx| form.create(window, cx));
@@ -122,20 +122,20 @@ impl Render for CreateForm {
             .child(field(
                 &self.organization,
                 groups::own_organization(language),
-                Some(groups::own_organization_note(language)),
+                Some(groups::own_organization_note(language).into()),
             ))
             .child(
                 field(
                     &self.server,
                     groups::address(language),
-                    Some(groups::address_note(language)),
+                    Some(groups::address_note(language).in_sight()),
                 )
-                .error(address.map(Into::into)),
+                .error(address.map(|text| text.in_sight())),
             )
             .child(field(
                 &self.code,
                 groups::code(language),
-                Some(groups::code_note(language)),
+                Some(groups::code_note(language).into()),
             ))
             .child(
                 div()
@@ -144,7 +144,7 @@ impl Render for CreateForm {
                     .items_start()
                     .gap(M)
                     .child(send)
-                    .children(other.map(|text| problem(text, cx))),
+                    .children(other.map(|text| problem(text.in_sight(), cx))),
             )
     }
 }

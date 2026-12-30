@@ -5,14 +5,14 @@ use guild_data::{OtherFormat, ReadError};
 use guild_member::Stop;
 use guild_protocol::limits;
 
-use super::{Language, texts};
+use super::{Detail, Language, texts};
 use crate::format::count;
 
 /// An address that shows the form of all addresses.
 const EXAMPLE: &str = "https://guild.example";
 
 texts! {
-    stop[Stop]: {
+    stop[Stop]: detail {
         Person: "You stopped it.", "Tú lo detuviste.";
         FewMembersDiffer:
             "The group is almost the same as in an earlier study. The difference between both results could show the numbers of a few organizations.",
@@ -33,7 +33,7 @@ texts! {
             "The numbers of the group contradict each other, so your computer did not continue.",
             "Los números del grupo se contradicen, así que tu computadora no continuó.";
     }
-    other_format[OtherFormat]: {
+    other_format[OtherFormat]: detail {
         BinaryExcel:
             "The app does not read this older format of Excel. Save the file as .xlsx and choose that one.",
             "La aplicación no lee este formato antiguo de Excel. Guarda el archivo como .xlsx y elige ese.";
@@ -47,34 +47,34 @@ texts! {
             "This file is a PDF. The app needs the same table as Excel or CSV.",
             "Este archivo es un PDF. La aplicación necesita la misma tabla en Excel o CSV.";
     }
-    open_quote(line):
+    open_quote(line): detail
         "A quotation mark in line {line} has no end. Correct it in the file and choose it again.",
         "Unas comillas en la línea {line} no se cierran. Corrígelas en el archivo y vuelve a elegirlo.";
-    too_few(found, required):
+    too_few(found, required): line
         "{found} organizations are ready, and the study needs {required}.",
         "{found} organizaciones están listas, y el estudio necesita {required}.";
-    bad_name(longest):
+    bad_name(longest): line
         "Write a name of at most {longest} characters that no other organization of the group has.",
         "Escribe un nombre de {longest} caracteres como máximo que no tenga otra organización del grupo.";
-    bad_address(example):
+    bad_address(example): detail
         "This is not the address of a server. An example is {example}.",
         "Esta no es la dirección de un servidor. Un ejemplo es {example}.";
-    too_recent:
+    too_recent: detail
         "Prices, sales and costs need to be at least 3 months old, because recent numbers between competitors can break the law.",
         "Los precios, ventas y costos deben tener al menos 3 meses, porque los números recientes entre competidores pueden violar la ley.";
-    future:
+    future: line
         "The study has a period that has not ended.",
         "El estudio tiene un periodo que no ha terminado.";
-    unreachable_yet:
+    unreachable_yet: detail
         "The server does not answer. The app keeps trying.",
         "El servidor no responde. La aplicación lo sigue intentando.";
-    busy_yet:
+    busy_yet: detail
         "The server has too much work now. The app keeps trying.",
         "El servidor tiene demasiado trabajo ahora. La aplicación lo sigue intentando.";
 }
 
 /// Says a fault after something that the person asked for.
-pub fn fault(language: Language, fault: &Fault) -> String {
+pub fn fault(language: Language, fault: &Fault) -> Detail {
     let [en, es] = match fault {
         Fault::Broken => [
             "The app has a fault. Close it and open it again.",
@@ -182,9 +182,9 @@ pub fn fault(language: Language, fault: &Fault) -> String {
             "La invitación no está completa. Copia todo el texto otra vez.",
         ],
         Fault::BadAddress => return bad_address(language, EXAMPLE),
-        Fault::BadName => return bad_name(language, count(limits::NAME)),
-        Fault::TooRecent => return too_recent(language).to_owned(),
-        Fault::Future => return future(language).to_owned(),
+        Fault::BadName => return bad_name(language, count(limits::NAME)).into(),
+        Fault::TooRecent => return too_recent(language),
+        Fault::Future => return future(language).into(),
         Fault::UnfitStudy => [
             "The study is not complete or is too large.",
             "El estudio no está completo o es demasiado grande.",
@@ -194,7 +194,7 @@ pub fn fault(language: Language, fault: &Fault) -> String {
             "Los números del archivo no corresponden al estudio.",
         ],
         Fault::ChangedSources { reason } | Fault::UnsafeGroup { reason } => {
-            return stop(language, *reason).to_owned();
+            return stop(language, *reason);
         }
         Fault::Unknown => [
             "This group or study is not on this computer any more.",
@@ -209,17 +209,17 @@ pub fn fault(language: Language, fault: &Fault) -> String {
             "El grupo no tiene lugar para otra organización.",
         ],
         Fault::TooFew { found, required } => {
-            return too_few(language, count(found), count(required));
+            return too_few(language, count(found), count(required)).into();
         }
     };
     match language {
-        Language::En => en.to_owned(),
-        Language::Es => es.to_owned(),
+        Language::En => en.into(),
+        Language::Es => es.into(),
     }
 }
 
 /// Says why a file cannot be read.
-fn read_error(language: Language, reason: &ReadError) -> String {
+fn read_error(language: Language, reason: &ReadError) -> Detail {
     let [en, es] = match reason {
         ReadError::TooLarge => [
             "The file is too large. Save only the months of the study in another file and choose that one.",
@@ -229,7 +229,7 @@ fn read_error(language: Language, reason: &ReadError) -> String {
             "The app found no table in this file.",
             "La aplicación no encontró una tabla en este archivo.",
         ],
-        ReadError::Unsupported { format } => return other_format(language, *format).to_owned(),
+        ReadError::Unsupported { format } => return other_format(language, *format),
         ReadError::Locked => [
             "The file has a password. Save it without one and choose it again.",
             "El archivo tiene contraseña. Guárdalo sin ella y vuelve a elegirlo.",
@@ -246,8 +246,8 @@ fn read_error(language: Language, reason: &ReadError) -> String {
         ReadError::Empty => ["The file is empty.", "El archivo está vacío."],
     };
     match language {
-        Language::En => en.to_owned(),
-        Language::Es => es.to_owned(),
+        Language::En => en.into(),
+        Language::Es => es.into(),
     }
 }
 
@@ -257,10 +257,10 @@ pub fn is_passing(fault: &Fault) -> bool {
 }
 
 /// Says a problem that the app met while it works alone, where the person did not ask for anything.
-pub fn trouble(language: Language, trouble: &Fault) -> String {
+pub fn trouble(language: Language, trouble: &Fault) -> Detail {
     match trouble {
-        Fault::Unreachable => unreachable_yet(language).to_owned(),
-        Fault::Busy => busy_yet(language).to_owned(),
+        Fault::Unreachable => unreachable_yet(language),
+        Fault::Busy => busy_yet(language),
         _ => fault(language, trouble),
     }
 }

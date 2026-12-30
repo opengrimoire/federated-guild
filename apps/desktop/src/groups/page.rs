@@ -98,7 +98,7 @@ impl GroupsPage {
                     .max_w(u(PROSE))
                     .note()
                     .text_color(theme(cx).text_2)
-                    .child(said(text))
+                    .child(said(text.in_sight()))
             }))
     }
 
@@ -112,8 +112,11 @@ impl GroupsPage {
     ) -> AnyElement {
         let language = language(cx);
         let colors = theme(cx);
-        let waiting = (group.membership == Membership::Waiting)
-            .then(|| div().max_w(u(PROSE)).child(said(groups::waiting(language))));
+        let waiting = (group.membership == Membership::Waiting).then(|| {
+            div()
+                .max_w(u(PROSE))
+                .child(said(groups::waiting(language).in_sight()))
+        });
         let administration = group
             .is_administrator
             .then(|| Self::administration(group, language, cx));

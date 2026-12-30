@@ -73,7 +73,7 @@ impl Problems {
 
     fn flaw(&self, spot: Spot) -> Sentence {
         let flaw = self.at(spot).next()?;
-        Some(propose::flaw(self.language, flaw).into())
+        Some(propose::flaw(self.language, flaw).in_sight())
     }
 
     /// A field for a count says first that its text is no number.
@@ -110,7 +110,7 @@ impl Problems {
         };
         let sentence = |flaw: Flaw| {
             let is_there = flaws.contains(&flaw);
-            is_there.then(|| propose::flaw(self.language, flaw).into())
+            is_there.then(|| propose::flaw(self.language, flaw).in_sight())
         };
         MeasureErrors {
             label: sentence(Flaw::Duplicate).or_else(|| text(&written.label)),
@@ -155,7 +155,7 @@ impl Problems {
         let mut flaws = flaws.filter(|flaw| matches!(flaw, Flaw::Text | Flaw::Duplicate));
         Some(match flaws.next()? {
             Flaw::Text => self.wrong_text(label),
-            flaw => propose::flaw(self.language, flaw).into(),
+            flaw => propose::flaw(self.language, flaw).in_sight(),
         })
     }
 }
@@ -198,7 +198,7 @@ pub fn errors(
             .collect(),
         study: (problems.at(Spot::Study))
             .filter(|flaw| !(has_bad_options && matches!(flaw, Flaw::Count { .. })))
-            .map(|flaw| propose::flaw(language, flaw).into())
+            .map(|flaw| propose::flaw(language, flaw).in_sight())
             .collect(),
     }
 }
@@ -318,6 +318,6 @@ mod tests {
         form.time.last = "2025-11".parse().unwrap();
         let errors = tried(&form, 20);
         let expected = propose::flaw(ENGLISH, Flaw::TooRecent);
-        assert_eq!(text(&errors.periods), expected);
+        assert_eq!(text(&errors.periods), expected.words());
     }
 }

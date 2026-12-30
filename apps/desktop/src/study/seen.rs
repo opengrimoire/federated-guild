@@ -19,15 +19,15 @@ pub fn sees(study: &StudyPage, cx: &App) -> impl IntoElement + use<> {
     let unit = words::unit_words(language, study.content.row);
     let members_see = words::members_see(language, unit);
     let seers = [
-        (words::server(language), words::server_sees(language).into()),
+        (words::server(language), words::server_sees(language)),
         (words::members(language), members_see),
         (
             words::administrator(language),
-            words::administrator_sees(language).into(),
+            words::administrator_sees(language),
         ),
     ];
     let seers = seers.map(|(who, what)| {
-        let what = div().max_w(u(PROSE)).child(said(what));
+        let what = div().max_w(u(PROSE)).child(said(what.in_sight()));
         line(who, fact(who, what, colors))
     });
     part("sees", words::sees(language), cx)
@@ -47,7 +47,11 @@ pub fn exposed(study: &StudyPage, cx: &App) -> impl IntoElement + use<> {
             .role(Role::ListItem)
             .flex()
             .child(div().flex_none().w(u(16.0)).child("•"))
-            .child(div().min_w_0().child(Text::new("text".into(), text.into())))
+            .child(
+                div()
+                    .min_w_0()
+                    .child(Text::new("text".into(), text.in_sight())),
+            )
     });
     let name = words::exposed(language);
     part("exposed", name, cx).body().child(

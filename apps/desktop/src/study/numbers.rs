@@ -147,10 +147,10 @@ impl Numbers {
         let page = self.pages.first()?;
         if page.with_data == 0 {
             let none = match self.source {
-                Source::File(_) => words::no_parts(language),
-                Source::Record => history::no_parts(language),
+                Source::File(_) => words::no_parts(language).in_sight(),
+                Source::Record => history::no_parts(language).into(),
             };
-            return Some(none.into());
+            return Some(none);
         }
         let others = page.total.saturating_sub(page.with_data);
         (others > 0).then(|| words::other_parts(language, others).into())
@@ -253,7 +253,7 @@ impl Render for Numbers {
         });
         let fault = fault.map(|fault| {
             let text = faults::fault(language, fault);
-            div().mt(M).child(problem(text, cx))
+            div().mt(M).child(problem(text.in_sight(), cx))
         });
         let waits = (!self.is_here() && self.asking.is_running())
             .then(|| Late::new("numbers-loading", common::loading(language)).in_line());

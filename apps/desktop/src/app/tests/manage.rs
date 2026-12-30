@@ -94,7 +94,7 @@ fn each_reason_has_the_sentence_of_the_document(cx: &mut TestAppContext) {
             (line.situation, line.work, line.can_stop) = (end, None, false);
         });
         let reason = studies::reason(EN, end).unwrap();
-        assert!(says(reason, cx), "{end:?}");
+        assert!(says(&reason, cx), "{end:?}");
         assert!(DOCUMENT.contains(&format!("| \"{reason}\"")), "{end:?}");
         assert!(acts(cx).is_empty(), "{end:?}");
     }
@@ -156,13 +156,13 @@ fn a_start_says_who_stays_out_and_needs_a_second_word(cx: &mut TestAppContext) {
         "5 of 6 organizations are ready. The others stay out of this study.",
         cx
     ));
-    assert!(says(words::start_without_own(EN), cx));
+    assert!(says(&words::start_without_own(EN), cx));
     // The question has the numbers of this moment.
     set(WAITING, cx, |line| {
         (line.approvals, line.can_decide) = (Some(6), false);
     });
     assert!(says("6 of 6 organizations are ready.", cx));
-    assert!(!says(words::start_without_own(EN), cx));
+    assert!(!says(&words::start_without_own(EN), cx));
 
     answer(words::cancel(EN), cx);
     assert!(!says(words::start_title(EN), cx));
@@ -179,9 +179,9 @@ fn a_start_says_who_stays_out_and_needs_a_second_word(cx: &mut TestAppContext) {
 fn a_person_can_stop_taking_part(cx: &mut TestAppContext) {
     let (shell, cx) = page_of(RUNNING, cx);
     answer(words::stop(EN), cx);
-    assert!(says(words::stop_note(EN), cx));
+    assert!(says(&words::stop_note(EN), cx));
     press_keys("escape", cx);
-    assert!(!says(words::stop_note(EN), cx));
+    assert!(!says(&words::stop_note(EN), cx));
     assert_eq!(situation(RUNNING, &shell, cx), Situation::Running);
 
     answer(words::stop(EN), cx);
@@ -202,7 +202,7 @@ fn a_person_can_stop_taking_part(cx: &mut TestAppContext) {
 fn the_administrator_can_withdraw_a_study(cx: &mut TestAppContext) {
     let (shell, cx) = page_of(WAITING, cx);
     answer(words::withdraw(EN), cx);
-    assert!(says(words::withdraw_note(EN), cx));
+    assert!(says(&words::withdraw_note(EN), cx));
     answer(words::withdraw(EN), cx);
     let reason = Failure::Withdrawn;
     assert_eq!(situation(WAITING, &shell, cx), Situation::Failed { reason });

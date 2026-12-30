@@ -1,8 +1,8 @@
 //! The list of the studies: the ones that need a decision, the ones in progress and the ones that ended.
 
 use gpui::{
-    AnyElement, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Role, Styled,
-    Window, div, prelude::*,
+    AnyElement, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Role,
+    SharedString, Styled, Window, div, prelude::*,
 };
 use guild_app::{GroupView, Overview, Situation, StudyLine};
 use guild_member::Membership;
@@ -91,9 +91,15 @@ fn texts(
 ) -> (Vec<String>, Vec<String>) {
     let mut name = vec![study.title.clone(), time(language, study)];
     name.extend(group.map(|group| group.name.clone()));
-    let mut state = vec![studies::situation(language, study, now)];
-    state.extend(studies::reason(language, study.situation).map(str::to_owned));
-    state.extend(study.fault.as_ref().map(|fault| trouble(language, fault)));
+    let mut state = vec![
+        studies::situation(language, study, now)
+            .in_sight()
+            .to_string(),
+    ];
+    let reason = studies::reason(language, study.situation);
+    state.extend(reason.map(|reason| reason.in_sight().to_string()));
+    let fault = study.fault.as_ref();
+    state.extend(fault.map(|fault| trouble(language, fault).in_sight().to_string()));
     (name, state)
 }
 
@@ -200,7 +206,7 @@ impl StudiesPage {
     /// What stands in the place of the list when there is no study.
     fn empty(overview: &Overview, cx: &Context<Self>) -> AnyElement {
         let language = language(cx);
-        let sentence = |text: &'static str| div().max_w(u(PROSE)).child(said(text));
+        let sentence = |text: SharedString| div().max_w(u(PROSE)).child(said(text));
         match Empty::of(overview) {
             Empty::Propose(group) => {
                 let view = View::Propose {
@@ -214,12 +220,12 @@ impl StudiesPage {
                     .flex_col()
                     .items_start()
                     .gap(M)
-                    .child(sentence(studies::none_proposed(language)))
+                    .child(sentence(studies::none_proposed(language).in_sight()))
                     .child(propose)
                     .into_any_element()
             }
-            Empty::Waiting => sentence(groups::waiting(language)).into_any_element(),
-            Empty::Nothing => sentence(studies::none(language)).into_any_element(),
+            Empty::Waiting => sentence(groups::waiting(language).in_sight()).into_any_element(),
+            Empty::Nothing => sentence(studies::none(language).in_sight()).into_any_element(),
         }
     }
 }

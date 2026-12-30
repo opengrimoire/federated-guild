@@ -111,7 +111,7 @@ fn everything_about_what_leaves_and_who_sees_it_is_there_without_a_press(cx: &mu
     let tree = tree(cx);
     let en = Language::En;
     let leaves = inside(&tree, LEAVES);
-    for sentence in [words::most(en), words::squares_note(en)] {
+    for sentence in [&*words::most(en).in_sight(), words::squares_note(en)] {
         assert!(leaves.contains(sentence), "{sentence}: {leaves}");
     }
     let sees = inside(&tree, words::sees(en));
@@ -119,16 +119,16 @@ fn everything_about_what_leaves_and_who_sees_it_is_there_without_a_press(cx: &mu
     let members_see = words::members_see(en, words::unit_words(en, study.content.row));
     for sentence in [
         words::server_sees(en),
-        &members_see,
+        members_see,
         words::administrator_sees(en),
     ] {
-        assert!(sees.contains(sentence), "{sentence}: {sees}");
+        assert!(sees.contains(&*sentence), "{sentence}: {sees}");
     }
     let exposed = inside(&tree, words::exposed(en));
     // The sentence about an organization that lies is on the page of every study.
     assert!(study.exposures.contains(&guild_app::Exposure::FalseCount));
     for exposure in &study.exposures {
-        let sentence = words::exposure(en, *exposure, study.content.row);
+        let sentence = words::exposure(en, *exposure, study.content.row).in_sight();
         assert!(exposed.contains(&*sentence), "{sentence}: {exposed}");
     }
 }
@@ -330,7 +330,7 @@ fn the_other_parts_come_with_a_press_and_none_is_forgotten(cx: &mut TestAppConte
     };
     assert_eq!(tables(cx), 12);
     let unseen = words::unseen_parts(Language::En, 4);
-    assert!(spoken(cx).contains(&unseen), "{unseen}");
+    assert!(spoken(cx).contains(&*unseen), "{unseen}");
     answer("Show more parts", cx);
     assert_eq!(tables(cx), 16);
     assert!(!spoken(cx).contains("more parts have data of yours"));

@@ -412,7 +412,11 @@ impl StudyView {
                     .child(buttons().child(connection).child(other))
             }
             Loaded::Ready(None) | Loaded::Fault(_) => div()
-                .child(div().max_w(u(PROSE)).child(said(words::no_file(language))))
+                .child(
+                    div()
+                        .max_w(u(PROSE))
+                        .child(said(words::no_file(language).in_sight())),
+                )
                 .child(buttons().child(choose(file_texts::open(language), Look::Main))),
         };
         let trouble = self.trouble(cx).map(|text| problem_line(text, cx));
@@ -426,14 +430,14 @@ impl StudyView {
     fn trouble(&self, cx: &App) -> Option<SharedString> {
         let language = language(cx);
         if self.has_no_dialog {
-            return Some(file_texts::no_dialog(language).into());
+            return Some(file_texts::no_dialog(language).in_sight());
         }
         let file = match &self.file {
             Loaded::Fault(fault) => Some(fault),
             _ => None,
         };
         let fault = self.opening.fault().or(file);
-        fault.map(|fault| faults::fault(language, fault).into())
+        fault.map(|fault| faults::fault(language, fault).in_sight())
     }
 
     /// What would leave this computer.
@@ -457,7 +461,11 @@ impl StudyView {
                 .track_focus(&self.leaves)
                 .body()
                 .child(place.absolute().inset_0())
-                .child(div().max_w(u(PROSE)).child(said(words::most(language))))
+                .child(
+                    div()
+                        .max_w(u(PROSE))
+                        .child(said(words::most(language).in_sight())),
+                )
                 .child(numbers),
         )
     }
@@ -495,7 +503,7 @@ impl StudyView {
                 .child(
                     div()
                         .max_w(u(PROSE))
-                        .child(said(words::definition_note(language))),
+                        .child(said(words::definition_note(language).in_sight())),
                 )
                 .child(
                     div()
@@ -560,7 +568,7 @@ impl StudyView {
         });
         let fault = self.deciding.fault().map(|fault| {
             let text = faults::fault(language, fault);
-            problem_line(text, cx)
+            problem_line(text.in_sight(), cx)
         });
         if approve.is_none() && decline.is_none() && fault.is_none() {
             return None;
@@ -568,7 +576,7 @@ impl StudyView {
         let buttons = buttons().children(approve).children(decline);
         let unseen = (self.numbers.as_ref()).map_or(0, |(numbers, _)| numbers.read(cx).unseen());
         let unseen = (is_ready && unseen > 0).then(|| {
-            let text = said(words::unseen_parts(language, unseen));
+            let text = said(words::unseen_parts(language, unseen).in_sight());
             div().max_w(u(PROSE)).mt(XXL).child(text)
         });
         let buttons = buttons.mt(if unseen.is_some() { M } else { XXL });
@@ -587,7 +595,7 @@ impl StudyView {
                 });
                 div()
                     .body()
-                    .child(problem(faults::fault(language, fault), cx))
+                    .child(problem(faults::fault(language, fault).in_sight(), cx))
                     .children(again)
             }
             _ => div()
@@ -635,7 +643,7 @@ impl Render for StudyView {
         let stale = self
             .stale
             .as_ref()
-            .map(|fault| problem_line(faults::fault(language, fault), cx));
+            .map(|fault| problem_line(faults::fault(language, fault).in_sight(), cx));
         let result = self.result.clone().map(|result| {
             part("result", result_texts::title(language), cx)
                 .body()

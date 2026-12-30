@@ -4,6 +4,7 @@ pub mod beside;
 pub mod button;
 pub mod copy_field;
 pub mod cut;
+pub mod detail;
 pub mod dialog;
 pub mod disabled;
 pub mod doing;

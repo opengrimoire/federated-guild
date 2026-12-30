@@ -1,6 +1,6 @@
 //! What leaves each organization with this study, and what everybody gets.
 
-use gpui::{App, Div, ParentElement, Role, SharedString, Stateful, Styled, div, prelude::*};
+use gpui::{App, Div, ParentElement, Role, Stateful, Styled, div, prelude::*};
 use guild_app::DraftCheck;
 
 use super::form::{Written, count_of};
@@ -71,7 +71,7 @@ pub fn outcome(written: &Written, check: Option<&DraftCheck>, cx: &App) -> State
         let group = count_of(&written.min_group).unwrap_or_default();
         let group = group.min(check.members);
         let small = (check.is_small && group > 0).then(|| {
-            let text = SharedString::from(propose::small(language, count(group)));
+            let text = propose::small(language, count(group)).in_sight();
             div()
                 .flex()
                 .gap(S)

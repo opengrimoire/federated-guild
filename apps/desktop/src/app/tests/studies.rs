@@ -104,7 +104,7 @@ fn a_line_says_that_its_server_does_not_answer(cx: &mut TestAppContext) {
         study.fault = Some(Fault::Unreachable);
     });
     let trouble = crate::texts::faults::trouble(Language::En, &Fault::Unreachable);
-    assert!(line(name, cx).ends_with(&trouble));
+    assert!(line(name, cx).ends_with(&*trouble));
 }
 
 #[gpui::test]
@@ -163,7 +163,7 @@ fn without_studies_an_administrator_with_members_can_propose_one(cx: &mut TestAp
     change(cx, |overview| overview.studies.clear());
     let page = spoken(cx);
     assert!(
-        page.contains(studies::none_proposed(Language::En)),
+        page.contains(&*studies::none_proposed(Language::En)),
         "{page}"
     );
     go_to("Propose a study", cx);
@@ -188,7 +188,7 @@ fn without_studies_a_member_reads_who_proposes_one(cx: &mut TestAppContext) {
         overview.groups.retain(|group| !group.is_administrator);
     });
     let page = spoken(cx);
-    assert!(page.contains(studies::none(Language::En)), "{page}");
+    assert!(page.contains(&*studies::none(Language::En)), "{page}");
     assert!(!page.contains("Propose a study"), "{page}");
     // An administrator without members cannot propose either.
     change(cx, |overview| {
@@ -196,7 +196,7 @@ fn without_studies_a_member_reads_who_proposes_one(cx: &mut TestAppContext) {
         (group.is_administrator, group.members) = (true, Vec::new());
     });
     let page = spoken(cx);
-    assert!(page.contains(studies::none(Language::En)), "{page}");
+    assert!(page.contains(&*studies::none(Language::En)), "{page}");
     assert!(!page.contains("Propose a study"), "{page}");
 }
 
@@ -209,6 +209,6 @@ fn without_studies_an_organization_that_waits_reads_that_it_waits(cx: &mut TestA
         overview.groups[0].membership = Membership::Waiting;
     });
     let page = spoken(cx);
-    assert!(page.contains(groups::waiting(Language::En)), "{page}");
-    assert!(!page.contains(studies::none(Language::En)), "{page}");
+    assert!(page.contains(&*groups::waiting(Language::En)), "{page}");
+    assert!(!page.contains(&*studies::none(Language::En)), "{page}");
 }

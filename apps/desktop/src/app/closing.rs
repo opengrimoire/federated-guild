@@ -82,7 +82,7 @@ impl Shell {
         let language = language(cx);
         let asked = Question {
             title: common::closing_title(language).into(),
-            why: Some(common::closing_why(language).into()),
+            why: Some(common::closing_why(language)),
             no: common::close(language).into(),
             yes: common::keep_open(language).into(),
         };

@@ -43,7 +43,7 @@ pub fn without_data(
             let again = Button::new("try-again", common::try_again(language))
                 .busy(common::loading(language), state.is_opening())
                 .on_press(move |_, _, cx| desk.update(cx, Desk::try_again));
-            let problem = problem(text, cx);
+            let problem = problem(text.in_sight(), cx);
             let parts = [problem.into_any_element(), again.into_any_element()];
             let parts = parts.into_iter().chain(slow);
             let column = column().children(parts);
@@ -68,11 +68,11 @@ pub fn without_data(
 pub fn troubles(overview: &Overview, cx: &App) -> Vec<AnyElement> {
     let language = language(cx);
     let own = overview.fault.as_ref();
-    let own = own.map(|fault| (faults::fault(language, fault), None));
+    let own = own.map(|fault| (faults::fault(language, fault).in_sight().to_string(), None));
     let groups = by_fault(&overview.groups);
     let groups = groups.into_iter().map(|(fault, groups)| {
         let names: Vec<&str> = groups.iter().map(|group| group.name.as_str()).collect();
-        let problem = faults::trouble(language, fault);
+        let problem = faults::trouble(language, fault).in_sight();
         let text = common::problem_of(language, list(language, &names), problem);
         let mark = if faults::is_passing(fault) {
             Mark::Passing
