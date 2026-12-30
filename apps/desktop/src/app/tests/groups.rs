@@ -77,6 +77,29 @@ fn an_answer_does_not_open_over_another_page(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn an_answer_does_not_open_in_a_closed_group(cx: &mut TestAppContext) {
+    let (shell, cx) = example(Start::Usual, cx);
+    open_own(cx);
+    let group = Example::groups()[1].id;
+    let page = shell.update(cx, Shell::groups_page);
+    // The answer comes after the person opened another group.
+    let first = Example::groups()[0].id;
+    page.update_in(cx, |page, window, cx| {
+        let invitations = page.invitations(group, window, cx);
+        invitations.update(cx, |invitations, cx| {
+            invitations.ask("Hotel Aurora".to_owned(), window, cx);
+        });
+        page.open(first, cx);
+    });
+    cx.run_until_parked();
+    assert!(!spoken(cx).contains(INVITATION));
+    press("group-1", cx);
+    let page = spoken(cx);
+    assert!(page.contains(INVITE), "{page}");
+    assert!(!page.contains(INVITATION), "{page}");
+}
+
+#[gpui::test]
 fn only_the_administrator_of_a_small_group_sees_its_note(cx: &mut TestAppContext) {
     let (shell, cx) = example(Start::Usual, cx);
     press_keys("alt-2", cx);

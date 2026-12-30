@@ -190,7 +190,9 @@ impl Shown<'_> {
         let min = text(&fields.min, propose::min(language), &errors.min)
             .width(SHORT)
             .help("bounds-help", propose::bounds_note(language));
-        let max = text(&fields.max, propose::max(language), &errors.max).width(SHORT);
+        let max = text(&fields.max, propose::max(language), &errors.max)
+            .width(SHORT)
+            .help("highest-help", propose::bounds_note(language));
         let unit = text(&fields.unit, propose::unit(language), &errors.unit).width(SHORT);
         // The controls of a number keep their state when another number goes away.
         let controls = stack(BETWEEN)

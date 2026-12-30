@@ -32,7 +32,7 @@ pub struct GroupsPage {
     copies: Entity<Copies>,
     /// The group whose organizations are in sight.
     open: Folds<GroupId>,
-    /// The invitations of each group that this computer administers.
+    /// The invitations of the open group, if this computer administers it.
     invitations: Vec<(GroupId, Entity<Invitations>)>,
     /// The group whose field for a new invitation gets the focus as soon as the group is here.
     invites: Option<GroupId>,
@@ -79,7 +79,14 @@ impl GroupsPage {
     /// Opens a group.
     pub fn open(&mut self, group: GroupId, cx: &mut Context<Self>) {
         self.open.open(group);
+        self.forget_closed();
         cx.notify();
+    }
+
+    /// Lets the invitations of the closed groups go. An answer that comes later opens nothing, because its group is not in sight.
+    fn forget_closed(&mut self) {
+        let open = &self.open;
+        self.invitations.retain(|(group, _)| open.is_open(group));
     }
 
     /// Opens a group and puts the person in the field for its next invitation. A new group can come a moment later than its page.
@@ -88,7 +95,7 @@ impl GroupsPage {
         self.open(group, cx);
     }
 
-    /// The invitations of a group. They begin when the page shows the group for the first time.
+    /// The invitations of a group. They begin when the page shows the group.
     pub fn invitations(
         &mut self,
         group: GroupId,
@@ -120,13 +127,14 @@ impl GroupsPage {
             group: group.id,
             template: None,
         };
-        let propose = Self::leads("propose", propose::title(language), view, cx);
+        let button = Self::leads("propose", propose::title(language), view, cx);
         let members = group.members.len();
         let is_small = u32::try_from(members).is_ok_and(|members| members < USEFUL_GROUP);
         if is_small {
-            notice(groups::small(language, count(members)), propose, cx).into_any_element()
+            let few = propose::small(language, count(members));
+            notice(few, button, cx).into_any_element()
         } else {
-            div().flex().child(propose).into_any_element()
+            div().flex().child(button).into_any_element()
         }
     }
 
@@ -185,6 +193,7 @@ impl GroupsPage {
             .detail(detail)
             .on_press(cx.listener(move |page, event, _, cx| {
                 page.open.press(id, event, cx);
+                page.forget_closed();
                 cx.notify();
             }))
     }

@@ -14,16 +14,19 @@ use super::fields::{Fields, MeasureFields};
 use super::form::Written;
 use super::outcome::outcome;
 use super::steps::{Step, Way};
+use crate::assets::Icon;
 use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
 use crate::parts::focus::reveal;
+use crate::parts::icon::icon;
 use crate::parts::late::Late;
 use crate::parts::page::{Actions, Layout, Page, Side, to_top};
 use crate::parts::problem::problem;
 use crate::parts::space::{M, XL, XXL, stack};
 use crate::parts::steps::Steps;
-use crate::parts::style::TextStyles;
+use crate::parts::style::{TextStyles, on_first_line};
 use crate::texts::{common, faults, language, propose};
+use crate::theme::theme;
 use crate::work::{Loaded, Work};
 
 /// How long the form stays still before the core looks at the study.
@@ -373,8 +376,6 @@ impl ProposePage {
             .aria_label(propose::steps(language, now))
             .track_focus(&self.step)
             .child(shown.step(now, cx));
-        let fault = self.proposing.fault().or(self.fault.as_ref());
-        let fault = fault.map(|fault| faults::fault(language, fault).in_sight());
         let outcome = outcome(&written, shown.check, cx);
         let has_panel = Layout::in_window(window).has_side_panel();
         let (panel, below) = if has_panel {
@@ -385,8 +386,7 @@ impl ProposePage {
         };
         let main = stack(XL)
             .child(steps)
-            .child(stack(XXL).child(content).children(below))
-            .children(fault.map(|text| problem(text, cx)));
+            .child(stack(XXL).child(content).children(below));
         let page = self.page(main, cx).bar(self.bar(&errors, cx));
         match panel {
             Some(panel) => page.side(panel),
@@ -394,13 +394,20 @@ impl ProposePage {
         }
     }
 
-    /// The bar of the page: how many problems there are, and the way to the steps beside this one.
+    /// The bar of the page: what failed or how many problems there are, and the way to the steps beside this one. The bar is always in sight, so a fault is too.
     fn bar(&self, errors: &Errors, cx: &Context<Self>) -> Actions {
         let language = language(cx);
         let now = self.way.now();
         let actions = Actions::new();
-        let actions = match errors.first_step() {
-            Some(step) => {
+        let fault = self.proposing.fault().or(self.fault.as_ref());
+        let actions = match (fault, errors.first_step()) {
+            (Some(fault), _) => {
+                let sign = icon(Icon::Warning).text_color(theme(cx).problem);
+                actions
+                    .marker(on_first_line(sign))
+                    .line(faults::fault(language, fault).in_sight())
+            }
+            (None, Some(step)) => {
                 let count = errors.total();
                 let line = if step == now {
                     propose::problems(language, count)
@@ -414,7 +421,7 @@ impl ProposePage {
                         cx.notify();
                     }))
             }
-            None => actions,
+            (None, None) => actions,
         };
         // The templates are a step above the page, and the way back at its top leads there.
         let actions = match now.before().filter(|&step| step != Step::Template) {

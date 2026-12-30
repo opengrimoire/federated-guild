@@ -10,9 +10,6 @@ texts! {
     too_few(min): line
         "A study needs at least {min} organizations.",
         "Un estudio necesita al menos {min} organizaciones.";
-    small(members): line
-        "With {members} organizations, many parts of the result can stay hidden.",
-        "Con {members} organizaciones, muchas partes del resultado pueden quedar ocultas.";
     waiting(group): line
         "You will be in {group} as soon as its administrator has the app open.",
         "Estarás en {group} en cuanto quien lo administra tenga abierta la aplicación.";

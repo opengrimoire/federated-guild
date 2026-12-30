@@ -9,13 +9,16 @@ use serde_json::Value;
 use super::findings::{answer, focused, inside, tree};
 use super::*;
 use crate::propose::{ProposePage, Step};
-use crate::texts::propose as texts;
+use crate::texts::{faults, propose as texts};
 
 const PROPOSE: &str = "Propose to the group";
 const TO_PARTS: &str = "Next: parts";
 const TO_RULES: &str = "Next: rules";
 const OPTIONS: &str = "Options, one in each line";
 const EMPTY: &str = "Write something here.";
+/// What a limit without a problem says.
+const LIMITS: &str =
+    "Numbers outside these limits are left out, after the organization confirms it.";
 /// More than the pause before the core looks at the study.
 const SOON: Duration = Duration::from_millis(400);
 
@@ -232,7 +235,7 @@ fn a_problem_stands_under_its_field_while_the_person_writes(cx: &mut TestAppCont
     paste("-5", cx);
     cx.run_until_parked();
     // The core waits until the person stops.
-    assert_eq!(description("Highest accepted", cx), "");
+    assert_eq!(description("Highest accepted", cx), LIMITS);
     wait(cx);
     let problem = "The highest number needs to be larger than the lowest one.";
     assert_eq!(description("Highest accepted", cx), problem);
@@ -255,9 +258,9 @@ fn only_the_last_change_gets_an_answer(cx: &mut TestAppContext) {
     // Now the first check would come.
     cx.executor().advance_clock(SOON / 2);
     cx.run_until_parked();
-    assert_eq!(description("Highest accepted", cx), "");
+    assert_eq!(description("Highest accepted", cx), LIMITS);
     wait(cx);
-    assert_eq!(description("Highest accepted", cx), "");
+    assert_eq!(description("Highest accepted", cx), LIMITS);
 }
 
 #[gpui::test]
@@ -348,6 +351,56 @@ fn a_study_goes_to_the_group_and_its_page_opens(cx: &mut TestAppContext) {
     assert!(form.is_none());
     press_keys("alt-left", cx);
     assert!(!matches!(view_of(&shell, cx), View::Propose { .. }));
+}
+
+#[gpui::test]
+fn a_study_with_a_problem_does_not_go_to_the_group(cx: &mut TestAppContext) {
+    const LEAST: &str = "Organizations to start";
+    let (shell, page, cx) = form(Template::Income, cx);
+    write_options("Food\nClothes", cx);
+    answer(TO_RULES, cx);
+    wait(cx);
+    let studies = |cx: &mut VisualTestContext| {
+        shell.read_with(cx, |shell, cx| {
+            let overview = shell.desk.read(cx).overview().ready();
+            overview.map(|overview| overview.studies.len())
+        })
+    };
+    let before = studies(cx);
+    go_to(LEAST, cx);
+    press_keys("ctrl-a", cx);
+    paste("many", cx);
+    answer(PROPOSE, cx);
+    cx.run_until_parked();
+    assert_eq!(step_of(&page, cx), Step::Rules);
+    assert_eq!(focused(cx), LEAST);
+    assert_eq!(description(LEAST, cx), texts::no_number(Language::En));
+    assert!(matches!(view_of(&shell, cx), View::Propose { .. }));
+    assert_eq!(studies(cx), before);
+}
+
+#[gpui::test]
+fn a_proposal_that_fails_says_so_in_the_bar(cx: &mut TestAppContext) {
+    let (shell, _, cx) = form(Template::Income, cx);
+    write_options("Food\nClothes", cx);
+    answer(TO_RULES, cx);
+    wait(cx);
+    let line = |cx: &mut VisualTestContext| {
+        let place = cx.debug_bounds("page-line").expect("the bar has its line");
+        place.size.height
+    };
+    let empty = line(cx);
+    cx.update(|_, cx| cx.global::<Work>().refuse(Fault::Unreachable));
+    answer(PROPOSE, cx);
+    cx.run_until_parked();
+    let fault = faults::fault(Language::En, &Fault::Unreachable).in_sight();
+    assert!(spoken(cx).contains(&*fault));
+    assert!(line(cx) > empty, "not in the bar");
+    assert!(matches!(view_of(&shell, cx), View::Propose { .. }));
+    // The next try works.
+    answer(PROPOSE, cx);
+    cx.run_until_parked();
+    assert!(matches!(view_of(&shell, cx), View::Study(_)));
 }
 
 #[gpui::test]

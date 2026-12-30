@@ -15,6 +15,7 @@ use crate::parts::doing::Doing;
 use crate::parts::facts::fact_with_buttons;
 use crate::parts::field::{Field, FieldEvent, Lines, TextField};
 use crate::parts::focus::{Borrowed, reveal};
+use crate::parts::problem::problem;
 use crate::parts::said::said;
 use crate::parts::space::{L, XS, stack};
 use crate::parts::style::{LABEL, TextStyles};
@@ -31,6 +32,8 @@ pub struct Invitations {
     desk: Entity<Desk>,
     name: Entity<Field>,
     asking: Doing,
+    /// Whether the last request was for a new invitation. A fault of it is about the name in the field.
+    is_new: bool,
     /// The text on the screen. The overview never has it, so the app asks for it each time.
     shown: Option<Shown>,
     _change: Subscription,
@@ -62,6 +65,7 @@ impl Invitations {
             desk,
             name,
             asking: Doing::default(),
+            is_new: false,
             shown: None,
             _change: change,
         }
@@ -81,9 +85,10 @@ impl Invitations {
     /// Makes an invitation for the organization in the field.
     fn invite(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let organization = self.written(cx);
-        if organization.is_empty() {
+        if organization.is_empty() || self.asking.is_running() {
             return;
         }
+        self.is_new = true;
         let (group, name) = (self.group, organization.clone());
         self.asking.starts(
             |this: &mut Self| &mut this.asking,
@@ -101,6 +106,10 @@ impl Invitations {
 
     /// Asks for the text of an invitation that nobody used yet, and shows it.
     pub fn ask(&mut self, organization: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.asking.is_running() {
+            return;
+        }
+        self.is_new = false;
         let (group, name) = (self.group, organization.clone());
         self.asking.starts(
             |this: &mut Self| &mut this.asking,
@@ -221,11 +230,16 @@ impl Render for Invitations {
             .on_press(cx.listener(|this, _, window, cx| this.invite(window, cx)));
         let fault = self.asking.fault();
         let fault = fault.map(|fault| faults::fault(language, fault).in_sight());
+        let (of_name, of_list) = if self.is_new {
+            (fault, None)
+        } else {
+            (None, fault)
+        };
         let name = TextField::new(&self.name, groups::organization_name(language))
             .beside(LABEL)
             .width(WIDTH)
             .after(invite)
-            .error(fault)
+            .error(of_name)
             .on_enter(move |window, cx| {
                 // The view is there, because its field has the focus.
                 let _ = this.update(cx, |this, cx| this.invite(window, cx));
@@ -235,6 +249,7 @@ impl Render for Invitations {
             .w_full()
             .child(name)
             .children(self.waiting(language, cx))
+            .children(of_list.map(|text| problem(text, cx)))
             .children(self.dialog(language, window, cx))
     }
 }

@@ -52,6 +52,7 @@ impl super::Example {
         if !check.problems.is_empty() {
             return Err(Fault::UnfitStudy);
         }
+        self.refused()?;
         let mut id = None;
         self.overview.send_modify(|overview| {
             let number = overview.studies.len();

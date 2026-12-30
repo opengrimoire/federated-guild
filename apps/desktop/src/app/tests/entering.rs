@@ -11,8 +11,8 @@ use crate::scenes::{COPY_KEY, INVITATION};
 use crate::testing::until;
 use crate::texts::faults;
 
-/// Longer than the pause after a change.
 const INVITE: &str = "Invite an organization";
+/// Longer than the pause after a change.
 const PAUSE: Duration = Duration::from_millis(300);
 
 fn groups_of(shell: &Entity<Shell>, cx: &VisualTestContext) -> Vec<String> {
