@@ -17,7 +17,7 @@ use super::own_file::{columns_in_use, own_file};
 use super::part;
 use super::people::{people, people_line};
 use super::seen::{HasLines, Seen, exposed, sees};
-use super::shows::{Action, First, OwnFile, Shows, Step, shows};
+use super::shows::{Action, First, OwnFile, Rows, Shows, Step, shows};
 use super::state::state;
 use crate::app::route::{Opens, View};
 use crate::file::findings::is_open;
@@ -70,6 +70,8 @@ pub struct StudyView {
     /// Which question for the file is the last one.
     loading: u32,
     numbers: Option<(Entity<Numbers>, [Subscription; 2])>,
+    /// Whether the rows of a study that ended are open.
+    is_about_open: bool,
     /// The result, when the study has one.
     result: Option<Entity<ResultView>>,
     /// The dialog of the system. Without this value, its answer goes nowhere.
@@ -123,6 +125,7 @@ impl StudyView {
             file: Loaded::Waiting,
             loading: 0,
             numbers: None,
+            is_about_open: false,
             result: None,
             choosing: None,
             has_no_dialog: false,
@@ -921,13 +924,29 @@ impl Render for StudyView {
             .child(self.manage.clone())
             .children(stale)
             .children(fault)
-            .children(result)
-            .child(rows)
-            .children(line.can_decide.then(|| self.leaves(is_arriving, cx)))
-            .children(left)
-            .child(sees(study, &self.lines, cx))
-            .child(exposed(study, &self.lines, cx))
-            .child(self.definition(study, window, cx));
+            .children(result);
+        let can_decide = line.can_decide;
+        let about = |cx: &mut Context<Self>| {
+            rows.children(can_decide.then(|| self.leaves(is_arriving, cx)))
+                .children(left)
+                .child(sees(study, &self.lines, cx))
+                .child(exposed(study, &self.lines, cx))
+                .child(self.definition(study, window, cx))
+        };
+        let main = match shows.rows {
+            Rows::Open => main.child(about(cx)),
+            // A study that ended keeps what it said, one step deeper.
+            Rows::Folded => {
+                let detail = self.is_about_open.then(|| about(cx));
+                let fold = Fold::new("about", words::about(language))
+                    .detail(detail)
+                    .on_press(cx.listener(|page, _, _, cx| {
+                        page.is_about_open = !page.is_about_open;
+                        cx.notify();
+                    }));
+                main.child(div().mt(XL).child(fold))
+            }
+        };
         let page = frame(main);
         if has_side {
             page.side(self.side(&shows, &line, layout, cx))

@@ -343,3 +343,43 @@ fn an_answer_that_comes_after_the_study_moved_on_closes_the_question(cx: &mut Te
     assert!(!says(words::stop_title(EN), cx));
     assert!(says(&faults::fault(EN, &Fault::Unreachable).in_sight(), cx));
 }
+
+#[gpui::test]
+fn a_study_that_runs_says_two_lines_at_most_and_the_rest_one_step_deeper(cx: &mut TestAppContext) {
+    let (shell, cx) = page_of(RUNNING, cx);
+    let (line, now) = shell.read_with(cx, |shell, cx| {
+        let desk = shell.desk.read(cx);
+        let line = desk.study(&Example::numbered(RUNNING)).unwrap().clone();
+        (line, desk.now())
+    });
+    let lines = studies::next(EN, &line, now);
+    assert!((1..=2).contains(&lines.len()));
+    for line in &lines {
+        assert!(says(&line.in_sight(), cx));
+    }
+    // The rest is the description of a mark, so a screen reader says it too.
+    let more = studies::more(EN, &line, now).unwrap();
+    assert!(more.words().contains(studies::usually(EN)));
+    let tree = tree(cx).to_string();
+    let quoted = serde_json::to_string(&more.words().replace('\n', " ")).unwrap();
+    assert!(
+        tree.contains(&format!("\"description\":{quoted}")),
+        "{tree}"
+    );
+}
+
+#[gpui::test]
+fn a_study_that_ended_keeps_what_it_said_in_one_closed_part(cx: &mut TestAppContext) {
+    let (_, cx) = page_of(RUNNING, cx);
+    let reason = Failure::TooFewMembers;
+    set(RUNNING, cx, |line| {
+        (line.situation, line.work, line.can_stop) = (Situation::Failed { reason }, None, false);
+    });
+    assert!(!says(words::asked(EN), cx));
+    assert!(!says(words::sees(EN), cx));
+    answer(words::about(EN), cx);
+    for row in [words::asked(EN), words::people(EN), words::definition(EN)] {
+        assert!(says(row, cx), "{row}");
+    }
+    assert!(says(words::sees(EN), cx));
+}

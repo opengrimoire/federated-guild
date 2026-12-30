@@ -152,11 +152,11 @@ pub fn situation(language: Language, study: &StudyLine, now: i64) -> Detail {
     text
 }
 
-/// Says what happens next, while a person can only wait.
+/// Says what happens next, while a person can only wait, in at most two lines. `more` has the rest.
 pub fn next(language: Language, study: &StudyLine, now: i64) -> Vec<Detail> {
     match study.situation {
         Situation::Open | Situation::Approved => vec![next_start(language, study, now)],
-        Situation::Running => next_result(language, study, now),
+        Situation::Running => next_result(language, study),
         Situation::Proposed
         | Situation::Missed
         | Situation::Declined
@@ -185,13 +185,24 @@ fn next_start(language: Language, study: &StudyLine, now: i64) -> Detail {
     }
 }
 
-fn next_result(language: Language, study: &StudyLine, now: i64) -> Vec<Detail> {
+fn next_result(language: Language, study: &StudyLine) -> Vec<Detail> {
     let mut sentences = Vec::new();
     if let Some(work) = &study.work {
         sentences.push(working(language, work.sum).into());
         if work.attempt == Attempt::Second {
             sentences.push(working_again(language).into());
         }
+    }
+    sentences
+}
+
+/// Says the rest about a study that runs: how long the others have, how long it takes, and what the person can do in that time. A page shows it one step deeper than `next`.
+pub fn more(language: Language, study: &StudyLine, now: i64) -> Option<Detail> {
+    if study.situation != Situation::Running {
+        return None;
+    }
+    let mut sentences: Vec<Detail> = Vec::new();
+    if let Some(work) = &study.work {
         if let Some(distance) = distance(language, work.end, now).filter(|_| work.end > now) {
             sentences.push(can_return(language, moment(language, work.end), distance));
         }
@@ -200,7 +211,7 @@ fn next_result(language: Language, study: &StudyLine, now: i64) -> Vec<Detail> {
     if study.can_stop {
         sentences.push(background(language).into());
     }
-    sentences
+    sentences.into_iter().reduce(Detail::then)
 }
 
 /// Says why a study ended without a result for this organization.

@@ -9,6 +9,7 @@ use crate::format::number;
 use crate::study::{Mark, Step};
 
 texts! {
+    about: title "About this study", "Sobre este estudio";
     asked: title "What is asked", "Lo que se pide";
     asked_line(fields, times): given "{fields}. {times}", "{fields}. {times}";
     row[RowUnit]: line {

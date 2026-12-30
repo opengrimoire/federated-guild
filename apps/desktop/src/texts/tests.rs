@@ -245,7 +245,12 @@ fn a_person_who_waits_knows_what_happens_next() {
 
 #[test]
 fn an_old_answer_of_the_server_does_not_promise_time_that_is_gone() {
-    let next = |now| joined(&studies::next(En, &running(), now));
+    let next = |now| {
+        let mut said = studies::next(En, &running(), now);
+        said.extend(studies::more(En, &running(), now));
+        joined(&said)
+    };
+    assert!(studies::next(En, &running(), NOW).len() <= 2);
     assert!(next(NOW).contains("in 11 hours"));
     assert!(next(NOW).contains(studies::working_again(En)));
     let late = next(NOW + DAY);
