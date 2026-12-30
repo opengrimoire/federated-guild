@@ -7,6 +7,7 @@ use guild_study::{Combine, RowUnit};
 use super::errors::Errors;
 use super::form::{Measure, Segment, Time, Written};
 use super::page::ProposePage;
+use super::steps::Step;
 use crate::parts::field::{Field, FieldEvent, Lines};
 use crate::texts::propose::Start;
 
@@ -126,6 +127,8 @@ pub struct Fields {
     pub exchange_hours: Text,
     /// The focus of the last period, which says the problems of both.
     pub last: FocusHandle,
+    /// The focus of the problems of the whole study, which belong to no control.
+    pub study: FocusHandle,
     /// The focus of the buttons that add something. They get it after the person removes something.
     pub add_measure: FocusHandle,
     pub add_segment: FocusHandle,
@@ -169,6 +172,7 @@ impl Fields {
             decision_days,
             exchange_hours,
             last,
+            study: cx.focus_handle(),
             add_measure,
             add_segment,
         }
@@ -209,33 +213,45 @@ impl Fields {
         }
     }
 
-    /// The first control with a problem, in the order of the page.
-    pub fn first_wrong(&self, errors: &Errors, cx: &App) -> Option<FocusHandle> {
-        let mut places = vec![
-            (&errors.title, self.title.focus(cx)),
-            (&errors.purpose, self.purpose.focus(cx)),
-        ];
-        for (measure, errors) in self.measures.iter().zip(&errors.measures) {
-            places.extend([
-                (&errors.label, measure.label.focus(cx)),
-                (&errors.meaning, measure.meaning.focus(cx)),
-                (&errors.unit, measure.unit.focus(cx)),
-                (&errors.min, measure.min.focus(cx)),
-                (&errors.max, measure.max.focus(cx)),
-            ]);
+    /// The first place of a step with a problem, in the order of the page.
+    pub fn first_wrong(&self, step: Step, errors: &Errors, cx: &App) -> Option<FocusHandle> {
+        let whole = errors.study.first().cloned();
+        let mut places = Vec::new();
+        match step {
+            Step::Template => {}
+            Step::Question => {
+                places.extend([
+                    (&errors.title, self.title.focus(cx)),
+                    (&errors.purpose, self.purpose.focus(cx)),
+                ]);
+                for (measure, errors) in self.measures.iter().zip(&errors.measures) {
+                    places.extend([
+                        (&errors.label, measure.label.focus(cx)),
+                        (&errors.meaning, measure.meaning.focus(cx)),
+                        (&errors.unit, measure.unit.focus(cx)),
+                        (&errors.min, measure.min.focus(cx)),
+                        (&errors.max, measure.max.focus(cx)),
+                    ]);
+                }
+            }
+            Step::Parts => {
+                for (segment, errors) in self.segments.iter().zip(&errors.segments) {
+                    places.extend([
+                        (&errors.label, segment.label.focus(cx)),
+                        (&errors.levels, segment.lines.focus(cx)),
+                    ]);
+                }
+                places.extend([
+                    (&errors.periods, self.last.clone()),
+                    (&whole, self.study.clone()),
+                ]);
+            }
+            Step::Rules => places.extend([
+                (&errors.group, self.min_group.focus(cx)),
+                (&errors.decision, self.decision_days.focus(cx)),
+                (&errors.exchange, self.exchange_hours.focus(cx)),
+            ]),
         }
-        for (segment, errors) in self.segments.iter().zip(&errors.segments) {
-            places.extend([
-                (&errors.label, segment.label.focus(cx)),
-                (&errors.levels, segment.lines.focus(cx)),
-            ]);
-        }
-        places.extend([
-            (&errors.periods, self.last.clone()),
-            (&errors.group, self.min_group.focus(cx)),
-            (&errors.decision, self.decision_days.focus(cx)),
-            (&errors.exchange, self.exchange_hours.focus(cx)),
-        ]);
         let mut places = places.into_iter();
         let (_, focus) = places.find(|(error, _)| error.is_some())?;
         Some(focus)

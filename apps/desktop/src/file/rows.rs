@@ -14,21 +14,25 @@ use super::findings::{Found, Place, about_table};
 use super::joins::{Of, WIDTH, joined};
 use crate::assets::Icon;
 use crate::format::count;
-use crate::parts::button::Button;
+use crate::parts::button::{Button, Look};
+use crate::parts::fold::Fold;
 use crate::parts::heading::small;
 use crate::parts::options::Choice;
 use crate::parts::said::said;
 use crate::parts::select::Select;
+use crate::parts::space::{L, S, XL, XS, XXL};
 use crate::parts::style::TextStyles;
 use crate::texts::{file, language};
 use crate::theme::{theme, u};
 
 /// The most columns by which a person can leave out rows. The core accepts no more.
 const FILTERS: usize = 10;
-/// Usual width of a choice, and its largest width.
-const CHOICE: (f32, f32) = (240.0, 288.0);
-/// The largest width of the list of counts.
-const COUNTS: f32 = 320.0;
+/// Width of a choice beside its name.
+const CHOICE: f32 = 240.0;
+/// The least width of the name of a choice. With less room the choice goes below its name.
+const NAME: f32 = 200.0;
+/// The largest width of the list of counts and of the list of choices, so both end at the same place.
+const LIST: f32 = 480.0;
 
 impl FilePage {
     /// Changes the columns by which the person leaves out rows.
@@ -110,6 +114,23 @@ fn filter(
     let name = columns.name(&filter.column);
     let of = Of::Filter(filter.column.clone());
     let texts = joined(&of, name.clone(), found, page, entity, cx);
+    // A list that needs no answer is behind a row that opens it, with the way to take the column back. When a finding is about the column, that way is the answer and stays in sight.
+    let is_named = found.names_filter(&filter.column);
+    if let Some(is_open) = page.folded_list(&of).filter(|_| !is_named) {
+        let (opens, removes) = (entity.clone(), entity.clone());
+        let column = filter.column.clone();
+        let remove = Button::new("remove", file::remove_filter(language(cx), &name))
+            .look(Look::Quiet)
+            .on_press(move |_, window, cx| {
+                let column = column.clone();
+                removes.update(cx, |page, cx| page.remove_filter(column, window, cx));
+            });
+        let detail = div().children(texts).child(div().mt(S).child(remove));
+        let fold = Fold::new("filter-fold", name)
+            .detail(is_open.then_some(detail))
+            .on_press(move |_, _, cx| opens.update(cx, |page, cx| page.fold_list(&of, cx)));
+        return div().id(("filter", place)).max_w(u(WIDTH)).child(fold);
+    }
     let (page, column) = (entity.clone(), filter.column.clone());
     let remove = Button::icon(
         "remove",
@@ -124,16 +145,16 @@ fn filter(
         .flex()
         .items_center()
         .justify_between()
-        .gap(u(8.0))
+        .gap(S)
         .min_w_0()
         .max_w(u(WIDTH))
         .child(div().min_w_0().child(small(name)))
         .child(remove);
     div()
         .id(("filter", place))
-        .mt(u(20.0))
+        .mt(L)
         .child(top)
-        .children(texts.map(|texts| texts.mt(u(8.0))))
+        .children(texts.map(|texts| texts.mt(S)))
 }
 
 /// How many rows the file has, and why the app does not use some of them.
@@ -161,7 +182,7 @@ fn counts(report: &Report, is_waiting: bool, cx: &App) -> Div {
             .id(name)
             .flex()
             .justify_between()
-            .gap(u(32.0))
+            .gap(XXL)
             .map(|line| {
                 if is_result {
                     line.font_weight(FontWeight::SEMIBOLD)
@@ -180,10 +201,10 @@ fn counts(report: &Report, is_waiting: bool, cx: &App) -> Div {
     });
     div()
         .body()
-        .max_w(u(COUNTS))
+        .max_w(u(LIST))
         .flex()
         .flex_col()
-        .gap(u(4.0))
+        .gap(XS)
         .children(lines)
 }
 
@@ -203,62 +224,58 @@ pub fn rows(
         filters.map(|(place, known)| filter(place, known, found, columns, page, entity, cx));
     let totals = mapping.totals.map(|value| {
         let answer = |keep| Answer::Totals { keep };
-        keep(
-            "totals",
-            file::chosen_totals(language),
-            value,
-            answer,
-            entity,
-            cx,
-        )
-        .into_any_element()
+        let name = file::chosen_totals(language);
+        let choice = keep("totals", name, value, answer, entity, cx);
+        (name, choice.without_label().into_any_element())
     });
     let equal = mapping.equal_rows.map(|value| {
         let answer = |keep| Answer::EqualRows { keep };
-        keep(
-            "equal",
-            file::chosen_equal(language),
-            value,
-            answer,
-            entity,
-            cx,
-        )
-        .into_any_element()
+        let name = file::chosen_equal(language);
+        let choice = keep("equal", name, value, answer, entity, cx);
+        (name, choice.without_label().into_any_element())
     });
     let used: Vec<&ColumnRef> = mapping.filters.iter().map(|known| &known.column).collect();
     let free = columns.others(&used);
     let more = (used.len() < FILTERS && !free.is_empty()).then(|| {
         let page = entity.clone();
-        Select::new("filter", file::filter(language), free, None)
+        let name = file::filter(language);
+        let choice = Select::new("filter", name, free, None)
+            .without_label()
             .empty(file::choose(language))
             .on_choose(move |column: &ColumnRef, window, cx| {
                 let column = column.clone();
                 page.update(cx, |page, cx| page.add_filter(column, window, cx));
-            })
-            .into_any_element()
+            });
+        (name, choice.into_any_element())
     });
-    let choices = totals.into_iter().chain(equal).chain(more).map(|control| {
+    let colors = theme(cx);
+    // One line for each choice: its name, and the choice at the right. With less room the choice goes below.
+    let choices = totals.into_iter().chain(equal).chain(more);
+    let choices = choices.map(|(name, control)| {
         div()
-            .flex_grow(1.0)
-            .flex_shrink(1.0)
-            .flex_basis(u(CHOICE.0))
-            .max_w(u(CHOICE.1))
-            .min_w_0()
-            .child(control)
-    });
-    let choices: Vec<Div> = choices.collect();
-    let choices = (!choices.is_empty()).then(|| {
-        div()
-            .mt(u(16.0))
             .flex()
             .flex_wrap()
-            .items_start()
-            .gap(u(16.0))
-            .children(choices)
+            .items_center()
+            .justify_between()
+            .gap_x(L)
+            .gap_y(XS)
+            .py(S)
+            .border_b_1()
+            .border_color(colors.rule)
+            // The choice says this name to a screen reader.
+            .child(div().flex_1().min_w(u(NAME)).child(name))
+            .child(div().flex_none().w(u(CHOICE)).max_w_full().child(control))
     });
-    page.part("rows", file::rows(language), &Place::Rows, cx)
-        .children(found.show(&Place::Rows, page, entity, cx))
-        .children(filters)
+    let choices: Vec<Div> = choices.collect();
+    let choices = (!choices.is_empty()).then(|| div().mt(XL).max_w(u(LIST)).children(choices));
+    // The step starts with what the app does with the rows, then what it found, then what the person can change.
+    page.group("rows", file::rows(language), &Place::Rows)
+        .child(counts(&file.report, found.open() > 0, cx))
+        .children(
+            found
+                .show(&Place::Rows, page, entity, cx)
+                .map(|found| found.mt(XL)),
+        )
         .children(choices)
-        .child(counts(&file.report, found.open() > 0, cx).mt(u(20.0)))
+        .children(filters)
 }

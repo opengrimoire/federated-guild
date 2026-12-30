@@ -12,8 +12,10 @@ use tokio::sync::oneshot;
 
 use super::findings::{answer, tree};
 use super::*;
+use crate::file::Step;
+use crate::propose::Step as FormStep;
 use crate::testing::until_within;
-use crate::texts::{common, file, groups, history, propose, result, study};
+use crate::texts::{common, file, groups, history, propose, study};
 
 /// The person looks at the server each 30 seconds, and 19 organizations need time on a computer that also does other work.
 const ARRIVAL: Duration = Duration::from_secs(180);
@@ -129,6 +131,15 @@ pub(super) fn use_button(start: &str, limit: Duration, cx: &mut VisualTestContex
     cx.run_until_parked();
 }
 
+/// Waits for the result and reads the chart of the part whose name starts like this.
+pub(super) fn read_chart(part: &str, limit: Duration, cx: &mut VisualTestContext) {
+    find(Some("Slider"), limit, cx, "a chart", |_| true);
+    use_button(part, ARRIVAL, cx);
+    find(Some("Slider"), ARRIVAL, cx, part, |name| {
+        name.starts_with(part)
+    });
+}
+
 /// Writes in a field in place of what it has.
 fn write(field: &str, text: &str, cx: &mut VisualTestContext) {
     go_to(field, cx);
@@ -138,26 +149,35 @@ fn write(field: &str, text: &str, cx: &mut VisualTestContext) {
 
 /// Connects the file of the person, confirms what the app found, and approves.
 fn take_part(others: &Others, cx: &mut VisualTestContext) {
-    use_button(file::open(EN), ARRIVAL, cx);
+    use_button(study::connect(EN), ARRIVAL, cx);
     assert!(cx.did_prompt_for_paths());
     let path = others.file.clone();
     cx.simulate_path_prompt_response(|_| Some(vec![path]));
-    wait_for(file::next(EN), ARRIVAL, cx);
-    // Two requests of one day can take the same time.
-    for question in [file::confirm(EN), file::keep(EN)] {
-        let count = |cx: &mut VisualTestContext| {
-            names(Some("Button"), cx)
-                .iter()
-                .filter(|name| *name == question)
-                .count()
-        };
-        loop {
-            let open = count(cx);
-            if open == 0 {
-                break;
+    // The bar of the steps comes with the file.
+    wait(ARRIVAL, cx, |cx| {
+        let buttons = names(Some("Button"), cx);
+        let mut ways = Step::ALL.map(|step| file::next_step(EN, step).to_string());
+        ways[0] = file::next(EN).to_string();
+        buttons.iter().any(|name| ways.contains(name))
+    });
+    for step in [Step::Columns, Step::Rows] {
+        use_button(file::steps(EN, step), ARRIVAL, cx);
+        // Two requests of one day can take the same time.
+        for question in [file::confirm(EN), file::keep(EN), file::leave_out(EN)] {
+            let count = |cx: &mut VisualTestContext| {
+                names(Some("Button"), cx)
+                    .iter()
+                    .filter(|name| *name == question)
+                    .count()
+            };
+            loop {
+                let open = count(cx);
+                if open == 0 {
+                    break;
+                }
+                answer(question, cx);
+                wait(ARRIVAL, cx, |cx| count(cx) < open);
             }
-            answer(question, cx);
-            wait(ARRIVAL, cx, |cx| count(cx) < open);
         }
     }
     use_button(file::next(EN), ARRIVAL, cx);
@@ -185,19 +205,12 @@ fn a_member_joins_takes_part_and_reads_the_result_and_the_record(cx: &mut TestAp
     write(groups::invitation(EN), &invitation, cx);
     wait_for("Independent shops", ARRIVAL, cx);
     use_button(groups::join(EN), ARRIVAL, cx);
-    // The form also names the organization, so only the button of the page of the groups says that the answer of the server arrived.
-    let more = groups::join_title(EN);
-    find(Some("Button"), ARRIVAL, cx, more, |name| name == more);
-    wait_for("Your shop", ARRIVAL, cx);
-    press_keys("alt-1", cx);
+    // The list of the studies opens when the group let the organization in.
     use_button("How large is the average ticket", ARRIVAL, cx);
     take_part(&others, cx);
-    wait_for(result::title(EN), RESULT, cx);
-    find(Some("Slider"), ARRIVAL, cx, "Food", |name| {
-        name.starts_with("Food")
-    });
+    read_chart("Food", RESULT, cx);
 
-    use_button(history::look(EN), ARRIVAL, cx);
+    use_button(history::left_title(EN), ARRIVAL, cx);
     use_button(common::save_table(EN), ARRIVAL, cx);
     let table = others.file.with_file_name("record.csv");
     assert!(cx.did_prompt_for_new_path());
@@ -224,27 +237,26 @@ fn an_administrator_asks_a_question_and_the_group_answers(cx: &mut TestAppContex
     wait_for("Municipality 20", ARRIVAL, cx);
     use_button(propose::title(EN), ARRIVAL, cx);
     use_button(propose::templates(EN, Template::Days), ARRIVAL, cx);
-    // The files of the other organizations have these words. The first name is the one of the number.
-    go_to(propose::label(EN), cx);
-    write(propose::label(EN), "Procedure", cx);
+    use_button(propose::next_step(EN, FormStep::Parts), ARRIVAL, cx);
+    // The files of the other organizations have these words.
+    find(None, ARRIVAL, cx, propose::levels(EN), |name| {
+        name == propose::levels(EN)
+    });
+    write(propose::category(EN), "Procedure", cx);
     let options = "Construction license\nBusiness permit\nProperty certificate";
     write(propose::levels(EN), options, cx);
-    cx.executor().advance_clock(PAUSE);
+    use_button(propose::next_step(EN, FormStep::Rules), ARRIVAL, cx);
     use_button(propose::propose(EN), ARRIVAL, cx);
     wait_for("How long do people wait for an answer?", ARRIVAL, cx);
     take_part(&others, cx);
     // The file of one organization does not fit, so the study would wait for it.
     wait_for(
-        "You approved. 19 of 20 organizations are ready",
+        "You approved, and 19 of 20 organizations are ready",
         ARRIVAL,
         cx,
     );
     use_button(study::start(EN), ARRIVAL, cx);
     use_button(study::start(EN), ARRIVAL, cx);
-    wait_for(result::title(EN), RESULT, cx);
-    let part = "Business permit";
-    find(Some("Slider"), ARRIVAL, cx, part, |name| {
-        name.starts_with(part)
-    });
+    read_chart("Business permit", RESULT, cx);
     engine.close();
 }

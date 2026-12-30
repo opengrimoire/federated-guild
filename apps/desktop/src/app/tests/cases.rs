@@ -5,9 +5,10 @@ use guild_data::{Choices, DataFile, Need};
 use guild_lab::files::{cases, study};
 use serde_json::Value;
 
-use super::file::{choose, file, written};
+use super::file::{at_step, choose, file, written};
 use super::findings::tree;
 use super::*;
+use crate::file::Step;
 use crate::texts::faults::fault;
 use crate::texts::findings::finding as sentence;
 
@@ -45,25 +46,30 @@ fn every_difficult_file_opens_and_each_finding_has_its_sentence(cx: &mut TestApp
             Some(written(&folder, &format!("{number}.dat"), case.file())),
             cx,
         );
-        let page = said(&tree(cx));
+        let mut page = said(&tree(cx));
 
         let Some(file) = file(&shell, cx) else {
             // The page says why the app cannot read the file.
             let reason = DataFile::open(case.file(), &Choices::default()).err();
             let reason = reason.unwrap_or_else(|| panic!("{name}: no file and no reason"));
-            let reason = fault(Language::En, &Fault::File { reason });
-            assert!(page.contains(&reason), "{name}: {reason} in {page}");
+            let reason = fault(Language::En, &Fault::File { reason }).lines();
+            assert!(page.contains(&*reason), "{name}: {reason} in {page}");
             refused += 1;
             continue;
         };
         read += 1;
+        // Each step has a part of what the page says about the file.
+        for step in Step::ALL {
+            at_step(&shell, step, cx);
+            page.push_str(&said(&tree(cx)));
+        }
         for view in &file.findings {
             for language in [Language::En, Language::Es] {
                 let sentence = sentence(language, &view.finding, &study, &file.columns);
                 assert!(!sentence.trim().is_empty(), "{name}: {:?}", view.finding);
             }
             let sentence = sentence(Language::En, &view.finding, &study, &file.columns);
-            assert!(page.contains(&sentence), "{name}: {sentence} in {page}");
+            assert!(page.contains(&*sentence), "{name}: {sentence} in {page}");
         }
         // A file that cannot go on says what the person has to do.
         assert_ne!(

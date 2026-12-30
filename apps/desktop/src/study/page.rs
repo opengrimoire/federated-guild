@@ -9,30 +9,38 @@ use gpui::{
 };
 use guild_app::{Fault, FileView, ProposalId, Situation, StudyLine, StudyPage};
 
-use super::asked::asked;
-#[cfg(any(test, feature = "scenes"))]
-use super::manage::Act;
-use super::manage::{Manage, Managed};
+use super::Row;
+use super::asked::{asked, asked_line};
+use super::manage::{Act, Manage, Managed};
 use super::numbers::{Numbers, Outdated};
-use super::own_file::own_file;
-use super::people::people;
-use super::seen::{exposed, sees};
+use super::own_file::{columns_in_use, own_file};
+use super::part;
+use super::people::{people, people_line};
+use super::seen::{HasLines, Seen, exposed, sees};
+use super::shows::{Action, First, OwnFile, Rows, Shows, Step, shows};
 use super::state::state;
-use super::{border, part};
 use crate::app::route::{Opens, View};
 use crate::file::findings::is_open;
-use crate::format::record_moment;
+use crate::format::{count, record_moment};
 use crate::parts::button::{Button, Look};
+use crate::parts::cut::cut;
+use crate::parts::dialog::text_dialog;
 use crate::parts::doing::Doing;
+use crate::parts::focus::Borrowed;
+use crate::parts::fold::{Fold, Folds};
+use crate::parts::help::help;
 use crate::parts::late::Late;
+use crate::parts::marker::marker;
+use crate::parts::page::{Actions, Layout, Page, Side};
 use crate::parts::problem::problem;
 use crate::parts::recent::Recent;
 use crate::parts::said::said;
+use crate::parts::space::{self, L, M, S, XL, XS, stack};
+use crate::parts::steps::Steps;
 use crate::parts::style::{PROSE, TextStyles};
 use crate::result::ResultView;
-use crate::texts::{
-    common, faults, file as file_texts, history, language, result as result_texts, study as words,
-};
+use crate::texts::faults::{self, Said};
+use crate::texts::{common, file as file_texts, history, language, study as words};
 use crate::theme::{theme, u};
 use crate::work::{Chosen, Desk, Loaded, NoDialog, Work, choose_file};
 
@@ -61,6 +69,8 @@ pub struct StudyView {
     /// Which question for the file is the last one.
     loading: u32,
     numbers: Option<(Entity<Numbers>, [Subscription; 2])>,
+    /// Whether the rows of a study that ended are open.
+    is_about_open: bool,
     /// The result, when the study has one.
     result: Option<Entity<ResultView>>,
     /// The dialog of the system. Without this value, its answer goes nowhere.
@@ -69,8 +79,14 @@ pub struct StudyView {
     opening: Doing,
     deciding: Doing,
     decision: Option<Decision>,
-    /// Whether the exact text is open.
-    is_exact: bool,
+    /// Which row of the page is open.
+    folds: Folds<Row>,
+    /// The line about who sees what, or about what the others find out, whose whole text is open.
+    lines: Folds<Seen>,
+    /// The dialog with the exact text, when it is open, with the focus that it gives back.
+    exact: Option<Borrowed>,
+    /// The dialog opens when the study is here. A dialog that is not drawn cannot keep the focus.
+    opens_exact: bool,
     copied: Recent,
     /// What the person can do with the study on its way.
     manage: Entity<Manage>,
@@ -107,13 +123,17 @@ impl StudyView {
             file: Loaded::Waiting,
             loading: 0,
             numbers: None,
+            is_about_open: false,
             result: None,
             choosing: None,
             has_no_dialog: false,
             opening: Doing::default(),
             deciding: Doing::default(),
             decision: None,
-            is_exact: false,
+            folds: Folds::default(),
+            lines: Folds::default(),
+            exact: None,
+            opens_exact: false,
             copied: Recent::default(),
             manage,
             leaves: cx.focus_handle(),
@@ -144,18 +164,32 @@ impl StudyView {
             .update(cx, |manage, cx| manage.ask(act, window, cx));
     }
 
-    /// Opens the exact text, to show it in a scene.
+    /// Opens a row, to show it in a scene.
     #[cfg(any(test, feature = "scenes"))]
-    pub fn show_exact_text(&mut self, cx: &mut Context<Self>) {
-        self.is_exact = true;
+    pub(crate) fn show_row(&mut self, row: Row, cx: &mut Context<Self>) {
+        self.folds.open(row);
         cx.notify();
     }
 
-    /// Opens everything that the result keeps closed, to show it in a scene.
+    /// Opens the whole text of a line about who sees what, to show it in a scene.
     #[cfg(any(test, feature = "scenes"))]
-    pub fn show_result(&self, cx: &mut Context<Self>) {
+    pub fn show_line(&mut self, line: Seen, cx: &mut Context<Self>) {
+        self.lines.open(line);
+        cx.notify();
+    }
+
+    /// Opens the exact text, to show it in a scene.
+    #[cfg(any(test, feature = "scenes"))]
+    pub fn show_exact_text(&mut self, cx: &mut Context<Self>) {
+        self.opens_exact = true;
+        cx.notify();
+    }
+
+    /// Shows the table of the chosen part of the result, for a scene.
+    #[cfg(any(test, feature = "scenes"))]
+    pub fn show_table(&self, cx: &mut Context<Self>) {
         if let Some(result) = &self.result {
-            result.update(cx, ResultView::open_all);
+            result.update(cx, ResultView::show_table);
         }
     }
 
@@ -163,6 +197,12 @@ impl StudyView {
     #[cfg(test)]
     pub fn study(&self) -> Option<&StudyPage> {
         self.asked.ready()
+    }
+
+    /// The numbers that would leave, when the page has them.
+    #[cfg(test)]
+    pub fn numbers(&self) -> Option<&Entity<Numbers>> {
+        self.numbers.as_ref().map(|(numbers, _)| numbers)
     }
 
     /// The moment between a change of the file and its numbers.
@@ -179,6 +219,24 @@ impl StudyView {
     fn line<'a>(&'a self, cx: &'a App) -> Option<&'a StudyLine> {
         let known = self.desk.read(cx).study(&self.id);
         known.or_else(|| self.asked.ready().map(|asked| &asked.line))
+    }
+
+    /// What the page knows about the file of this organization.
+    fn own_file(&self) -> OwnFile {
+        match &self.file {
+            Loaded::Waiting => OwnFile::Waiting,
+            Loaded::Ready(Some(file)) if file.is_ready => OwnFile::Ready,
+            Loaded::Ready(Some(file)) => OwnFile::Unfinished {
+                questions: file.findings.iter().filter(|view| is_open(view)).count(),
+            },
+            Loaded::Ready(None) | Loaded::Fault(_) => OwnFile::Missing,
+        }
+    }
+
+    /// What this state of the study shows.
+    fn shows(&self, line: &StudyLine, cx: &App) -> Shows {
+        let now = self.desk.read(cx).now();
+        shows(language(cx), line, self.own_file(), now)
     }
 
     /// Asks for the study again.
@@ -271,11 +329,12 @@ impl StudyView {
         }
     }
 
-    /// Goes to what leaves this computer, once and only when its numbers are here. The focus goes there too, so a screen reader says where the person is.
+    /// Goes to what leaves this computer and opens its numbers, once and only when they are here. The focus goes there too, so a screen reader says where the person is.
     fn arrive(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.shows_leaves && self.seen(cx).is_some() {
             self.shows_leaves = false;
             self.is_arriving = true;
+            self.folds.open(Row::Leaves);
             window.focus(&self.leaves, cx);
             cx.notify();
         }
@@ -346,6 +405,9 @@ impl StudyView {
             return;
         }
         self.decision = Some(decision);
+        // The person went on with the file that is here, so why another one did not open is old.
+        self.opening.forget();
+        self.has_no_dialog = false;
         let study = self.id;
         let answer = cx.global::<Work>().run(move |core| async move {
             match decision {
@@ -373,18 +435,32 @@ impl StudyView {
         cx.notify();
     }
 
-    /// What stays here: the file and how it is connected.
-    fn stays(&self, asked: &StudyPage, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let language = language(cx);
-        let choose = |label, look| {
-            Button::new("choose-file", label)
-                .look(look)
-                .busy(common::loading(language), self.is_choosing())
-                .disabled(self.deciding.is_running())
-                .on_press(cx.listener(|page, _, window, cx| page.choose(window, cx)))
-        };
+    /// The button that opens the page of the file.
+    fn look(&self, label: impl Into<SharedString>, look: Look, cx: &Context<Self>) -> Button {
         let id = self.id;
-        let inside = match &self.file {
+        Button::new("look-at-connection", label)
+            .look(look)
+            .on_press(cx.listener(move |_, _, _, cx| cx.emit(Opens(View::File(id)))))
+    }
+
+    /// The button that opens the dialog of the system for a file.
+    fn choose_button(
+        &self,
+        label: impl Into<SharedString>,
+        look: Look,
+        cx: &Context<Self>,
+    ) -> Button {
+        Button::new("choose-file", label)
+            .look(look)
+            .busy(common::loading(language(cx)), self.is_choosing())
+            .disabled(self.deciding.is_running())
+            .on_press(cx.listener(|page, _, window, cx| page.choose(window, cx)))
+    }
+
+    /// What stays here: the file and how it is connected.
+    fn stays(&self, asked: &StudyPage, layout: Layout, cx: &Context<Self>) -> Div {
+        let language = language(cx);
+        match &self.file {
             Loaded::Waiting => {
                 div().child(Late::new("file-loading", common::loading(language)).in_line())
             }
@@ -392,36 +468,71 @@ impl StudyView {
                 let open = file.findings.iter().filter(|view| is_open(view)).count();
                 let missing = (!file.is_ready && open > 0).then(|| {
                     div()
-                        .mt(u(16.0))
+                        .mt(L)
                         .child(said(file_texts::missing(language, open) + "."))
                 });
-                let look = if file.is_ready {
-                    Look::Quiet
-                } else {
-                    Look::Main
-                };
-                let connection = Button::new("look-at-connection", words::change(language))
-                    .look(look)
-                    .on_press(cx.listener(move |_, _, _, cx| cx.emit(Opens(View::File(id)))));
-                let other = choose(file_texts::other(language), Look::Quiet);
+                // With a side panel, the way to the file is there. A file with open questions has it as the main action.
+                let connection = (file.is_ready && !layout.has_side_panel())
+                    .then(|| self.look(words::change(language), Look::Quiet, cx));
+                let other = self.choose_button(file_texts::other(language), Look::Quiet, cx);
                 div()
                     .child(own_file(file, &asked.content, language, &theme(cx)))
                     .children(missing)
-                    .child(buttons().child(connection).child(other))
+                    .child(buttons().children(connection).child(other))
             }
-            Loaded::Ready(None) | Loaded::Fault(_) => div()
-                .child(div().max_w(u(PROSE)).child(said(words::no_file(language))))
-                .child(buttons().child(choose(file_texts::open(language), Look::Main))),
-        };
-        let trouble = self.trouble(cx).map(|text| problem_line(text, cx));
-        part("stays", words::stays(language), cx)
-            .body()
-            .child(inside)
-            .children(trouble)
+            Loaded::Ready(None) | Loaded::Fault(_) => space::line(XS)
+                .items_start()
+                .child(div().min_w_0().child(said(words::no_file(language))))
+                .child(help("no-file", words::no_file_help(language))),
+        }
     }
 
-    /// Why the person has no file or not the one that they chose.
-    fn trouble(&self, cx: &App) -> Option<SharedString> {
+    /// The file in one line: its name and how many columns the study uses, or what the app still needs.
+    fn stays_line(&self, asked: &StudyPage, cx: &App) -> SharedString {
+        let language = language(cx);
+        match &self.file {
+            Loaded::Waiting => common::loading(language).into(),
+            Loaded::Ready(Some(file)) => {
+                let open = file.findings.iter().filter(|view| is_open(view)).count();
+                if !file.is_ready && open > 0 {
+                    let answers = file_texts::missing(language, open);
+                    words::file_open(language, &file.name, answers).into()
+                } else {
+                    let columns = columns_in_use(file, &asked.content);
+                    words::file_line(language, columns, &file.name).into()
+                }
+            }
+            Loaded::Ready(None) | Loaded::Fault(_) => words::no_file_line(language).into(),
+        }
+    }
+
+    /// One row of the page: its name, its line, and its detail when it is the open one.
+    fn row(
+        &self,
+        row: Row,
+        name: &'static str,
+        line: SharedString,
+        detail: impl FnOnce() -> Div,
+        cx: &Context<Self>,
+    ) -> gpui::Stateful<Div> {
+        let detail = self.folds.is_open(&row).then(detail);
+        let fold = Fold::new(row.id(), name)
+            .answer(line)
+            .detail(detail)
+            .of(&self.folds)
+            .on_press(cx.listener(move |page, event, _, cx| {
+                page.folds.press(row, event, cx);
+                cx.notify();
+            }));
+        div()
+            .id(("row", row as usize))
+            .role(Role::Group)
+            .aria_label(name)
+            .child(fold)
+    }
+
+    /// Why the last action of the person did nothing: the decision, or the file that they chose.
+    fn trouble(&self, cx: &App) -> Option<Said> {
         let language = language(cx);
         if self.has_no_dialog {
             return Some(file_texts::no_dialog(language).into());
@@ -430,16 +541,52 @@ impl StudyView {
             Loaded::Fault(fault) => Some(fault),
             _ => None,
         };
-        let fault = self.opening.fault().or(file);
-        fault.map(|fault| faults::fault(language, fault).into())
+        let fault = self.opening.fault().or(self.deciding.fault()).or(file);
+        fault.map(|fault| faults::fault(language, fault))
     }
 
-    /// What would leave this computer.
-    fn leaves(&mut self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        let (numbers, _) = self.numbers.as_ref()?;
-        let numbers = numbers.clone();
+    /// The line of what would leave: how many numbers at most, from the same answer as the tables.
+    fn leaves_line(&self, cx: &App) -> SharedString {
         let language = language(cx);
-        let is_arriving = mem::take(&mut self.is_arriving);
+        let Some((numbers, _)) = &self.numbers else {
+            let line = match &self.file {
+                Loaded::Waiting | Loaded::Ready(Some(FileView { is_ready: true, .. })) => {
+                    common::loading(language)
+                }
+                Loaded::Ready(Some(_)) => words::answer_to_see(language),
+                Loaded::Ready(None) | Loaded::Fault(_) => words::connect_to_see(language),
+            };
+            return line.into();
+        };
+        let numbers = numbers.read(cx);
+        if let Some((parts, most)) = numbers.sizes() {
+            words::leaves_line(language, parts, count(most)).into()
+        } else if let Some(fault) = numbers.fault() {
+            faults::fault(language, fault).lines()
+        } else {
+            common::loading(language).into()
+        }
+    }
+
+    /// What would leave this computer, below the line that divides the computer from the rest. The row opens the numbers of each part.
+    fn leaves(&self, is_arriving: bool, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let language = language(cx);
+        let name = words::leaves(language);
+        let row = Row::Leaves;
+        let fold = Fold::new(row.id(), name)
+            .answer(self.leaves_line(cx))
+            .of(&self.folds);
+        let fold = match &self.numbers {
+            Some((numbers, _)) => {
+                let detail = self.folds.is_open(&row).then(|| numbers.clone());
+                fold.detail(detail)
+                    .on_press(cx.listener(move |page, event, _, cx| {
+                        page.folds.press(row, event, cx);
+                        cx.notify();
+                    }))
+            }
+            None => fold,
+        };
         // A place as tall as the window puts the start of this part at the top.
         let place = canvas(
             move |place, window, _| {
@@ -450,14 +597,19 @@ impl StudyView {
             },
             |_, (), _, _| (),
         );
-        Some(
-            border("leaves", words::leaves(language), cx)
-                .track_focus(&self.leaves)
-                .body()
-                .child(place.absolute().inset_0())
-                .child(div().max_w(u(PROSE)).child(said(words::most(language))))
-                .child(numbers),
-        )
+        div()
+            .id("leaves")
+            .role(Role::Group)
+            .aria_label(name)
+            .debug_selector(|| "leaves".to_owned())
+            .relative()
+            .mt(M)
+            .pt(M)
+            .border_t_2()
+            .border_color(theme(cx).text)
+            .track_focus(&self.leaves)
+            .child(place.absolute().inset_0())
+            .child(fold)
     }
 
     /// What left this computer, with the way to its record.
@@ -475,107 +627,204 @@ impl StudyView {
         )
     }
 
-    /// The exact text that a person approves, one step deeper.
-    fn definition(&self, asked: &StudyPage, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let language = language(cx);
-        let colors = theme(cx);
-        let toggle = Button::new("definition", words::definition(language))
-            .look(Look::Plain)
-            .open(self.is_exact)
-            .arrow()
-            .on_press(cx.listener(|page, _, _, cx| {
-                page.is_exact = !page.is_exact;
+    /// The way to the exact text that a person approves.
+    fn definition(cx: &Context<Self>) -> Div {
+        let open = Button::new("exact-text", words::definition(language(cx)))
+            .look(Look::Quiet)
+            .on_press(cx.listener(|page, _, window, cx| {
+                page.exact = Some(Borrowed::take(window, cx));
                 cx.notify();
             }));
-        let text = self.is_exact.then(|| {
-            let id = asked.line.id.to_string();
-            let whole = asked.definition.clone();
-            let copy = Button::new("copy-definition", common::copy(language))
-                .look(Look::Quiet)
-                .done(common::copied(language), self.copied.is_shown())
-                .on_press(cx.listener(move |page, _, _, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(whole.clone()));
-                    page.copied.starts(|page| &mut page.copied, cx);
-                }));
-            div()
-                .mt(u(8.0))
-                .child(
-                    div()
-                        .max_w(u(PROSE))
-                        .child(said(words::definition_note(language))),
-                )
-                .child(
-                    div()
-                        .mt(u(12.0))
-                        .text_color(colors.text_2)
-                        .child(said(words::identifier(language))),
-                )
-                .child(
-                    div()
-                        .note()
-                        .child(Text::new("identifier".into(), id.into())),
-                )
-                .child(
-                    div()
-                        .mt(u(12.0))
-                        .p(u(12.0))
-                        .border_1()
-                        .border_color(colors.rule)
-                        .rounded(u(6.0))
-                        .note()
-                        .child(Text::new("exact".into(), asked.definition.clone().into())),
-                )
-                .child(div().mt(u(8.0)).flex().child(copy))
-        });
-        div()
-            .id("exact-text")
-            .role(Role::Group)
-            .aria_label(words::definition(language))
-            .body()
-            .mt(u(24.0))
-            .child(div().flex().ml(u(-9.0)).child(toggle))
-            .children(text)
+        div().mt(L).flex().child(open)
     }
 
-    /// The buttons of the decision. A person approves only numbers that are in sight.
-    fn decision(&self, line: &StudyLine, cx: &Context<Self>) -> Option<Div> {
+    /// The dialog with the identifier of the study and the text that the computers compare.
+    fn exact_text(
+        &self,
+        asked: &StudyPage,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::AnyElement> {
+        let focus = self.exact.as_ref()?;
+        let language = language(cx);
+        let colors = theme(cx);
+        let whole = asked.definition.clone();
+        let copy = Button::new("copy-definition", common::copy(language))
+            .done(common::copied(language), self.copied.is_shown())
+            .on_press(cx.listener(move |page, _, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(whole.clone()));
+                page.copied.starts(|page| &mut page.copied, cx);
+            }));
+        let done = Button::new("done", common::done(language))
+            .look(Look::Main)
+            .on_press(cx.listener(|page, _, window, cx| page.hide_exact_text(window, cx)));
+        let identifier = stack(XS)
+            .child(
+                div()
+                    .text_color(colors.text_2)
+                    .child(said(words::identifier(language))),
+            )
+            .child(div().note().child(Text::new(
+                "identifier".into(),
+                asked.line.id.to_string().into(),
+            )));
+        let text = div()
+            .flex()
+            .items_center()
+            .gap(S)
+            .text_color(colors.text_2)
+            .child(said(words::definition_text(language)))
+            .child(help("exact-note", words::definition_note(language)));
+        let exact = div()
+            .p(M)
+            .border_1()
+            .border_color(colors.rule)
+            .rounded(u(6.0))
+            .note()
+            .child(Text::new("exact".into(), asked.definition.clone().into()));
+        let content = stack(M)
+            .child(identifier)
+            .child(stack(XS).child(text).child(exact));
+        let page = cx.weak_entity();
+        let hide = move |window: &mut Window, cx: &mut App| {
+            // The dialog is on the page, so the page is there.
+            let _ = page.update(cx, |page, cx| page.hide_exact_text(window, cx));
+        };
+        Some(text_dialog(
+            words::definition(language),
+            focus.handle(),
+            content,
+            div().flex().flex_wrap().gap(S).child(copy).child(done),
+            hide,
+            window,
+            cx,
+        ))
+    }
+
+    fn hide_exact_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(focus) = self.exact.take() {
+            focus.give_back(window, cx);
+            cx.notify();
+        }
+    }
+
+    /// The button of an action. A person approves only while the numbers of the file as it is now are here, one press away in their row.
+    fn button(&self, action: Action, look: Look, cx: &Context<Self>) -> Option<Button> {
         let language = language(cx);
         let is_busy = self.is_choosing() || self.deciding.is_running();
-        let is_ready = self.file().is_some_and(|file| file.is_ready);
-        let is_approving = matches!(self.decision, Some(Decision::Approve { .. }));
-        let approve = is_ready.then(|| {
-            Button::new("approve", words::approve(language))
-                .look(Look::Main)
-                .busy(common::loading(language), is_approving)
-                .disabled(!is_approving && (is_busy || self.seen(cx).is_none()))
-                .on_press(cx.listener(|page, _, window, cx| page.approve(window, cx)))
-        });
-        let is_open = line.situation == guild_app::Situation::Proposed;
-        let is_declining = self.decision == Some(Decision::Decline);
-        let decline = is_open.then(|| {
-            Button::new("decline", words::decline(language))
-                .look(Look::Quiet)
-                .busy(common::loading(language), is_declining)
-                .disabled(!is_declining && is_busy)
-                .on_press(cx.listener(|page, _, window, cx| {
-                    page.decide(Decision::Decline, window, cx);
+        let manage = |act: Act| {
+            Button::new(act.id(), act.name(language))
+                .look(look)
+                .on_press(cx.listener(move |page, _, window, cx| {
+                    page.manage
+                        .update(cx, |manage, cx| manage.ask(act, window, cx));
                 }))
-        });
-        let fault = self.deciding.fault().map(|fault| {
-            let text = faults::fault(language, fault);
-            problem_line(text, cx)
-        });
-        if approve.is_none() && decline.is_none() && fault.is_none() {
+        };
+        Some(match action {
+            Action::Connect => self.choose_button(words::connect(language), look, cx),
+            Action::Again => self.choose_button(words::again(language), look, cx),
+            Action::Answer { questions } => self.look(words::answer(language, questions), look, cx),
+            Action::Look => self.look(words::change(language), look, cx),
+            Action::Approve => {
+                let is_approving = matches!(self.decision, Some(Decision::Approve { .. }));
+                Button::new("approve", words::approve(language))
+                    .look(look)
+                    .busy(common::loading(language), is_approving)
+                    .disabled(!is_approving && (is_busy || self.seen(cx).is_none()))
+                    .on_press(cx.listener(|page, _, window, cx| page.approve(window, cx)))
+            }
+            Action::Decline => {
+                let is_declining = self.decision == Some(Decision::Decline);
+                Button::new("decline", words::decline(language))
+                    .look(look)
+                    .busy(common::loading(language), is_declining)
+                    .disabled(!is_declining && is_busy)
+                    .on_press(cx.listener(|page, _, window, cx| {
+                        page.decide(Decision::Decline, window, cx);
+                    }))
+            }
+            Action::Start => manage(Act::Start),
+            Action::Stop => manage(Act::Stop),
+            Action::Withdraw => manage(Act::Withdraw),
+            Action::Record => {
+                let id = self.id;
+                Button::new("look-at-record", history::left_title(language))
+                    .look(look)
+                    .on_press(cx.listener(move |_, _, _, cx| cx.emit(Opens(View::Record(id)))))
+            }
+            // The result has the button that saves it, and the side panel shows that one.
+            Action::Save => return None,
+        })
+    }
+
+    /// Why the main action is not possible now.
+    fn reason(&self, shows: &Shows, line: &StudyLine, cx: &App) -> Option<SharedString> {
+        let language = language(cx);
+        if shows.dim == Some(Action::Start) {
+            return Some(words::start_needs(language, count(line.required)).into());
+        }
+        let (numbers, _) = self.numbers.as_ref()?;
+        if shows.main != Some(Action::Approve) {
             return None;
         }
-        let buttons = buttons().children(approve).children(decline);
-        let unseen = (self.numbers.as_ref()).map_or(0, |(numbers, _)| numbers.read(cx).unseen());
-        let unseen = (is_ready && unseen > 0).then(|| {
-            let text = said(words::unseen_parts(language, unseen));
-            div().max_w(u(PROSE)).mt(u(32.0)).child(text)
-        });
-        let buttons = buttons.mt(u(if unseen.is_some() { 12.0 } else { 32.0 }));
-        Some(div().body().children(unseen).child(buttons).children(fault))
+        let numbers = numbers.read(cx);
+        if numbers.fault().is_some() {
+            return Some(words::needs_numbers(language).into());
+        }
+        let unseen = numbers.unseen();
+        (unseen > 0).then(|| words::unseen_parts(language, unseen).into())
+    }
+
+    /// The side panel: the state, the file in use and what the person can do now. In one column the frame makes the bar of it. Why the last action did nothing takes the place of the state, because that is beside the button and always in sight.
+    fn side(&self, shows: &Shows, line: &StudyLine, layout: Layout, cx: &Context<Self>) -> Side {
+        let language = language(cx);
+        let name = match shows.step {
+            Step::Decide => words::side_decision(language),
+            Step::Wait | Step::Calculate | Step::Result => words::side_study(language),
+        };
+        let mut actions = if let Some(trouble) = self.trouble(cx) {
+            Actions::new().trouble(trouble, cx)
+        } else {
+            let mark = marker(shows.kind, words::marks(language, shows.mark), cx);
+            let actions = Actions::new().marker(mark);
+            // The heading of the result says the sentence of a study that ended.
+            if self.result.is_none() {
+                actions.line(shows.sentence.clone())
+            } else {
+                actions
+            }
+        };
+        let save = self.result.as_ref().filter(|_| shows.can(Action::Save));
+        if let Some(save) = save.and_then(|result| result.read(cx).save()) {
+            actions = actions.main(save);
+        }
+        let main = shows
+            .main
+            .and_then(|action| self.button(action, Look::Main, cx));
+        let dim = shows
+            .dim
+            .and_then(|action| self.button(action, Look::Main, cx));
+        if let Some(button) = main.or(dim.map(|button| button.disabled(true))) {
+            actions = actions.main(button);
+        }
+        for action in &shows.quiet {
+            if let Some(button) = self.button(*action, Look::Quiet, cx) {
+                actions = actions.quiet(button);
+            }
+        }
+        if let Some(reason) = self.reason(shows, line, cx) {
+            actions = actions.reason(reason);
+        }
+        let file = self
+            .file()
+            .filter(|file| layout.has_side_panel() && file.is_ready && line.can_decide)
+            .map(|file| {
+                stack(XS)
+                    .items_start()
+                    .child(cut("side-file", file.name.clone()))
+                    .child(self.look(words::change(language), Look::Quiet, cx))
+            });
+        Side::new().name(name).actions(actions).children(file)
     }
 
     /// What the page shows before the study is here.
@@ -603,63 +852,138 @@ impl StudyView {
 /// A line of buttons below a text.
 fn buttons() -> Div {
     div()
-        .mt(u(16.0))
+        .mt(L)
         .flex()
         .flex_wrap()
         .items_center()
-        .gap_x(u(12.0))
-        .gap_y(u(8.0))
+        .gap_x(M)
+        .gap_y(S)
 }
 
-fn problem_line(text: impl Into<SharedString>, cx: &App) -> Div {
-    div().mt(u(12.0)).max_w(u(PROSE)).child(problem(text, cx))
+fn problem_line(text: impl Into<Said>, cx: &App) -> Div {
+    div().mt(M).max_w(u(PROSE)).child(problem(text, cx))
 }
 
 impl Render for StudyView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let line = self.line(cx).cloned();
-        let leaves = self.leaves(cx);
+        let is_arriving = mem::take(&mut self.is_arriving);
+        if self.opens_exact && self.asked.ready().is_some() {
+            self.opens_exact = false;
+            self.exact = Some(Borrowed::take(window, cx));
+        }
+        let title = line.as_ref().map(|line| line.title.clone());
+        let frame = |main: Div| Page::new(main).back().question(title.unwrap_or_default());
         let (Some(study), Some(line)) = (self.asked.ready(), line) else {
-            return self.nothing(cx);
+            return frame(self.nothing(cx));
         };
         let language = language(cx);
+        let layout = Layout::in_window(window);
         let now = self.desk.read(cx).now();
+        let shows = self.shows(&line, cx);
+        // A state with nothing to do has its marker beside the question, and its sentence on the page.
+        let has_side =
+            shows.has_actions() || !matches!(shows.first, First::Sentence | First::Reason);
         let purpose = (!study.content.purpose.is_empty()).then(|| {
             div()
                 .body()
                 .max_w(u(PROSE))
-                .mb(u(12.0))
                 .text_color(theme(cx).text_2)
                 .child(Text::new(
                     "purpose".into(),
                     study.content.purpose.clone().into(),
                 ))
         });
+        let names = Step::ALL.map(|step| words::steps(language, step));
+        let steps = Steps::new("steps", names, shows.step.place());
+        let sentence = (!has_side).then(|| shows.sentence.clone());
+        let state = state(&line, sentence, now, cx).map(|state| state.mt(L));
         let stale = self
             .stale
             .as_ref()
             .map(|fault| problem_line(faults::fault(language, fault), cx));
+        let trouble = self.trouble(cx).filter(|_| !has_side);
+        let trouble = trouble.map(|text| problem_line(text, cx));
         let result = self.result.clone().map(|result| {
-            part("result", result_texts::title(language), cx)
+            part("result", shows.sentence.clone(), cx)
                 .body()
-                .child(div().mt(u(12.0)).child(result))
+                .child(div().mt(M).child(result))
         });
-        let stays = line.can_decide.then(|| self.stays(study, cx));
-        let decision = line.can_decide.then(|| self.decision(&line, cx));
-        div()
+        let content = &study.content;
+        let asked_row = self.row(
+            Row::Asked,
+            words::asked(language),
+            asked_line(content, language),
+            || asked(content, cx),
+            cx,
+        );
+        let people_row = self.row(
+            Row::People,
+            words::people(language),
+            people_line(study, line.invited as usize, language),
+            || people(study, cx),
+            cx,
+        );
+        let stays = line.can_decide.then(|| {
+            self.row(
+                Row::Stays,
+                words::stays(language),
+                self.stays_line(study, cx),
+                || self.stays(study, layout, cx),
+                cx,
+            )
+        });
+        let rows = div()
+            .mt(L)
+            .child(asked_row)
+            .child(people_row)
+            .children(stays);
+        // The way to the record is an action of the page when the study is done.
+        let left = (!shows.can(Action::Record))
+            .then(|| self.left(&line, cx))
+            .flatten();
+        let main = div()
             .children(purpose)
-            .child(state(&line, now, cx))
+            .child(div().mt(M).child(steps))
+            .children(state)
             .child(self.manage.clone())
             .children(stale)
-            .children(result)
-            .child(asked(&study.content, cx))
-            .child(people(study, cx))
-            .children(stays)
-            .children(leaves)
-            .children(self.left(&line, cx))
-            .child(sees(study, cx))
-            .child(exposed(study, cx))
-            .child(self.definition(study, cx))
-            .children(decision.flatten())
+            .children(trouble)
+            .children(result);
+        let can_decide = line.can_decide;
+        let about = |cx: &mut Context<Self>| {
+            rows.children(can_decide.then(|| self.leaves(is_arriving, cx)))
+                .children(left)
+                .child(sees(study, &self.lines, cx))
+                .child(exposed(study, &self.lines, cx))
+                .child(Self::definition(cx))
+        };
+        let main = match shows.rows {
+            Rows::Open => main.child(about(cx)),
+            // A study that ended keeps what it said, one step deeper.
+            Rows::Folded => {
+                let detail = self.is_about_open.then(|| about(cx));
+                let fold = Fold::new("about", words::about(language))
+                    .detail(detail)
+                    .on_press(cx.listener(|page, _, _, cx| {
+                        page.is_about_open = !page.is_about_open;
+                        cx.notify();
+                    }));
+                main.child(div().mt(XL).child(fold))
+            }
+        };
+        // The dialog stays when the state changes and the part with its button closes.
+        let page = frame(main.children(self.exact_text(study, window, cx)));
+        if has_side {
+            page.side(self.side(&shows, &line, layout, cx))
+        } else {
+            page.marker(marker(shows.kind, words::marks(language, shows.mark), cx))
+        }
+    }
+}
+
+impl HasLines for StudyView {
+    fn lines(&mut self) -> &mut Folds<Seen> {
+        &mut self.lines
     }
 }

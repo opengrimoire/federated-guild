@@ -1,19 +1,20 @@
 //! What a person can do with a study that is on its way: start it, stop taking part in it, or withdraw it.
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, EventEmitter, Render, SharedString, Subscription, Text,
-    Window, div, prelude::*,
+    AnyElement, App, Context, Div, Entity, EventEmitter, Render, Subscription, Window, div,
+    prelude::*,
 };
 use guild_app::{ProposalId, StudyLine};
 
 use crate::format::count;
 use crate::parts::button::{Button, Look};
+use crate::parts::detail::paragraphs;
 use crate::parts::dialog::text_dialog;
 use crate::parts::doing::Doing;
 use crate::parts::focus::Borrowed;
 use crate::parts::problem::problem;
-use crate::texts::{Language, common, faults, language, study as words};
-use crate::theme::u;
+use crate::parts::space::{M, S};
+use crate::texts::{Detail, Language, common, faults, language, study as words};
 use crate::work::{Desk, Work};
 
 /// The study has another state, because the person asked for it.
@@ -31,9 +32,6 @@ pub(crate) enum Act {
 }
 
 impl Act {
-    /// Every act, in the order of their buttons.
-    const ALL: [Self; 3] = [Self::Start, Self::Stop, Self::Withdraw];
-
     /// Whether the study is in a state for it.
     fn can(self, line: &StudyLine) -> bool {
         match self {
@@ -44,7 +42,7 @@ impl Act {
     }
 
     /// The id of the button that asks for it.
-    fn id(self) -> &'static str {
+    pub(crate) fn id(self) -> &'static str {
         match self {
             Self::Start => "start",
             Self::Stop => "stop",
@@ -52,7 +50,8 @@ impl Act {
         }
     }
 
-    fn name(self, language: Language) -> &'static str {
+    /// The name of the button that asks for it, and of the one that does it.
+    pub(crate) fn name(self, language: Language) -> &'static str {
         match self {
             Self::Start => words::start(language),
             Self::Stop => words::stop(language),
@@ -69,24 +68,24 @@ impl Act {
     }
 
     /// What happens then, with the numbers of this moment.
-    fn note(self, language: Language, line: &StudyLine) -> SharedString {
+    fn note(self, language: Language, line: &StudyLine) -> Detail {
         match self {
-            Self::Stop => words::stop_note(language).into(),
-            Self::Withdraw => words::withdraw_note(language).into(),
+            Self::Stop => words::stop_note(language),
+            Self::Withdraw => words::withdraw_note(language),
             Self::Start => {
                 let ready = count(line.approvals.unwrap_or_default());
                 let note = words::start_note(language, ready, count(line.invited));
                 if line.can_decide {
-                    format!("{note} {}", words::start_without_own(language)).into()
+                    note.then(words::start_without_own(language))
                 } else {
-                    note.into()
+                    note
                 }
             }
         }
     }
 }
 
-/// The buttons of a study and the question of each one.
+/// The question before each final act of a study, and the problem of the act.
 pub(crate) struct Manage {
     id: ProposalId,
     desk: Entity<Desk>,
@@ -192,7 +191,7 @@ impl Manage {
         let fault = self.doing.fault()?;
         Some(
             div()
-                .mt(u(12.0))
+                .mt(M)
                 .child(problem(faults::fault(language, fault), cx)),
         )
     }
@@ -207,13 +206,13 @@ impl Manage {
         let (act, focus) = self.asking.as_ref()?;
         let act = *act;
         let content = div()
-            .child(Text::new("note".into(), act.note(language, line)))
+            .child(paragraphs(&act.note(language, line)))
             .children(self.problem(language, cx));
         let actions = div()
             .flex()
             .flex_wrap()
             .justify_end()
-            .gap(u(8.0))
+            .gap(S)
             .child(
                 Button::new("cancel", words::cancel(language))
                     .disabled(self.doing.is_running())
@@ -248,14 +247,6 @@ impl Render for Manage {
             return div();
         };
         let language = language(cx);
-        let buttons: Vec<_> = Act::ALL
-            .into_iter()
-            .filter(|act| act.can(&line))
-            .map(|act| {
-                Button::new(act.id(), act.name(language))
-                    .on_press(cx.listener(move |this, _, window, cx| this.ask(act, window, cx)))
-            })
-            .collect();
         // Without its question, the problem of an act stands on the page.
         let problem = self
             .asking
@@ -263,16 +254,6 @@ impl Render for Manage {
             .then(|| self.problem(language, cx))
             .flatten();
         div()
-            .when(!buttons.is_empty(), |all| {
-                all.child(
-                    div()
-                        .mt(u(16.0))
-                        .flex()
-                        .flex_wrap()
-                        .gap(u(8.0))
-                        .children(buttons),
-                )
-            })
             .children(problem)
             .children(self.dialog(language, &line, window, cx))
     }

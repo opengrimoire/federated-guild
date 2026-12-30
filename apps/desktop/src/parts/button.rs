@@ -1,8 +1,8 @@
 //! Buttons.
 
 use gpui::{
-    App, ClickEvent, ElementId, FocusHandle, FontWeight, IntoElement, ParentElement, RenderOnce,
-    Role, SharedString, Window, div, prelude::*,
+    App, ClickEvent, Div, ElementId, FocusHandle, FontWeight, IntoElement, ParentElement,
+    RenderOnce, Role, SharedString, Window, div, prelude::*,
 };
 
 use crate::assets::Icon;
@@ -15,6 +15,8 @@ use crate::theme::{theme, u};
 
 /// Height of an answer to a question.
 const ANSWER: f32 = 48.0;
+/// From the edge of a plain button to its text: the space inside it and its edge.
+const PLAIN_EDGE: f32 = 9.0;
 /// Opacity of the main action under the pointer.
 const MAIN_HOVER: f32 = 0.88;
 
@@ -65,9 +67,7 @@ pub struct Button {
     spoken: Option<SharedString>,
     icon: Option<Icon>,
     has_only_icon: bool,
-    has_arrow: bool,
     look: Look,
-    is_open: Option<bool>,
     is_disabled: bool,
     busy: Option<Moment>,
     done: Option<Moment>,
@@ -84,9 +84,7 @@ impl Button {
             spoken: None,
             icon: None,
             has_only_icon: false,
-            has_arrow: false,
             look: Look::Quiet,
-            is_open: None,
             is_disabled: false,
             busy: None,
             done: None,
@@ -122,12 +120,6 @@ impl Button {
         self
     }
 
-    /// Makes it the button of a panel, which can be open.
-    pub fn open(mut self, is_open: bool) -> Self {
-        self.is_open = Some(is_open);
-        self
-    }
-
     /// Makes it impossible to press.
     pub fn disabled(mut self, is_disabled: bool) -> Self {
         self.is_disabled = is_disabled;
@@ -143,12 +135,6 @@ impl Button {
     /// For a while after its action, it shows this text. It always has room for it.
     pub fn done(mut self, text: impl Into<SharedString>, is_now: bool) -> Self {
         self.done = Some(Moment::new(text, is_now));
-        self
-    }
-
-    /// Puts an arrow at the end, for a button that opens a list.
-    pub fn arrow(mut self) -> Self {
-        self.has_arrow = true;
         self
     }
 
@@ -171,7 +157,6 @@ impl Button {
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = theme(cx);
-        let is_open = self.is_open == Some(true);
         let hover = match self.look {
             Look::Frame => colors.frame_hover,
             Look::Quiet | Look::Plain | Look::Small | Look::Beside | Look::Answer => colors.hover,
@@ -188,10 +173,9 @@ impl RenderOnce for Button {
             .unwrap_or_else(|| own_focus(&self.id, window, cx));
         let label = self.label.clone();
         let is_answer = matches!(self.look, Look::Answer | Look::MainAnswer);
-        // With large text an answer, and a text that opens something, take more lines.
-        let has_lines = is_answer || (self.look == Look::Plain && self.has_arrow);
-        let has_tooltip =
-            self.has_only_icon && !is_open && !matches!(self.look, Look::Small | Look::Beside);
+        // With large text these can be wider than a narrow page, so their text takes more lines.
+        let takes_lines = is_answer || matches!(self.look, Look::Main | Look::Quiet);
+        let has_tooltip = self.has_only_icon && !matches!(self.look, Look::Small | Look::Beside);
         let is_busy = self.busy.as_ref().is_some_and(|busy| busy.is_now);
         // The texts for a while, each with its picture.
         let texts = [(self.busy, self.icon), (self.done, Some(Icon::Check))];
@@ -215,9 +199,6 @@ impl RenderOnce for Button {
             .relative()
             .role(Role::Button)
             .aria_label(spoken)
-            .when_some(self.is_open, |button, is_open| {
-                button.aria_expanded(is_open)
-            })
             .flex()
             .flex_none()
             .items_center()
@@ -230,13 +211,15 @@ impl RenderOnce for Button {
             .map(|button| {
                 if self.has_only_icon {
                     button.size(u(size))
-                } else if has_lines {
-                    let button = button.min_h(u(size)).max_w_full().py(u(4.0));
-                    if is_answer {
-                        button.px(u(14.0)).font_weight(FontWeight::SEMIBOLD)
-                    } else {
-                        button.px(u(8.0))
-                    }
+                } else if takes_lines {
+                    // One line of a control with a large text keeps the height of a field, so there is little space above it.
+                    let (above, side) = if is_answer { (4.0, 14.0) } else { (1.0, 12.0) };
+                    button
+                        .min_h(u(size))
+                        .max_w_full()
+                        .py(u(above))
+                        .px(u(side))
+                        .when(is_answer, |button| button.font_weight(FontWeight::SEMIBOLD))
                 } else {
                     let side = if self.look == Look::Plain { 8.0 } else { 12.0 };
                     button.h(u(size)).px(u(side)).whitespace_nowrap()
@@ -259,12 +242,10 @@ impl RenderOnce for Button {
                     .border_color(colors.rule)
                     .bg(colors.button)
                     .text_color(colors.text),
-                Look::Small | Look::Plain => button.text_color(colors.text_2),
-                Look::Quiet | Look::Frame => {
-                    button.text_color(if is_open { colors.text } else { colors.text_2 })
+                Look::Small | Look::Plain | Look::Quiet | Look::Frame => {
+                    button.text_color(colors.text_2)
                 }
             })
-            .when(is_open, |button| button.bg(hover))
             .when(self.is_disabled, |button| {
                 button.opacity(DISABLED).cursor_not_allowed()
             })
@@ -292,20 +273,13 @@ impl RenderOnce for Button {
                         .justify_center()
                         .gap(u(8.0))
                         // A text gives its whole length as its smallest width, so these say that their text can take more lines.
-                        .when(has_lines, Styled::min_w_0)
-                        .when(is_answer, Styled::text_center)
+                        .when(takes_lines, |content| content.min_w_0().text_center())
                         .children(picture.map(|picture| icon(picture).size(u(picture_size))))
                         .children(
-                            text.map(|text| div().when(has_lines, Styled::min_w_0).child(text)),
+                            text.map(|text| div().when(takes_lines, Styled::min_w_0).child(text)),
                         )
                 };
-                let usual = content(self.icon, (!self.has_only_icon).then_some(self.label))
-                    .children(self.has_arrow.then(|| {
-                        icon(Icon::Down)
-                            .size(u(13.0))
-                            .turned(is_open)
-                            .text_color(colors.text_2)
-                    }));
+                let usual = content(self.icon, (!self.has_only_icon).then_some(self.label));
                 let button = if texts.is_empty() {
                     button
                 } else {
@@ -332,4 +306,9 @@ impl RenderOnce for Button {
             });
         says_disabled(button, self.is_disabled || is_busy)
     }
+}
+
+/// A plain button whose text stands in line with the text above and below it. The space of the button is around its text, so the button starts outside the column.
+pub fn at_edge(button: Button) -> Div {
+    div().flex().ml(u(-PLAIN_EDGE)).child(button)
 }

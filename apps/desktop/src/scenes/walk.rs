@@ -203,3 +203,67 @@ fn every_scene_works_with_a_keyboard_and_a_screen_reader(cx: &mut TestAppContext
         }
     }
 }
+
+/// The widest layout of the images.
+const WIDE: f32 = 1280.0;
+/// The most that the page of a study takes before a person opens a part.
+const CLOSED_STUDY: f32 = 1000.0;
+
+/// The most that one step of the page of a file takes.
+const FILE_STEP: f32 = 1200.0;
+
+/// Checks the height of a scene in a wide window, from its title to the end of its main column.
+fn check_height(name: &str, most: f32, cx: &mut TestAppContext) {
+    let scene = SCENES.iter().find(|scene| scene.name == name).unwrap();
+    let window = size(px(WIDE), px(2.0 * most));
+    for language in [Language::En, Language::Es] {
+        let mut cx = cx.new_app();
+        let cx = open(scene, language, Percent::default(), window, &mut cx);
+        let top = cx.debug_bounds("page-head").unwrap().top();
+        let end = cx.debug_bounds("page-main").unwrap().bottom();
+        assert!(
+            end - top <= px(most),
+            "{name} in {language:?}: {:?}",
+            end - top
+        );
+    }
+}
+
+#[gpui::test]
+fn a_study_with_every_part_closed_is_a_short_page(cx: &mut TestAppContext) {
+    check_height("study-ready", CLOSED_STUDY, cx);
+}
+
+#[gpui::test]
+fn each_step_of_a_file_is_a_short_page(cx: &mut TestAppContext) {
+    for name in [
+        "file-chosen",
+        "file-reading",
+        "file-read",
+        "file-marked",
+        "file-rows",
+        "file-doubts",
+        "file-choices",
+        "file-ready",
+    ] {
+        check_height(name, FILE_STEP, cx);
+    }
+}
+
+/// A narrow window with a large text: the action of each step stays in sight.
+#[gpui::test]
+fn the_bar_of_a_file_is_in_sight_in_a_narrow_window(cx: &mut TestAppContext) {
+    let window = size(px(480.0), px(900.0));
+    for scene in SCENES
+        .iter()
+        .filter(|scene| scene.name.starts_with("file-"))
+    {
+        let mut cx = cx.new_app();
+        let cx = open(scene, Language::Es, Percent(200), window, &mut cx);
+        if let Some(bar) = cx.debug_bounds("page-bar") {
+            let main = cx.debug_bounds("page-main").unwrap();
+            assert!(bar.bottom() <= window.height, "{}: {bar:?}", scene.name);
+            assert!(bar.top() > main.top(), "{}: {bar:?}", scene.name);
+        }
+    }
+}

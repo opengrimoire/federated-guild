@@ -71,7 +71,6 @@ fn each_thing_of_the_study_has_its_row_with_examples_of_the_file(cx: &mut TestAp
     let (shell, cx) = with_sales(cx);
     let spoken = spoken(cx);
     for text in [
-        "What the study asks",
         "\"Group\"",
         "Gasto por cliente",
         "El ticket promedio del día, con impuestos",
@@ -83,6 +82,8 @@ fn each_thing_of_the_study_has_its_row_with_examples_of_the_file(cx: &mut TestAp
         "01/01/2025 · 02/01/2025",
         "Alimentos · Bebidas",
         FACTOR,
+        // The question mark beside the factor says it.
+        "For a column in thousands, write 1000.",
     ] {
         assert!(spoken.contains(text), "{text} in {spoken}");
     }

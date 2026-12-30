@@ -1,47 +1,164 @@
-//! What each page has around its content.
+//! Which page the window shows for the view that is open, with its name and its way back.
 
-use gpui::{Action, App, Div, IntoElement, ParentElement, SharedString, Styled, div};
+use gpui::{
+    AnyElement, App, Context, ExternalPaths, IntoElement, ParentElement, Role, Window, div,
+    prelude::*,
+};
+use guild_app::{GroupId, Template};
 
-use super::keys::Back;
-use crate::assets::Icon;
-use crate::parts::button::{Button, Look};
-use crate::parts::heading::{question, title};
-use crate::texts::{common, language};
-use crate::theme::u;
+use super::Shell;
+use super::forms::Forms;
+use super::route::View;
+use super::start;
+use crate::groups::start as start_page;
+use crate::parts::drop::takes_files;
+use crate::parts::page::{Page, above_with, scroll_with};
+use crate::parts::space::{XL, stack};
+use crate::propose::{Step, steps, templates};
+use crate::texts::{
+    copies as copy_texts, groups as group_texts, language, propose as propose_texts,
+};
+use crate::theme::theme;
+use crate::work::Loaded;
 
-/// Largest width of the content.
-const WIDTH: f32 = 896.0;
+impl Shell {
+    /// Gives the frame of each page what belongs to the window: the place of the view that is open, and the problems that go on while the app works.
+    pub(super) fn around_pages(&self, cx: &mut Context<Self>) {
+        scroll_with(self.route.scroll(), cx);
+        let desk = self.desk.clone();
+        let troubles = move |cx: &App| match desk.read(cx).overview() {
+            Loaded::Ready(overview) => start::troubles(overview, cx),
+            Loaded::Waiting | Loaded::Fault(_) => Vec::new(),
+        };
+        above_with(troubles, cx);
+    }
 
-/// The content of a page, with the space around it.
-pub fn page(content: impl IntoElement) -> Div {
-    div()
-        .px(u(20.0))
-        .pt(u(24.0))
-        .pb(u(32.0))
-        .child(div().max_w(u(WIDTH)).child(content))
-}
+    /// The page below the title bar.
+    pub(super) fn page(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let area = self.route.view().area();
+        let content = div()
+            .id("main")
+            .role(Role::Main)
+            .aria_label(area.name(language(cx)))
+            .size_full();
+        let content = match self.desk.read(cx).overview() {
+            Loaded::Ready(_) => content.child(self.view(cx)),
+            Loaded::Waiting | Loaded::Fault(_) => {
+                let restore = self.forms.restore.as_ref();
+                content.child(start::without_data(&self.desk, restore, cx))
+            }
+        };
+        // A file can fall anywhere on the page of the connection.
+        let file = self.forms.file.as_ref().map(|(_, page)| page.clone());
+        let over = theme(cx).hover;
+        let area = match file {
+            Some(page) => {
+                let take = move |files: &ExternalPaths, window: &mut Window, cx: &mut App| {
+                    page.update(cx, |page, cx| page.dropped(files, window, cx));
+                };
+                takes_files(&self.dragged, over, take, cx)
+            }
+            None => div(),
+        };
+        area.size_full().child(content)
+    }
 
-/// A page inside its area, with the way back and its name.
-pub fn step(name: impl Into<SharedString>, content: impl IntoElement, cx: &App) -> Div {
-    inner(title(name), 24.0, content, cx)
-}
+    /// The view that the person opened, in its frame.
+    fn view(&self, cx: &Context<Self>) -> AnyElement {
+        let language = language(cx);
+        let Forms {
+            join,
+            create,
+            restore,
+            ..
+        } = &self.forms;
+        let form = |form: AnyElement, name| Page::new(form).back().title(name).narrow();
+        if let Some((_, file)) = &self.forms.file {
+            // The page of a file has its own frame, because it has a bar with its steps.
+            return file.clone().into_any_element();
+        }
+        // The page of a study and its record have their own frames, because they have a side panel.
+        if let (View::Study(_), Some((_, page, _))) = (self.route.view(), &self.forms.study) {
+            return page.clone().into_any_element();
+        }
+        if let (View::Record(_), Some((_, page, _))) = (self.route.view(), &self.forms.record) {
+            return page.clone().into_any_element();
+        }
+        // The lists have their own frames, because the names and the buttons of their heads are theirs.
+        if let (View::History, Some((history, _))) = (self.route.view(), &self.forms.history) {
+            return history.clone().into_any_element();
+        }
+        if let (View::Studies, Some((studies, _))) = (self.route.view(), &self.forms.studies) {
+            return studies.clone().into_any_element();
+        }
+        if let (View::Groups, Some(groups)) = (self.route.view(), &self.forms.groups) {
+            return groups.clone().into_any_element();
+        }
+        if let View::Propose { group, template } = self.route.view() {
+            return self.propose_view(group, template, cx);
+        }
+        let page = match (self.route.view(), join, create, restore) {
+            (View::Join, Some(join), ..) => form(
+                join.clone().into_any_element(),
+                group_texts::join_title(language),
+            ),
+            (View::Create, _, Some(create), _) => form(
+                create.clone().into_any_element(),
+                group_texts::create_title(language),
+            ),
+            (View::Restore, .., Some(restore)) => form(
+                restore.clone().into_any_element(),
+                copy_texts::go_on(language),
+            ),
+            (_, Some(join), ..) if self.is_at_start(cx) => {
+                let shell = cx.weak_entity();
+                let open = move |view, _: &mut Window, cx: &mut App| {
+                    // The window is there, because the person pressed something in it.
+                    let _ = shell.update(cx, |shell, cx| shell.open(view, cx));
+                };
+                Page::new(start_page(join.clone(), open, cx))
+                    .title(group_texts::join_title(language))
+                    .narrow()
+            }
+            // The page of this view comes with the next frame.
+            _ => Page::new(div()),
+        };
+        page.into_any_element()
+    }
 
-/// The page of a study, with the way back and its question.
-pub fn asks(text: impl Into<SharedString>, content: impl IntoElement, cx: &App) -> Div {
-    inner(question(text), 8.0, content, cx)
-}
-
-fn inner(name: impl IntoElement, below: f32, content: impl IntoElement, cx: &App) -> Div {
-    // The picture stands on the line of the texts, and the button has its space and its edge around it.
-    let back = Button::new("back", common::back(language(cx)))
-        .with_icon(Icon::Back)
-        .look(Look::Plain)
-        .on_press(|_, window, cx| window.dispatch_action(Back.boxed_clone(), cx));
-    page(
-        div()
-            .child(div().flex().mb(u(4.0)).ml(u(-9.0)).child(back))
-            .child(name)
-            .child(div().mt(u(below)).child(content)),
-    )
-    .pt(u(12.0))
+    /// The templates of a study, or the study that the person writes from one. That study has its own frame, because it puts what the study does in the side panel.
+    fn propose_view(
+        &self,
+        group: GroupId,
+        template: Option<Template>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let language = language(cx);
+        let Some(template) = template else {
+            let shell = cx.weak_entity();
+            let choose = move |template, _: &mut Window, cx: &mut App| {
+                let view = View::Propose {
+                    group,
+                    template: Some(template),
+                };
+                // The window is there, because the person pressed something in it.
+                let _ = shell.update(cx, |shell, cx| shell.open(view, cx));
+            };
+            // The other steps come with a template.
+            let steps = steps(Step::Template, |_| false, language);
+            let main = stack(XL).child(steps).child(templates(choose, cx));
+            let page = Page::new(main).back();
+            return page
+                .title(propose_texts::title(language))
+                .into_any_element();
+        };
+        match self.proposal(group, template, cx) {
+            Some(page) => page.into_any_element(),
+            // The page of this study comes with the next frame.
+            None => Page::new(div())
+                .back()
+                .title(propose_texts::templates(language, template))
+                .into_any_element(),
+        }
+    }
 }

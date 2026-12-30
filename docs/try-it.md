@@ -21,18 +21,19 @@ The simulated organizations use the same code as a real one. Only their files ar
 ## As a member
 
 1. The terminal shows an invitation and the place of your file. Copy the invitation.
-2. Join the group with the invitation.
-3. Wait until the study arrives. This takes less than a minute.
-4. Open the study and connect your file.
-5. Read what leaves your computer. Then approve.
-6. Wait for the result. This takes about two minutes.
-7. Find a category where your shops are lower than the group.
-8. Open the history and look at the numbers that left your computer.
+2. Paste it in the field "Invitation" and press "Join".
+3. Wait in "Studies" until the study arrives. This takes less than a minute.
+4. Open the study and press "Connect a file". Choose your file.
+5. Go through the steps "File", "Columns" and "Rows". Then press "Check what leaves and decide".
+6. Read who sees what. Press "Leaves this computer" to see your numbers. Then press "Approve and take part".
+7. Wait for the result. This takes about two minutes.
+8. Find a category where your shops are lower than the group. Press its row to see its chart.
+9. Press "What left this computer", or open "History", and look at the numbers that left your computer.
 
 ## As an administrator
 
 1. The terminal shows the names of the number, the category and its options.
-2. Open the group and propose a study with these names. The others connect their files with them.
-3. Connect your own file and approve.
-4. Start the study when enough organizations are ready. The file of an organization can have a number outside the limits of your study. Then this organization does not take part.
+2. Press "Propose a study". Choose a template and go through "Question", "Parts" and "Rules" with these names. The others connect their files with them. Then press "Propose to the group".
+3. Open the study, connect your own file and approve.
+4. Press "Start now" when enough organizations are ready. The file of an organization can have a number outside the limits of your study. Then this organization does not take part.
 5. Read the result.

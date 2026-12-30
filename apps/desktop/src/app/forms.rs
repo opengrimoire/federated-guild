@@ -11,9 +11,10 @@ use crate::app::settings::Settings;
 use crate::copies::Copies;
 use crate::copies::RestoreForm;
 use crate::file::{Connected, FilePage};
-use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm};
+use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm, OpensGroup};
 use crate::history::{HistoryPage, RecordView};
-use crate::propose::{ProposePage, Proposed};
+use crate::parts::scroll::stop_scrolling;
+use crate::propose::{Leaves, ProposePage};
 use crate::studies::StudiesPage;
 use crate::study::{Decided, StudyView};
 use crate::work::Loaded;
@@ -26,7 +27,7 @@ pub struct Forms {
     pub restore: Option<Entity<RestoreForm>>,
     pub groups: Option<Entity<GroupsPage>>,
     /// The list of the studies, with what it opens.
-    pub studies: Option<(Entity<StudiesPage>, Subscription)>,
+    pub studies: Option<(Entity<StudiesPage>, [Subscription; 2])>,
     /// The page of the file for one study.
     pub file: Option<(ProposalId, Entity<FilePage>)>,
     /// The page of the study that the person is in, or whose step the person is in.
@@ -52,7 +53,7 @@ fn can_restore(fault: &Fault) -> bool {
 }
 
 impl Shell {
-    /// Whether the page shows the three ways to begin.
+    /// Whether the page shows how to begin.
     pub(super) fn is_at_start(&self, cx: &Context<Self>) -> bool {
         let overview = self.desk.read(cx).overview().ready();
         matches!(self.route.view(), View::Studies | View::Groups)
@@ -61,17 +62,30 @@ impl Shell {
 
     /// Makes the forms that the page shows, and drops the key of a copy when the page does not show it.
     pub(super) fn prepare_forms(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let is_at_start = self.is_at_start(cx);
-        if is_at_start || self.route.view() == View::Join {
-            self.join_form(window, cx);
+        let has_groups = {
+            let overview = self.desk.read(cx).overview().ready();
+            overview.is_some_and(|overview| !overview.groups.is_empty())
+        };
+        // A copy never takes the place of data that works. This is also the end of a copy that is in its place.
+        if has_groups && self.route.view() == View::Restore {
+            self.route.finish(View::Studies);
+            window.focus(&self.focus, cx);
+            stop_scrolling(cx);
+        }
+        if (self.is_at_start(cx) || self.route.view() == View::Join) && self.forms.join.is_none() {
+            let form = self.join_form(window, cx);
+            // The person did not begin with something else.
+            if self.focus.is_focused(window) {
+                form.update(cx, |form, cx| form.focus(window, cx));
+            }
         }
         if self.route.view() == View::Create && self.forms.create.is_none() {
             let form = cx.new(|cx| CreateForm::new(window, cx));
             self.forms.created =
                 Some(
-                    cx.subscribe_in(&form, window, |shell, _, _: &Entered, window, cx| {
+                    cx.subscribe_in(&form, window, |shell, _, entered: &Entered, window, cx| {
                         (shell.forms.create, shell.forms.created) = (None, None);
-                        shell.entered(window, cx);
+                        shell.entered(*entered, window, cx);
                     }),
                 );
             self.forms.create = Some(form);
@@ -90,7 +104,7 @@ impl Shell {
             Loaded::Ready(_) => (false, true),
             Loaded::Waiting => (false, false),
         };
-        if is_at_start || is_lost {
+        if self.route.view() == View::Restore || is_lost {
             self.restore_form(window, cx);
         } else if let Some(form) = &self.forms.restore
             && is_known
@@ -142,7 +156,7 @@ impl Shell {
             && self.forms.record.is_none()
         {
             let desk = self.desk.clone();
-            let record = cx.new(|cx| RecordView::new(study, &desk, window, cx));
+            let record = cx.new(|cx| RecordView::new(study, desk, window, cx));
             let opens = cx.subscribe(&record, |shell, _, Opens(view), cx| shell.open(*view, cx));
             self.forms.record = Some((study, record, opens));
         }
@@ -204,12 +218,20 @@ impl Shell {
         } else if self.forms.groups.is_none() {
             self.groups_page(cx);
         }
-        if self.route.view() != View::Studies || !has_groups.1 {
+        // The list stays while the person looks at one study, so "Show all" is not lost on the way back.
+        let has_list = matches!(self.route.view(), View::Studies | View::Study(_));
+        if !has_list || !has_groups.1 {
             self.forms.studies = None;
-        } else if self.forms.studies.is_none() {
+        } else if self.route.view() == View::Studies && self.forms.studies.is_none() {
             let (desk, copies) = (self.desk.clone(), self.copies.clone());
-            let page = cx.new(|_| StudiesPage::new(desk, copies));
-            let opens = cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx));
+            let page = cx.new(|cx| StudiesPage::new(desk, copies, cx));
+            let opens = [
+                cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx)),
+                cx.subscribe(&page, |shell, _, OpensGroup(group), cx| {
+                    shell.open(View::Groups, cx);
+                    shell.invite_to(*group, cx);
+                }),
+            ];
             self.forms.studies = Some((page, opens));
         }
         if self.route.view() != View::History {
@@ -228,7 +250,7 @@ impl Shell {
             return page.clone();
         }
         let (desk, copies) = (self.desk.clone(), self.copies.clone());
-        let page = cx.new(|_| GroupsPage::new(desk, copies));
+        let page = cx.new(|cx| GroupsPage::new(desk, copies, cx));
         let opens = cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx));
         self.forms.opens = Some(opens);
         self.forms.groups = Some(page.clone());
@@ -269,22 +291,33 @@ impl Shell {
             return page;
         }
         let page = cx.new(|cx| ProposePage::new(group, template, window, cx));
-        let proposed = cx.subscribe_in(&page, window, move |shell, page, event, window, cx| {
-            let Proposed(study) = event;
-            shell.forms.proposals.retain(|(known, _)| known != page);
+        let left = cx.subscribe_in(&page, window, move |shell, page, event, window, cx| {
             let here = View::Propose {
                 group,
                 template: Some(template),
             };
             // The person can be in another place already.
-            if shell.route.view() == here {
-                shell.route.finish(View::Study(*study));
-                window.focus(&shell.focus, cx);
-                super::moved(cx);
+            let is_here = shell.route.view() == here;
+            match event {
+                Leaves::Proposed(study) => {
+                    shell.forms.proposals.retain(|(known, _)| known != page);
+                    if is_here {
+                        shell.route.finish(View::Study(*study));
+                        window.focus(&shell.focus, cx);
+                        super::moved(cx);
+                    }
+                }
+                Leaves::Templates => {
+                    if is_here {
+                        let template = None;
+                        shell.open(View::Propose { group, template }, cx);
+                        window.focus(&shell.focus, cx);
+                    }
+                }
             }
             cx.notify();
         });
-        self.forms.proposals.push((page.clone(), proposed));
+        self.forms.proposals.push((page.clone(), left));
         page
     }
 
@@ -320,9 +353,9 @@ impl Shell {
         let form = cx.new(|cx| JoinForm::new(window, cx));
         self.forms.entered =
             Some(
-                cx.subscribe_in(&form, window, |shell, _, _: &Entered, window, cx| {
+                cx.subscribe_in(&form, window, |shell, _, entered: &Entered, window, cx| {
                     (shell.forms.join, shell.forms.entered) = (None, None);
-                    shell.entered(window, cx);
+                    shell.entered(*entered, window, cx);
                 }),
             );
         self.forms.join = Some(form.clone());
@@ -343,17 +376,29 @@ impl Shell {
         form.clone()
     }
 
-    /// Shows the groups after the organization got into one, if the person still waits for it.
-    fn entered(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Shows what comes after a new group, if the person still waits for it: the studies for a member, and the invitations for an administrator.
+    fn entered(&mut self, entered: Entered, window: &mut Window, cx: &mut Context<Self>) {
+        let next = match entered {
+            Entered::Joined => View::Studies,
+            Entered::Created(_) => View::Groups,
+        };
         match self.route.view() {
-            View::Join | View::Create => self.route.finish(View::Groups),
-            View::Studies => {
-                self.route.open(View::Groups);
+            View::Join | View::Create => self.route.finish(next),
+            View::Studies | View::Groups => {
+                self.route.open(next);
             }
-            View::Groups => {}
             _ => return,
         }
         window.focus(&self.focus, cx);
         super::moved(cx);
+        if let Entered::Created(group) = entered {
+            self.invite_to(group, cx);
+        }
+    }
+
+    /// Puts the person in the field for the next invitation of a group.
+    fn invite_to(&mut self, group: GroupId, cx: &mut Context<Self>) {
+        let page = self.groups_page(cx);
+        page.update(cx, |page, cx| page.invite_to(group, cx));
     }
 }

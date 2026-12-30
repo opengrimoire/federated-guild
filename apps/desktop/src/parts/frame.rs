@@ -12,7 +12,7 @@ use crate::parts::icon::icon;
 use crate::parts::style::SMALL_CONTROL;
 use crate::parts::tooltip::{TOOLTIP_DELAY, tooltip};
 use crate::texts::{common, language};
-use crate::theme::{theme, u};
+use crate::theme::{ROOT, theme, u};
 
 /// Space around the window for its shadow, where the pointer changes the size.
 const EDGE: Pixels = px(10.0);
@@ -77,6 +77,11 @@ pub fn inside(window: &Window) -> Bounds<Pixels> {
             size.height - space(tiling.bottom),
         ),
     )
+}
+
+/// The width of the window in pixels of the usual zoom. A zoom of 200% in a window of 1280 pixels gives 640, so a layout that asks here has less room when everything is larger.
+pub fn usual_width(window: &Window) -> f32 {
+    inside(window).size.width / window.rem_size() * ROOT
 }
 
 /// Rounds the corners of a part that covers the whole window. GPUI does not cut it at those corners.

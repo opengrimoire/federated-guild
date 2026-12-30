@@ -19,6 +19,8 @@ use crate::parts::options::Choice;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
 use crate::parts::select::Select;
+use crate::parts::setting::setting as row;
+use crate::parts::space::{L, M, S, XL, XS};
 use crate::parts::style::TextStyles;
 use crate::parts::switch::switch;
 use crate::texts::{Language, copies, language, settings};
@@ -44,7 +46,7 @@ pub fn content(
     };
     let unsaved = is_unsaved(cx).then(|| {
         let text = settings::not_saved(language(cx));
-        div().pb(u(16.0)).child(problem(text, cx))
+        div().pb(L).child(problem(text, cx))
     });
     div().children(unsaved).child(content).into_any_element()
 }
@@ -54,46 +56,15 @@ fn part(name: &'static str, is_first: bool, content: impl IntoElement, cx: &App)
     div()
         .flex()
         .flex_col()
-        .gap(u(15.0))
+        .gap(L)
         .when(!is_first, |part| {
-            part.mt(u(11.5))
-                .pt(u(22.5))
+            part.mt(M)
+                .pt(XL)
                 .border_t_1()
                 .border_color(theme(cx).rule.opacity(0.5))
         })
         .child(small(name))
         .child(content)
-}
-
-/// A setting with its control: in one line, or below the name when there is less space.
-fn row(
-    name: &'static str,
-    help: impl IntoElement,
-    control: impl IntoElement,
-    is_wide: bool,
-    cx: &App,
-) -> Div {
-    div()
-        .flex()
-        .map(|row| {
-            if is_wide {
-                row.items_center().justify_between().gap(u(16.0))
-            } else {
-                row.flex_col().gap(u(6.0))
-            }
-        })
-        .p(u(4.0))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .min_w_0()
-                .gap(u(2.0))
-                // The control says this name to a screen reader.
-                .child(name)
-                .child(div().note().text_color(theme(cx).text_2).child(help)),
-        )
-        .child(div().flex().flex_none().gap(u(6.0)).child(control))
 }
 
 /// A list of values, with the button that goes back to the usual one.
@@ -107,7 +78,8 @@ fn values<T: Copy + PartialEq + 'static>(
 ) -> Div {
     div()
         .flex()
-        .gap(u(6.0))
+        .min_w_0()
+        .gap(S)
         .child(Select::new(id, name, list, Some(now)).small().on_choose(
             move |value, window, cx| {
                 choose(setting(*value), window.appearance(), cx);
@@ -235,7 +207,7 @@ fn general(is_wide: bool, window: &mut Window, cx: &mut App) -> Div {
         .into_iter()
         .enumerate()
         .map(|(index, (name, row))| part(name, index == 0, row, cx));
-    div().flex().flex_col().gap(u(11.0)).children(parts)
+    div().flex().flex_col().gap(M).children(parts)
 }
 
 /// The shortcuts of a setting, with the keys in boxes.
@@ -248,7 +220,7 @@ fn shortcuts(label: &'static str, shortcuts: &[&[&'static str]], cx: &App) -> St
             .justify_center()
             .min_w(u(16.0))
             .h(u(16.0))
-            .px(u(4.0))
+            .px(XS)
             .rounded(u(4.0))
             .border_1()
             .border_color(colors.rule)
@@ -265,12 +237,12 @@ fn shortcuts(label: &'static str, shortcuts: &[&[&'static str]], cx: &App) -> St
         .flex()
         .flex_wrap()
         .items_center()
-        .gap_x(u(15.0))
-        .gap_y(u(4.0))
+        .gap_x(L)
+        .gap_y(XS)
         .children(shortcuts.iter().enumerate().map(|(index, shortcut)| {
-            let mut keys = div().flex().items_center().gap(u(2.0));
+            let mut keys = div().flex().flex_wrap().items_center().gap(XS);
             if index == 0 {
-                keys = keys.child(div().mr(u(4.0)).child(label));
+                keys = keys.child(div().mr(XS).child(label));
             }
             for (index, name) in shortcut.iter().enumerate() {
                 keys = keys
@@ -292,7 +264,7 @@ fn data(this: &Entity<Settings>, cx: &App) -> Div {
         let content = div()
             .flex()
             .flex_col()
-            .gap(u(8.0))
+            .gap(S)
             .child(make(&state.copies, cx))
             .children(last.map(|last| div().note().text_color(colors.text_2).child(last)));
         part(copies::title(language), true, content, cx)
@@ -302,7 +274,7 @@ fn data(this: &Entity<Settings>, cx: &App) -> Div {
         let content = div()
             .flex()
             .flex_col()
-            .gap(u(8.0))
+            .gap(S)
             .child(fact(
                 settings::folder(language),
                 said(open.about.folder.clone()),
@@ -318,7 +290,7 @@ fn data(this: &Entity<Settings>, cx: &App) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(u(11.0))
+        .gap(M)
         .children(copy)
         .children(place)
 }
@@ -331,7 +303,7 @@ fn about(this: &Entity<Settings>, cx: &App) -> Div {
     let app = div()
         .flex()
         .flex_col()
-        .gap(u(8.0))
+        .gap(S)
         .child(fact(
             settings::version(language),
             said(open.about.version.clone()),
@@ -359,7 +331,7 @@ fn about(this: &Entity<Settings>, cx: &App) -> Div {
             let mut texts: Vec<_> = (package.texts().enumerate())
                 .map(|(at, text)| {
                     div()
-                        .pt(u(12.0))
+                        .pt(M)
                         .border_t_1()
                         .border_color(colors.rule)
                         .note()
@@ -373,12 +345,12 @@ fn about(this: &Entity<Settings>, cx: &App) -> Div {
                 .id(ElementId::Name(package.label()))
                 .flex()
                 .flex_col()
-                .gap(u(12.0))
+                .gap(M)
                 .child(
                     div()
                         .flex()
                         .flex_col()
-                        .gap(u(4.0))
+                        .gap(XS)
                         .child(fact(
                             settings::license(language),
                             said(package.license),
@@ -395,13 +367,13 @@ fn about(this: &Entity<Settings>, cx: &App) -> Div {
     let parts = div()
         .flex()
         .flex_col()
-        .gap(u(16.0))
+        .gap(L)
         .child(choice)
         .children(license);
     div()
         .flex()
         .flex_col()
-        .gap(u(11.0))
+        .gap(M)
         .child(part(crate::APP_NAME, true, app, cx))
         .child(part(settings::licenses(language), false, parts, cx))
 }

@@ -8,7 +8,7 @@ use guild_app::{Fault, Language, Preferences, ResultPage, ResultPart};
 use super::findings::{answer, focused, inside, tree};
 use super::*;
 use crate::scenes::{DONE, RUNNING};
-use crate::texts::{common, faults, file, result as words, study as study_words};
+use crate::texts::{common, faults, file, result as words, studies, study as study_words};
 
 const EN: Language = Language::En;
 const FOOD: &str = "Alimentos y bebidas, Gasto por cliente";
@@ -29,7 +29,25 @@ fn usual() -> Example {
 
 /// What a screen reader says in the result.
 fn result(cx: &mut VisualTestContext) -> String {
-    inside(&tree(cx), words::title(EN))
+    inside(&tree(cx), &studies::done(EN, 21))
+}
+
+/// The names of what has this role.
+fn names_of(role: &str, cx: &mut VisualTestContext) -> Vec<String> {
+    let tree = tree(cx);
+    let nodes = tree["nodes"].as_object().unwrap().values();
+    let nodes = nodes.filter(|node| node["aria"]["role"] == role);
+    nodes
+        .filter_map(|node| Some(node["aria"]["label"].as_str()?.to_owned()))
+        .collect()
+}
+
+/// What a screen reader says for the line of a part in the table of the result.
+fn row(part: &str, cx: &mut VisualTestContext) -> String {
+    let start = format!("{part}. ");
+    let rows = names_of("Button", cx);
+    let found = rows.into_iter().find(|name| name.starts_with(&start));
+    found.unwrap_or_else(|| panic!("no line of {part}"))
 }
 
 /// What the chart with the focus says about its period.
@@ -75,18 +93,60 @@ fn only_a_study_that_ended_shows_a_result(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_numbers_of_the_person_come_first_beside_the_ones_of_the_group(cx: &mut TestAppContext) {
     let cx = page_of(usual(), cx);
-    let said = result(cx);
+    let food = row(FOOD, cx);
     for text in [
-        FOOD,
         words::you(EN),
         words::group(EN),
         words::difference(EN),
         &words::organizations(EN, 9),
-        words::others(EN),
     ] {
-        assert!(said.contains(text), "no {text} in {said}");
+        assert!(food.contains(text), "no {text} in {food}");
     }
+    let clothes = row(CLOTHES, cx);
+    assert!(clothes.contains(words::group(EN)), "{clothes}");
+    assert!(!clothes.contains(words::you(EN)), "{clothes}");
+    let said = result(cx);
+    let place = |text: &str| said.find(text).unwrap();
+    assert!(place(&food) < place(words::others(EN)));
+    assert!(place(words::others(EN)) < place(&clothes));
     assert!(!said.contains(words::no_own(EN)));
+    // The page starts with the chart of the first part with an own number, and with no other one.
+    assert_eq!(names_of("Slider", cx), [FOOD]);
+}
+
+#[gpui::test]
+fn the_table_chooses_the_part_of_the_one_chart(cx: &mut TestAppContext) {
+    let cx = page_of(usual(), cx);
+    cx.simulate_resize(size(px(1280.0), px(700.0)));
+    frames(cx);
+    let bottom = |cx: &mut VisualTestContext| {
+        let part = cx.debug_bounds("chosen-part").unwrap();
+        part.bottom()
+    };
+    assert!(bottom(cx) > px(700.0));
+    let clothes = row(CLOTHES, cx);
+    answer(&clothes, cx);
+    frames(cx);
+    assert_eq!(names_of("Slider", cx), [CLOTHES]);
+    // The chart that the person asked for is in sight, and the keyboard stays in the table.
+    assert!(bottom(cx) <= px(700.0));
+    assert_eq!(focused(cx), clothes);
+    // The arrow keys go on from there, and start again after the end.
+    press_keys("up", cx);
+    let above = focused(cx);
+    assert_ne!(above, clothes);
+    let chart = names_of("Slider", cx);
+    assert!(above.starts_with(&format!("{}. ", chart[0])), "{above}");
+    press_keys("down down down", cx);
+    let first = row(FOOD, cx);
+    for _ in 0..6 {
+        if focused(cx) == first {
+            break;
+        }
+        press_keys("down", cx);
+    }
+    assert_eq!(focused(cx), first);
+    assert_eq!(names_of("Slider", cx), [FOOD]);
 }
 
 #[gpui::test]
@@ -103,20 +163,50 @@ fn a_result_without_own_numbers_says_so(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_hidden_number_says_only_that_there_are_too_few(cx: &mut TestAppContext) {
     let cx = page_of(usual(), cx);
-    let hidden = words::hidden_parts(EN, 2);
-    assert!(!result(cx).contains("Joyería"));
-    answer(&hidden, cx);
+    let too_few = |cx: &mut VisualTestContext| {
+        let said = result(cx);
+        said.lines()
+            .filter(|line| *line == words::too_few(EN))
+            .count()
+    };
+    // The two parts without any number are lines of the table.
     assert!(result(cx).contains("Joyería, Clientes"));
-    answer(&format!("{CLOTHES}, {}", words::table(EN)), cx);
-    let tree = tree(cx);
-    let rows: Vec<_> = tree["nodes"].as_object().unwrap().values().collect();
-    let too_few = rows.iter().filter(|node| {
-        let aria = &node["aria"];
-        aria["label"] == words::too_few(EN) || aria["value"] == words::too_few(EN)
-    });
-    assert_eq!(too_few.count(), 2);
+    assert_eq!(too_few(cx), 2);
+    let clothes = row(CLOTHES, cx);
+    answer(&clothes, cx);
     let months = words::too_few_in(EN, "January 2025 and February 2025");
-    assert!(tree.to_string().contains(&months));
+    assert!(result(cx).contains(&months));
+    // The same two months are in the table of the part.
+    press("value-1", cx);
+    cx.run_until_parked();
+    assert!(names_of("Slider", cx).is_empty());
+    assert_eq!(too_few(cx), 4);
+    assert!(result(cx).contains(&months));
+}
+
+#[gpui::test]
+fn many_hidden_parts_wait_behind_one_line(cx: &mut TestAppContext) {
+    let mut page = usual().whole_result();
+    page.hidden = page.hidden.iter().cycle().take(5).cloned().collect();
+    let cx = page_of(usual().answering(vec![page]), cx);
+    assert!(!result(cx).contains("Joyería"));
+    answer(&words::hidden_parts(EN, 5), cx);
+    assert!(result(cx).contains("Joyería, Clientes"));
+}
+
+#[gpui::test]
+fn a_narrow_window_has_the_numbers_of_a_part_below_its_name(cx: &mut TestAppContext) {
+    let cx = page_of(usual(), cx);
+    let height = |cx: &mut VisualTestContext| {
+        frames(cx);
+        cx.debug_bounds("result-part-0").unwrap().size.height
+    };
+    let wide = height(cx);
+    let said = row(FOOD, cx);
+    cx.simulate_resize(size(px(480.0), px(800.0)));
+    assert!(height(cx) > wide);
+    // A screen reader says the same in every window.
+    assert_eq!(row(FOOD, cx), said);
 }
 
 #[gpui::test]
@@ -176,9 +266,11 @@ fn the_rest_of_a_long_result_comes_on_request(cx: &mut TestAppContext) {
     assert!(!said.contains(study_words::more_parts(EN)));
     // The title of the parts of others came with the first page, so it does not come again.
     assert_eq!(said.matches(words::others(EN)).count(), 1);
-    // The keyboard goes on from the new parts, not from the top.
-    press_keys("tab", cx);
-    assert_eq!(focused(cx), CLOTHES);
+    // The keyboard goes on from the new parts, not from the top, and the chart is the one of the first new part.
+    let chart = names_of("Slider", cx);
+    let first = focused(cx);
+    assert!(first.starts_with(&format!("{}. ", chart[0])), "{first}");
+    assert_ne!(chart, [FOOD]);
 }
 
 #[gpui::test]
@@ -186,7 +278,7 @@ fn a_result_that_does_not_open_can_be_asked_again(cx: &mut TestAppContext) {
     let core = usual();
     core.refuse(Fault::Busy);
     let cx = page_of(core, cx);
-    assert!(result(cx).contains(&faults::fault(EN, &Fault::Busy)));
+    assert!(result(cx).contains(&*faults::fault(EN, &Fault::Busy).lines()));
     answer(common::try_again(EN), cx);
     let said = result(cx);
     assert!(said.contains(FOOD) && !said.contains(common::try_again(EN)));
@@ -206,7 +298,7 @@ fn the_complete_result_goes_to_a_file(cx: &mut TestAppContext) {
     cx.run_until_parked();
     save(Some("/home/ana/secret folder/result.csv"), cx);
     let said = spoken(cx);
-    assert!(said.contains(&faults::fault(EN, &Fault::FileAccess)));
+    assert!(said.contains(&*faults::fault(EN, &Fault::FileAccess).lines()));
     assert!(!said.contains(common::saved(EN)));
     assert!(!said.contains(file::no_dialog(EN)));
 }

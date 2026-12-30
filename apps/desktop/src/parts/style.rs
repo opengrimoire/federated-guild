@@ -14,15 +14,21 @@ pub const CONTROL: f32 = 32.0;
 /// Height of a control of the title bar.
 pub const SMALL_CONTROL: f32 = 28.0;
 
+/// Largest width of the main column of a page.
+pub const MAIN_COLUMN: f32 = 720.0;
+/// Width of the side panel of a page.
+pub const SIDE_PANEL: f32 = 320.0;
 /// Largest width of a text that a person reads.
 pub const PROSE: f32 = 480.0;
+/// Width of the label of a row, such as the name of a fact or of a setting.
+pub const LABEL: f32 = 160.0;
 /// Size of usual text.
 pub const BODY: f32 = 14.0;
 /// Size of small text.
 pub const NOTE: f32 = 12.5;
 
 /// Height of a line of usual text.
-const LINE: f32 = 20.0;
+pub const LINE: f32 = 20.0;
 
 /// A small thing in the middle of the first line of the usual text beside it.
 pub fn on_first_line(thing: impl IntoElement) -> Div {

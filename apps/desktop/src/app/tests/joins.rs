@@ -1,13 +1,18 @@
 //! The list that joins the texts of a column of the file with what they are in the study.
 
-use guild_app::{FileView, Language};
-use guild_data::{Finding, Keep, SegmentLink};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use guild_app::{Answer, FileView, Language};
+use guild_data::{Filter, Finding, Keep, SegmentLink};
 use serde_json::Value;
 
-use super::file::file;
+use super::file::{at_step, choose, file, file_page};
 use super::findings::{answer, focused, has, inside, table, tree};
 use super::sources::{with_sales, with_text};
 use super::*;
+use crate::file::Step;
+use crate::scenes::SHOP;
 use crate::texts::file as texts;
 
 const KIND: &str = "Tipo de tienda";
@@ -18,6 +23,8 @@ const LEAVE: &str = "Leave out the ones without an answer";
 const NAMES: &str = "Fecha;Gasto por cliente;Clientes;Tipo de tienda";
 /// More texts than the core names at once, and more than the page shows at once.
 const MANY: usize = 130;
+/// More different texts than the core takes for one column.
+const TOO_MANY: usize = 2_001;
 
 /// What the texts of the column of the categories are in the study.
 fn kinds(file: &FileView) -> Vec<(String, Option<String>)> {
@@ -92,6 +99,24 @@ fn the_person_says_what_a_text_of_the_file_is_in_the_study(cx: &mut TestAppConte
 }
 
 #[gpui::test]
+fn a_list_without_a_new_text_is_closed_until_the_person_opens_it(cx: &mut TestAppContext) {
+    let (shell, cx) = file_page(cx);
+    choose(Some(PathBuf::from(SHOP)), cx);
+    at_step(&shell, Step::Columns, cx);
+    let part = inside(&tree(cx), KIND);
+    assert!(part.contains(texts::texts_of(Language::En)), "{part}");
+    assert!(!part.contains("In your file"), "{part}");
+
+    press("texts-fold", cx);
+    let part = inside(&tree(cx), KIND);
+    for said in ["In your file", "In the study"] {
+        assert!(part.contains(said), "{said} in {part}");
+    }
+    press("texts-fold", cx);
+    assert!(!inside(&tree(cx), KIND).contains("In your file"));
+}
+
+#[gpui::test]
 fn the_same_category_for_every_row_needs_no_list(cx: &mut TestAppContext) {
     let (shell, cx) = with_sales(cx);
     go_to(KIND, cx);
@@ -137,6 +162,24 @@ fn the_person_says_which_texts_of_a_column_leave_out_their_rows(cx: &mut TestApp
     assert!(kept(&shell, cx).contains(&("Cancelada".to_owned(), Keep::LeaveOut)));
     assert_eq!((now.report.filtered, now.report.used), (1, 2));
     assert!(!has(&now, is_new_text));
+
+    // After the person comes back, no text needs an answer, so the list is behind its row.
+    press_keys("escape", cx);
+    shell.update(cx, |shell, cx| {
+        shell.open(View::File(Example::undecided()), cx)
+    });
+    cx.run_until_parked();
+    at_step(&shell, Step::Rows, cx);
+    let part = inside(&tree(cx), ROWS);
+    assert!(part.contains("Estado"), "{part}");
+    assert!(!part.contains("Cancelada"), "{part}");
+    press("filter-fold", cx);
+    let part = inside(&tree(cx), ROWS);
+    for said in ["Cancelada", "Use all rows of “Estado”"] {
+        assert!(part.contains(said), "{said} in {part}");
+    }
+    answer("Use all rows of “Estado”", cx);
+    assert!(file(&shell, cx).unwrap().mapping.filters.is_empty());
 }
 
 #[gpui::test]
@@ -166,17 +209,19 @@ fn a_column_with_many_texts_shows_some_of_them_and_more_when_the_person_asks(
     let (shell, cx) = with_text(&folder, &many(), cx);
     let before = file(&shell, cx).unwrap();
     assert!(kinds(&before).is_empty(), "{:?}", before.mapping.segments);
-    assert_eq!(lines(&tree(cx), "Giro "), 20);
+    assert_eq!(lines(&tree(cx), "Giro "), 15);
 
-    go_to("Giro 020", cx);
+    go_to("Giro 015", cx);
     answer(MORE, cx);
-    assert_eq!(lines(&tree(cx), "Giro "), 40);
+    assert_eq!(lines(&tree(cx), "Giro "), 30);
     // The focus is on the first new line, so the next control is its choice.
     press_keys("tab", cx);
-    assert_eq!(focused(cx), "Giro 021");
+    assert_eq!(focused(cx), "Giro 016");
 
-    go_to("Giro 040", cx);
-    answer(MORE, cx);
+    for last in ["Giro 030", "Giro 045"] {
+        go_to(last, cx);
+        answer(MORE, cx);
+    }
     // The core names only the first texts of many.
     assert_eq!(lines(&tree(cx), "Giro "), 50);
     assert!(!inside(&tree(cx), KIND).contains(MORE));
@@ -186,7 +231,7 @@ fn a_column_with_many_texts_shows_some_of_them_and_more_when_the_person_asks(
 fn one_button_leaves_out_also_the_texts_that_the_core_did_not_name_yet(cx: &mut TestAppContext) {
     let folder = Folder::new();
     let (shell, cx) = with_text(&folder, &many(), cx);
-    go_to("Giro 020", cx);
+    go_to("Giro 015", cx);
     go_to(LEAVE, cx);
     press_keys("enter", cx);
     let now = file(&shell, cx).unwrap();
@@ -195,6 +240,37 @@ fn one_button_leaves_out_also_the_texts_that_the_core_did_not_name_yet(cx: &mut 
     assert!(!has(&now, is_new_text));
     assert_eq!(focused(cx), KIND);
     // The page still shows as many lines as before.
-    assert_eq!(lines(&tree(cx), "Giro "), 20);
+    assert_eq!(lines(&tree(cx), "Giro "), 15);
     assert!(inside(&tree(cx), KIND).contains(MORE));
+}
+
+#[gpui::test]
+fn a_column_with_too_many_texts_shows_the_way_to_take_it_back(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let names = format!("{NAMES};Folio");
+    let rows = (0..TOO_MANY).map(|row| format!("2025-01-05;120.50;{row};Alimentos;F{row}"));
+    let rows: Vec<String> = rows.collect();
+    let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
+    let (shell, cx) = with_text(&folder, &table(&names, &rows), cx);
+    let columns = file(&shell, cx).unwrap().columns;
+    let mut columns = columns.into_iter().map(|view| view.column);
+    let column = columns.find(|column| column.name.as_deref() == Some("Folio"));
+    let filter = Filter {
+        column: column.unwrap(),
+        texts: BTreeMap::new(),
+    };
+    let page = shell.read_with(cx, |shell, _| shell.forms.file.clone());
+    page.unwrap().1.update_in(cx, |page, window, cx| {
+        let filters = vec![filter];
+        page.answer(move |_| Some(Answer::Filters { filters }), window, cx);
+    });
+    cx.run_until_parked();
+    at_step(&shell, Step::Rows, cx);
+    assert!(has(&file(&shell, cx).unwrap(), |finding| matches!(
+        finding,
+        Finding::TooManyTexts { .. }
+    )));
+    // Nobody has to open a row to find it.
+    answer("Use all rows of “Folio”", cx);
+    assert!(file(&shell, cx).unwrap().mapping.filters.is_empty());
 }

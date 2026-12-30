@@ -1,32 +1,31 @@
 //! What the page shows while the data is not open, and the problems that the app meets while it works.
 
-use gpui::{AnyElement, App, Div, Entity, IntoElement, ParentElement, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, App, Entity, IntoElement, ParentElement, RenderOnce, Styled, Window, div,
+    prelude::*,
+};
 use guild_app::{Fault, GroupView, Language, Overview};
 
 use crate::assets::Icon;
 use crate::copies::RestoreForm;
 use crate::format::{list, moment};
-use crate::parts::button::Button;
+use crate::parts::button::{Button, Look, at_edge};
+use crate::parts::detail::{Detail, paragraphs};
+use crate::parts::fold::Fold;
+use crate::parts::help::help;
 use crate::parts::icon::icon;
-use crate::parts::late::{Late, in_the_middle};
+use crate::parts::late::Late;
 use crate::parts::news::{news, silent_news};
-use crate::parts::problem::problem;
-use crate::parts::style::{PROSE, TextStyles};
+use crate::parts::page::Page;
+use crate::parts::space::{L, M, S, XL, XS, line, stack};
+use crate::parts::style::TextStyles;
 use crate::texts::{common, faults, language};
-use crate::theme::{theme, u};
+use crate::theme::theme;
 use crate::work::{Desk, Loaded};
 
-/// Texts and controls one below the other, never wider than the window.
-fn column() -> Div {
-    div()
-        .w_full()
-        .max_w(u(PROSE))
-        .flex()
-        .flex_col()
-        .gap(u(12.0))
-}
-
 /// The page while there is no data: nothing, a wait, or why the data did not open.
+///
+/// Every fault has the same layout: what happened, what to do, one main button and the cause for the people who open it.
 pub fn without_data(
     desk: &Entity<Desk>,
     restore: Option<&Entity<RestoreForm>>,
@@ -34,37 +33,65 @@ pub fn without_data(
 ) -> AnyElement {
     let language = language(cx);
     let state = desk.read(cx);
-    let slow = state.is_slow().then(|| {
-        news("slow", Some(common::slow_keyring(language).into()))
-            .max_w_full()
-            .text_color(theme(cx).text_2)
-            .into_any_element()
-    });
-    match state.overview() {
-        Loaded::Fault(fault) => {
-            let text = faults::fault(language, fault);
-            let desk = desk.clone();
-            let again = Button::new("try-again", common::try_again(language))
-                .busy(common::loading(language), state.is_opening())
-                .on_press(move |_, _, cx| desk.update(cx, Desk::try_again));
-            let problem = problem(text, cx);
-            let parts = [problem.into_any_element(), again.into_any_element()];
-            let parts = parts.into_iter().chain(slow);
-            let column = column().children(parts);
-            let column = match restore {
-                None => column.items_center(),
-                // A copy can take the place of some lost data.
-                Some(restore) => column
-                    .items_start()
-                    .child(div().w_full().mt(u(12.0)).child(restore.clone())),
-            };
-            in_the_middle([column.into_any_element()]).into_any_element()
-        }
-        Loaded::Waiting | Loaded::Ready(_) => match slow {
-            Some(slow) => in_the_middle([column().items_center().child(slow).into_any_element()])
+    let slow = state
+        .is_slow()
+        .then(|| news("slow", Some(common::slow_keyring(language).into())).max_w_full());
+    let Loaded::Fault(fault) = state.overview() else {
+        return match slow {
+            Some(slow) => Page::new(slow)
+                .title(common::opening(language))
+                .narrow()
                 .into_any_element(),
             None => Late::new("opening", common::opening(language)).into_any_element(),
-        },
+        };
+    };
+    let said = faults::fault(language, fault);
+    let whole = said.lines();
+    let desk = desk.clone();
+    let again = Button::new("try-again", common::try_again(language))
+        .busy(common::loading(language), state.is_opening())
+        .on_press(move |_, _, cx| desk.update(cx, Desk::try_again));
+    // A copy can take the place of some lost data, and then its file is the main way on.
+    let actions = match restore {
+        None => stack(L).items_start().child(again.look(Look::Main)),
+        Some(restore) => stack(L)
+            .items_start()
+            .child(restore.clone())
+            .child(at_edge(again.look(Look::Plain))),
+    };
+    let title = faults::title(language, fault);
+    // The title is short, so the cause starts with the whole line.
+    let cause = said
+        .cause
+        .map(|cause| Cause(Detail::new(said.happened).then(cause)));
+    let main = stack(L)
+        .children(
+            said.to_do
+                .map(|to_do| silent_news("fault", whole).max_w_full().child(to_do)),
+        )
+        .child(actions)
+        .children(slow)
+        .children(cause);
+    Page::new(main).title(title).narrow().into_any_element()
+}
+
+/// The row that opens the cause of a fault.
+#[derive(IntoElement)]
+struct Cause(Detail);
+
+impl RenderOnce for Cause {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let open = window.use_keyed_state("cause-open", cx, |_, _| false);
+        let is_open = *open.read(cx);
+        Fold::new("cause", faults::why(language(cx)))
+            .described(&self.0)
+            .detail(is_open.then(|| paragraphs(&self.0)))
+            .on_press(move |_, _, cx| {
+                open.update(cx, |open, cx| {
+                    *open = !*open;
+                    cx.notify();
+                });
+            })
     }
 }
 
@@ -72,24 +99,27 @@ pub fn without_data(
 pub fn troubles(overview: &Overview, cx: &App) -> Vec<AnyElement> {
     let language = language(cx);
     let own = overview.fault.as_ref();
-    let own = own.map(|fault| (faults::fault(language, fault), None));
+    let own = own.map(|fault| {
+        let said = faults::fault(language, fault);
+        (said.lines().to_string(), None, said.cause)
+    });
     let groups = by_fault(&overview.groups);
     let groups = groups.into_iter().map(|(fault, groups)| {
         let names: Vec<&str> = groups.iter().map(|group| group.name.as_str()).collect();
-        let problem = faults::trouble(language, fault);
-        let text = common::problem_of(language, list(language, &names), problem);
+        let said = faults::trouble(language, fault);
+        let text = common::problem_of(language, list(language, &names), said.lines());
         let mark = if faults::is_passing(fault) {
             Mark::Passing
         } else {
             Mark::Problem
         };
-        (text, answers(language, &groups), mark)
+        (text, answers(language, &groups), said.cause, mark)
     });
-    let own = own.map(|(text, detail)| (text, detail, Mark::Problem));
+    let own = own.map(|(text, detail, cause)| (text, detail, cause, Mark::Problem));
     own.into_iter()
         .chain(groups)
         .enumerate()
-        .map(|(index, (text, detail, mark))| line(index, text, detail, mark, cx))
+        .map(|(index, (text, detail, cause, mark))| trouble(index, text, detail, cause, mark, cx))
         .collect()
 }
 
@@ -127,7 +157,15 @@ fn by_fault(groups: &[GroupView]) -> Vec<(&Fault, Vec<&GroupView>)> {
     problems
 }
 
-fn line(index: usize, text: String, detail: Option<String>, mark: Mark, cx: &App) -> AnyElement {
+/// One problem in a line: what happened, the last answer of the server and the mark that opens the cause.
+fn trouble(
+    index: usize,
+    text: String,
+    detail: Option<String>,
+    cause: Option<Detail>,
+    mark: Mark,
+    cx: &App,
+) -> AnyElement {
     let colors = theme(cx);
     let mark = match mark {
         Mark::Problem => icon(Icon::Warning).text_color(colors.problem),
@@ -142,10 +180,9 @@ fn line(index: usize, text: String, detail: Option<String>, mark: Mark, cx: &App
         .flex()
         .flex_none()
         .items_center()
-        .gap(u(8.0))
-        .px(u(20.0))
-        .py(u(8.0))
-        .min_h(u(44.0))
+        .gap(S)
+        .px(XL)
+        .py(M)
         .border_b_1()
         .border_color(colors.rule)
         .child(mark)
@@ -156,11 +193,20 @@ fn line(index: usize, text: String, detail: Option<String>, mark: Mark, cx: &App
                 .flex()
                 .flex_wrap()
                 .items_center()
-                .gap_x(u(16.0))
-                .child(div().min_w_0().child(text))
-                .children(
-                    detail.map(|detail| div().note().text_color(colors.text_2).child(detail)),
-                ),
+                .gap_x(L)
+                .child(
+                    line(XS)
+                        .min_w_0()
+                        .child(div().min_w_0().child(text))
+                        .children(cause.map(|cause| help(("trouble-cause", index), cause))),
+                )
+                .children(detail.map(|detail| {
+                    div()
+                        .min_w_0()
+                        .note()
+                        .text_color(colors.text_2)
+                        .child(detail)
+                })),
         )
         .into_any_element()
 }

@@ -3,41 +3,44 @@
 use super::texts;
 
 texts! {
-    try_again: "Try again", "Intentar de nuevo";
-    back: "Back", "Volver";
-    done: "Done", "Listo";
-    loading: "Loading", "Cargando";
+    try_again: button "Try again", "Intentar de nuevo";
+    back: button "Back", "Volver";
+    done: button "Done", "Listo";
+    loading: button "Loading", "Cargando";
 
-    areas: "Areas", "Áreas";
-    studies: "Studies", "Estudios";
-    groups: "Groups", "Grupos";
-    history: "History", "Historial";
-    settings: "Settings", "Configuración";
-    undecided(count): "{count} to decide", "{count} por decidir";
+    areas: label "Areas", "Áreas";
+    studies: label "Studies", "Estudios";
+    groups: label "Groups", "Grupos";
+    history: label "History", "Historial";
+    settings: button "Settings", "Configuración";
+    undecided(count): label "{count} to decide", "{count} por decidir";
 
-    minimize: "Minimize", "Minimizar";
-    maximize: "Maximize", "Maximizar";
-    restore: "Restore", "Restaurar";
-    enter_key: "Enter", "Entrar";
+    minimize: button "Minimize", "Minimizar";
+    maximize: button "Maximize", "Maximizar";
+    restore: button "Restore", "Restaurar";
+    enter_key: label "Enter", "Entrar";
 
-    opening: "Opening your groups and studies", "Abriendo tus grupos y estudios";
-    slow_keyring:
+    opening: label "Opening your groups and studies", "Abriendo tus grupos y estudios";
+    slow_keyring: line
         "If the system asks for the password of the keyring, write it there.",
         "Si el sistema pide la contraseña del llavero, escríbela ahí.";
-    last_answer(moment): "Last answer: {moment}", "Última respuesta: {moment}";
-    problem_of(group, problem): "{group}: {problem}", "{group}: {problem}";
+    last_answer(moment): given "Last answer: {moment}", "Última respuesta: {moment}";
+    problem_of(group, problem): given "{group}: {problem}", "{group}: {problem}";
 
-    search: "Search", "Buscar";
-    nothing_found: "Nothing found", "Sin resultados";
-    copy: "Copy", "Copiar";
-    copied: "Copied", "Copiado";
-    save_table: "Save as CSV", "Guardar como CSV";
-    saved: "Saved.", "Guardado.";
+    search: label "Search", "Buscar";
+    nothing_found: label "Nothing found", "Sin resultados";
+    copy: button "Copy", "Copiar";
+    copied: button "Copied", "Copiado";
+    help: label "Help", "Ayuda";
+    step_done: label "Done", "Listo";
+    step_of(at, count, name): label "Step {at} of {count}: {name}", "Paso {at} de {count}: {name}";
+    save_table: button "Save as CSV", "Guardar como CSV";
+    saved: line "Saved.", "Guardado.";
 
-    closing_title: "A study needs this computer", "Un estudio necesita esta computadora";
-    closing_why:
-        "Your organization is in a study that has not ended. If the app is closed, your computer does not answer, and your numbers can stay out of the result.",
-        "Tu organización está en un estudio que no ha terminado. Si la aplicación está cerrada, tu computadora no responde y tus números pueden quedar fuera del resultado.";
-    close: "Close", "Cerrar";
-    keep_open: "Keep it open in the background", "Dejarla abierta en segundo plano";
+    closing_title: title "A study needs this computer", "Un estudio necesita esta computadora";
+    closing_why: detail
+        "If you close the app, your computer does not answer, and your numbers can stay out of the result.",
+        "Si cierras la aplicación, tu computadora no responde y tus números pueden quedar fuera del resultado.";
+    close: button "Close", "Cerrar";
+    keep_open: button "Keep it open in the background", "Dejarla abierta en segundo plano";
 }

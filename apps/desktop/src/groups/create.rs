@@ -12,12 +12,9 @@ use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
 use crate::parts::field::{Field, FieldEvent, Lines, TextField};
 use crate::parts::problem::problem;
+use crate::parts::space::{M, XL};
 use crate::parts::style::TextStyles;
 use crate::texts::{common, faults, groups, language};
-use crate::theme::u;
-
-/// Width of the form.
-const WIDTH: f32 = 448.0;
 
 /// Asks for what a new group needs.
 pub struct CreateForm {
@@ -79,7 +76,7 @@ impl CreateForm {
         self.creating.starts(
             |form: &mut Self| &mut form.creating,
             |core| async move { core.create_group(group).await },
-            |_, _, _, cx| cx.emit(Entered),
+            |_, group, _, cx| cx.emit(Entered::Created(group)),
             window,
             cx,
         );
@@ -90,14 +87,12 @@ impl Render for CreateForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let language = language(cx);
         let form = cx.weak_entity();
-        let field = |field, label: &'static str, note: Option<&'static str>| {
+        let field = |field, label: &'static str| {
             let form = form.clone();
-            TextField::new(field, label)
-                .note(note.map(Into::into))
-                .on_enter(move |window, cx| {
-                    // The form is there, because its field has the focus.
-                    let _ = form.update(cx, |form, cx| form.create(window, cx));
-                })
+            TextField::new(field, label).on_enter(move |window, cx| {
+                // The form is there, because its field has the focus.
+                let _ = form.update(cx, |form, cx| form.create(window, cx));
+            })
         };
         let fault = self.creating.fault();
         let text = fault.map(|fault| faults::fault(language, fault));
@@ -115,33 +110,27 @@ impl Render for CreateForm {
             .body()
             .flex()
             .flex_col()
-            .gap(u(20.0))
-            .max_w(u(WIDTH))
-            .child(field(&self.name, groups::group_name(language), None))
-            .child(field(
-                &self.organization,
-                groups::own_organization(language),
-                Some(groups::own_organization_note(language)),
-            ))
+            .gap(XL)
+            .child(field(&self.name, groups::group_name(language)))
             .child(
-                field(
-                    &self.server,
-                    groups::address(language),
-                    Some(groups::address_note(language)),
-                )
-                .error(address.map(Into::into)),
+                field(&self.organization, groups::own_organization(language))
+                    .help("organization-help", groups::own_organization_note(language)),
             )
-            .child(field(
-                &self.code,
-                groups::code(language),
-                Some(groups::code_note(language)),
-            ))
+            .child(
+                field(&self.server, groups::address(language))
+                    .help("address-help", groups::address_note(language))
+                    .error(address),
+            )
+            .child(
+                field(&self.code, groups::code(language))
+                    .help("code-help", groups::code_note(language)),
+            )
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .items_start()
-                    .gap(u(12.0))
+                    .gap(M)
                     .child(send)
                     .children(other.map(|text| problem(text, cx))),
             )

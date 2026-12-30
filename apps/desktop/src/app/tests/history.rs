@@ -58,7 +58,7 @@ fn the_history_has_the_studies_that_got_numbers_from_the_last_one(cx: &mut TestA
     assert!(sent.len() > 1 && said.len() == sent.len());
     for (study, line) in sent.iter().zip(&said) {
         assert!(line.starts_with(&study.title), "{line}");
-        assert!(line.contains("Your numbers left on "), "{line}");
+        assert!(line.contains("Your protected numbers left on "), "{line}");
     }
     let first = sent[0].id;
     answer(&said[0], cx);
@@ -85,15 +85,20 @@ fn a_record_says_what_left_and_who_sees_it(cx: &mut TestAppContext) {
     for text in [
         words::counts(EN),
         words::values(EN),
-        words::protected(EN),
+        words::protected_line(EN),
         study_words::column_sum(EN),
     ] {
         assert!(said.contains(text), "no {text} in {said}");
     }
+    // The mark beside the line has the whole text, also for a screen reader.
+    let whole = words::protected(EN).words().replace('\n', " ");
+    let nodes = tree(cx)["nodes"].clone();
+    let mut nodes = nodes.as_object().unwrap().values();
+    assert!(nodes.any(|node| node["aria"]["description"].as_str() == Some(&whole)));
     let page = spoken(cx);
     let id = Example::numbered(DONE).to_string();
     for text in [
-        words::purpose(EN),
+        "Left on ",
         words::approved(EN),
         &id,
         study_words::sees(EN),
@@ -102,6 +107,14 @@ fn a_record_says_what_left_and_who_sees_it(cx: &mut TestAppContext) {
     ] {
         assert!(page.contains(text), "no {text}");
     }
+}
+
+#[gpui::test]
+fn the_identifier_of_a_record_goes_to_the_clipboard(cx: &mut TestAppContext) {
+    let cx = record(usual(), DONE, cx);
+    answer(common::copy(EN), cx);
+    let copied = cx.update(|_, cx| cx.read_from_clipboard()?.text());
+    assert_eq!(copied, Some(Example::numbered(DONE).to_string()));
 }
 
 #[gpui::test]
@@ -141,7 +154,7 @@ fn the_record_and_the_study_lead_to_each_other(cx: &mut TestAppContext) {
     cx.run_until_parked();
     answer(words::study(EN), cx);
     assert_eq!(view_of(&shell, cx), View::Study(study));
-    go_to(words::look(EN), cx);
+    go_to(words::left_title(EN), cx);
     press_keys("enter", cx);
     assert_eq!(view_of(&shell, cx), View::Record(study));
 }
@@ -153,7 +166,7 @@ fn the_numbers_that_left_go_to_a_file(cx: &mut TestAppContext) {
         (None, common::saved(EN).to_owned()),
         (
             Some(Fault::FileAccess),
-            faults::fault(EN, &Fault::FileAccess),
+            faults::fault(EN, &Fault::FileAccess).lines().to_string(),
         ),
     ] {
         if let Some(fault) = fault {
@@ -179,5 +192,5 @@ fn a_record_that_does_not_open_says_why(cx: &mut TestAppContext) {
         shell.open(View::Record(Example::numbered(DONE)), cx);
     });
     cx.run_until_parked();
-    assert!(spoken(cx).contains(&faults::fault(EN, &Fault::Unknown)));
+    assert!(spoken(cx).contains(&*faults::fault(EN, &Fault::Unknown).lines()));
 }

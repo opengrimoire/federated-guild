@@ -72,6 +72,8 @@ pub struct NumbersPage {
     pub total: usize,
     /// Parts with data.
     pub with_data: usize,
+    /// The numbers of all parts that leave at most. Every line of a table has its share in [`NumbersLine::numbers`].
+    pub numbers: usize,
 }
 
 /// The numbers of the group in one period.
@@ -227,6 +229,29 @@ impl ValuesView {
     }
 }
 
+impl ValuesView {
+    /// The numbers of this organization in the second sum besides the one that says whether there is data: its rows and each sum that the study asks for, with its square. Without data they leave as zeros.
+    #[must_use]
+    pub fn own(&self) -> usize {
+        let sums = [self.all_rows, self.by_organization];
+        1 + 2 * sums.iter().flatten().count()
+    }
+}
+
+impl NumbersLine {
+    /// The numbers of this period that say only whether the organization has data. The one of the first sum always leaves, and the second sum has one more.
+    #[must_use]
+    pub fn flags(&self) -> usize {
+        1 + usize::from(self.values.is_some())
+    }
+
+    /// The numbers of this period that leave at most: the ones that say whether there is data, and the other numbers of the second sum.
+    #[must_use]
+    pub fn numbers(&self) -> usize {
+        self.flags() + self.values.map_or(0, |values| values.own())
+    }
+}
+
 impl NumbersPage {
     pub(crate) fn new(study: &Study, cells: &[CellNumbers], number: usize) -> Self {
         let found = by_part(study, cells, |cell| (cell.measure, &cell.levels));
@@ -252,7 +277,9 @@ impl NumbersPage {
             })
             .collect();
         parts.sort_by_key(|part| !part.has_data);
+        let lines = parts.iter().flat_map(|part| &part.lines);
         Self {
+            numbers: lines.map(NumbersLine::numbers).sum(),
             total: parts.len(),
             with_data: parts.iter().filter(|part| part.has_data).count(),
             parts: page(parts, number),
@@ -400,7 +427,8 @@ impl ResultPage {
 
 #[cfg(test)]
 mod tests {
-    use guild_compute::preview;
+    use guild_compute::{counts, preview, select, values};
+    use guild_study::limits;
 
     use super::*;
     use crate::samples;
@@ -533,5 +561,28 @@ mod tests {
         let empty = page.parts[2].lines[0].values.unwrap();
         assert_eq!((empty.has_data, empty.rows), (false, 0));
         assert_eq!(empty.all_rows.unwrap().sum, 0.0);
+    }
+
+    /// A count that is too low would say that fewer numbers leave than the vectors of both sums carry about this organization.
+    #[test]
+    fn the_count_of_what_leaves_has_every_number_of_the_parts() {
+        let study = samples::study();
+        let own = &samples::tables(&study)[0];
+        let cells = preview(&study, own).unwrap();
+        let page = NumbersPage::new(&study, &cells, 0);
+        // Both vectors as they leave, when no part is hidden. A part without data leaves as zeros, and they count.
+        let first = counts(&study, own).unwrap();
+        let everything = select(&study, &vec![i128::from(limits::GROUP); first.len()], 0).unwrap();
+        let second = values(&study, own, &everything).unwrap();
+        let expected = first.len() + second.len();
+        assert_eq!(page.numbers, expected);
+        // The page has all parts here, so the lines of its tables give the same count.
+        assert_eq!(page.parts.len(), page.total);
+        let lines = page.parts.iter().flat_map(|part| &part.lines);
+        assert_eq!(lines.map(NumbersLine::numbers).sum::<usize>(), expected);
+        // A line without data counts as much as one with data.
+        let (full, empty) = (page.parts[0].lines[0], page.parts[2].lines[0]);
+        assert_eq!(empty.flags(), 2);
+        assert_eq!(empty.numbers(), full.numbers());
     }
 }

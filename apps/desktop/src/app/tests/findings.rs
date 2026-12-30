@@ -4,9 +4,10 @@ use guild_app::{Answer, FileView, Language};
 use guild_data::{DateOrder, DateSource, Finding, Keep, Mark, NumberSource};
 use serde_json::Value;
 
-use super::file::file;
+use super::file::{at_step, file, step};
 use super::sources::{with_sales, with_text};
 use super::*;
+use crate::file::Step;
 use crate::scenes::SALES;
 use crate::texts::file as texts;
 use crate::texts::findings::finding as sentence;
@@ -16,7 +17,7 @@ const SPEND: &str = "Gasto por cliente";
 const KIND: &str = "Tipo de tienda";
 const ROWS: &str = "Rows of your file";
 const CONFIRM: &str = "That is right";
-const NEXT: &str = "Go on to the decision";
+const NEXT: &str = "Check what leaves and decide";
 const CONFIRMED: &str = "You said that it is right";
 /// The names of the columns for everything that the study asks for.
 const NAMES: &str = "Fecha;Gasto por cliente;Clientes;Giro";
@@ -42,6 +43,8 @@ pub(super) fn inside(tree: &Value, part: &str) -> String {
         said.extend(node["aria"]["label"].as_str());
         said.extend(node["aria"]["value"].as_str());
         let children = node["children"].as_array().into_iter().flatten();
+        // The last one of the list is the next one.
+        let children = children.rev();
         waiting.extend(children.map(|child| &nodes[child.as_str().unwrap()]));
     }
     said.join("\n")
@@ -84,20 +87,27 @@ fn spend(file: &FileView) -> Option<(Option<Mark>, Option<guild_data::Dash>)> {
 fn a_finding_stands_in_the_part_of_the_page_that_it_is_about(cx: &mut TestAppContext) {
     let (shell, cx) = with_sales(cx);
     let file = file(&shell, cx).unwrap();
-    let tree = tree(cx);
+    let columns = tree(cx);
+    at_step(&shell, Step::Rows, cx);
+    let rows = tree(cx);
     let no_column = said(&file, |finding| matches!(finding, Finding::NoSource { .. }));
     let new_text = said(&file, |finding| {
         matches!(finding, Finding::UnknownTexts { .. })
     });
     let totals = said(&file, |finding| matches!(finding, Finding::Totals { .. }));
-    for (part, sentence) in [(SPEND, &no_column), (KIND, &new_text), (ROWS, &totals)] {
-        let part = inside(&tree, part);
+    let parts = [
+        (&columns, SPEND, &no_column),
+        (&columns, KIND, &new_text),
+        (&rows, ROWS, &totals),
+    ];
+    for (tree, part, sentence) in parts {
+        let part = inside(tree, part);
         assert!(part.contains(sentence.as_str()), "{sentence} in {part}");
     }
     // A finding is in one part only.
-    assert!(!inside(&tree, ROWS).contains(&no_column));
-    assert!(!inside(&tree, SPEND).contains(&totals));
-    assert!(spoken(cx).contains("The app needs 2 answers about your file"));
+    assert!(!inside(&rows, ROWS).contains(&no_column));
+    assert!(!inside(&columns, SPEND).contains(&totals));
+    assert!(spoken(cx).contains("The app needs 2 answers, the first one in “Columns”"));
 }
 
 #[gpui::test]
@@ -154,8 +164,10 @@ fn the_person_says_that_a_finding_is_right_and_goes_on(cx: &mut TestAppContext) 
     assert!(spoken_now.contains("The app needs 1 answer about your file"));
     assert_eq!(focused(cx), ROWS);
 
-    // The file is not ready, so the button goes to what is open.
-    answer(NEXT, cx);
+    // The file is not ready, so the button to go on is dim, and the line of the bar leads to what is open.
+    press("next", cx);
+    assert_eq!(view_of(&shell, cx), View::File(Example::undecided()));
+    answer("The app needs 1 answer about your file", cx);
     assert_eq!(view_of(&shell, cx), View::File(Example::undecided()));
 
     answer(CONFIRM, cx);
@@ -166,10 +178,57 @@ fn the_person_says_that_a_finding_is_right_and_goes_on(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
-fn the_button_to_go_on_leads_to_the_first_open_finding(cx: &mut TestAppContext) {
+fn a_person_goes_through_the_steps_of_a_file_with_the_keyboard_only(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = with_text(&folder, &table(NAMES, &TWO_DAYS), cx);
+    // The only open questions are about the rows.
+    assert_eq!(step(&shell, cx), Step::Rows);
+    // Each step of the strip is a button.
+    answer("File", cx);
+    assert_eq!(step(&shell, cx), Step::File);
+    answer("Next: columns", cx);
+    assert_eq!(step(&shell, cx), Step::Columns);
+    answer("Back to the file", cx);
+    assert_eq!(step(&shell, cx), Step::File);
+    answer("Next: columns", cx);
+    answer("Next: rows", cx);
+    assert_eq!(step(&shell, cx), Step::Rows);
+    // The button to go on is dim while an answer is missing, so the keyboard does not stop at it.
+    let stops = (0..40).map(|_| {
+        press_keys("tab", cx);
+        focused(cx)
+    });
+    let stops: Vec<String> = stops.collect();
+    assert!(!stops.iter().any(|name| name == NEXT), "{stops:?}");
+    assert!(stops.iter().any(|name| name == "Back to the columns"));
+    // The line of the bar leads from another step to the first open question.
+    answer("Columns", cx);
+    answer("The app needs 2 answers, the first one in “Rows”", cx);
+    assert_eq!(step(&shell, cx), Step::Rows);
+    let open = file(&shell, cx).unwrap();
+    let first = open.findings.iter().find(|view| !view.is_confirmed);
+    let first = sentence(
+        Language::En,
+        &first.unwrap().finding,
+        &Example::asked(),
+        &open.columns,
+    );
+    assert_eq!(focused(cx), first);
+    answer(CONFIRM, cx);
+    answer(CONFIRM, cx);
+    assert!(spoken(cx).contains("The app has every answer that it needs"));
+    answer(NEXT, cx);
+    assert_eq!(view_of(&shell, cx), View::Study(Example::undecided()));
+}
+
+#[gpui::test]
+fn the_line_of_the_bar_leads_to_the_first_open_finding_in_whichever_step(cx: &mut TestAppContext) {
     let (shell, cx) = with_sales(cx);
     let file = file(&shell, cx).unwrap();
-    answer(NEXT, cx);
+    // The person looks at another step than the one of the finding.
+    at_step(&shell, Step::File, cx);
+    answer("The app needs 2 answers, the first one in “Columns”", cx);
+    assert_eq!(step(&shell, cx), Step::Columns);
     // The field is above the categories on the page.
     let first = said(&file, |finding| matches!(finding, Finding::NoSource { .. }));
     assert_eq!(focused(cx), first);
@@ -191,7 +250,7 @@ fn the_button_to_go_on_waits_for_the_answers_that_the_app_still_sends(cx: &mut T
             let finding = view.finding;
             page.answer(move |_| Some(Answer::Confirm { finding }), window, cx);
         }
-        page.next(window, cx);
+        page.next(cx);
     });
     // The file was not ready at the press.
     assert_eq!(view_of(&shell, cx), View::File(Example::undecided()));
@@ -211,7 +270,7 @@ fn the_button_to_go_on_does_not_leave_with_a_file_that_nobody_saw(cx: &mut TestA
     page.update_in(cx, |page, window, cx| {
         // The page still shows the file before, and that one is ready.
         page.open(&Chosen::example(SALES), window, cx);
-        page.next(window, cx);
+        page.next(cx);
     });
     cx.run_until_parked();
     assert!(!file(&shell, cx).unwrap().is_ready);
@@ -271,7 +330,9 @@ fn the_person_leaves_out_rows_by_a_column_and_takes_that_back(cx: &mut TestAppCo
     let remove = texts::remove_filter(Language::En, "Estado");
     assert!(!spoken(cx).contains(&remove));
 
-    // The app saw a column that can say which sales did not happen.
+    // The app saw a column that can say which sales did not happen. Its two answers say what happens to the rows.
+    let part = inside(&tree(cx), ROWS);
+    assert!(part.contains(texts::keep(Language::En)), "{part}");
     answer(texts::choose_rows(Language::En), cx);
     assert_eq!(filters(&shell, cx), ["Estado"]);
     assert_eq!(focused(cx), ROWS);

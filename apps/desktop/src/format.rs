@@ -133,6 +133,24 @@ pub fn day(language: Language, seconds: i64) -> String {
     date(language, local(seconds, TimeZone::system()).date())
 }
 
+/// Writes a day before now. The year is there only when it is not the year of now.
+pub fn near_day(language: Language, seconds: i64, now: i64) -> String {
+    let zone = TimeZone::system();
+    near_day_at(
+        language,
+        local(seconds, zone.clone()).date(),
+        local(now, zone).date(),
+    )
+}
+
+fn near_day_at(language: Language, day: Date, today: Date) -> String {
+    if day.year() == today.year() {
+        time::near_day_of(language, day.day(), month(language, day))
+    } else {
+        date(language, day)
+    }
+}
+
 /// Writes a day and an hour near today, in the time zone of the computer.
 pub fn moment(language: Language, seconds: i64) -> String {
     moment_at(language, local(seconds, TimeZone::system()))
@@ -199,24 +217,45 @@ fn name_of(months: &[&'static str; 12], place: usize) -> &'static str {
     months.get(place).copied().unwrap_or_default()
 }
 
+/// A time in its largest unit, never more than there is: the seconds of the unit and how many there are. Less than a minute has no words.
+fn largest_unit(size: u64) -> Option<(i64, usize)> {
+    let unit = if size < MINUTE.unsigned_abs() {
+        return None;
+    } else if size < HOUR.unsigned_abs() {
+        MINUTE
+    } else if size < HOURS_UNTIL.unsigned_abs() {
+        HOUR
+    } else {
+        DAY
+    };
+    let amount = usize::try_from(size / unit.unsigned_abs()).unwrap_or(usize::MAX);
+    Some((unit, amount))
+}
+
 /// Says the time from now until a moment, in days, hours or minutes. It never says more time than there is, and less than a minute has no words.
 pub fn distance(language: Language, seconds: i64, now: i64) -> Option<String> {
     let left = seconds.saturating_sub(now);
-    let size = left.unsigned_abs();
-    let (unit, ahead, ago): (_, fn(_, _) -> _, fn(_, _) -> _) = if size < MINUTE.unsigned_abs() {
-        return None;
-    } else if size < HOUR.unsigned_abs() {
-        (MINUTE, time::in_minutes, time::minutes_ago)
-    } else if size < HOURS_UNTIL.unsigned_abs() {
-        (HOUR, time::in_hours, time::hours_ago)
-    } else {
-        (DAY, time::in_days, time::days_ago)
+    let (unit, amount) = largest_unit(left.unsigned_abs())?;
+    let (ahead, ago): (fn(_, _) -> _, fn(_, _) -> _) = match unit {
+        MINUTE => (time::in_minutes, time::minutes_ago),
+        HOUR => (time::in_hours, time::hours_ago),
+        _ => (time::in_days, time::days_ago),
     };
-    let amount = usize::try_from(size / unit.unsigned_abs()).unwrap_or(usize::MAX);
     Some(if left > 0 {
         ahead(language, amount)
     } else {
         ago(language, amount)
+    })
+}
+
+/// Says how much time is left until a moment, by the rules of [`distance`]. A moment that passed has no words.
+pub fn left(language: Language, seconds: i64, now: i64) -> Option<String> {
+    let left = u64::try_from(seconds.saturating_sub(now)).ok()?;
+    let (unit, amount) = largest_unit(left)?;
+    Some(match unit {
+        MINUTE => time::minutes_to_decide(language, amount),
+        HOUR => time::hours_to_decide(language, amount),
+        _ => time::days_to_decide(language, amount),
     })
 }
 
@@ -229,6 +268,26 @@ pub fn period(language: Language, period: Period) -> String {
         }
         PeriodUnit::Quarter => time::quarter_of(language, period.position() + 1, period.year()),
         PeriodUnit::Year => period.year().to_string(),
+    }
+}
+
+/// The time from the first period to the last one. A whole year has the name of the year.
+pub fn periods(language: Language, first: Period, last: Period) -> String {
+    let in_year = match first.unit() {
+        PeriodUnit::Month => 12,
+        PeriodUnit::Quarter => 4,
+        PeriodUnit::Year => 1,
+    };
+    let is_year = first.unit() == last.unit()
+        && first.year() == last.year()
+        && first.position() == 0
+        && last.position() + 1 == in_year;
+    if is_year {
+        first.year().to_string()
+    } else if first == last {
+        period(language, first)
+    } else {
+        time::range_of(language, period(language, first), period(language, last))
     }
 }
 

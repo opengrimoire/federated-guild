@@ -19,9 +19,10 @@ use crate::parts::late::Late;
 use crate::parts::news::silent_news;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
-use crate::parts::style::{PROSE, TextStyles};
+use crate::parts::space::{L, M, line};
+use crate::parts::style::TextStyles;
 use crate::texts::{Language, common, faults, groups, language};
-use crate::theme::{theme, u};
+use crate::theme::theme;
 use crate::work::Work;
 
 /// How long the text stays still before the app asks the server. A paste is one change, so it only waits once.
@@ -79,7 +80,6 @@ impl JoinForm {
     }
 
     /// Puts the focus on the text.
-    #[cfg(test)]
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&gpui::Focusable::focus_handle(self.text.read(cx), cx), cx);
     }
@@ -136,14 +136,14 @@ impl JoinForm {
         self.joining.starts(
             |form: &mut Self| &mut form.joining,
             |core| async move { core.join(&text).await },
-            |_, _, _, cx| cx.emit(Entered),
+            |_, _, _, cx| cx.emit(Entered::Joined),
             window,
             cx,
         );
     }
 
-    /// What the invitation is for, and the way in.
-    fn found(&self, invited: &Invited, language: Language, cx: &Context<Self>) -> gpui::Div {
+    /// What the invitation is for.
+    fn found(invited: &Invited, language: Language, cx: &Context<Self>) -> gpui::Div {
         let name = |name: &String| SharedString::from(name.clone());
         let rows = [
             (groups::group(language), name(&invited.name)),
@@ -153,23 +153,26 @@ impl JoinForm {
             ),
             (groups::server(language), name(&invited.server)),
         ];
-        let next = if invited.membership == Membership::Outside {
-            Button::new("join", groups::join(language))
-                .look(Look::Main)
-                .busy(common::loading(language), self.joining.is_running())
-                .on_press(cx.listener(|form, _, window, cx| form.join(window, cx)))
-                .into_any_element()
-        } else {
-            div()
-                .child(said(groups::already(language)))
-                .into_any_element()
+        facts(rows, &theme(cx))
+    }
+
+    /// The way in. It does nothing before the person sees what the invitation is for.
+    fn way_in(&self, language: Language, cx: &Context<Self>) -> gpui::Div {
+        let membership = match &self.reading {
+            Reading::Found { invited, .. } => Some(invited.membership),
+            _ => None,
         };
-        div()
-            .flex()
-            .flex_col()
-            .gap(u(16.0))
-            .child(facts(rows, &theme(cx)))
-            .child(div().flex().child(next))
+        let is_outside = membership == Some(Membership::Outside);
+        let is_inside = membership.is_some() && !is_outside;
+        let join = Button::new("join", groups::join(language))
+            .look(Look::Main)
+            .disabled(!is_outside)
+            .busy(common::loading(language), self.joining.is_running())
+            .on_press(cx.listener(|form, _, window, cx| form.join(window, cx)));
+        line(M)
+            .flex_wrap()
+            .child(join)
+            .children(is_inside.then(|| said(groups::already(language))))
     }
 }
 
@@ -180,7 +183,7 @@ impl Render for JoinForm {
             Reading::Failed(fault) => Some(fault),
             _ => None,
         };
-        let error = fault.map(|fault| faults::fault(language, fault).into());
+        let error = fault.map(|fault| faults::fault(language, fault));
         // The text is right, so the person needs another way to ask again.
         let again = fault.filter(|fault| faults::is_passing(fault)).map(|_| {
             div().flex().child(
@@ -191,7 +194,7 @@ impl Render for JoinForm {
         let (news, found) = match &self.reading {
             Reading::Found { invited, .. } => (
                 format!("{}: {}", groups::group(language), invited.name),
-                Some(self.found(invited, language, cx)),
+                Some(Self::found(invited, language, cx).mb(L)),
             ),
             _ => (String::new(), None),
         };
@@ -203,16 +206,19 @@ impl Render for JoinForm {
             .body()
             .flex()
             .flex_col()
-            .gap(u(16.0))
-            .max_w(u(PROSE))
+            .gap(L)
             .child(
                 TextField::new(&self.text, groups::invitation(language))
-                    .note(Some(groups::invitation_note(language).into()))
+                    .help("invitation-help", groups::invitation_note(language))
                     .error(error),
             )
             .children(again)
             .children(late)
-            .child(silent_news("found", news.into()).children(found))
+            .child(
+                div()
+                    .child(silent_news("found", news.into()).children(found))
+                    .child(self.way_in(language, cx)),
+            )
             .children(failed)
     }
 }

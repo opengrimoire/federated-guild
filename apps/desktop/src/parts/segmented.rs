@@ -7,6 +7,7 @@ use gpui::{
 };
 
 use crate::app::keys::{ScrollBy, Step};
+use crate::parts::detail::Detail;
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::labelled::Around;
 use crate::parts::options::after;
@@ -14,7 +15,7 @@ use crate::parts::style::{CONTROL, TextStyles};
 use crate::theme::{theme, u};
 
 /// Smallest width of a value. In a narrow place the values go to the next line.
-const NARROW: f32 = 108.0;
+const NARROW: f32 = 80.0;
 
 type Choose<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 
@@ -47,9 +48,21 @@ impl<T: Clone + PartialEq + 'static> Segmented<T> {
         }
     }
 
-    /// A text below that helps to choose.
-    pub fn note(mut self, note: Option<SharedString>) -> Self {
-        self.around.note = note;
+    /// The page shows what it asks for in another way. A screen reader still says it.
+    pub fn without_label(mut self) -> Self {
+        self.around.hides_label = true;
+        self
+    }
+
+    /// The label stands beside the control and has this width, as in a row of a form. In a narrow place the control goes below it.
+    pub fn beside(mut self, label: f32) -> Self {
+        self.around.beside = Some(label);
+        self
+    }
+
+    /// A question mark beside the label that explains the control.
+    pub fn help(mut self, id: impl Into<ElementId>, text: impl Into<Detail>) -> Self {
+        self.around.help = Some((id.into(), text.into()));
         self
     }
 
@@ -108,7 +121,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Segmented<T> {
                 .justify_center()
                 .min_w(u(NARROW))
                 .min_h(u(CONTROL - 2.0))
-                .px(u(12.0))
+                .px(u(8.0))
                 .pt(u(2.0))
                 .bg(colors.surface)
                 .border_b_2()

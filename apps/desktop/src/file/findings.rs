@@ -14,10 +14,12 @@ use guild_study::Study;
 use super::FilePage;
 use super::date::{in_order, orders};
 use super::number::{column_of, number_column};
+use super::steps::{Open, Step};
 use crate::assets::Icon;
 use crate::parts::button::Button;
 use crate::parts::focus::place_of;
 use crate::parts::icon::icon;
+use crate::parts::space::{M, S};
 use crate::parts::style::{PROSE, on_first_line};
 use crate::texts::findings::{can_choose_mark, finding as sentence};
 use crate::texts::{Language, file, language};
@@ -39,7 +41,7 @@ pub enum Place {
 }
 
 impl Place {
-    /// Every place of the page of a study, from the top.
+    /// Every place of the page of a study, in the order of the steps and from the top of each one.
     pub fn all(study: &Study) -> Vec<Self> {
         let fields = study
             .fields
@@ -47,11 +49,11 @@ impl Place {
             .map(|field| Self::Field(field.id.clone()));
         let lists = study.segments.iter();
         let lists = lists.map(|list| Self::Segment(list.id.clone()));
-        [Self::Date]
+        [Self::Reading, Self::Date]
             .into_iter()
             .chain(fields)
             .chain(lists)
-            .chain([Self::Rows, Self::Reading])
+            .chain([Self::Rows])
             .collect()
     }
 
@@ -253,7 +255,13 @@ fn answers(language: Language, file: &FileView, view: &FindingView) -> Vec<(Shar
                 finding: finding.clone(),
             })
         });
-        answers.push((file::confirm(language).into(), change));
+        // The button says what happens to the rows, where the finding is about their use.
+        let name = match &view.finding {
+            Finding::Cancelled { .. } => file::keep(language),
+            Finding::Totals { .. } => file::leave_out(language),
+            _ => file::confirm(language),
+        };
+        answers.push((name.into(), change));
     }
     answers
 }
@@ -292,10 +300,31 @@ impl<'a> Found<'a> {
         here
     }
 
+    /// Whether a finding that waits says that the column of a filter is not in the file or has too many texts. Only taking the column back answers it.
+    pub fn names_filter(&self, filter: &ColumnRef) -> bool {
+        let mut waiting = self.places.iter().filter(|(_, view)| is_open(view));
+        waiting.any(|(_, view)| match &view.finding {
+            Finding::MissingColumn { column } | Finding::TooManyTexts { column } => {
+                column == filter
+            }
+            _ => false,
+        })
+    }
+
     /// How many findings wait for the person.
     pub fn open(&self) -> usize {
         let views = self.places.iter();
         views.filter(|(_, view)| is_open(view)).count()
+    }
+
+    /// How many findings wait for the person in each step.
+    pub fn open_by_step(&self) -> Open {
+        let mut open = Open::default();
+        let waiting = self.places.iter().filter(|(_, view)| is_open(view));
+        for (place, _) in waiting {
+            open[Step::of(place).number()] += 1;
+        }
+        open
     }
 
     /// The findings of one place, if it has some.
@@ -313,7 +342,7 @@ impl<'a> Found<'a> {
         let lines = here.into_iter().enumerate().map(|(line, (number, view))| {
             let focus = (self.first == Some(number)).then_some(&page.open);
             self.line(number, view, place, focus, entity, cx)
-                .when(line > 0, |line| line.mt(u(12.0)))
+                .when(line > 0, |line| line.mt(M))
         });
         Some(div().id("findings").role(Role::List).children(lines))
     }
@@ -358,14 +387,8 @@ impl<'a> Found<'a> {
                 })
             });
         let buttons: Vec<Button> = buttons.collect();
-        let buttons = (!buttons.is_empty()).then(|| {
-            div()
-                .mt(u(8.0))
-                .flex()
-                .flex_wrap()
-                .gap(u(8.0))
-                .children(buttons)
-        });
+        let buttons =
+            (!buttons.is_empty()).then(|| div().mt(S).flex().flex_wrap().gap(S).children(buttons));
         let text = div()
             .max_w(u(PROSE))
             .when(!is_open, |text| text.text_color(colors.text_2))
@@ -376,7 +399,7 @@ impl<'a> Found<'a> {
             .aria_label(spoken)
             .relative()
             .flex()
-            .gap(u(8.0))
+            .gap(S)
             .min_w_0()
             .child(on_first_line(picture))
             .child(div().flex_1().min_w_0().child(text).children(buttons))

@@ -10,16 +10,27 @@ use crate::app::keys::{NextControl, PreviousControl};
 use crate::assets::{FONT, Icon};
 use crate::parts::button::{Button, Look};
 use crate::parts::copy_field::CopyField;
+use crate::parts::empty::empty;
 use crate::parts::field::{Field, Lines, TextField};
 use crate::parts::focus::{focus_next, focus_previous};
+use crate::parts::fold::{Fold, Folds};
+use crate::parts::help::help;
+use crate::parts::marker::{Kind, marker};
 use crate::parts::news::news;
+use crate::parts::notice::notice;
 use crate::parts::options::Choice;
+use crate::parts::page::{Layout, scroll_with};
 use crate::parts::period::periods;
 use crate::parts::problem::problem;
+use crate::parts::said::said;
 use crate::parts::scroll::{Scroll, keys_scroll, smooth_wheel};
 use crate::parts::segmented::Segmented;
 use crate::parts::select::Select;
-use crate::parts::style::TextStyles;
+use crate::parts::setting::setting;
+use crate::parts::space::{L, S, XL, XS, XXL, line, stack};
+use crate::parts::steps::Steps;
+use crate::parts::style::{MAIN_COLUMN, PROSE, TextStyles};
+use crate::parts::switch::switch;
 use crate::parts::table::{Cell, Table};
 use crate::texts::language;
 use crate::theme::{theme, u};
@@ -37,6 +48,11 @@ pub struct Controls {
     pub period: Period,
     pub decimals: u8,
     pub combine: usize,
+    /// Which row of the group of rows is open.
+    pub folds: Folds<usize>,
+    /// The step of the process that a person can walk.
+    pub step: usize,
+    pub is_smooth: bool,
     /// What the person did last.
     pub done: SharedString,
 }
@@ -74,6 +90,9 @@ impl Controls {
             period: "2025-12".parse().expect("a correct period"),
             decimals: 0,
             combine: 0,
+            folds: Folds::new(Some(0)),
+            step: 1,
+            is_smooth: true,
             done: "Nothing".into(),
         }
     }
@@ -171,7 +190,6 @@ impl Controls {
                     ],
                     self.combine,
                 )
-                .note(Some("An average needs the number of rows.".into()))
                 .on_choose(cx.listener(|page, combine, _, cx| {
                     page.combine = *combine;
                     cx.notify();
@@ -180,7 +198,7 @@ impl Controls {
     }
 
     fn buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let line = || div().flex().flex_wrap().items_center().gap(u(8.0));
+        let line = || div().flex().flex_wrap().items_center().gap(S);
         column()
             .child(
                 line()
@@ -222,16 +240,119 @@ impl Controls {
             ))
             .child(news("did", Some(self.done.clone())).text_color(theme(cx).text_2))
     }
+
+    /// The parts that a page is made of, beside its controls.
+    fn parts(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let process = ["Decide", "Wait for the others", "Calculate", "Result"];
+        let places = ["File", "Columns", "Rows"];
+        let markers = [
+            (Kind::NeedsYou, "Needs your decision"),
+            (Kind::Waits, "Waits for 3 more"),
+            (Kind::Works, "Calculates"),
+            (Kind::Done, "Result ready"),
+            (Kind::Ended, "Ended without a result"),
+        ];
+        let markers = markers.map(|(kind, text)| marker(kind, text, cx));
+        let rows = [
+            (
+                "asked",
+                "What is asked",
+                "Nights and guests, each month of 2025",
+                "The app adds the nights and the guests of each month. It divides the two sums of the group.",
+            ),
+            (
+                "people",
+                "Who takes part",
+                "21 organizations of Hotels of the coast",
+                "The administrator of the group proposed the study. Each organization decides for itself.",
+            ),
+            (
+                "leaves",
+                "Leaves this computer",
+                "At most 48 numbers in 2 parts leave, each one hidden in a sum",
+                "The server gets each number only as a part of a sum. It cannot take one organization out of it.",
+            ),
+        ];
+        let folds = rows
+            .into_iter()
+            .enumerate()
+            .map(|(at, (id, label, answer, detail))| {
+                let detail =
+                    (self.folds.is_open(&at)).then(|| div().max_w(u(PROSE)).child(said(detail)));
+                Fold::new(id, label)
+                    .answer(answer)
+                    .detail(detail)
+                    .of(&self.folds)
+                    .on_press(cx.listener(move |page, event, _, cx| {
+                        page.folds.press(at, event, cx);
+                        cx.notify();
+                    }))
+            });
+        let folds: Vec<_> = folds.collect();
+        let is_wide = Layout::in_window(window) != Layout::Narrow;
+        let smooth = switch(
+            "smooth",
+            "Smooth scrolling",
+            self.is_smooth,
+            cx.listener(|page, _, _, cx| {
+                page.is_smooth = !page.is_smooth;
+                cx.notify();
+            }),
+            window,
+            cx,
+        );
+        let name = line(XS).child("Multiply by").child(help(
+            "multiply-help",
+            "Use it when the file has thousands and the study asks for units. The app multiplies each value of the column.",
+        ));
+        let go = cx.listener(|page, step: &usize, _, cx| {
+            page.step = *step;
+            cx.notify();
+        });
+        stack(XL)
+            .max_w(u(MAIN_COLUMN))
+            .child(Steps::new("process", process, 1))
+            .child(
+                Steps::new("places", places, self.step).on_go(move |step, window, cx| {
+                    go(&step, window, cx);
+                }),
+            )
+            .child(line(L).flex_wrap().children(markers))
+            .child(name)
+            .child(setting(
+                "Smooth scrolling",
+                "The wheel moves the page little by little.",
+                smooth,
+                is_wide,
+                cx,
+            ))
+            .child(stack(XS).children(folds))
+            .child(notice(
+                "This computer has the only key of your organization.",
+                Self::button("copy", Button::new("copy", "Make a copy"), cx),
+                cx,
+            ))
+            .child(empty(
+                "No studies yet.",
+                Some(Self::button(
+                    "propose",
+                    Button::new("propose", "Propose a study"),
+                    cx,
+                )),
+                cx,
+            ))
+    }
 }
 
 impl Render for Controls {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = theme(cx);
+        scroll_with(&self.scroll, cx);
         let parts = div()
             .flex()
             .flex_wrap()
             .items_start()
-            .gap(u(32.0))
+            .gap(XXL)
             .child(self.fields(cx))
             .child(self.choices(cx))
             .child(self.buttons(cx));
@@ -241,11 +362,12 @@ impl Render for Controls {
             .aria_label("Controls")
             .flex()
             .flex_col()
-            .gap(u(32.0))
-            .p(u(24.0))
+            .gap(XXL)
+            .p(XL)
             .child(div().title().child("Controls"))
             .child(parts)
-            .child(div().max_w(u(760.0)).child(table()));
+            .child(div().max_w(u(760.0)).child(table()))
+            .child(self.parts(window, cx));
         let view = cx.entity_id();
         keys_scroll(div(), &self.scroll, view)
             .track_focus(&self.focus)
@@ -266,12 +388,7 @@ impl Render for Controls {
 
 /// A column of the page.
 fn column() -> gpui::Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(u(20.0))
-        .w(u(360.0))
-        .max_w_full()
+    div().flex().flex_col().gap(XL).w(u(360.0)).max_w_full()
 }
 
 /// Numbers of an invented study.

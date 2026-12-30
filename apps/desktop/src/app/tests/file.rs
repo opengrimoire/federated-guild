@@ -5,20 +5,26 @@ use std::path::PathBuf;
 
 use gpui::{ExternalPaths, FileDropEvent};
 use guild_app::{FileView, Language};
-use guild_data::{Delimiter, Encoding, Format, Header, OtherFormat, ReadError, limits};
+use guild_data::{DateSource, Delimiter, Encoding, Format, Header, OtherFormat, ReadError, limits};
 use guild_lab::files::workbook::compound;
 use guild_lab::files::zip::zip;
 
+use super::findings::focused;
 use super::*;
+use crate::file::Step;
 use crate::scenes::SALES;
 use crate::texts::faults;
 
 const CHOOSE: &str = "Choose a file";
 const OTHER: &str = "Choose another file";
-const DROP: &str = "You can also drop the file";
-const ONE: &str = "Drop only one";
+const DROP: &str = "which you can also drop on this window";
+/// What the page promises about the file.
+const STAYS: &str = "The app only reads it, and the file stays on this computer.";
+const ONE: &str = "drop only one";
 /// A file of an old program, with a title above its names.
 const OLD: &[u8] = b"Ventas\nA\xf1o;Zona;Ingresos\n2024;Baj\xedo;10\n2025;Norte;12\n";
+
+const BEFORE_APPROVAL: &str = "No number leaves for this study before you approve it.";
 
 /// The page of the file for the study that waits.
 pub(super) fn file_page(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
@@ -34,6 +40,28 @@ pub(super) fn file_page(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualT
 pub(super) fn file(shell: &Entity<Shell>, cx: &VisualTestContext) -> Option<FileView> {
     let page = shell.read_with(cx, |shell, _| shell.forms.file.clone())?.1;
     page.read_with(cx, |page, _| page.file().cloned())
+}
+
+/// Goes to a step of the page of the file, as a press on the step does.
+pub(super) fn at_step(shell: &Entity<Shell>, step: Step, cx: &mut VisualTestContext) {
+    let page = shell.read_with(cx, |shell, _| shell.forms.file.clone());
+    page.unwrap().1.update(cx, |page, cx| page.go(step, cx));
+    cx.run_until_parked();
+}
+
+/// Goes to the step of the file and opens how the app reads it.
+fn at_reading(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    at_step(shell, Step::File, cx);
+    // A question about the reading has it open already.
+    if !spoken(cx).contains("Names of the columns") {
+        press("reading-fold", cx);
+    }
+}
+
+/// The step that the person sees.
+pub(super) fn step(shell: &Entity<Shell>, cx: &VisualTestContext) -> Step {
+    let page = shell.read_with(cx, |shell, _| shell.forms.file.clone());
+    page.unwrap().1.read_with(cx, |page, _| page.step())
 }
 
 /// Presses the button and answers the window of the system.
@@ -62,6 +90,8 @@ pub(super) fn written(folder: &Folder, name: &str, content: &[u8]) -> PathBuf {
 
 fn sentence(reason: ReadError) -> String {
     faults::fault(Language::En, &Fault::File { reason })
+        .lines()
+        .to_string()
 }
 
 #[gpui::test]
@@ -70,11 +100,21 @@ fn a_person_chooses_a_file_and_sees_its_name_without_its_folder(cx: &mut TestApp
     let (shell, cx) = file_page(cx);
     let page = spoken(cx);
     assert!(page.contains(CHOOSE) && page.contains(DROP), "{page}");
-    assert!(!page.contains(OTHER));
+    assert!(page.contains(STAYS) && !page.contains(OTHER), "{page}");
     // The person closes the window of the system without a file.
     choose(None, cx);
     assert!(file(&shell, cx).is_none());
     choose(Some(written(&folder, "sales.csv", OLD)), cx);
+    // The file has no date, so the page opens at its columns.
+    assert_eq!(step(&shell, cx), Step::Columns);
+    at_step(&shell, Step::File, cx);
+    // The app read the file without a question, so how it reads it is one closed row.
+    let page = spoken(cx);
+    assert!(
+        page.contains("Semicolon · Names in line 2") && !page.contains("Letters"),
+        "{page}"
+    );
+    press("reading-fold", cx);
     let page = spoken(cx);
     assert!(page.contains("sales.csv") && page.contains(OTHER), "{page}");
     assert!(!page.contains(DROP));
@@ -192,11 +232,12 @@ fn each_file_that_the_app_cannot_read_has_its_sentence(cx: &mut TestAppContext) 
     choose(Some(large), cx);
     assert!(spoken(cx).contains(&sentence(ReadError::TooLarge)));
     choose(Some(folder.join("gone.csv")), cx);
-    let gone = faults::fault(Language::En, &Fault::FileAccess);
-    assert!(spoken(cx).contains(&gone));
+    let gone = faults::fault(Language::En, &Fault::FileAccess).lines();
+    assert!(spoken(cx).contains(&*gone));
     // A file that the app reads takes the sentence away, and a wrong file after it leaves it open.
     choose(Some(written(&folder, "sales.csv", OLD)), cx);
-    assert!(!spoken(cx).contains(&gone));
+    assert!(!spoken(cx).contains(&*gone));
+    at_step(&shell, Step::File, cx);
     choose(Some(written(&folder, "paper.pdf", b"%PDF-1.7\n")), cx);
     assert_eq!(file(&shell, cx).unwrap().name, "sales.csv");
     assert!(spoken(cx).contains(&sentence(unsupported(OtherFormat::Pdf))));
@@ -207,6 +248,7 @@ fn the_person_says_how_to_read_the_file_with_the_keyboard(cx: &mut TestAppContex
     let folder = Folder::new();
     let (shell, cx) = file_page(cx);
     choose(Some(written(&folder, "sales.csv", OLD)), cx);
+    at_reading(&shell, cx);
     let format = |shell: &Entity<Shell>, cx: &VisualTestContext| {
         let file = file(shell, cx).unwrap();
         match file.format {
@@ -247,6 +289,28 @@ fn the_person_says_how_to_read_the_file_with_the_keyboard(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn a_question_about_the_reading_opens_how_the_app_reads_the_file(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = file_page(cx);
+    let short = "Fecha;Zona;Ingresos\n2025-01-02;Norte;10\n2025-01-03;Sur\n2025-01-04;Sur;7\n";
+    choose(Some(written(&folder, "short.csv", short.as_bytes())), cx);
+    let file = file(&shell, cx).unwrap();
+    assert!(
+        file.findings
+            .iter()
+            .any(|view| matches!(view.finding, guild_data::Finding::ShortRows { .. })),
+        "{:?}",
+        file.findings
+    );
+    assert_eq!(step(&shell, cx), Step::File);
+    let page = spoken(cx);
+    assert!(page.contains("Letters") && page.contains("Sur"), "{page}");
+    // The person can close it.
+    press("reading-fold", cx);
+    assert!(!spoken(cx).contains("Letters"));
+}
+
+#[gpui::test]
 fn a_workbook_asks_for_its_sheet(cx: &mut TestAppContext) {
     use guild_lab::files::workbook::{Value, xlsx};
     let folder = Folder::new();
@@ -266,6 +330,7 @@ fn a_workbook_asks_for_its_sheet(cx: &mut TestAppContext) {
             Format::Text { .. } => panic!("a workbook became a text file"),
         };
     assert_eq!(sheet(&shell, cx), "Enero");
+    at_reading(&shell, cx);
     let page = spoken(cx);
     assert!(
         page.contains("\"Sheet\"") && page.contains("Norte"),
@@ -281,7 +346,7 @@ fn a_workbook_asks_for_its_sheet(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_widest_table_shows_only_the_columns_in_the_window(cx: &mut TestAppContext) {
     let folder = Folder::new();
-    let (_, cx) = file_page(cx);
+    let (shell, cx) = file_page(cx);
     let names: Vec<String> = (1..=limits::COLUMNS)
         .map(|number| format!("name{number}"))
         .collect();
@@ -290,6 +355,7 @@ fn the_widest_table_shows_only_the_columns_in_the_window(cx: &mut TestAppContext
         .collect();
     let content = format!("{}\n{}\n", names.join(","), values.join(","));
     choose(Some(written(&folder, "wide.csv", content.as_bytes())), cx);
+    at_reading(&shell, cx);
     let last = format!("name{}", limits::COLUMNS);
     let page = spoken(cx);
     assert!(page.contains("name1\"") && !page.contains(&last), "{page}");
@@ -317,4 +383,102 @@ fn the_page_finds_the_file_again_after_the_person_comes_back(cx: &mut TestAppCon
     cx.run_until_parked();
     assert_eq!(file(&shell, cx).unwrap().name, SALES);
     assert!(spoken(cx).contains("Departamento"));
+}
+
+/// Whether the page shows the table of the first lines.
+fn has_lines(cx: &mut VisualTestContext) -> bool {
+    let tree: serde_json::Value = serde_json::from_str(&spoken(cx)).unwrap();
+    let nodes = tree["nodes"].as_object().unwrap();
+    let is_table = |node: &serde_json::Value| {
+        node["aria"]["role"] == "Table" && node["aria"]["label"] == "First lines of the file"
+    };
+    nodes.values().any(is_table)
+}
+
+/// The columns of the table of the first lines that stand out, counted as the table counts them.
+fn marked(file: &FileView, cx: &mut VisualTestContext) -> Vec<usize> {
+    let columns = 1..=file.columns.len();
+    columns
+        .filter(|column| cx.debug_bounds(format!("marked-{column}").leak()).is_some())
+        .collect()
+}
+
+#[gpui::test]
+fn the_first_lines_stand_beside_the_steps_and_show_the_column_of_the_row_with_the_focus(
+    cx: &mut TestAppContext,
+) {
+    let (shell, cx) = file_page(cx);
+    cx.simulate_resize(size(px(1280.0), px(800.0)));
+    choose(Some(PathBuf::from(SALES)), cx);
+    at_step(&shell, Step::Columns, cx);
+    let file = file(&shell, cx).unwrap();
+    assert!(cx.debug_bounds("page-side").is_some());
+    assert!(cx.debug_bounds("lines-fold").is_none());
+    assert!(spoken(cx).contains("First lines of the file"));
+    // No row has the focus, so no column stands out.
+    assert_eq!(marked(&file, cx), [] as [usize; 0]);
+
+    go_to("Date", cx);
+    let Some(DateSource::Column { column, .. }) = &file.mapping.date else {
+        panic!("the date of the invented file is one column");
+    };
+    let place = file.columns.iter().position(|view| view.column == *column);
+    // The first column of the table counts the lines.
+    assert_eq!(marked(&file, cx), [place.unwrap() + 1]);
+}
+
+#[gpui::test]
+fn a_small_window_has_the_first_lines_behind_a_row_in_each_step(cx: &mut TestAppContext) {
+    let (shell, cx) = file_page(cx);
+    cx.simulate_resize(size(px(800.0), px(700.0)));
+    choose(Some(PathBuf::from(SALES)), cx);
+    for step in Step::ALL {
+        at_step(&shell, step, cx);
+        assert!(cx.debug_bounds("page-side").is_none());
+        assert!(cx.debug_bounds("lines-fold").is_some(), "{step:?}");
+        assert!(!has_lines(cx), "{step:?}");
+    }
+    press("lines-fold", cx);
+    assert!(has_lines(cx));
+    press("lines-fold", cx);
+    assert!(!has_lines(cx));
+}
+
+#[gpui::test]
+fn a_small_window_shows_the_first_lines_with_the_choices_about_the_reading(
+    cx: &mut TestAppContext,
+) {
+    let (shell, cx) = file_page(cx);
+    cx.simulate_resize(size(px(800.0), px(700.0)));
+    choose(Some(PathBuf::from(SALES)), cx);
+    at_reading(&shell, cx);
+    assert!(has_lines(cx));
+}
+
+#[gpui::test]
+fn a_step_opens_at_its_top_and_takes_the_focus_of_the_button(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = file_page(cx);
+    choose(Some(written(&folder, "sales.csv", OLD)), cx);
+    at_step(&shell, Step::Columns, cx);
+    let scroll = shell.read_with(cx, |shell, _| shell.route.scroll().clone());
+    scroll.set_offset(point(px(0.0), px(-60.0)));
+    press("next", cx);
+    assert_eq!(step(&shell, cx), Step::Rows);
+    assert_eq!(scroll.offset().y, px(0.0));
+    assert_eq!(focused(cx), "Rows");
+    press("step-before", cx);
+    assert_eq!(focused(cx), "Columns");
+}
+
+#[gpui::test]
+fn every_step_of_a_file_says_that_no_number_leaves_before_the_approval(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = file_page(cx);
+    choose(Some(written(&folder, "sales.csv", OLD)), cx);
+    for step in Step::ALL {
+        at_step(&shell, step, cx);
+        let page = spoken(cx);
+        assert!(page.contains(BEFORE_APPROVAL), "{step:?}: {page}");
+    }
 }

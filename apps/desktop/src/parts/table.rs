@@ -94,6 +94,8 @@ struct State {
     /// The next frame has to show the cell.
     reveals: bool,
     scroll: ScrollHandle,
+    /// The columns that stood out when the table moved to show them.
+    marked: Vec<usize>,
 }
 
 impl State {
@@ -201,6 +203,8 @@ pub struct Table {
     rows: Vec<Vec<Cell>>,
     kind: Kind,
     strong: Option<usize>,
+    marked: Vec<usize>,
+    has_name: bool,
 }
 
 impl Table {
@@ -222,6 +226,8 @@ impl Table {
             rows,
             kind: Kind::Numbers,
             strong: None,
+            marked: Vec::new(),
+            has_name: true,
         }
     }
 
@@ -241,6 +247,25 @@ impl Table {
     pub fn strong(mut self, row: Option<usize>) -> Self {
         self.strong = row;
         self
+    }
+
+    /// Some columns stand out, such as the ones that the row with the focus uses. The table moves sideways to show the first of them when they change.
+    pub fn marked(mut self, columns: Vec<usize>) -> Self {
+        self.marked = columns;
+        self
+    }
+
+    /// The name is not above the table, because a heading right above it says the same. A screen reader still says it.
+    pub fn below_its_name(mut self) -> Self {
+        self.has_name = false;
+        self
+    }
+
+    /// How many cells have a number of the own organization.
+    #[cfg(test)]
+    pub fn own_cells(&self) -> usize {
+        let cells = self.rows.iter().flatten();
+        cells.filter(|cell| cell.is_own).count()
     }
 
     /// The size of the text of the cells.
@@ -292,7 +317,7 @@ impl Table {
             Kind::Texts => u(TEXT).to_pixels(rem),
         };
         let count = self.heads.len();
-        (0..count)
+        let mut widths: Vec<_> = (0..count)
             .map(|column| {
                 // A short line of a file, such as a title above the table, does not make a column wide. Its last text has the rest of the table.
                 let counts = |row: &&Vec<Pixels>| {
@@ -303,7 +328,31 @@ impl Table {
                 let widest = widths.fold(px(0.0), |widest, width| widest.max(*width));
                 widest.min(limit) + sides
             })
+            .collect();
+        for (column, note) in self.notes(window) {
+            fit(&mut widths, column, note + sides);
+        }
+        widths
+    }
+
+    /// The column where each text in place of the numbers begins, and the width that it needs.
+    fn notes(&self, window: &Window) -> Vec<(usize, Pixels)> {
+        let mut style = window.text_style();
+        style.font_size = t(NOTE).into();
+        let rows = self.rows.iter().map(|row| row.iter().enumerate());
+        let notes = rows.flatten().filter(|(_, cell)| cell.is_note);
+        notes
+            .map(|(column, cell)| (column, shape(&cell.text, &style, window).width.ceil()))
             .collect()
+    }
+}
+
+/// Makes the last column wider when a text from this column to the end of the table has too little room.
+fn fit(widths: &mut [Pixels], column: usize, needed: Pixels) {
+    let room = widths.iter().skip(column).copied();
+    let room = room.fold(px(0.0), |sum, width| sum + width);
+    if let Some(last) = widths.last_mut() {
+        *last += (needed - room).max(px(0.0));
     }
 }
 
@@ -330,6 +379,24 @@ impl RenderOnce for Table {
                 state.scroll.clone(),
             )
         };
+        let first_marked = self.marked.first().filter(|column| **column < count);
+        if state.read(cx).marked != self.marked {
+            let place = first_marked.map(|column| columns.place(*column, count));
+            let marked = self.marked.clone();
+            state.update(cx, |state, cx| {
+                if state.scroll.bounds().size.width > px(0.0) {
+                    if let Some(place) = &place {
+                        state.show(place);
+                    }
+                    state.marked = marked;
+                } else if place.is_none() {
+                    state.marked = marked;
+                } else {
+                    // Before the first frame nobody knows the width of the table, so the next frame shows the column.
+                    cx.notify();
+                }
+            });
+        }
         let seen = columns.seen(&scroll, window);
         let is_seen = |place: &Range<Pixels>| place.end > seen.start && place.start < seen.end;
         // An empty place stands for the columns that the window does not show.
@@ -361,6 +428,11 @@ impl RenderOnce for Table {
                         .aria_column_index(column)
                         .note()
                         .text_color(colors.text_2)
+                        .when(self.marked.contains(&column), |head| {
+                            head.text_color(colors.text)
+                                .bg(colors.selection)
+                                .debug_selector(move || format!("marked-{column}"))
+                        })
                         .child(head.clone())
                 })
             })
@@ -397,6 +469,9 @@ impl RenderOnce for Table {
                         // It has the rest of the line, whose end can be out of sight.
                         .when(is_note, |area| area.justify_start().text_left());
                     let is_chosen = chosen == Some((row, column));
+                    // A short line of a file, such as a title, is in no column.
+                    let is_marked = covers == 1 && self.marked.contains(&column);
+                    let area = area.when(is_marked, |area| area.bg(colors.selection));
                     let room = (at.end - at.start - sides).min(limit);
                     let is_cut = kind == Kind::Texts && text_widths[row + 1][column] > room;
                     let cell = text_of(area, cell, kind, column, cx)
@@ -511,18 +586,20 @@ impl RenderOnce for Table {
             .w_full()
             .min_w_0()
             .body()
+            // Without the name, the line is below the table, so the news of a copy do not move the table.
+            .when(!self.has_name, |table| table.flex_col_reverse())
             .child(
                 div()
                     .flex()
                     .items_baseline()
+                    // The name starts where the lines of the table and the texts of the page start.
                     .gap(u(12.0))
-                    .px(u(SIDE))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(self.name),
+                            .children(self.has_name.then_some(self.name)),
                     )
                     .child(
                         news((self.id.clone(), "copied"), copied_news)
@@ -638,6 +715,15 @@ mod tests {
         assert_eq!(go(Step::Right), Some((2, 1)));
         assert_eq!(go(Step::Right), Some((2, 2)));
         assert_eq!(go(Step::Right), Some((2, 2)));
+    }
+
+    #[test]
+    fn a_text_in_place_of_the_numbers_has_room() {
+        let mut widths = [80.0, 40.0, 50.0].map(px);
+        fit(&mut widths, 1, px(70.0));
+        assert_eq!(widths, [80.0, 40.0, 50.0].map(px), "it fits");
+        fit(&mut widths, 1, px(120.0));
+        assert_eq!(widths, [80.0, 40.0, 80.0].map(px));
     }
 
     #[test]

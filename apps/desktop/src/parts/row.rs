@@ -1,16 +1,19 @@
 //! A line of a list that opens its page.
 
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, Role,
-    SharedString, Window, div, prelude::*,
+    AnyElement, App, ClickEvent, Div, ElementId, FocusHandle, FontWeight, IntoElement,
+    ParentElement, RenderOnce, Role, SharedString, Toggled, Window, div, prelude::*,
 };
 
 use crate::parts::focus::{own_focus, place_of};
+use crate::parts::space::{Space, XS};
 use crate::parts::style::{CONTROL, TextStyles};
 use crate::theme::{theme, u};
 
 /// Space between two lines of a list.
-pub const BETWEEN: f32 = 4.0;
+pub const BETWEEN: Space = XS;
+/// From the edge of a line to its text: the space inside it and its edge.
+const EDGE: f32 = 9.0;
 
 /// What a line does when it is pressed.
 type Press = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
@@ -21,6 +24,8 @@ pub struct Row {
     id: ElementId,
     spoken: SharedString,
     press: Option<Press>,
+    is_chosen: Option<bool>,
+    focus: Option<FocusHandle>,
     content: Vec<AnyElement>,
 }
 
@@ -31,8 +36,22 @@ impl Row {
             id: id.into(),
             spoken: spoken.into(),
             press: None,
+            is_chosen: None,
+            focus: None,
             content: Vec::new(),
         }
+    }
+
+    /// The line is one of a list where a person chooses one, and this says whether it is the chosen one.
+    pub fn chosen(mut self, is_chosen: bool) -> Self {
+        self.is_chosen = Some(is_chosen);
+        self
+    }
+
+    /// The focus of the line, for a page that moves it from one line to another. It has to be a stop of the keyboard.
+    pub fn focus(mut self, focus: &FocusHandle) -> Self {
+        self.focus = Some(focus.clone());
+        self
     }
 
     /// What the line does.
@@ -54,7 +73,8 @@ impl ParentElement for Row {
 impl RenderOnce for Row {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = theme(cx);
-        let focus = own_focus(&self.id, window, cx);
+        let focus = self.focus;
+        let focus = focus.unwrap_or_else(|| own_focus(&self.id, window, cx));
         let selector = self.id.clone();
         div()
             .id(self.id)
@@ -73,6 +93,16 @@ impl RenderOnce for Row {
             .border_color(gpui::transparent_black())
             .body()
             .text_color(colors.text)
+            .when_some(self.is_chosen, |row, is_chosen| {
+                let toggled = if is_chosen {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                };
+                row.aria_toggled(toggled).when(is_chosen, |row| {
+                    row.bg(colors.hover).font_weight(FontWeight::MEDIUM)
+                })
+            })
             .hover(move |style| style.bg(colors.hover))
             .focus_visible(move |style| style.border_color(colors.select))
             .when_some(self.press, |row, press| {
@@ -83,4 +113,9 @@ impl RenderOnce for Row {
             })
             .children(self.content)
     }
+}
+
+/// A list whose texts stand in line with the page. The space of a line is around its text, so the list is wider than the page on both sides.
+pub fn in_line(list: impl IntoElement) -> Div {
+    div().mx(u(-EDGE)).child(list)
 }

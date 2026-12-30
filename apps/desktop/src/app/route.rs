@@ -67,6 +67,8 @@ pub enum View {
     Join,
     /// Creating a group.
     Create,
+    /// Going on from a copy, in an app without data.
+    Restore,
     /// Proposing a study to a group. Without a template, the person chooses one first.
     Propose {
         group: GroupId,
@@ -82,7 +84,9 @@ impl View {
     pub fn area(self) -> Area {
         match self {
             Self::Studies | Self::Study(_) | Self::File(_) => Area::Studies,
-            Self::Groups | Self::Join | Self::Create | Self::Propose { .. } => Area::Groups,
+            Self::Groups | Self::Join | Self::Create | Self::Restore | Self::Propose { .. } => {
+                Area::Groups
+            }
             Self::History | Self::Record(_) => Area::History,
         }
     }

@@ -161,3 +161,25 @@ fn a_name_of_a_file_has_no_character_that_a_system_refuses() {
     assert_eq!(table_name("../..", "Result"), "Result.csv");
     assert_eq!(table_name(&"x".repeat(300), "Result").len(), 84);
 }
+
+/// The mistake: "December 9" for a day of another year.
+#[test]
+fn a_day_has_its_year_only_in_another_year() {
+    let today = day_of(2026, 12, 30);
+    let words = |language, day| near_day_at(language, day, today);
+    assert_eq!(words(En, day_of(2026, 12, 9)), "December 9");
+    assert_eq!(words(Es, day_of(2026, 12, 9)), "9 de diciembre");
+    assert_eq!(words(En, day_of(2025, 12, 31)), "December 31, 2025");
+}
+
+#[test]
+fn a_whole_year_has_the_name_of_the_year() {
+    let words = |first, last| periods(En, parsed(first), parsed(last));
+    assert_eq!(words("2025-01", "2025-12"), "2025");
+    assert_eq!(words("2025-Q1", "2025-Q4"), "2025");
+    assert_eq!(words("2025", "2025"), "2025");
+    assert_eq!(words("2024", "2025"), "2024 to 2025");
+    assert_eq!(words("2025-01", "2025-11"), "January 2025 to November 2025");
+    assert_eq!(words("2024-01", "2025-12"), "January 2024 to December 2025");
+    assert_eq!(words("2025-03", "2025-03"), "March 2025");
+}

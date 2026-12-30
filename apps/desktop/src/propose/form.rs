@@ -1,6 +1,6 @@
 //! What the administrator wrote in the form of a study.
 
-use guild_app::{DraftProblem, Flaw, MeasureDraft, SegmentDraft, Spot, StudyDraft};
+use guild_app::{MeasureDraft, SegmentDraft, StudyDraft};
 use guild_study::{Combine, Period, PeriodUnit, RowUnit};
 
 /// The largest number that counts something, such as days. The core refuses it with a reason, and a larger one is no count at all.
@@ -160,21 +160,6 @@ impl Time {
     }
 }
 
-/// Whether the person sees a problem now. An empty field is a problem only after the person tried to propose the study.
-pub fn shows(problem: &DraftProblem, is_tried: bool) -> bool {
-    is_tried
-        || !matches!(
-            problem,
-            DraftProblem {
-                flaw: Flaw::Text,
-                ..
-            } | DraftProblem {
-                spot: Spot::Segment { .. },
-                flaw: Flaw::Count { .. },
-            }
-        )
-}
-
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
@@ -293,24 +278,5 @@ pub(super) mod tests {
         let mut time = Time::new(period("2025-02"), period("2025-08"));
         assert!(!time.limit(period("2025-05")));
         assert_eq!(time.last, period("2025-08"));
-    }
-
-    #[test]
-    fn an_empty_field_is_a_problem_after_a_try() {
-        let empty = DraftProblem {
-            spot: Spot::Title,
-            flaw: Flaw::Text,
-        };
-        let no_options = DraftProblem {
-            spot: Spot::Segment { segment: 0 },
-            flaw: Flaw::Count { min: 2, max: 60 },
-        };
-        let order = DraftProblem {
-            spot: Spot::Periods,
-            flaw: Flaw::Order,
-        };
-        assert!(!shows(&empty, false) && shows(&empty, true));
-        assert!(!shows(&no_options, false) && shows(&no_options, true));
-        assert!(shows(&order, false));
     }
 }

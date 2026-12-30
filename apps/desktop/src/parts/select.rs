@@ -16,6 +16,7 @@ use crate::parts::labelled::Around;
 use crate::parts::list::{self, Line, Lines, List};
 use crate::parts::options::Choice;
 use crate::parts::style::{CONTROL, SMALL_CONTROL, TextStyles};
+use crate::texts::faults::Said;
 use crate::theme::{theme, u};
 
 /// Width of a small one, which stands at the end of a row of the settings.
@@ -74,8 +75,20 @@ impl<T: Clone + PartialEq + 'static> Select<T> {
         self
     }
 
+    /// The label stands beside the control and has this width, as in a row of a form. In a narrow place the control goes below it.
+    pub fn beside(mut self, label: f32) -> Self {
+        self.around.beside = Some(label);
+        self
+    }
+
+    /// The largest width of the control beside its label, for a short answer.
+    pub fn width(mut self, width: f32) -> Self {
+        self.around.width = Some(width);
+        self
+    }
+
     /// What is wrong with the value.
-    pub fn error(mut self, error: Option<SharedString>) -> Self {
+    pub fn error(mut self, error: Option<Said>) -> Self {
         self.around.error = error;
         self
     }
@@ -170,6 +183,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
                 if is_small {
                     control
                         .w(u(SMALL_WIDTH))
+                        .max_w_full()
                         .h(u(SMALL_CONTROL))
                         .note()
                         .font_weight(FontWeight::MEDIUM)
@@ -207,7 +221,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
         // The list stands beside the control, because the text of the control has another size.
         let control = div()
             .relative()
-            .when(is_small, |area| area.flex_none())
+            .when(is_small, |area| area.flex_shrink(1.0).min_w_0())
             .child(control)
             .children(popup);
         if is_small {

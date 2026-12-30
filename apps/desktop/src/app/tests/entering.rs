@@ -2,13 +2,16 @@
 
 use std::path::PathBuf;
 
-use guild_app::{App as Guild, KeyPlace, NewGroup, Options};
+use guild_app::{App as Guild, KeyPlace, Language, NewGroup, Options};
 use guild_lab::town::{CODE, Town};
 
+use super::findings::{focused, tree};
 use super::*;
 use crate::scenes::{COPY_KEY, INVITATION};
 use crate::testing::until;
+use crate::texts::faults;
 
+const INVITE: &str = "Invite an organization";
 /// Longer than the pause after a change.
 const PAUSE: Duration = Duration::from_millis(300);
 
@@ -18,6 +21,16 @@ fn groups_of(shell: &Entity<Shell>, cx: &VisualTestContext) -> Vec<String> {
         let groups = overview.into_iter().flat_map(|overview| &overview.groups);
         groups.map(|group| group.name.clone()).collect()
     })
+}
+
+/// Whether the button "Join" does something now.
+fn can_join(cx: &mut VisualTestContext) -> bool {
+    let tree: serde_json::Value = serde_json::from_str(&spoken(cx)).unwrap();
+    let nodes = tree["nodes"].as_object().unwrap();
+    let join = nodes.values().find(|node| node["aria"]["label"] == "Join");
+    let join = &join.expect("the way in is always in sight")["aria"];
+    let actions = join["on_action"].as_array().into_iter().flatten();
+    actions.into_iter().any(|action| action == "Click")
 }
 
 /// Opens the page for a new group and writes its name.
@@ -30,10 +43,9 @@ fn name_group(shell: &Entity<Shell>, name: &str, cx: &mut VisualTestContext) {
 #[gpui::test]
 fn a_person_sees_the_group_before_joining_it(cx: &mut TestAppContext) {
     let (shell, cx) = example(Start::Empty, cx);
-    let form = shell.update_in(cx, Shell::join_form);
-    form.update_in(cx, |form, window, cx| form.focus(window, cx));
+    // The field has the focus from the start.
     paste(&format!("  {INVITATION}\n"), cx);
-    assert!(cx.debug_bounds("join").is_none());
+    assert!(!can_join(cx));
     cx.executor().advance_clock(PAUSE);
     cx.run_until_parked();
     let page = spoken(cx);
@@ -41,7 +53,8 @@ fn a_person_sees_the_group_before_joining_it(cx: &mut TestAppContext) {
     assert_eq!(groups_of(&shell, cx), Vec::<String>::new());
     press("join", cx);
     assert_eq!(groups_of(&shell, cx), ["Hoteles de la costa"]);
-    assert_eq!(view_of(&shell, cx), View::Groups);
+    // The next thing for a member is a study.
+    assert_eq!(view_of(&shell, cx), View::Studies);
     shell.read_with(cx, |shell, _| assert!(shell.forms.join.is_none()));
 }
 
@@ -56,7 +69,7 @@ fn attack_the_join_field_with_a_very_long_text(cx: &mut TestAppContext) {
     form.read_with(cx, |form, cx| assert_eq!(form.kept(cx), JOIN_ROOM));
     cx.executor().advance_clock(PAUSE);
     cx.run_until_parked();
-    assert!(cx.debug_bounds("join").is_none());
+    assert!(!can_join(cx));
 }
 
 #[gpui::test]
@@ -67,12 +80,12 @@ fn another_text_takes_the_old_answer_away(cx: &mut TestAppContext) {
     paste(INVITATION, cx);
     cx.executor().advance_clock(PAUSE);
     cx.run_until_parked();
-    assert!(cx.debug_bounds("join").is_some());
+    assert!(can_join(cx));
     paste("x", cx);
-    assert!(cx.debug_bounds("join").is_none());
+    assert!(!can_join(cx));
     cx.executor().advance_clock(PAUSE);
     cx.run_until_parked();
-    assert!(cx.debug_bounds("join").is_none());
+    assert!(!can_join(cx));
     let page = spoken(cx);
     assert!(page.contains("The invitation is not complete"), "{page}");
 }
@@ -92,7 +105,9 @@ fn enter_creates_a_group_only_when_it_is_complete(cx: &mut TestAppContext) {
     paste("https://norte.example/", cx);
     press_keys("enter", cx);
     assert_eq!(groups_of(&shell, cx), ["Red del norte"]);
+    // The next thing for an administrator is to invite.
     assert_eq!(view_of(&shell, cx), View::Groups);
+    assert_eq!(focused(cx), INVITE);
 }
 
 #[gpui::test]
@@ -140,12 +155,33 @@ fn a_copy_takes_the_place_of_lost_data(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_key_of_a_copy_does_not_wait_for_the_person(cx: &mut TestAppContext) {
     let (shell, cx) = example(Start::Empty, cx);
+    press("open-restore", cx);
+    assert_eq!(view_of(&shell, cx), View::Restore);
     choose(Some("/one.guildcopy"), cx);
     paste(COPY_KEY, cx);
     press_keys("alt-3", cx);
     shell.read_with(cx, |shell, _| assert!(shell.forms.restore.is_none()));
-    press_keys("alt-1", cx);
+    press_keys("alt-left", cx);
+    assert_eq!(view_of(&shell, cx), View::Restore);
     assert!(cx.debug_bounds("restore").is_none());
+}
+
+#[gpui::test]
+fn a_person_without_an_invitation_goes_on_from_a_copy(cx: &mut TestAppContext) {
+    let (shell, cx) = example(Start::Empty, cx);
+    press("open-restore", cx);
+    choose(Some("/one.guildcopy"), cx);
+    paste(COPY_KEY, cx);
+    press_keys("enter", cx);
+    assert_eq!(groups_of(&shell, cx).len(), 2);
+    assert_eq!(view_of(&shell, cx), View::Studies);
+    // Nothing leads back to a copy, which would take the place of data that works.
+    press_keys("alt-left", cx);
+    assert_ne!(view_of(&shell, cx), View::Restore);
+    shell.update(cx, |shell, cx| shell.open(View::Restore, cx));
+    cx.run_until_parked();
+    assert_eq!(view_of(&shell, cx), View::Studies);
+    assert!(cx.debug_bounds("choose-copy").is_none());
 }
 
 #[gpui::test]
@@ -199,8 +235,9 @@ fn a_real_server_gives_a_group_and_accepts_an_invitation(cx: &mut TestAppContext
     assert_eq!(groups_of(&shell, cx), Vec::<String>::new());
     press("join", cx);
     until(cx, |cx| {
-        shell.read_with(cx, |shell, _| shell.route.view() == View::Groups)
+        shell.read_with(cx, |shell, _| shell.forms.join.is_none())
     });
+    assert_eq!(view_of(&shell, cx), View::Studies);
     name_group(&shell, "Red del norte", cx);
     go_to("Address of the server", cx);
     paste(&town.address, cx);
@@ -214,4 +251,42 @@ fn a_real_server_gives_a_group_and_accepts_an_invitation(cx: &mut TestAppContext
         })
     });
     engine.close();
+}
+
+#[gpui::test]
+fn each_fault_of_the_start_has_one_layout(cx: &mut TestAppContext) {
+    let faults = [
+        Fault::Broken,
+        Fault::AlreadyOpen,
+        Fault::Folder,
+        Fault::Keyring,
+        Fault::KeyMissing,
+        Fault::WrongKey,
+        Fault::Storage,
+        Fault::DamagedData,
+        Fault::OtherVersion,
+        Fault::Setup,
+    ];
+    for fault in faults {
+        let mut cx = cx.new_app();
+        let (_, cx) = example(Start::Fault(fault.clone()), &mut cx);
+        let said = faults::fault(Language::En, &fault);
+        let page = spoken(cx);
+        let title = faults::title(Language::En, &fault);
+        assert!(page.contains(title), "{fault:?}: {page}");
+        let to_do = said.to_do.expect("each fault of the start says what to do");
+        assert!(page.contains(&*to_do), "{fault:?}: {page}");
+        assert!(cx.debug_bounds("try-again").is_some(), "{fault:?}");
+        let Some(cause) = said.cause else { continue };
+        // The row says its cause before it is open, and opens it for the eyes.
+        assert!(page.contains(cause.words()), "{fault:?}: {page}");
+        for is_open in [false, true] {
+            let tree = tree(cx);
+            let mut nodes = tree["nodes"].as_object().unwrap().values();
+            let row = nodes
+                .find(|node| node["aria"]["label"] == "Why" && node["aria"]["role"] == "Button");
+            assert_eq!(row.unwrap()["aria"]["expanded"], is_open, "{fault:?}");
+            press("cause", cx);
+        }
+    }
 }
