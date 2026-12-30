@@ -12,6 +12,7 @@ use tokio::sync::oneshot;
 
 use super::findings::{answer, tree};
 use super::*;
+use crate::file::Step;
 use crate::testing::until_within;
 use crate::texts::{common, file, groups, history, propose, result, study};
 
@@ -138,26 +139,35 @@ fn write(field: &str, text: &str, cx: &mut VisualTestContext) {
 
 /// Connects the file of the person, confirms what the app found, and approves.
 fn take_part(others: &Others, cx: &mut VisualTestContext) {
-    use_button(file::open(EN), ARRIVAL, cx);
+    use_button(study::connect(EN), ARRIVAL, cx);
     assert!(cx.did_prompt_for_paths());
     let path = others.file.clone();
     cx.simulate_path_prompt_response(|_| Some(vec![path]));
-    wait_for(file::next(EN), ARRIVAL, cx);
-    // Two requests of one day can take the same time.
-    for question in [file::confirm(EN), file::keep(EN)] {
-        let count = |cx: &mut VisualTestContext| {
-            names(Some("Button"), cx)
-                .iter()
-                .filter(|name| *name == question)
-                .count()
-        };
-        loop {
-            let open = count(cx);
-            if open == 0 {
-                break;
+    // The bar of the steps comes with the file.
+    wait(ARRIVAL, cx, |cx| {
+        let buttons = names(Some("Button"), cx);
+        let mut ways = Step::ALL.map(|step| file::next_step(EN, step).to_string());
+        ways[0] = file::next(EN).to_string();
+        buttons.iter().any(|name| ways.contains(name))
+    });
+    for step in [Step::Columns, Step::Rows] {
+        use_button(file::steps(EN, step), ARRIVAL, cx);
+        // Two requests of one day can take the same time.
+        for question in [file::confirm(EN), file::keep(EN)] {
+            let count = |cx: &mut VisualTestContext| {
+                names(Some("Button"), cx)
+                    .iter()
+                    .filter(|name| *name == question)
+                    .count()
+            };
+            loop {
+                let open = count(cx);
+                if open == 0 {
+                    break;
+                }
+                answer(question, cx);
+                wait(ARRIVAL, cx, |cx| count(cx) < open);
             }
-            answer(question, cx);
-            wait(ARRIVAL, cx, |cx| count(cx) < open);
         }
     }
     use_button(file::next(EN), ARRIVAL, cx);

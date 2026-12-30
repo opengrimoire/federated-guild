@@ -15,7 +15,7 @@ use crate::parts::drop::takes_files;
 use crate::parts::page::{Page, above_with, scroll_with};
 use crate::parts::scroll::Scroll;
 use crate::propose::templates;
-use crate::texts::{file as file_texts, groups as group_texts, language, propose as propose_texts};
+use crate::texts::{groups as group_texts, language, propose as propose_texts};
 use crate::theme::theme;
 use crate::work::Loaded;
 
@@ -78,8 +78,8 @@ impl Shell {
             ..
         } = &self.forms;
         if let Some((_, file)) = &self.forms.file {
-            let page = Page::new(file.clone()).back();
-            return page.title(file_texts::title(language)).into_any_element();
+            // The page of a file has its own frame, because it has a bar with its steps.
+            return file.clone().into_any_element();
         }
         let question = |study: &ProposalId| {
             let known = overview.studies.iter().find(|known| known.id == *study);

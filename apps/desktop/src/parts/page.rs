@@ -5,14 +5,16 @@
 use std::rc::Rc;
 
 use gpui::{
-    Action, AnyElement, App, Div, Global, IntoElement, ParentElement, Pixels, RenderOnce,
-    ScrollHandle, SharedString, Stateful, Text, Window, div, point, prelude::*, px,
+    Action, AnyElement, App, ClickEvent, Div, ElementId, Global, IntoElement, ParentElement,
+    Pixels, RenderOnce, Role, ScrollHandle, SharedString, Stateful, Text, Window, div, point,
+    prelude::*, px,
 };
 
 use crate::app::keys::Back;
 use crate::assets::Icon;
 use crate::parts::beside::Beside;
 use crate::parts::button::{Button, Look, at_edge};
+use crate::parts::focus::{own_focus, place_of};
 use crate::parts::frame::usual_width;
 use crate::parts::heading::{question, small, title};
 use crate::parts::news::news;
@@ -116,6 +118,45 @@ pub struct Actions {
     main: Option<AnyElement>,
     quiet: Vec<AnyElement>,
     reason: Option<SharedString>,
+    press: Option<Press>,
+}
+
+/// What a press on the line of a bar does.
+type Press = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+/// The line of a bar as a button, for a line that leads to what it names.
+#[derive(IntoElement)]
+struct Pressed {
+    text: SharedString,
+    press: Press,
+}
+
+impl RenderOnce for Pressed {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = theme(cx);
+        let id = ElementId::from("page-line-press");
+        let focus = own_focus(&id, window, cx);
+        let press = self.press;
+        div()
+            .id(id)
+            .role(Role::Button)
+            .aria_label(self.text.clone())
+            .track_focus(&focus)
+            .relative()
+            .min_w_0()
+            .child(place_of(&focus))
+            .cursor_pointer()
+            // The line of the focus takes no room from the text.
+            .px(XS)
+            .mx(u(-XS.pixels() - 1.0))
+            .rounded(u(6.0))
+            .border_1()
+            .border_color(gpui::transparent_black())
+            .hover(move |style| style.bg(colors.hover))
+            .focus_visible(move |style| style.border_color(colors.select))
+            .on_click(move |event, window, cx| press(event, window, cx))
+            .child(news("page-line", Some(self.text)).debug_selector(|| "page-line".into()))
+    }
 }
 
 impl Actions {
@@ -132,6 +173,12 @@ impl Actions {
     /// One line that says what happens or what is missing. A screen reader says its changes.
     pub fn line(mut self, text: impl Into<SharedString>) -> Self {
         self.line = Some(text.into());
+        self
+    }
+
+    /// Makes the line a button. A line without a text has nothing to press.
+    pub fn on_line(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.press = Some(Rc::new(press));
         self
     }
 
@@ -170,21 +217,25 @@ impl Actions {
     }
 
     /// The marker and the line, side by side. The line is there without a text too, because a screen reader only says changes of what it knows.
-    fn text(marker: Option<AnyElement>, text: Option<SharedString>) -> Div {
-        line(S).flex_wrap().items_start().children(marker).child(
-            news("page-line", text)
-                .debug_selector(|| "page-line".into())
-                .flex_1()
-                // A line with less room than this goes under the marker.
-                .min_w(u(LINE)),
-        )
+    fn text(marker: Option<AnyElement>, text: Option<SharedString>, press: Option<Press>) -> Div {
+        let text = match (press, text) {
+            (Some(press), Some(text)) => div().flex().child(Pressed { text, press }),
+            (_, text) => div().child(news("page-line", text).debug_selector(|| "page-line".into())),
+        };
+        // A line with less room than this goes under the marker.
+        let text = text.flex_1().min_w(u(LINE));
+        line(S)
+            .flex_wrap()
+            .items_start()
+            .children(marker)
+            .child(text)
     }
 
     /// The bar at the bottom of a page, as wide as the content above it.
     fn bar(self, layout: Layout, width: f32, cx: &App) -> Stateful<Div> {
         let reason = self.reason.map(|text| Self::why(text, cx));
         let text = stack(XS)
-            .child(Self::text(self.marker, self.line))
+            .child(Self::text(self.marker, self.line, self.press))
             .children(reason);
         let text = beside_buttons(text);
         let buttons = beside_text(line(S))
@@ -247,6 +298,7 @@ impl Side {
             main,
             quiet,
             reason,
+            press,
         } = self.actions;
         let has_text = marker.is_some() || text.is_some();
         let has_buttons = main.is_some() || !quiet.is_empty() || reason.is_some();
@@ -260,7 +312,7 @@ impl Side {
         });
         stack(M)
             .children(self.name.map(small))
-            .children(has_text.then(|| Actions::text(marker, text).flex_col()))
+            .children(has_text.then(|| Actions::text(marker, text, press).flex_col()))
             .children(self.rest)
             .children(buttons)
     }

@@ -41,7 +41,7 @@ pub enum Place {
 }
 
 impl Place {
-    /// Every place of the page of a study, from the top.
+    /// Every place of the page of a study, in the order of the steps and from the top of each one.
     pub fn all(study: &Study) -> Vec<Self> {
         let fields = study
             .fields
@@ -49,11 +49,11 @@ impl Place {
             .map(|field| Self::Field(field.id.clone()));
         let lists = study.segments.iter();
         let lists = lists.map(|list| Self::Segment(list.id.clone()));
-        [Self::Date]
+        [Self::Reading, Self::Date]
             .into_iter()
             .chain(fields)
             .chain(lists)
-            .chain([Self::Rows, Self::Reading])
+            .chain([Self::Rows])
             .collect()
     }
 

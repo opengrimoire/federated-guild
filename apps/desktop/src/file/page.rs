@@ -1,6 +1,7 @@
 //! The file that a person connects, the choices about it, and the answers of the core.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::mem;
 
 use gpui::{
     App, Context, Div, EventEmitter, ExternalPaths, FocusHandle, FontWeight, IntoElement,
@@ -16,17 +17,18 @@ use super::number::FactorField;
 use super::reading::reading;
 use super::rows::rows;
 use super::sources::sources;
-use super::steps::Way;
+use super::steps::{Step, Way};
 use crate::parts::button::{Button, Look};
 use crate::parts::cut::cut;
 use crate::parts::doing::Doing;
 use crate::parts::focus::reveal;
 use crate::parts::heading::section;
 use crate::parts::late::Late;
-use crate::parts::news::news;
+use crate::parts::page::{Actions, Page};
 use crate::parts::problem::problem;
 use crate::parts::said::said;
-use crate::parts::space::{L, M, S, XXL};
+use crate::parts::space::{L, M, S, XL, line, stack};
+use crate::parts::steps::Steps;
 use crate::parts::style::TextStyles;
 use crate::texts::{common, faults, file, language};
 use crate::theme::theme;
@@ -81,6 +83,8 @@ pub struct FilePage {
     leaving: Option<(Of, String)>,
     /// The step that the person sees, and the open questions of each step.
     way: Way,
+    /// The first finding that waits for the person gets the focus when the page is drawn again.
+    seeks: bool,
 }
 
 impl Choice {
@@ -118,6 +122,7 @@ impl FilePage {
             lists: Lists::default(),
             leaving: None,
             way: Way::default(),
+            seeks: false,
         };
         page.load(window, cx);
         page.ask(window, cx);
@@ -319,7 +324,7 @@ impl FilePage {
     }
 
     /// Goes on to the decision, or to the first finding that waits for the person.
-    pub fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn next(&mut self, cx: &mut Context<Self>) {
         // The choices that wait can change what is open.
         self.goes_on = self.is_answering || !self.choices.is_empty();
         // The page still shows the file before, and nobody saw the new one.
@@ -332,8 +337,7 @@ impl FilePage {
         if file.is_ready {
             cx.emit(Connected);
         } else if file.findings.iter().any(is_open) {
-            window.focus(&self.open, cx);
-            reveal(cx);
+            self.seek(cx);
         }
     }
 
@@ -349,7 +353,6 @@ impl FilePage {
             .id(id)
             .role(Role::Group)
             .aria_label(name)
-            .mt(XXL)
             .when_some(self.places.get(place), |part, focus| {
                 part.track_focus(focus)
             })
@@ -432,7 +435,7 @@ impl FilePage {
         }
         self.send(window, cx);
         if self.goes_on {
-            self.next(window, cx);
+            self.next(cx);
         }
     }
 
@@ -454,11 +457,32 @@ impl FilePage {
     }
 }
 
-impl Render for FilePage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl FilePage {
+    /// The person goes to a step.
+    pub fn go(&mut self, step: Step, cx: &mut Context<Self>) {
+        self.way.go(step);
+        cx.notify();
+    }
+
+    /// The step that the person sees.
+    pub fn step(&self) -> Step {
+        self.way.now()
+    }
+
+    /// Goes to the first finding that waits for the person, in whichever step it is.
+    pub fn seek(&mut self, cx: &mut Context<Self>) {
+        let Some(step) = self.way.asks() else {
+            return;
+        };
+        self.way.go(step);
+        // The finding gets the focus when its step is drawn.
+        self.seeks = true;
+        cx.notify();
+    }
+
+    /// The file that the person chose, with the button for another one. Without a file it says which files the app reads.
+    fn chosen_file(&self, cx: &Context<Self>) -> Div {
         let language = language(cx);
-        let colors = theme(cx);
-        let is_known = !matches!(self.file, Loaded::Waiting);
         let file = self.file();
         let label = if file.is_some() {
             file::other(language)
@@ -479,11 +503,8 @@ impl Render for FilePage {
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(cut("file-name", file.name.clone()))
         });
-        let top = div()
-            .flex()
+        let top = line(L)
             .flex_wrap()
-            .items_center()
-            .gap_x(L)
             .gap_y(S)
             .min_w_0()
             .children(name)
@@ -491,62 +512,114 @@ impl Render for FilePage {
         let hint = file.is_none().then(|| {
             div()
                 .note()
-                .text_color(colors.text_2)
+                .text_color(theme(cx).text_2)
                 .child(said(file::kinds(language).in_sight()))
                 .child(said(file::drop(language)))
         });
-        let trouble = self.trouble(cx).map(|text| problem(text, cx));
+        stack(M).child(top).children(hint)
+    }
+
+    /// The bar of the page: how many answers the app needs, and the way to the steps beside this one.
+    fn bar(&self, file: &FileView, cx: &Context<Self>) -> Actions {
+        let language = language(cx);
+        let now = self.way.now();
+        let open = self.way.open();
+        let actions = Actions::new();
+        let actions = if open > 0 {
+            actions
+                .line(file::missing(language, open))
+                .on_line(cx.listener(|page, _, _, cx| page.seek(cx)))
+        } else if file.is_ready {
+            actions.line(file::complete(language))
+        } else {
+            actions
+        };
+        let actions = match now.before() {
+            Some(step) => {
+                let go = cx.listener(move |page, _, _, cx| page.go(step, cx));
+                let back = Button::new("step-before", file::back_to(language, step));
+                actions.quiet(back.look(Look::Quiet).on_press(go))
+            }
+            None => actions,
+        };
+        let next = match now.next() {
+            Some(step) => Button::new("next", file::next_step(language, step))
+                .on_press(cx.listener(move |page, _, _, cx| page.go(step, cx))),
+            None => Button::new("next", file::next(language))
+                .disabled(!file.is_ready)
+                .on_press(cx.listener(|page, _, _, cx| page.next(cx))),
+        };
+        actions.main(next.look(Look::Main))
+    }
+}
+
+impl Render for FilePage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let language = language(cx);
+        if mem::take(&mut self.seeks) {
+            window.focus(&self.open, cx);
+            reveal(cx);
+        }
+        let frame = |main: Div| Page::new(main).back().title(file::title(language));
+        if matches!(self.file, Loaded::Waiting) {
+            return frame(div().child(Late::new("file", common::loading(language)).in_line()));
+        }
+        let this = cx.entity();
+        let now = self.way.now();
+        let file = self.file();
         let asked = file.zip(self.asked.ready());
-        let content = asked.map(|(file, asked)| {
-            let this = cx.entity();
-            let found = Found::new(file, &asked.content);
-            let columns = Columns::new(file, language);
-            let sources = sources(&found, &columns, self, &this, window, cx);
-            let read = found.show(&Place::Reading, self, &this, cx);
-            let open = found.open();
-            let missing = (open > 0).then(|| file::missing(language, open).into());
-            let next = Button::new("next", file::next(language))
-                .look(Look::Main)
-                .on_press(cx.listener(|page, _, window, cx| page.next(window, cx)));
-            let end = div()
-                .mt(XXL)
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap_x(L)
-                .gap_y(S)
-                .child(next)
-                .child(news("missing", missing).text_color(colors.text_2));
-            div()
-                .mt(L)
-                .child(section(file::connection(language), cx))
-                .child(sources)
-                .child(rows(file, &found, &columns, self, &this, cx))
-                .child(
-                    self.part("reading", file::reading(language), &Place::Reading, cx)
-                        .children(read.map(|read| read.mb(L)))
-                        .child(reading(file, &this, cx)),
-                )
-                .child(end)
-        });
-        // The study can come after the file.
-        let is_late = file.is_some() && matches!(self.asked, Loaded::Waiting);
-        let late = is_late.then(|| Late::new("asked", common::loading(language)).in_line());
-        div()
-            .flex()
-            .flex_col()
-            .gap(M)
-            .body()
-            .map(|page| {
-                if is_known {
-                    page.child(top).children(hint)
-                } else {
-                    page.child(Late::new("file", common::loading(language)).in_line())
-                }
+        let names = Step::ALL.map(|step| file::steps(language, step));
+        let steps = Steps::new("file-steps", names, now.number());
+        // Without a file the other steps have nothing.
+        let steps = if asked.is_some() {
+            let page = cx.weak_entity();
+            steps.on_go(move |at, _, cx| {
+                let Some(step) = Step::at(at) else {
+                    return;
+                };
+                // The page is there, because the person pressed a step of it.
+                let _ = page.update(cx, |page, cx| page.go(step, cx));
             })
-            .children(trouble)
-            .children(late)
-            .children(content)
+        } else {
+            steps
+        };
+        let trouble = self.trouble(cx).map(|text| problem(text, cx));
+        let step = match (asked, now) {
+            (Some((file, asked)), Step::Columns) => {
+                let found = Found::new(file, &asked.content);
+                let columns = Columns::new(file, language);
+                sources(&found, &columns, self, &this, window, cx).into_any_element()
+            }
+            (Some((file, asked)), Step::Rows) => {
+                let found = Found::new(file, &asked.content);
+                let columns = Columns::new(file, language);
+                rows(file, &found, &columns, self, &this, cx).into_any_element()
+            }
+            (asked, _) => {
+                let read = asked.map(|(file, asked)| {
+                    let found = Found::new(file, &asked.content);
+                    let findings = found.show(&Place::Reading, self, &this, cx);
+                    self.part("reading", file::reading(language), &Place::Reading, cx)
+                        .children(findings.map(|findings| findings.mb(L)))
+                        .child(reading(file, &this, cx))
+                });
+                // The study can come after the file.
+                let is_late = file.is_some() && matches!(self.asked, Loaded::Waiting);
+                let late = is_late.then(|| Late::new("asked", common::loading(language)).in_line());
+                stack(XL)
+                    .child(self.chosen_file(cx))
+                    .children(late)
+                    .children(read)
+                    .into_any_element()
+            }
+        };
+        let bar = file.map(|file| self.bar(file, cx));
+        let main = stack(XL).body().child(steps).children(trouble).child(step);
+        let page = frame(main);
+        match bar {
+            Some(bar) => page.bar(bar),
+            None => page,
+        }
     }
 }
 
@@ -560,7 +633,6 @@ mod tests {
     use crate::file::date::source_column;
     use crate::file::findings::about_table;
     use crate::file::number::{column_of, number_column};
-    use crate::file::steps::Step;
     use crate::scenes::{Example, MARKET, PICTURE, SALES, SHOP, Start};
     use crate::testing::dress;
 

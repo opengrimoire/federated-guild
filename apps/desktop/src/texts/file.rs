@@ -4,6 +4,7 @@ use guild_app::ColumnView;
 use guild_data::{ColumnRef, DateOrder, Delimiter, Encoding, Mark};
 
 use super::{Language, texts};
+use crate::file::Step;
 use crate::format::count;
 
 texts! {
@@ -42,7 +43,6 @@ texts! {
     line: label "Line", "Línea";
     unnamed(number): label "Column {number}", "Columna {number}";
     repeated(name, number): given "{name} ({number})", "{name} ({number})";
-    connection: title "What the study asks", "Lo que pide el estudio";
     choose_column: label "Choose a column", "Elige una columna";
     date: label "Date", "Fecha";
     parts: label "Year and month in separate columns", "Año y mes en columnas separadas";
@@ -113,6 +113,24 @@ texts! {
         "La aplicación necesita 1 respuesta sobre tu archivo",
         "La aplicación necesita {count} respuestas sobre tu archivo";
     next: button "Go on to the decision", "Continuar a la decisión";
+    complete: line
+        "The app has every answer that it needs",
+        "La aplicación tiene todas las respuestas que necesita";
+    steps[Step]: label {
+        File: "File", "Archivo";
+        Columns: "Columns", "Columnas";
+        Rows: "Rows", "Filas";
+    }
+    next_step[Step]: button {
+        File: "Next: file", "Siguiente: archivo";
+        Columns: "Next: columns", "Siguiente: columnas";
+        Rows: "Next: rows", "Siguiente: filas";
+    }
+    back_to[Step]: button {
+        File: "Back to the file", "Volver al archivo";
+        Columns: "Back to the columns", "Volver a las columnas";
+        Rows: "Back to the rows", "Volver a las filas";
+    }
 }
 
 /// The name of a column as a person finds it in the file.

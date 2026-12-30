@@ -14,3 +14,4 @@ mod sources;
 mod steps;
 
 pub use page::{Connected, FilePage};
+pub use steps::Step;

@@ -10,6 +10,7 @@ use guild_lab::files::workbook::compound;
 use guild_lab::files::zip::zip;
 
 use super::*;
+use crate::file::Step;
 use crate::scenes::SALES;
 use crate::texts::faults;
 
@@ -34,6 +35,19 @@ pub(super) fn file_page(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualT
 pub(super) fn file(shell: &Entity<Shell>, cx: &VisualTestContext) -> Option<FileView> {
     let page = shell.read_with(cx, |shell, _| shell.forms.file.clone())?.1;
     page.read_with(cx, |page, _| page.file().cloned())
+}
+
+/// Goes to a step of the page of the file, as a press on the step does.
+pub(super) fn at_step(shell: &Entity<Shell>, step: Step, cx: &mut VisualTestContext) {
+    let page = shell.read_with(cx, |shell, _| shell.forms.file.clone());
+    page.unwrap().1.update(cx, |page, cx| page.go(step, cx));
+    cx.run_until_parked();
+}
+
+/// The step that the person sees.
+pub(super) fn step(shell: &Entity<Shell>, cx: &VisualTestContext) -> Step {
+    let page = shell.read_with(cx, |shell, _| shell.forms.file.clone());
+    page.unwrap().1.read_with(cx, |page, _| page.step())
 }
 
 /// Presses the button and answers the window of the system.
@@ -77,6 +91,9 @@ fn a_person_chooses_a_file_and_sees_its_name_without_its_folder(cx: &mut TestApp
     choose(None, cx);
     assert!(file(&shell, cx).is_none());
     choose(Some(written(&folder, "sales.csv", OLD)), cx);
+    // The file has no date, so the page opens at its columns.
+    assert_eq!(step(&shell, cx), Step::Columns);
+    at_step(&shell, Step::File, cx);
     let page = spoken(cx);
     assert!(page.contains("sales.csv") && page.contains(OTHER), "{page}");
     assert!(!page.contains(DROP));
@@ -199,6 +216,7 @@ fn each_file_that_the_app_cannot_read_has_its_sentence(cx: &mut TestAppContext) 
     // A file that the app reads takes the sentence away, and a wrong file after it leaves it open.
     choose(Some(written(&folder, "sales.csv", OLD)), cx);
     assert!(!spoken(cx).contains(&*gone));
+    at_step(&shell, Step::File, cx);
     choose(Some(written(&folder, "paper.pdf", b"%PDF-1.7\n")), cx);
     assert_eq!(file(&shell, cx).unwrap().name, "sales.csv");
     assert!(spoken(cx).contains(&sentence(unsupported(OtherFormat::Pdf))));
@@ -209,6 +227,7 @@ fn the_person_says_how_to_read_the_file_with_the_keyboard(cx: &mut TestAppContex
     let folder = Folder::new();
     let (shell, cx) = file_page(cx);
     choose(Some(written(&folder, "sales.csv", OLD)), cx);
+    at_step(&shell, Step::File, cx);
     let format = |shell: &Entity<Shell>, cx: &VisualTestContext| {
         let file = file(shell, cx).unwrap();
         match file.format {
@@ -268,6 +287,7 @@ fn a_workbook_asks_for_its_sheet(cx: &mut TestAppContext) {
             Format::Text { .. } => panic!("a workbook became a text file"),
         };
     assert_eq!(sheet(&shell, cx), "Enero");
+    at_step(&shell, Step::File, cx);
     let page = spoken(cx);
     assert!(
         page.contains("\"Sheet\"") && page.contains("Norte"),
@@ -283,7 +303,7 @@ fn a_workbook_asks_for_its_sheet(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_widest_table_shows_only_the_columns_in_the_window(cx: &mut TestAppContext) {
     let folder = Folder::new();
-    let (_, cx) = file_page(cx);
+    let (shell, cx) = file_page(cx);
     let names: Vec<String> = (1..=limits::COLUMNS)
         .map(|number| format!("name{number}"))
         .collect();
@@ -292,6 +312,7 @@ fn the_widest_table_shows_only_the_columns_in_the_window(cx: &mut TestAppContext
         .collect();
     let content = format!("{}\n{}\n", names.join(","), values.join(","));
     choose(Some(written(&folder, "wide.csv", content.as_bytes())), cx);
+    at_step(&shell, Step::File, cx);
     let last = format!("name{}", limits::COLUMNS);
     let page = spoken(cx);
     assert!(page.contains("name1\"") && !page.contains(&last), "{page}");

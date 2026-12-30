@@ -71,7 +71,6 @@ fn each_thing_of_the_study_has_its_row_with_examples_of_the_file(cx: &mut TestAp
     let (shell, cx) = with_sales(cx);
     let spoken = spoken(cx);
     for text in [
-        "What the study asks",
         "\"Group\"",
         "Gasto por cliente",
         "El ticket promedio del día, con impuestos",
