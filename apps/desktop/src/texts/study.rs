@@ -159,14 +159,14 @@ texts! {
         "Como máximo salen {numbers} números en 1 parte, cada uno protegido antes de salir.",
         "Como máximo salen {numbers} números en {count} partes, cada uno protegido antes de salir.";
     server_line: line
-        "Who takes part, when, from which network address, this study, and the totals of the group.",
-        "Quién participa, cuándo, desde qué dirección de red, este estudio, y los totales del grupo.";
+        "Names, who approves, takes part or stops, when, the network address, and the totals and counts.",
+        "Nombres, quién aprueba, participa o se sale, cuándo, la dirección de red, y los totales y conteos.";
     members_line(unit): line
-        "Who takes part, how many approved, and the result with its counts and the total of {unit}.",
-        "Quién participa, cuántas aprobaron, y el resultado con sus conteos y el total de {unit}.";
+        "Who takes part, which ones approved, and the result with its counts and the total of {unit}.",
+        "Quién participa, cuáles aprobaron, y el resultado con sus conteos y el total de {unit}.";
     administrator_line: line
-        "Every study of the group, who approved it, and the result when its organization takes part.",
-        "Todos los estudios del grupo, quién los aprobó, y el resultado cuando su organización participa.";
+        "Every study, who approved it and takes part, and the result when its own organization takes part.",
+        "Cada estudio, quién lo aprobó y quién participa, y el resultado si su organización participa.";
     except_line: line
         "The server and the organizations do not see your numbers, except in the cases below.",
         "El servidor y las organizaciones no ven tus números, salvo en los casos de abajo.";
@@ -174,11 +174,11 @@ texts! {
         "Invented organizations could leave yours as the one real organization.",
         "Organizaciones inventadas podrían dejar a la tuya como la única real.";
     counts_line: line
-        "The group sees how many organizations have data in each part.",
-        "El grupo ve cuántas organizaciones tienen datos en cada parte.";
+        "The group sees how many organizations have data in each part, which can show if yours has data.",
+        "El grupo ve cuántas organizaciones tienen datos en cada parte, y eso puede mostrar si la tuya tiene.";
     large_member_line(unit): line
-        "If most {unit} of a part are yours, its average describes mostly your organization.",
-        "Si la mayoría de {unit} de una parte es tuya, su promedio describe sobre todo a tu organización.";
+        "If most {unit} of a part are yours, the average over all of them describes mostly you.",
+        "Si casi todo el total de {unit} de una parte es tuyo, su promedio te describe sobre todo a ti.";
     few_averages_line: line
         "With few organizations in a part, somebody can come close to your average.",
         "Con pocas organizaciones en una parte, alguien puede acercarse a tu promedio.";
@@ -186,8 +186,8 @@ texts! {
         "An organization that lies can make a result show your numbers.",
         "Una organización que miente puede hacer que un resultado muestre tus números.";
     helpers_line: line
-        "The server and one third of the organizations, working together, could read your numbers.",
-        "El servidor y un tercio de las organizaciones, de acuerdo entre sí, podrían leer tus números.";
+        "The server and one third or more of the organizations, working together, could read your numbers.",
+        "El servidor y un tercio o más de las organizaciones, de acuerdo entre sí, podrían leer tus números.";
 
     unseen_parts #(): detail
         "1 more part has data of yours. “Show more parts” shows its numbers.",

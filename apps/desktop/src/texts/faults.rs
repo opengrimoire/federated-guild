@@ -53,7 +53,7 @@ impl Said {
         }
     }
 
-    /// Everything as one text, for a page that still shows a fault in one piece.
+    /// Everything as one text, for a page that shows a fault in one piece.
     pub fn in_sight(&self) -> SharedString {
         match &self.cause {
             Some(cause) => format!("{} {}", self.lines(), cause.clone().in_sight()).into(),
@@ -96,7 +96,7 @@ texts! {
     already_open: line
         "The app is already open, or another program uses its folder.",
         "La aplicación ya está abierta, u otro programa usa su carpeta.";
-    already_open_do: line "Close it and try again.", "Ciérralo e intenta de nuevo.";
+    already_open_do: line "Close it and try again.", "Cierra la que está abierta, o ese programa, e intenta de nuevo.";
     folder: line "The app cannot use its folder.", "La aplicación no puede usar su carpeta.";
     folder_do: line
         "Look if the disk is full and if your account can write there.",
@@ -198,11 +198,11 @@ texts! {
         "Esta no es la dirección de un servidor.";
     bad_address_do(example): line "An example is {example}.", "Un ejemplo es {example}.";
     bad_name: line
-        "This name is too long, or another organization of the group has it.",
-        "Este nombre es demasiado largo, o ya lo tiene otra organización del grupo.";
+        "The app cannot use this name.",
+        "La aplicación no puede usar este nombre.";
     bad_name_do(longest): line
-        "Write another one of at most {longest} characters.",
-        "Escribe otro de {longest} caracteres como máximo.";
+        "Write a name of at most {longest} characters that no other organization of the group has.",
+        "Escribe un nombre de {longest} caracteres como máximo que no tenga otra organización del grupo.";
     old_enough: line
         "Prices, sales and costs need to be at least 3 months old.",
         "Los precios, ventas y costos deben tener al menos 3 meses.";
@@ -216,11 +216,11 @@ texts! {
         "The numbers of the file do not fit the study.",
         "Los números del archivo no corresponden al estudio.";
     changed_sources: line
-        "These columns do not agree with an earlier study.",
-        "Estas columnas no coinciden con un estudio anterior.";
+        "The app cannot approve this study.",
+        "La aplicación no puede aprobar este estudio.";
     unsafe_group: line
-        "The study cannot start with these organizations.",
-        "El estudio no puede empezar con estas organizaciones.";
+        "The app cannot continue with this study.",
+        "La aplicación no puede continuar con este estudio.";
     unknown: line
         "This group or study is not on this computer any more.",
         "Este grupo o estudio ya no está en esta computadora.";

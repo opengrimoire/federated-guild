@@ -32,7 +32,7 @@ impl Detail {
         }
     }
 
-    /// The text for a page that still shows it in sight, in one paragraph. The last milestone of the redesign removes this method, so the build proves that no page uses it.
+    /// The text in one paragraph, for a page that shows a detail in sight.
     pub fn in_sight(&self) -> SharedString {
         self.in_one_line()
     }

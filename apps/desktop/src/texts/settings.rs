@@ -28,8 +28,8 @@ texts! {
     notifications: title "Notifications", "Notificaciones";
     notify: label "Tell me about my studies", "Avisarme de mis estudios";
     notify_help: line
-        "When a study needs your decision or has a result, without the name of the study",
-        "Cuando un estudio necesita tu decisión o tiene un resultado, sin el nombre del estudio";
+        "It says that a study needs your decision or has a result, and not which study.",
+        "Dice que un estudio necesita tu decisión o tiene un resultado, y no dice cuál.";
     shortcut: label "Shortcut:", "Atajo:";
     shortcuts: label "Shortcuts:", "Atajos:";
     main_key: label "Ctrl", "Ctrl";
