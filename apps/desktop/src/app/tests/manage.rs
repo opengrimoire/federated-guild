@@ -94,7 +94,14 @@ fn each_reason_has_the_sentence_of_the_document(cx: &mut TestAppContext) {
             (line.situation, line.work, line.can_stop) = (end, None, false);
         });
         let reason = studies::reason(EN, end).unwrap();
-        assert!(says(&reason, cx), "{end:?}");
+        assert!(says(reason, cx), "{end:?}");
+        // The whole reason of a stop is behind the mark beside its line, and a screen reader says it too.
+        if let Situation::Stopped { reason: stop } = end {
+            let whole = faults::stop(EN, stop);
+            let is_line = whole.words() == reason;
+            assert!(is_line || says(whole.words(), cx), "{end:?}");
+            assert!(DOCUMENT.contains(whole.words()), "{end:?}");
+        }
         assert!(DOCUMENT.contains(&format!("| \"{reason}\"")), "{end:?}");
         assert!(acts(cx).is_empty(), "{end:?}");
     }
@@ -113,17 +120,14 @@ fn each_state_has_its_sentence(cx: &mut TestAppContext) {
         ),
         (
             Situation::Elsewhere,
-            "Your organization took part from another computer, or before this one came back from a copy. This computer has no record of it",
+            "Your organization took part, but this computer has no record of it",
         ),
         (
             Situation::Running,
-            "The computers are working on it. Keep the app open",
+            "The computers are working on it: keep the app open",
         ),
         (Situation::Done, "Result with 21 organizations"),
-        (
-            Situation::Expired,
-            "The result is not available any more. Your computer was off for too long",
-        ),
+        (Situation::Expired, "The result is not available any more"),
     ] {
         set(RUNNING, cx, |line| line.situation = state);
         assert!(says(sentence, cx), "{state:?}");
@@ -355,7 +359,7 @@ fn a_study_that_runs_says_two_lines_at_most_and_the_rest_one_step_deeper(cx: &mu
     let lines = studies::next(EN, &line, now);
     assert!((1..=2).contains(&lines.len()));
     for line in &lines {
-        assert!(says(&line.in_sight(), cx));
+        assert!(says(line, cx));
     }
     // The rest is the description of a mark, so a screen reader says it too.
     let more = studies::more(EN, &line, now).unwrap();

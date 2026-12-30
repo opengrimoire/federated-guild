@@ -84,6 +84,27 @@ texts! {
             "The numbers of the group contradict each other, so your computer did not continue.",
             "Los números del grupo se contradicen, así que tu computadora no continuó.";
     }
+    stop_line[Stop]: line {
+        Person: "You stopped it.", "Tú lo detuviste.";
+        FewMembersDiffer:
+            "This result and an earlier one could show the numbers of a few organizations.",
+            "Este resultado y uno anterior podrían mostrar los números de unas pocas organizaciones.";
+        Combination:
+            "Together with earlier results, this one could show the numbers of a few organizations.",
+            "Junto con resultados anteriores, este podría mostrar los números de unas pocas organizaciones.";
+        OtherDivision:
+            "This result and an earlier one could show a part that was hidden.",
+            "Este resultado y uno anterior podrían mostrar una parte que estaba oculta.";
+        OtherNumbers:
+            "An earlier study used another column, another unit or other limits for the same data.",
+            "Un estudio anterior usó otra columna, otra unidad u otros límites para los mismos datos.";
+        MissingRecord:
+            "This computer cannot check if this result and an earlier one together show your numbers.",
+            "Esta computadora no puede revisar si este resultado y uno anterior muestran tus números.";
+        Contradiction:
+            "The numbers of the group contradict each other, so your computer did not continue.",
+            "Los números del grupo se contradicen, así que tu computadora no continuó.";
+    }
     too_recent: detail
         "Prices, sales and costs need to be at least 3 months old, because recent numbers between competitors can break the law.",
         "Los precios, ventas y costos deben tener al menos 3 meses, porque los números recientes entre competidores pueden violar la ley.";

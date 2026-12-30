@@ -15,15 +15,15 @@ use crate::theme::{theme, u};
 pub fn state(line: &StudyLine, situation: Option<SharedString>, now: i64, cx: &App) -> Option<Div> {
     let language = language(cx);
     let colors = theme(cx);
-    let reason = studies::reason(language, line.situation);
+    let reason = studies::reason(language, line.situation).map(SharedString::from);
     let mut more = studies::more(language, line, now).map(|more| help("more", more));
     let sentences: Vec<_> = reason
         .into_iter()
         .chain(studies::next(language, line, now))
         .enumerate()
         .map(|(index, sentence)| {
-            let text = Text::new(("sentence", index).into(), sentence.in_sight());
-            // The rest about a study that runs is behind a mark beside its first line.
+            let text = Text::new(("sentence", index).into(), sentence);
+            // The rest is behind a mark beside its first line.
             div()
                 .flex()
                 .items_center()
@@ -34,9 +34,14 @@ pub fn state(line: &StudyLine, situation: Option<SharedString>, now: i64, cx: &A
         .collect();
     let trouble = line.fault.as_ref().map(|fault| {
         let trouble = faults::trouble(language, fault);
+        let text = Text::new("trouble".into(), trouble.lines());
         div()
+            .flex()
+            .items_center()
+            .gap(S)
             .text_color(colors.text_2)
-            .child(Text::new("trouble".into(), trouble.in_sight()))
+            .child(div().min_w_0().child(text))
+            .children(trouble.cause.map(|cause| help("trouble-more", cause)))
     });
     if situation.is_none() && sentences.is_empty() && trouble.is_none() {
         return None;

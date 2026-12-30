@@ -1,3 +1,4 @@
+use gpui::SharedString;
 use guild_app::{
     ColumnView, Exposure, Fault, Flaw, ProposalId, Situation, StudyLine, Template, Work,
 };
@@ -61,9 +62,8 @@ fn running() -> StudyLine {
 }
 
 /// The words of some details with a space between them.
-fn joined(details: &[Detail]) -> String {
-    let words: Vec<&str> = details.iter().map(Detail::words).collect();
-    words.join(" ")
+fn joined(lines: &[SharedString]) -> String {
+    lines.join(" ")
 }
 
 /// A sentence starts with a capital letter, a digit or the sign of a question.
@@ -211,7 +211,7 @@ fn every_state_of_a_study_has_a_sentence() {
             };
             assert!(is_sentence(&studies::situation(language, &study, NOW)));
             assert!(is_sentence(&studies::situation(language, &unknown, NOW)));
-            assert!(studies::reason(language, state).is_none_or(|reason| is_sentence(&reason)));
+            assert!(studies::reason(language, state).is_none_or(is_sentence));
         }
     }
     let proposed = studies::situation(En, &line(Situation::Proposed), NOW);
@@ -235,11 +235,8 @@ fn a_person_who_waits_knows_what_happens_next() {
         approvals: Some(24),
         ..approved.clone()
     };
-    assert_eq!(next(&ready, NOW), studies::all_ready(En).words());
-    assert_eq!(
-        next(&approved, approved.deadline),
-        studies::late(En).words()
-    );
+    assert_eq!(next(&ready, NOW), studies::all_ready(En));
+    assert_eq!(next(&approved, approved.deadline), studies::late(En));
     assert_eq!(next(&line(Situation::Done), NOW), "");
 }
 
@@ -247,7 +244,7 @@ fn a_person_who_waits_knows_what_happens_next() {
 fn an_old_answer_of_the_server_does_not_promise_time_that_is_gone() {
     let next = |now| {
         let mut said = studies::next(En, &running(), now);
-        said.extend(studies::more(En, &running(), now));
+        said.extend(studies::more(En, &running(), now).map(|more| more.words().to_owned().into()));
         joined(&said)
     };
     assert!(studies::next(En, &running(), NOW).len() <= 2);

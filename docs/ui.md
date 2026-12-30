@@ -114,15 +114,15 @@ The first column is the state in `guild-member`. Each state has one sentence and
 | Proposed, after the date | "The time to decide ended on {date}"                                                                                             | None                                                       |
 | Open | "{n} of {invited} organizations are ready". Only for an administrator without an own organization in the group | None. "Start now" when enough are ready, or "Withdraw the study" |
 | Declined                 | "You do not take part"                                                                                                           | Decide again, while there is time                          |
-| Approved                 | "You approved. {n} of {invited} organizations are ready"                                                                         | Stop taking part. For the administrator: "Start now" when enough are ready, or "Withdraw the study"|
+| Approved                 | "You approved, and {n} of {invited} organizations are ready"                                                                         | Stop taking part. For the administrator: "Start now" when enough are ready, or "Withdraw the study"|
 | Left out                 | "The study started without your organization"                                                                                    | None                                                       |
-| Elsewhere                | "Your organization took part from another computer, or before this one came back from a copy. This computer has no record of it" | None                                                       |
-| Running                  | "The computers are working on it. Keep the app open"                                                                             | Stop taking part                                           |
+| Elsewhere                | "Your organization took part, but this computer has no record of it", with the reason of the next table | None                                                       |
+| Running                  | "The computers are working on it: keep the app open"                                                                             | Stop taking part                                           |
 | Stopped                  | "Your organization stopped", or "The app took your organization out" when the app did it, with the reason of the next table                                                                   | None                                                       |
 | Done                     | "Result with {n} organizations"                                                                                                  | Open                                                       |
 | Finished | "The organizations have the result". Only for an administrator without an own organization in the group | None |
 | Failed                   | "There is no result", with the reason of the next table                                                                          | None             |
-| Expired                  | "The result is not available any more. Your computer was off for too long"                                                       | None                                                       |
+| Expired                  | "The result is not available any more", with the reason of the next table                                                       | None                                                       |
 
 While a person can only wait, the page also says what happens next: when the study starts and with how many organizations, what the computers do now, and how long the computers that are off have to come back. A study that every organization approved starts by itself, and the page says so. It says how many organizations are ready and not which ones are missing, so that the page puts no pressure on anybody to take part.
 
@@ -131,17 +131,19 @@ To start a study, to stop taking part in it and to withdraw it are final, so eac
 | Reason                      | Sentence                                                                                                                                                              |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Stopped: person             | "You stopped it."                                                                                                                                                     |
-| Stopped: few members differ | "The group is almost the same as in an earlier study. The difference between both results could show the numbers of a few organizations."                             |
+| Stopped: few members differ | "This result and an earlier one could show the numbers of a few organizations." Behind the mark: "The group is almost the same as in an earlier study. The difference between both results could show the numbers of a few organizations."                             |
 | Stopped: combination        | "Together with earlier results, this one could show the numbers of a few organizations."                                                                              |
-| Stopped: other division     | "An earlier study divides the same data in another way, such as other categories, periods or minimums. Both together could show a part that was hidden."                                               |
+| Stopped: other division     | "This result and an earlier one could show a part that was hidden." Behind the mark: "An earlier study divides the same data in another way, such as other categories, periods or minimums. Both together could show a part that was hidden."                                               |
 | Stopped: other numbers      | "An earlier study used another column, another unit or other limits for the same data."                                                                                             |
-| Stopped: missing record     | "Your organization took part in a study about the same months, and this computer has no record of it. So it cannot check if both results together show your numbers." |
+| Stopped: missing record     | "This computer cannot check if this result and an earlier one together show your numbers." Behind the mark: "Your organization took part in a study about the same months, and this computer has no record of it. So it cannot check if both results together show your numbers." |
 | Stopped: contradiction      | "The numbers of the group contradict each other, so your computer did not continue."                                                                                  |
+| Elsewhere | "It was from another computer, or before this one came back from a copy." |
+| Expired | "Your computer was off for too long." |
 | Failed: withdrawn           | "The administrator withdrew it."                                                                                                                                      |
 | Failed: not started         | "The administrator did not start it in time."                                                                                                                         |
 | Failed: too few approvals   | "Too few organizations approved it."                                                                                                                                  |
 | Failed: too few members     | "Too many computers were off."                                                                                                                                        |
-| Failed: refused             | "Too many organizations stopped, for example because an earlier study asked for the same data. Another study can ask for other months or other numbers." |
+| Failed: refused             | "Too many organizations stopped, for example because an earlier study asked for the same data." Then: "Another study can ask for other months or other numbers." |
 | Failed: nothing visible     | "No part of the result has enough organizations."                                                                                                                     |
 | Failed: damaged             | "An organization sent something that damaged the total."                                                                                                              |
 

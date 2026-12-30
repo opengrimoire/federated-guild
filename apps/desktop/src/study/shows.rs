@@ -187,7 +187,7 @@ pub fn shows(language: Language, line: &StudyLine, file: OwnFile, now: i64) -> S
         step: step(line),
         kind,
         mark,
-        sentence: studies::situation(language, line, now).in_sight(),
+        sentence: studies::situation(language, line, now),
         main,
         dim,
         quiet: quiet.into_iter().flatten().collect(),
@@ -565,7 +565,7 @@ mod tests {
         assert_eq!((shows.step, shows.first), (Step::Calculate, First::Work));
         assert_eq!((shows.kind, shows.mark), (Kind::Works, Mark::Working));
         assert!(
-            shows.sentence.contains("Keep the app open"),
+            shows.sentence.contains("keep the app open"),
             "{}",
             shows.sentence
         );
