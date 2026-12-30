@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, VecDeque};
 use std::mem;
 
 use gpui::{
-    App, Context, Div, EventEmitter, ExternalPaths, FocusHandle, FontWeight, IntoElement,
-    ParentElement, Render, Role, SharedString, Stateful, Styled, Task, Window, div, prelude::*,
+    Context, Div, EventEmitter, ExternalPaths, FocusHandle, FontWeight, IntoElement, ParentElement,
+    Render, Role, SharedString, Stateful, Styled, Task, Window, div, prelude::*,
 };
 use guild_app::{Answer, Fault, FileView, ProposalId, StudyPage};
 
@@ -23,7 +23,6 @@ use crate::parts::cut::cut;
 use crate::parts::doing::Doing;
 use crate::parts::focus::reveal;
 use crate::parts::fold::Fold;
-use crate::parts::heading::section;
 use crate::parts::late::Late;
 use crate::parts::page::{Actions, Page};
 use crate::parts::problem::problem;
@@ -346,19 +345,13 @@ impl FilePage {
         }
     }
 
-    /// A part of the page below the first one, with its name.
-    pub(super) fn part(
+    /// A part of the page that keeps the focus when an answer removes its control. A screen reader says its name.
+    pub(super) fn group(
         &self,
         id: &'static str,
         name: &'static str,
         place: &Place,
-        cx: &App,
     ) -> Stateful<Div> {
-        self.group(id, name, place).child(section(name, cx))
-    }
-
-    /// A part of the page that keeps the focus when an answer removes its control.
-    fn group(&self, id: &'static str, name: &'static str, place: &Place) -> Stateful<Div> {
         div()
             .id(id)
             .role(Role::Group)

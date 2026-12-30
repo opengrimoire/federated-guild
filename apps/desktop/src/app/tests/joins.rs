@@ -159,6 +159,24 @@ fn the_person_says_which_texts_of_a_column_leave_out_their_rows(cx: &mut TestApp
     assert!(kept(&shell, cx).contains(&("Cancelada".to_owned(), Keep::LeaveOut)));
     assert_eq!((now.report.filtered, now.report.used), (1, 2));
     assert!(!has(&now, is_new_text));
+
+    // After the person comes back, no text needs an answer, so the list is behind its row.
+    press_keys("escape", cx);
+    shell.update(cx, |shell, cx| {
+        shell.open(View::File(Example::undecided()), cx)
+    });
+    cx.run_until_parked();
+    at_step(&shell, Step::Rows, cx);
+    let part = inside(&tree(cx), ROWS);
+    assert!(part.contains("Estado"), "{part}");
+    assert!(!part.contains("Cancelada"), "{part}");
+    press("filter-fold", cx);
+    let part = inside(&tree(cx), ROWS);
+    for said in ["Cancelada", "Use all rows of “Estado”"] {
+        assert!(part.contains(said), "{said} in {part}");
+    }
+    answer("Use all rows of “Estado”", cx);
+    assert!(file(&shell, cx).unwrap().mapping.filters.is_empty());
 }
 
 #[gpui::test]
