@@ -58,7 +58,8 @@ One part, `parts/page.rs`, builds every page. It owns the margins, the widths an
 | Side panel | The state, what a person can do now, and what helps to decide. It stays in place while the page scrolls |
 | Bar | At the bottom, outside the area that scrolls. At the left one line that says what is missing, and at the right the buttons |
 
-- The action of a page is always in sight, in the side panel or in the bar.
+- The action of a page is in the side panel or in the bar. The bar is always in sight. The panel is too, except in a window that is lower than the panel: there it scrolls with the page.
+- When an action of the panel or of the bar fails, the reason stands there too.
 - The page is in the center of the window. From 1000 px of width it has two columns. With less, the state and the buttons of the side panel become the bar, and the rest of the panel goes into the main column.
 - The margin at the sides is 32 px with two columns, 24 px with one, and 16 px under 600 px.
 - The width is measured at the usual zoom. So a window of 1280 px with a zoom of 200% has the layout of 640 px.
@@ -114,7 +115,7 @@ The page opens at the first step with an open question, and at "Rows" when the a
 - A finding that waits for the person has a warning sign. One that needs nothing has a quiet sign and quiet letters. One that the person confirmed has a check, and a screen reader says "You said that it is right".
 - After an answer, the finding usually disappears with its buttons. The focus then stays in the part of the page of that finding, so the next Tab goes on from there.
 - The step "Rows" starts with the count of the rows of the file, each reason to leave rows out, and the rows that the app uses. Then come the findings, and the choices that the person made about totals and equal rows, so each one can be changed. The last part has the columns by which the person leaves out rows, at most 10.
-- "Check what leaves and decide" always works. While an answer is missing, it goes to the first open finding, in whichever step it is. A press while the app still sends an answer counts when the answer is back.
+- "Check what leaves and decide" is dim while an answer is missing, and the line of the bar beside it leads to the first open finding. When the file has every answer and the app still sends another one, a press counts when that answer is back.
 - The app never leaves out or changes a value without a sentence about it. The page also shows how it reads decimal marks, dashes and dates.
 - Each answer counts at once, so there is no "Save".
 - A list that joins the texts of the file with the categories of the study shows each text once, with the number of rows only when the app counted them. A column that leaves out rows has the same list, with "Use" and "Leave out".
@@ -160,7 +161,7 @@ A page shows its answer in one line, and the reason opens with one press. So eac
 - A heading has no description under it. A row has a label and one line beside it.
 - A line says what is true now, with the numbers of now.
 - A text that explains a control is a `help`. A text that a person needs to decide is a `line`. A text that only some people read is a `detail`.
-- An action that is not possible is dim, and one line beside it says why.
+- An action that is not possible is dim, and one line beside it says why. It has no line when the reason is in sight already: an empty field beside it, or a part that is still loading.
 - A question mark shows its text under the pointer, and also after a press, Enter or Space. A screen reader gets it as the description. A privacy statement is never only there.
 
 ## States of a study

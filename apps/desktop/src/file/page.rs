@@ -654,6 +654,13 @@ impl Render for FilePage {
             steps
         };
         let trouble = self.trouble(cx).map(|text| problem(text, cx));
+        // Without the study the page has no steps, and the app does not ask again alone.
+        let again = matches!(&self.asked, Loaded::Fault(fault) if faults::is_passing(fault));
+        let again = again.then(|| {
+            let again = Button::new("again", common::try_again(language))
+                .on_press(cx.listener(|page, _, window, cx| page.ask(window, cx)));
+            div().flex().child(again)
+        });
         let step = match (asked, now) {
             (Some((file, asked)), Step::Columns) => {
                 let found = Found::new(file, &asked.content);
@@ -733,6 +740,7 @@ impl Render for FilePage {
             .body()
             .child(stack(M).child(steps).children(before_approval))
             .children(trouble)
+            .children(again)
             .children(before)
             .child(step)
             .children(after);
@@ -750,7 +758,7 @@ impl Render for FilePage {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Entity, TestAppContext, VisualTestContext};
+    use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
     use guild_app::Preferences;
     use guild_data::{Dash, DateOrder, DateSource, Header, Keep, Mark, NumberSource};
 
@@ -852,6 +860,21 @@ mod tests {
         open(&page, SALES, cx);
         open(&page, PICTURE, cx);
         assert_eq!(way(&page, cx).0, Step::Columns);
+    }
+
+    #[gpui::test]
+    fn a_study_that_did_not_come_can_be_asked_again(cx: &mut TestAppContext) {
+        let (page, cx) = with_sales(cx);
+        page.update(cx, |page, cx| {
+            page.asked = Loaded::Fault(Fault::Busy);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let again = cx.debug_bounds("again").expect("a way to ask again");
+        cx.simulate_click(again.center(), Modifiers::default());
+        cx.run_until_parked();
+        assert!(page.read_with(cx, |page, _| page.asked.ready().is_some()));
+        assert!(cx.debug_bounds("again").is_none());
     }
 
     #[gpui::test]

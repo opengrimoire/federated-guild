@@ -66,12 +66,6 @@ impl<T: Clone + PartialEq + 'static> Segmented<T> {
         self
     }
 
-    /// A text below that helps to choose.
-    pub fn note(mut self, note: Option<SharedString>) -> Self {
-        self.around.note = note;
-        self
-    }
-
     /// What happens with another value.
     pub fn on_choose(mut self, choose: impl Fn(&T, &mut Window, &mut App) + 'static) -> Self {
         self.choose = Some(Rc::new(choose));

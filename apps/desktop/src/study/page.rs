@@ -20,6 +20,7 @@ use super::seen::{HasLines, Seen, exposed, sees};
 use super::shows::{Action, First, OwnFile, Rows, Shows, Step, shows};
 use super::state::state;
 use crate::app::route::{Opens, View};
+use crate::assets::Icon;
 use crate::file::findings::is_open;
 use crate::format::{count, record_moment};
 use crate::parts::button::{Button, Look};
@@ -29,6 +30,7 @@ use crate::parts::doing::Doing;
 use crate::parts::focus::Borrowed;
 use crate::parts::fold::{Fold, Folds};
 use crate::parts::help::help;
+use crate::parts::icon::icon;
 use crate::parts::late::Late;
 use crate::parts::marker::marker;
 use crate::parts::page::{Actions, Layout, Page, Side};
@@ -37,7 +39,7 @@ use crate::parts::recent::Recent;
 use crate::parts::said::said;
 use crate::parts::space::{self, L, M, S, XL, XS, stack};
 use crate::parts::steps::Steps;
-use crate::parts::style::{PROSE, TextStyles};
+use crate::parts::style::{PROSE, TextStyles, on_first_line};
 use crate::result::ResultView;
 use crate::texts::faults::{self, Said};
 use crate::texts::{common, file as file_texts, history, language, study as words};
@@ -405,6 +407,9 @@ impl StudyView {
             return;
         }
         self.decision = Some(decision);
+        // The person went on with the file that is here, so why another one did not open is old.
+        self.opening.forget();
+        self.has_no_dialog = false;
         let study = self.id;
         let answer = cx.global::<Work>().run(move |core| async move {
             match decision {
@@ -528,7 +533,7 @@ impl StudyView {
             .child(fold)
     }
 
-    /// Why the person has no file or not the one that they chose.
+    /// Why the last action of the person did nothing: the decision, or the file that they chose.
     fn trouble(&self, cx: &App) -> Option<Said> {
         let language = language(cx);
         if self.has_no_dialog {
@@ -538,7 +543,7 @@ impl StudyView {
             Loaded::Fault(fault) => Some(fault),
             _ => None,
         };
-        let fault = self.opening.fault().or(file);
+        let fault = self.opening.fault().or(self.deciding.fault()).or(file);
         fault.map(|fault| faults::fault(language, fault))
     }
 
@@ -546,11 +551,14 @@ impl StudyView {
     fn leaves_line(&self, cx: &App) -> SharedString {
         let language = language(cx);
         let Some((numbers, _)) = &self.numbers else {
-            return if self.file().is_some() {
-                words::answer_to_see(language).into()
-            } else {
-                words::connect_to_see(language).into()
+            let line = match &self.file {
+                Loaded::Waiting | Loaded::Ready(Some(FileView { is_ready: true, .. })) => {
+                    common::loading(language)
+                }
+                Loaded::Ready(Some(_)) => words::answer_to_see(language),
+                Loaded::Ready(None) | Loaded::Fault(_) => words::connect_to_see(language),
             };
+            return line.into();
         };
         let numbers = numbers.read(cx);
         if let Some((parts, most)) = numbers.sizes() {
@@ -769,19 +777,26 @@ impl StudyView {
         (unseen > 0).then(|| words::unseen_parts(language, unseen).into())
     }
 
-    /// The side panel: the state, the file in use and what the person can do now. In one column the frame makes the bar of it.
+    /// The side panel: the state, the file in use and what the person can do now. In one column the frame makes the bar of it. Why the last action did nothing takes the place of the state, because that is beside the button and always in sight.
     fn side(&self, shows: &Shows, line: &StudyLine, layout: Layout, cx: &Context<Self>) -> Side {
         let language = language(cx);
         let name = match shows.step {
             Step::Decide => words::side_decision(language),
             Step::Wait | Step::Calculate | Step::Result => words::side_study(language),
         };
-        let mark = marker(shows.kind, words::marks(language, shows.mark), cx);
-        let mut actions = Actions::new().marker(mark);
-        // The heading of the result says the sentence of a study that ended.
-        if self.result.is_none() {
-            actions = actions.line(shows.sentence.clone());
-        }
+        let mut actions = if let Some(trouble) = self.trouble(cx) {
+            let sign = icon(Icon::Warning).text_color(theme(cx).problem);
+            Actions::new().marker(on_first_line(sign)).line(trouble)
+        } else {
+            let mark = marker(shows.kind, words::marks(language, shows.mark), cx);
+            let actions = Actions::new().marker(mark);
+            // The heading of the result says the sentence of a study that ended.
+            if self.result.is_none() {
+                actions.line(shows.sentence.clone())
+            } else {
+                actions
+            }
+        };
         let save = self.result.as_ref().filter(|_| shows.can(Action::Save));
         if let Some(save) = save.and_then(|result| result.read(cx).save()) {
             actions = actions.main(save);
@@ -890,10 +905,8 @@ impl Render for StudyView {
             .stale
             .as_ref()
             .map(|fault| problem_line(faults::fault(language, fault), cx));
-        let fault = self
-            .deciding
-            .fault()
-            .map(|fault| problem_line(faults::fault(language, fault), cx));
+        let trouble = self.trouble(cx).filter(|_| !has_side);
+        let trouble = trouble.map(|text| problem_line(text, cx));
         let result = self.result.clone().map(|result| {
             part("result", shows.sentence.clone(), cx)
                 .body()
@@ -923,13 +936,11 @@ impl Render for StudyView {
                 cx,
             )
         });
-        let trouble = self.trouble(cx).map(|text| problem_line(text, cx));
         let rows = div()
             .mt(L)
             .child(asked_row)
             .child(people_row)
-            .children(stays)
-            .children(trouble);
+            .children(stays);
         // The way to the record is an action of the page when the study is done.
         let left = (!shows.can(Action::Record))
             .then(|| self.left(&line, cx))
@@ -940,7 +951,7 @@ impl Render for StudyView {
             .children(state)
             .child(self.manage.clone())
             .children(stale)
-            .children(fault)
+            .children(trouble)
             .children(result);
         let can_decide = line.can_decide;
         let about = |cx: &mut Context<Self>| {

@@ -190,7 +190,6 @@ impl Controls {
                     ],
                     self.combine,
                 )
-                .note(Some("An average needs the number of rows.".into()))
                 .on_choose(cx.listener(|page, combine, _, cx| {
                     page.combine = *combine;
                     cx.notify();
@@ -252,7 +251,6 @@ impl Controls {
             (Kind::Works, "Calculates"),
             (Kind::Done, "Result ready"),
             (Kind::Ended, "Ended without a result"),
-            (Kind::Problem, "No file"),
         ];
         let markers = markers.map(|(kind, text)| marker(kind, text, cx));
         let rows = [

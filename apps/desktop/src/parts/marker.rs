@@ -25,8 +25,6 @@ pub enum Kind {
     Done,
     /// It ended without a result.
     Ended,
-    /// Something is wrong.
-    Problem,
     /// The person administers it.
     Yours,
 }
@@ -39,18 +37,16 @@ impl Kind {
             Self::Works => Icon::Loader,
             Self::Done => Icon::Check,
             Self::Ended => Icon::Nothing,
-            Self::Problem => Icon::Warning,
             Self::Yours => Icon::You,
         }
     }
 }
 
-/// A small icon and a word in one line. Only the icon of two kinds has a color: the one that needs the person and the problem.
+/// A small icon and a word in one line. Only the icon of the kind that needs the person has a color.
 pub fn marker(kind: Kind, text: impl Into<SharedString>, cx: &App) -> Div {
     let colors = theme(cx);
     let (picture, words) = match kind {
         Kind::NeedsYou => (colors.select, colors.text),
-        Kind::Problem => (colors.problem, colors.text),
         Kind::Waits | Kind::Works | Kind::Done | Kind::Ended | Kind::Yours => {
             (colors.text_2, colors.text_2)
         }

@@ -448,7 +448,6 @@ impl Example {
         file.planned_numbers(study, revision, page)
     }
 
-    /// Changes the line of a study, when its state permits it.
     /// The fault that a test planted for the next action.
     #[cfg_attr(
         not(test),
@@ -466,6 +465,7 @@ impl Example {
         Ok(())
     }
 
+    /// Changes the line of a study, when its state permits it.
     fn decide(
         &self,
         id: &ProposalId,

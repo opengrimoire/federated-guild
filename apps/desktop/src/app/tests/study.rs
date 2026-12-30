@@ -580,6 +580,26 @@ fn wide_page<'a>(
     (shell, cx)
 }
 
+/// The mistake: the button is in the side panel, and the reason why it did nothing is at the top of a page that is not at its top.
+#[gpui::test]
+fn an_approval_that_fails_says_so_beside_its_button(cx: &mut TestAppContext) {
+    let (shell, _, cx) = with_file(SHOP, cx);
+    cx.update(|_, cx| cx.global::<Work>().refuse(Fault::Unreachable));
+    answer(APPROVE, cx);
+    assert_eq!(situation(&shell, cx), Situation::Proposed);
+    // The exact text is the last thing of the main column, so what comes after it is beside the buttons.
+    let problem = faults::fault(Language::En, &Fault::Unreachable).lines();
+    let said = in_order(&tree(cx));
+    let place = |text: &str| said.iter().position(|part| part == text);
+    let end = place(words::definition(Language::En)).expect("the page has its exact text");
+    let place = place(&problem).expect("the page says the problem");
+    assert!(place > end, "{said:?}");
+    // The next try works.
+    answer(APPROVE, cx);
+    assert_eq!(situation(&shell, cx), Situation::Approved);
+    assert!(!spoken(cx).contains(&*problem));
+}
+
 #[gpui::test]
 fn another_file_takes_the_problem_of_the_last_decision_away(cx: &mut TestAppContext) {
     let folder = Folder::new();

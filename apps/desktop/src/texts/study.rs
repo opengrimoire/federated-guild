@@ -205,7 +205,7 @@ texts! {
         "El grupo ve cuántas organizaciones tienen datos en cada parte, y eso puede mostrar si la tuya tiene.";
     large_member_line(unit): line
         "If most {unit} of a part are yours, the average over all of them describes mostly you.",
-        "Si la mayor parte de {unit} es tuya, el promedio que junta todo te describe sobre todo a ti.";
+        "Si la mayoría de {unit} de una parte es tuya, su promedio total te describe sobre todo a ti.";
     few_averages_line: line
         "With few organizations in a part, somebody can come close to your average.",
         "Con pocas organizaciones en una parte, alguien puede acercarse a tu promedio.";
@@ -217,10 +217,10 @@ texts! {
         "El servidor y un tercio o más de las organizaciones, de acuerdo entre sí, podrían leer tus números.";
 
     unseen_parts #(): line
-        "“Show more parts” shows 1 more part with data of yours.",
-        "“Show more parts” shows {count} more parts with data of yours.";
-        "“Mostrar más partes” muestra 1 parte más con datos tuyos.",
-        "“Mostrar más partes” muestra {count} partes más con datos tuyos.";
+        "“Show more parts” leads to 1 more part with data of yours.",
+        "“Show more parts” leads to {count} more parts with data of yours.";
+        "“Mostrar más partes” lleva a 1 parte más con datos tuyos.",
+        "“Mostrar más partes” lleva a {count} partes más con datos tuyos.";
     approve: button "Approve and take part", "Aprobar y participar";
     decline: button "Do not take part", "No participar";
     definition: label "The exact text that you approve", "El texto exacto que apruebas";
