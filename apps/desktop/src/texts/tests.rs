@@ -472,6 +472,10 @@ const LONGEST: &[(&str, &str, &str)] = &[
     ("day_of.day", "30", "30"),
     ("near_day_of.day", "30", "30"),
     ("step_of.count", "9", "9"),
+    ("large_member_line.unit", "weeks", "semanas"),
+    ("members_line.unit", "weeks", "semanas"),
+    ("rows.unit", "weeks", "semanas"),
+    ("numbers", "12,345", "12,345"),
     ("at", "4", "4"),
     (
         "column",
@@ -683,4 +687,119 @@ fn a_button_has_a_capital_letter_and_no_period_and_a_line_is_one_sentence() {
         }
     }
     assert!(broken.is_empty(), "{}", report(&broken));
+}
+
+/// Each short line about who sees what and about what the others can find out, in one language. The line with the exception is not here.
+fn privacy_lines(language: Language) -> Vec<String> {
+    let mut lines = vec![
+        study::leaves_line(language, 12, "240"),
+        study::server_line(language).to_owned(),
+        study::members_line(language, study::unit_words(language, RowUnit::Day)),
+        study::administrator_line(language).to_owned(),
+    ];
+    let exposures = [
+        Exposure::OthersTogether,
+        Exposure::MemberList,
+        Exposure::Counts,
+        Exposure::Rows,
+        Exposure::LargeMember,
+        Exposure::FewAverages,
+        Exposure::FalseCount,
+        Exposure::Participation,
+        Exposure::Helpers,
+    ];
+    lines.extend(
+        exposures.map(|exposure| study::exposure_line(language, exposure, RowUnit::Day).text),
+    );
+    lines
+}
+
+/// The mistake: a short line that drops the fact that makes a person careful.
+#[test]
+fn the_short_lines_keep_the_words_that_matter() {
+    let line = |language, exposure| study::exposure_line(language, exposure, RowUnit::Day).text;
+    let said = [
+        (study::server_line(En).to_owned(), "network address"),
+        (study::server_line(Es).to_owned(), "dirección de red"),
+        (line(En, Exposure::FalseCount), "lies"),
+        (line(En, Exposure::FalseCount), "your numbers"),
+        (line(Es, Exposure::FalseCount), "miente"),
+        (line(Es, Exposure::FalseCount), "tus números"),
+        (line(En, Exposure::Helpers), "one third"),
+        (line(En, Exposure::Helpers), "server"),
+        (line(Es, Exposure::Helpers), "un tercio"),
+        (line(Es, Exposure::Helpers), "servidor"),
+        (line(En, Exposure::Counts), "how many organizations"),
+        (line(Es, Exposure::Counts), "cuántas organizaciones"),
+        (
+            study::except_line(En).to_owned(),
+            "except in the cases below",
+        ),
+        (
+            study::except_line(Es).to_owned(),
+            "salvo en los casos de abajo",
+        ),
+    ];
+    for (text, part) in said {
+        assert!(text.contains(part), "{text}");
+    }
+}
+
+/// The mistake: a short line that promises what the whole text does not, as "the server never sees your numbers".
+#[test]
+fn no_short_line_promises() {
+    let promises = [
+        (En, vec!["not", "never", "only", "no", "nobody", "cannot"]),
+        (
+            Es,
+            vec![
+                "no",
+                "nunca",
+                "jamás",
+                "solo",
+                "sólo",
+                "solamente",
+                "únicamente",
+                "nadie",
+            ],
+        ),
+    ];
+    for (language, words) in promises {
+        for line in privacy_lines(language) {
+            let lower = line.to_lowercase();
+            let found = lower
+                .split(|letter: char| !letter.is_alphabetic())
+                .find(|word| words.contains(word));
+            assert_eq!(found, None, "{line}");
+        }
+        // The one line that says "not" names its exception.
+        let except = study::except_line(language).to_lowercase();
+        assert!(
+            except.split(' ').any(|word| words.contains(&word)),
+            "{except}"
+        );
+    }
+}
+
+/// The mistake: a line that calls itself the whole text and hides the rest of it.
+#[test]
+fn a_line_is_the_whole_text_only_when_the_words_are_the_same() {
+    for language in [En, Es] {
+        for exposure in [
+            Exposure::OthersTogether,
+            Exposure::MemberList,
+            Exposure::Counts,
+            Exposure::Rows,
+            Exposure::LargeMember,
+            Exposure::FewAverages,
+            Exposure::FalseCount,
+            Exposure::Participation,
+            Exposure::Helpers,
+        ] {
+            let line = study::exposure_line(language, exposure, RowUnit::Week);
+            let whole = study::exposure(language, exposure, RowUnit::Week);
+            assert_eq!(line.is_whole, line.text == whole.words(), "{}", line.text);
+            assert!(line.text.chars().count() <= 100, "{}", line.text);
+        }
+    }
 }

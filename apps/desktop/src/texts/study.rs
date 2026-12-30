@@ -153,6 +153,42 @@ texts! {
         "If the server and one third of the organizations or more secretly work together, they could read your numbers. Look at who runs the server and who is in the group.",
         "Si el servidor y un tercio o más de las organizaciones se ponen de acuerdo en secreto, podrían leer tus números. Revisa quién opera el servidor y quién está en el grupo.";
 
+    leaves_line #(numbers): line
+        "At most {numbers} numbers in 1 part leave, each one protected first.",
+        "At most {numbers} numbers in {count} parts leave, each one protected first.";
+        "Como máximo salen {numbers} números en 1 parte, cada uno protegido antes de salir.",
+        "Como máximo salen {numbers} números en {count} partes, cada uno protegido antes de salir.";
+    server_line: line
+        "Who takes part, when, from which network address, this study, and the totals of the group.",
+        "Quién participa, cuándo, desde qué dirección de red, este estudio, y los totales del grupo.";
+    members_line(unit): line
+        "Who takes part, how many approved, and the result with its counts and the total of {unit}.",
+        "Quién participa, cuántas aprobaron, y el resultado con sus conteos y el total de {unit}.";
+    administrator_line: line
+        "Every study of the group, who approved it, and the result when its organization takes part.",
+        "Todos los estudios del grupo, quién los aprobó, y el resultado cuando su organización participa.";
+    except_line: line
+        "The server and the organizations do not see your numbers, except in the cases below.",
+        "El servidor y las organizaciones no ven tus números, salvo en los casos de abajo.";
+    member_list_line: line
+        "Invented organizations could leave yours as the one real organization.",
+        "Organizaciones inventadas podrían dejar a la tuya como la única real.";
+    counts_line: line
+        "The group sees how many organizations have data in each part.",
+        "El grupo ve cuántas organizaciones tienen datos en cada parte.";
+    large_member_line(unit): line
+        "If most {unit} of a part are yours, its average describes mostly your organization.",
+        "Si la mayoría de {unit} de una parte es tuya, su promedio describe sobre todo a tu organización.";
+    few_averages_line: line
+        "With few organizations in a part, somebody can come close to your average.",
+        "Con pocas organizaciones en una parte, alguien puede acercarse a tu promedio.";
+    false_count_line: line
+        "An organization that lies can make a result show your numbers.",
+        "Una organización que miente puede hacer que un resultado muestre tus números.";
+    helpers_line: line
+        "The server and one third of the organizations, working together, could read your numbers.",
+        "El servidor y un tercio de las organizaciones, de acuerdo entre sí, podrían leer tus números.";
+
     unseen_parts #(): detail
         "1 more part has data of yours. “Show more parts” shows its numbers.",
         "{count} more parts have data of yours. “Show more parts” shows their numbers.";
@@ -217,6 +253,38 @@ pub fn exposure(language: Language, exposure: Exposure, row: RowUnit) -> Detail 
         Exposure::Helpers => helpers(language),
     };
     text
+}
+
+/// The line in sight of one thing that the others can find out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExposureLine {
+    pub text: String,
+    /// The line is the whole text, so nothing opens under it.
+    pub is_whole: bool,
+}
+
+/// Says one thing that the others can find out in one line. `exposure` gives the whole text.
+pub fn exposure_line(language: Language, exposure: Exposure, row: RowUnit) -> ExposureLine {
+    let unit = unit_words(language, row);
+    let short = |text: &str| ExposureLine {
+        text: text.to_owned(),
+        is_whole: false,
+    };
+    let whole = |text: String| ExposureLine {
+        text,
+        is_whole: true,
+    };
+    match exposure {
+        Exposure::OthersTogether => whole(others_together(language).to_owned()),
+        Exposure::MemberList => short(member_list_line(language)),
+        Exposure::Counts => short(counts_line(language)),
+        Exposure::Rows => whole(rows(language, unit)),
+        Exposure::LargeMember => short(&large_member_line(language, unit)),
+        Exposure::FewAverages => short(few_averages_line(language)),
+        Exposure::FalseCount => short(false_count_line(language)),
+        Exposure::Participation => whole(participation(language).to_owned()),
+        Exposure::Helpers => short(helpers_line(language)),
+    }
 }
 
 /// Writes a value with its unit.
