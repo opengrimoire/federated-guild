@@ -218,9 +218,11 @@ impl Shell {
         } else if self.forms.groups.is_none() {
             self.groups_page(cx);
         }
-        if self.route.view() != View::Studies || !has_groups.1 {
+        // The list stays while the person looks at one study, so "Show all" is not lost on the way back.
+        let has_list = matches!(self.route.view(), View::Studies | View::Study(_));
+        if !has_list || !has_groups.1 {
             self.forms.studies = None;
-        } else if self.forms.studies.is_none() {
+        } else if self.route.view() == View::Studies && self.forms.studies.is_none() {
             let (desk, copies) = (self.desk.clone(), self.copies.clone());
             let page = cx.new(|cx| StudiesPage::new(desk, copies, cx));
             let opens = [

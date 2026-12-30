@@ -195,11 +195,7 @@ fn a_member_joins_takes_part_and_reads_the_result_and_the_record(cx: &mut TestAp
     write(groups::invitation(EN), &invitation, cx);
     wait_for("Independent shops", ARRIVAL, cx);
     use_button(groups::join(EN), ARRIVAL, cx);
-    // The form also names the organization, so only the button of the page of the groups says that the answer of the server arrived.
-    let more = groups::join_title(EN);
-    find(Some("Button"), ARRIVAL, cx, more, |name| name == more);
-    wait_for("Your shop", ARRIVAL, cx);
-    press_keys("alt-1", cx);
+    // The list of the studies opens when the group let the organization in.
     use_button("How large is the average ticket", ARRIVAL, cx);
     take_part(&others, cx);
     wait_for(result::title(EN), RESULT, cx);
@@ -245,7 +241,7 @@ fn an_administrator_asks_a_question_and_the_group_answers(cx: &mut TestAppContex
     take_part(&others, cx);
     // The file of one organization does not fit, so the study would wait for it.
     wait_for(
-        "You approved. 19 of 20 organizations are ready",
+        "You approved, and 19 of 20 organizations are ready",
         ARRIVAL,
         cx,
     );

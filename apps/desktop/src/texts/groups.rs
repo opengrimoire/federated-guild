@@ -4,9 +4,9 @@ use super::{Language, texts};
 
 texts! {
     administers: line "You administer this group.", "Tú administras este grupo.";
-    waiting: line
-        "You joined, and the administrator's computer adds your organization when its app is open.",
-        "Ya te uniste, y la computadora de quien administra te agrega cuando su aplicación esté abierta.";
+    waiting(group): line
+        "You will be in {group} as soon as its administrator has the app open.",
+        "Estarás en {group} en cuanto quien lo administra tenga abierta la aplicación.";
     open: button "Open the group", "Abrir el grupo";
     organizations: label "Organizations", "Organizaciones";
     invitations: label "Invitations", "Invitaciones";

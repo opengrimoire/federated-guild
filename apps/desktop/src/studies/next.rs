@@ -10,8 +10,8 @@ pub enum Next<'a> {
     Propose(&'a GroupView),
     /// The person administers this group and it has too few organizations for a study.
     Invite(&'a GroupView),
-    /// No group has let the organization in yet.
-    Wait,
+    /// No group has let the organization in yet, and this is the first one.
+    Wait(&'a GroupView),
     /// The administrator of this group has to propose a study.
     Nothing(&'a GroupView),
 }
@@ -22,17 +22,17 @@ pub fn can_propose(group: &GroupView) -> bool {
     group.is_administrator && members >= MIN_ORGANIZATIONS
 }
 
-/// The next thing for a person in these groups. What the person can do comes before what others have to do.
-pub fn next(groups: &[GroupView]) -> Next<'_> {
+/// The next thing for a person in these groups, or nothing without a group. What the person can do comes before what others have to do.
+pub fn next(groups: &[GroupView]) -> Option<Next<'_>> {
     let first = |is_it: fn(&GroupView) -> bool| groups.iter().find(|group| is_it(group));
     if let Some(group) = first(can_propose) {
-        Next::Propose(group)
+        Some(Next::Propose(group))
     } else if let Some(group) = first(|group| group.is_administrator) {
-        Next::Invite(group)
+        Some(Next::Invite(group))
     } else if let Some(group) = first(|group| group.membership != Membership::Waiting) {
-        Next::Nothing(group)
+        Some(Next::Nothing(group))
     } else {
-        Next::Wait
+        groups.first().map(Next::Wait)
     }
 }
 
@@ -73,26 +73,27 @@ mod tests {
     #[test]
     fn a_member_waits_for_the_administrator() {
         let groups = [waiting(), group("Shops", 30)];
-        assert_eq!(next(&groups), Next::Nothing(&groups[1]));
+        assert_eq!(next(&groups), Some(Next::Nothing(&groups[1])));
     }
 
     #[test]
     fn an_organization_that_nobody_let_in_waits() {
-        assert_eq!(next(&[waiting(), waiting()]), Next::Wait);
+        let groups = [waiting(), waiting()];
+        assert_eq!(next(&groups), Some(Next::Wait(&groups[0])));
     }
 
     #[test]
     fn an_administrator_with_too_few_organizations_invites_more() {
         for members in [0, MIN_ORGANIZATIONS - 1] {
             let groups = [group("Shops", 30), own("Offices", members)];
-            assert_eq!(next(&groups), Next::Invite(&groups[1]));
+            assert_eq!(next(&groups), Some(Next::Invite(&groups[1])));
         }
     }
 
     #[test]
     fn an_administrator_with_enough_organizations_proposes() {
         let groups = [own("New", 1), own("Offices", MIN_ORGANIZATIONS)];
-        assert_eq!(next(&groups), Next::Propose(&groups[1]));
+        assert_eq!(next(&groups), Some(Next::Propose(&groups[1])));
     }
 
     /// The mistake: a member finds a button that only the administrator can use.

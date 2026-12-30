@@ -184,9 +184,13 @@ fn line(index: usize, text: String, detail: Option<String>, mark: Mark, cx: &App
                 .items_center()
                 .gap_x(L)
                 .child(div().min_w_0().child(text))
-                .children(
-                    detail.map(|detail| div().note().text_color(colors.text_2).child(detail)),
-                ),
+                .children(detail.map(|detail| {
+                    div()
+                        .min_w_0()
+                        .note()
+                        .text_color(colors.text_2)
+                        .child(detail)
+                })),
         )
         .into_any_element()
 }

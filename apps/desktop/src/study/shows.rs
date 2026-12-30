@@ -249,7 +249,9 @@ pub fn in_list(language: Language, line: &StudyLine, now: i64) -> (Kind, SharedS
         Situation::Open | Situation::Approved => line
             .approvals
             .map(|ready| studies::ready_of(language, count(ready), count(line.invited))),
-        Situation::Done | Situation::Finished => Some(studies::result(language).to_owned()),
+        Situation::Done => Some(studies::result(language).to_owned()),
+        // The person has no own organization in the group, so there is no result to open.
+        Situation::Finished => Some(studies::delivered(language).to_owned()),
         Situation::Missed
         | Situation::Declined
         | Situation::LeftOut
@@ -367,18 +369,18 @@ mod tests {
 
     #[test]
     fn the_marker_in_the_list_has_the_number_of_now() {
-        assert_eq!(listed(&proposed()), "3 days left");
+        assert_eq!(listed(&proposed()), "3 days to decide");
         let soon = |seconds| StudyLine {
             deadline: NOW + seconds,
             ..proposed()
         };
-        assert_eq!(listed(&soon(2 * 60 * 60 + 59)), "2 hours left");
-        assert_eq!(listed(&soon(61)), "1 minute left");
+        assert_eq!(listed(&soon(2 * 60 * 60 + 59)), "2 hours to decide");
+        assert_eq!(listed(&soon(61)), "1 minute to decide");
         assert_eq!(listed(&line(Situation::Open)), "21 of 24 ready");
         assert_eq!(listed(&line(Situation::Approved)), "21 of 24 ready");
     }
 
-    /// The mistake: "3 days left" for a time that passed.
+    /// The mistake: "3 days to decide" for a time that passed.
     #[test]
     fn without_a_number_the_marker_has_its_usual_words() {
         for seconds in [59, 0, -5 * DAY] {

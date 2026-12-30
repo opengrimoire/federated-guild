@@ -7,7 +7,9 @@ texts! {
     never: line
         "Without a copy, your place in the group and your results are only on this computer.",
         "Sin una copia, tu lugar en el grupo y tus resultados están solo en esta computadora.";
-    old(day): line "Your last copy is of {day}.", "Tu última copia es del {day}.";
+    old(day): line
+        "Your last copy, of {day}, does not have your newest studies.",
+        "Tu última copia, del {day}, no tiene tus estudios más recientes.";
     last(day): label "Last copy: {day}", "Última copia: {day}";
     make: button "Make a copy", "Hacer una copia";
     key_title: label "Key of the copy", "Clave de la copia";
@@ -20,7 +22,9 @@ texts! {
         "No copiaste la clave, y sin ella nadie puede abrir esta copia.";
     keep: button "I have the key", "Ya tengo la clave";
     go_on: title "Go on from a copy", "Continuar desde una copia";
-    go_on_with: line "You need the copy and its key.", "Necesitas la copia y su clave.";
+    go_on_with: line
+        "You need a copy that this app made and the key of that copy.",
+        "Necesitas una copia que hizo esta aplicación y la clave de esa copia.";
     choose: button "Choose the file of the copy", "Elegir el archivo de la copia";
     restore: button "Go on from this copy", "Continuar desde esta copia";
 }

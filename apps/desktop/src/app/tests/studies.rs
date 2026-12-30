@@ -81,7 +81,7 @@ fn a_line_says_the_months_the_group_and_the_state(cx: &mut TestAppContext) {
     let mut said = decision.lines().skip(1);
     assert_eq!(said.next(), Some("2025"));
     assert_eq!(said.next(), Some("Comercios del centro histórico"));
-    assert_eq!(said.next(), Some("3 days left"));
+    assert_eq!(said.next(), Some("3 days to decide"));
     assert_eq!(said.next(), None);
     let other_group = line("Visitantes por origen", cx);
     assert!(other_group.contains("Red de oficinas de turismo"));
@@ -194,6 +194,10 @@ fn only_the_latest_studies_that_ended_are_in_sight(cx: &mut TestAppContext) {
     press_keys("tab", cx);
     let said = focused(cx);
     assert!(said.starts_with("Study 5"), "{said}");
+    // The way back from a study leads to the same list.
+    press_keys("enter", cx);
+    press("back", cx);
+    assert_eq!(names(&tree(cx), "Ended"), numbered(0..7));
 }
 
 /// The group that the person of the example administers.
@@ -295,6 +299,7 @@ fn without_studies_an_organization_that_waits_reads_that_it_waits(cx: &mut TestA
         overview.groups[0].membership = Membership::Waiting;
     });
     let page = spoken(cx);
-    assert!(page.contains(groups::waiting(Language::En)), "{page}");
-    assert!(!page.contains("No study yet"), "{page}");
+    let waits = groups::waiting(Language::En, "Comercios del centro histórico");
+    assert!(page.contains(&waits), "{page}");
+    assert!(!page.contains("appear here"), "{page}");
 }

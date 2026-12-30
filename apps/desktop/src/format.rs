@@ -253,9 +253,9 @@ pub fn left(language: Language, seconds: i64, now: i64) -> Option<String> {
     let left = u64::try_from(seconds.saturating_sub(now)).ok()?;
     let (unit, amount) = largest_unit(left)?;
     Some(match unit {
-        MINUTE => time::minutes_left(language, amount),
-        HOUR => time::hours_left(language, amount),
-        _ => time::days_left(language, amount),
+        MINUTE => time::minutes_to_decide(language, amount),
+        HOUR => time::hours_to_decide(language, amount),
+        _ => time::days_to_decide(language, amount),
     })
 }
 

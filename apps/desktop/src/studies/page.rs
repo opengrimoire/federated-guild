@@ -89,7 +89,7 @@ impl EventEmitter<Opens> for StudiesPage {}
 
 impl EventEmitter<OpensGroup> for StudiesPage {}
 
-/// The studies of a part with their places in the overview. The ones that ended last come first in their part.
+/// The studies of a part with their places in the overview. In the part of the ones that ended, the latest time to decide comes first.
 fn studies_of(part: Part, overview: &Overview) -> Vec<(usize, &StudyLine)> {
     let studies = overview.studies.iter().enumerate();
     let mut studies: Vec<_> = studies
@@ -224,7 +224,10 @@ impl StudiesPage {
     /// What stands in the place of the list when there is no study: the one next thing.
     fn empty(overview: &Overview, cx: &Context<Self>) -> Div {
         let language = language(cx);
-        match next(&overview.groups) {
+        let Some(next) = next(&overview.groups) else {
+            return div();
+        };
+        match next {
             Next::Propose(group) => {
                 let view = proposes_to(group);
                 let propose = Button::new("propose", propose::title(language))
@@ -240,7 +243,7 @@ impl StudiesPage {
                 let invite = studies::invite_to(language, &group.name, MIN_ORGANIZATIONS);
                 empty(invite, Some(open), cx)
             }
-            Next::Wait => empty(groups::waiting(language), None, cx),
+            Next::Wait(group) => empty(groups::waiting(language, &group.name), None, cx),
             Next::Nothing(group) => empty(studies::none(language, &group.name), None, cx),
         }
     }

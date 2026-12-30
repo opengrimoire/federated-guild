@@ -18,9 +18,9 @@ texts! {
     minutes_ago #(): label "1 minute ago", "{count} minutes ago"; "hace 1 minuto", "hace {count} minutos";
     hours_ago #(): label "1 hour ago", "{count} hours ago"; "hace 1 hora", "hace {count} horas";
     days_ago #(): label "1 day ago", "{count} days ago"; "hace 1 día", "hace {count} días";
-    minutes_left #(): label "1 minute left", "{count} minutes left"; "Falta 1 minuto", "Faltan {count} minutos";
-    hours_left #(): label "1 hour left", "{count} hours left"; "Falta 1 hora", "Faltan {count} horas";
-    days_left #(): label "1 day left", "{count} days left"; "Falta 1 día", "Faltan {count} días";
+    minutes_to_decide #(): label "1 minute to decide", "{count} minutes to decide"; "1 minuto para decidir", "{count} minutos para decidir";
+    hours_to_decide #(): label "1 hour to decide", "{count} hours to decide"; "1 hora para decidir", "{count} horas para decidir";
+    days_to_decide #(): label "1 day to decide", "{count} days to decide"; "1 día para decidir", "{count} días para decidir";
     range_of(first, last): line "{first} to {last}", "{first} a {last}";
     range(first, last): line "from {first} to {last}", "de {first} a {last}";
     two(one, other): given "{one} and {other}", "{one} y {other}";

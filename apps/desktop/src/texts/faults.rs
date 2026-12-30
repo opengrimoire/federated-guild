@@ -87,20 +87,20 @@ texts! {
     stop_line[Stop]: line {
         Person: "You stopped it.", "Tú lo detuviste.";
         FewMembersDiffer:
-            "This result and an earlier one could show the numbers of a few organizations.",
-            "Este resultado y uno anterior podrían mostrar los números de unas pocas organizaciones.";
+            "Together, this result and an earlier one could show the numbers of a few organizations.",
+            "Juntos, este resultado y uno anterior podrían mostrar los números de pocas organizaciones.";
         Combination:
             "Together with earlier results, this one could show the numbers of a few organizations.",
             "Junto con resultados anteriores, este podría mostrar los números de unas pocas organizaciones.";
         OtherDivision:
-            "This result and an earlier one could show a part that was hidden.",
-            "Este resultado y uno anterior podrían mostrar una parte que estaba oculta.";
+            "Together, this result and an earlier one could show a part that was hidden.",
+            "Juntos, este resultado y uno anterior podrían mostrar una parte que estaba oculta.";
         OtherNumbers:
             "An earlier study used another column, another unit or other limits for the same data.",
             "Un estudio anterior usó otra columna, otra unidad u otros límites para los mismos datos.";
         MissingRecord:
             "This computer cannot check if this result and an earlier one together show your numbers.",
-            "Esta computadora no puede revisar si este resultado y uno anterior muestran tus números.";
+            "Esta computadora no puede revisar si este resultado y uno anterior, juntos, muestran tus números.";
         Contradiction:
             "The numbers of the group contradict each other, so your computer did not continue.",
             "Los números del grupo se contradicen, así que tu computadora no continuó.";
@@ -114,7 +114,7 @@ texts! {
 
     why: label "Why", "Por qué";
     broken_title: title "The app has a fault", "La aplicación tiene una falla";
-    already_open_title: title "The app is already open", "La aplicación ya está abierta";
+    already_open_title: title "The app or its folder is in use", "La aplicación o su carpeta está en uso";
     folder_title: title
         "The app cannot use its folder",
         "La aplicación no puede usar su carpeta";
@@ -138,7 +138,9 @@ texts! {
     already_open: line
         "The app is already open.",
         "La aplicación ya está abierta.";
-    already_open_do: line "Close it and try again.", "Ciérrala e intenta de nuevo.";
+    already_open_do: line
+        "Close the app or the program that uses its folder, and try again.",
+        "Cierra la aplicación o el programa que usa su carpeta e intenta de nuevo.";
     already_open_why: detail
         "If you do not see it, another program uses its folder.",
         "Si no la ves, otro programa usa su carpeta.";

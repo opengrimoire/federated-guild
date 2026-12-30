@@ -121,8 +121,11 @@ impl GroupsPage {
     ) -> AnyElement {
         let language = language(cx);
         let colors = theme(cx);
-        let waiting = (group.membership == Membership::Waiting)
-            .then(|| div().max_w(u(PROSE)).child(said(groups::waiting(language))));
+        let waiting = (group.membership == Membership::Waiting).then(|| {
+            div()
+                .max_w(u(PROSE))
+                .child(said(groups::waiting(language, &group.name)))
+        });
         let administration = group
             .is_administrator
             .then(|| Self::administration(group, language, cx));

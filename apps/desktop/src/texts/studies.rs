@@ -11,8 +11,8 @@ use crate::format::{count, day, distance, moment};
 
 texts! {
     none(group): line
-        "No study yet: the administrator of {group} proposes one.",
-        "Todavía no hay estudios: quien administra {group} propone uno.";
+        "The studies that the administrator of {group} proposes appear here.",
+        "Aquí aparecen los estudios que propone quien administra {group}.";
     invite_to(group, min): line
         "Invite organizations to {group}: a study needs at least {min}.",
         "Invita a organizaciones a {group}: un estudio necesita al menos {min}.";
@@ -22,6 +22,7 @@ texts! {
     all(count): button "Show all {count}", "Mostrar los {count}";
     ready_of(ready, invited): label "{ready} of {invited} ready", "{ready} de {invited} listas";
     result: label "Result", "Resultado";
+    delivered: label "Finished", "Terminado";
     decide: title "Your decision", "Tu decisión";
     current: title "In progress", "En curso";
     ended: title "Ended", "Terminados";
@@ -73,7 +74,7 @@ texts! {
     starts_when_all: line "It starts when all are ready.", "Empieza cuando todas estén listas.";
     or_starts(moment, required): line
         "If not, it starts on {moment} with the ready ones, if they are {required} or more.",
-        "Si no, empieza el {moment} con las listas, si son {required} o más.";
+        "Si no, empieza el {moment} sin las demás, si {required} o más están listas.";
     or_ends(moment): line
         "If one is missing on {moment}, there is no result.",
         "Si falta una el {moment}, no hay resultado.";
@@ -115,7 +116,7 @@ texts! {
         TooFewMembers: "Too many computers were off.", "Demasiadas computadoras estaban apagadas.";
         Refused:
             "Too many organizations stopped, for example because an earlier study asked for the same data.",
-            "Demasiadas se retiraron, por ejemplo porque un estudio anterior pidió los mismos datos.";
+            "Demasiadas organizaciones se detuvieron, quizá porque un estudio anterior pidió lo mismo.";
         NothingVisible:
             "No part of the result has enough organizations.",
             "Ninguna parte del resultado tiene suficientes organizaciones.";

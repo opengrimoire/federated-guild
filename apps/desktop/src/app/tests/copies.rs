@@ -9,7 +9,7 @@ use super::*;
 use crate::scenes::COPY_KEY;
 use crate::testing::until;
 
-const OFFER: &str = "Your last copy is of";
+const OFFER: &str = "does not have your newest studies";
 const NOT_COPIED: &str = "You did not copy the key";
 
 /// Whether the key is on the window.
