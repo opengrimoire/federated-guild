@@ -133,6 +133,24 @@ pub fn day(language: Language, seconds: i64) -> String {
     date(language, local(seconds, TimeZone::system()).date())
 }
 
+/// Writes a day before now. The year is there only when it is not the year of now.
+pub fn near_day(language: Language, seconds: i64, now: i64) -> String {
+    let zone = TimeZone::system();
+    near_day_at(
+        language,
+        local(seconds, zone.clone()).date(),
+        local(now, zone).date(),
+    )
+}
+
+fn near_day_at(language: Language, day: Date, today: Date) -> String {
+    if day.year() == today.year() {
+        time::near_day_of(language, day.day(), month(language, day))
+    } else {
+        date(language, day)
+    }
+}
+
 /// Writes a day and an hour near today, in the time zone of the computer.
 pub fn moment(language: Language, seconds: i64) -> String {
     moment_at(language, local(seconds, TimeZone::system()))

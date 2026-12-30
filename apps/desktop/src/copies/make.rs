@@ -6,15 +6,16 @@ use gpui::{
 };
 use guild_app::Overview;
 
-use crate::format::{day, sortable_day};
+use crate::format::{near_day, sortable_day};
 use crate::parts::button::{Button, Look};
 use crate::parts::copy_field::{Copied, CopyField};
 use crate::parts::dialog::text_dialog;
 use crate::parts::doing::Doing;
 use crate::parts::focus::Borrowed;
+use crate::parts::notice::notice;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
-use crate::parts::space::{L, S, XS};
+use crate::parts::space::{L, S, XS, stack};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{Language, common, copies, faults, file, language};
 use crate::theme::u;
@@ -155,7 +156,7 @@ impl Copies {
 }
 
 /// Why a copy is useful now.
-fn reason(language: Language, overview: &Overview) -> Option<SharedString> {
+fn reason(language: Language, overview: &Overview, now: i64) -> Option<SharedString> {
     let copy = overview.copy;
     if overview.groups.is_empty() {
         return None;
@@ -163,56 +164,53 @@ fn reason(language: Language, overview: &Overview) -> Option<SharedString> {
     match copy.made {
         None => Some(copies::never(language).into()),
         Some(_) if copy.studies_after == 0 => None,
-        Some(made) => Some(
-            copies::old(
-                language,
-                usize::try_from(copy.studies_after).unwrap_or(usize::MAX),
-                day(language, made),
-            )
-            .into(),
-        ),
+        Some(made) => Some(copies::old(language, near_day(language, made, now)).into()),
     }
 }
 
-/// The offer of a copy, while the last one does not have everything.
+/// The offer of a copy, while the last one does not have everything. It is a quiet line under the head of a page.
 pub fn offer(copies: &Entity<Copies>, cx: &App) -> Option<AnyElement> {
-    let overview = copies.read(cx).desk.read(cx).overview().ready()?;
-    let reason = reason(language(cx), overview)?;
-    let offer = div()
+    let desk = copies.read(cx).desk.read(cx);
+    let reason = reason(language(cx), desk.overview().ready()?, desk.now())?;
+    let offer = stack(S)
         .body()
-        .flex()
-        .flex_col()
-        .gap(S)
-        .child(div().max_w(u(PROSE)).child(said(reason)))
-        .child(make(copies, cx));
+        .child(notice(reason, button(copies, cx), cx))
+        .children(fault(copies, cx));
     Some(offer.into_any_element())
 }
 
 /// The button that makes a copy, and why the last one failed.
 pub fn make(copies: &Entity<Copies>, cx: &App) -> AnyElement {
+    stack(S)
+        .w_full()
+        .max_w(u(PROSE))
+        .items_start()
+        .child(button(copies, cx))
+        .children(fault(copies, cx))
+        .into_any_element()
+}
+
+fn button(copies: &Entity<Copies>, cx: &App) -> Button {
     let language = language(cx);
-    let state = copies.read(cx);
     let this = copies.clone();
-    let button = Button::new("make-copy", copies::make(language))
-        .busy(common::loading(language), state.is_busy())
+    Button::new("make-copy", copies::make(language))
+        .busy(common::loading(language), copies.read(cx).is_busy())
         .on_press(move |_, window, cx| {
             this.update(cx, |copies, cx| copies.start(window, cx));
-        });
+        })
+}
+
+/// Why the last copy failed.
+fn fault(copies: &Entity<Copies>, cx: &App) -> Option<AnyElement> {
+    let language = language(cx);
+    let state = copies.read(cx);
     let fault = state.making.fault();
     let fault = fault.map(|fault| faults::fault(language, fault).in_sight());
     let no_dialog = state
         .has_no_dialog
         .then(|| file::no_dialog(language).into());
-    div()
-        .w_full()
-        .max_w(u(PROSE))
-        .flex()
-        .flex_col()
-        .items_start()
-        .gap(S)
-        .child(button)
-        .children(no_dialog.or(fault).map(|text| problem(text, cx)))
-        .into_any_element()
+    let text = no_dialog.or(fault)?;
+    Some(problem(text, cx).into_any_element())
 }
 
 /// The key of the new copy, over every page. Only its button closes it, because nobody can see this key again.

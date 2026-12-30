@@ -164,8 +164,9 @@ impl GroupsPage {
 impl Render for GroupsPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let language = language(cx);
-        let groups = self.desk.read(cx).overview().ready();
-        let groups = groups.map(|overview| overview.groups.clone());
+        let overview = self.desk.read(cx).overview().ready();
+        let has_studies = overview.is_some_and(|overview| !overview.studies.is_empty());
+        let groups = overview.map(|overview| overview.groups.clone());
         let groups = groups.unwrap_or_default();
         let groups: Vec<AnyElement> = groups
             .iter()
@@ -204,7 +205,8 @@ impl Render for GroupsPage {
                     .child(title(common::groups(language)))
                     .child(actions),
             )
-            .children(offer(&self.copies, cx))
+            // With studies, their page has the offer.
+            .children((!has_studies).then(|| offer(&self.copies, cx)).flatten())
             .children(groups)
     }
 }

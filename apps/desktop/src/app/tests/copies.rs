@@ -9,7 +9,7 @@ use super::*;
 use crate::scenes::COPY_KEY;
 use crate::testing::until;
 
-const OFFER: &str = "does not have your last study";
+const OFFER: &str = "Your last copy is of";
 const NOT_COPIED: &str = "You did not copy the key";
 
 /// Whether the key is on the window.
@@ -33,7 +33,6 @@ fn clipboard(cx: &mut VisualTestContext) -> Option<String> {
 #[gpui::test]
 fn the_key_closes_only_after_a_warning_or_a_copy(cx: &mut TestAppContext) {
     let (_, cx) = example(Start::Usual, cx);
-    press_keys("alt-2", cx);
     assert!(spoken(cx).contains(OFFER));
     save(None, cx);
     assert!(!has_key(cx));
@@ -61,7 +60,6 @@ fn the_key_closes_only_after_a_warning_or_a_copy(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_copied_key_needs_no_warning(cx: &mut TestAppContext) {
     let (shell, cx) = example(Start::Usual, cx);
-    press_keys("alt-2", cx);
     save(Some("/one.guildcopy"), cx);
     press("copy", cx);
     assert_eq!(clipboard(cx).as_deref(), Some(COPY_KEY));
@@ -81,10 +79,22 @@ fn a_copied_key_needs_no_warning(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_key_waits_on_every_page(cx: &mut TestAppContext) {
     let (shell, cx) = example(Start::Usual, cx);
-    press_keys("alt-2", cx);
     save(Some("/one.guildcopy"), cx);
     shell.update(cx, |shell, cx| shell.open(View::History, cx));
     cx.run_until_parked();
+    assert!(has_key(cx));
+}
+
+/// The same words on two pages would be one more thing to read on each visit.
+#[gpui::test]
+fn the_groups_offer_a_copy_only_while_there_are_no_studies(cx: &mut TestAppContext) {
+    let (_, cx) = example(Start::Usual, cx);
+    press_keys("alt-2", cx);
+    assert!(!spoken(cx).contains(OFFER));
+    assert!(cx.debug_bounds("make-copy").is_none());
+    change(cx, |overview| overview.studies.clear());
+    assert!(spoken(cx).contains(OFFER));
+    save(Some("/one.guildcopy"), cx);
     assert!(has_key(cx));
 }
 
@@ -179,7 +189,6 @@ fn the_window_does_not_close_over_a_key_that_nobody_copied(cx: &mut TestAppConte
 #[gpui::test]
 fn a_copied_key_lets_the_window_close(cx: &mut TestAppContext) {
     let (_, cx) = example(Start::Usual, cx);
-    press_keys("alt-2", cx);
     save(Some("/one.guildcopy"), cx);
     press("copy", cx);
     // A study needs this computer, so the window asks its usual question and not about the key.
