@@ -61,6 +61,9 @@ texts! {
     people_line #(group): given
         "1 organization of {group}", "{count} organizations of {group}";
         "1 organización de {group}", "{count} organizaciones de {group}";
+    asked_people_line #(group): given
+        "{group}, 1 organization asked", "{group}, {count} organizations asked";
+        "{group}, 1 organización invitada", "{group}, {count} organizaciones invitadas";
     group: label "Group", "Grupo";
     server: label "Server", "Servidor";
     invited(count): title "{count} asked", "{count} invitadas";
@@ -202,7 +205,7 @@ texts! {
         "El grupo ve cuántas organizaciones tienen datos en cada parte, y eso puede mostrar si la tuya tiene.";
     large_member_line(unit): line
         "If most {unit} of a part are yours, the average over all of them describes mostly you.",
-        "Si casi todo el total de {unit} de una parte es tuyo, su promedio te describe sobre todo a ti.";
+        "Si casi todo el total de {unit} es tuyo, el promedio de la parte te describe sobre todo a ti.";
     few_averages_line: line
         "With few organizations in a part, somebody can come close to your average.",
         "Con pocas organizaciones en una parte, alguien puede acercarse a tu promedio.";
@@ -273,6 +276,9 @@ texts! {
         "Answer 1 question", "Answer {count} questions";
         "Responder 1 pregunta", "Responder {count} preguntas";
     again: button "Decide again", "Decidir de nuevo";
+    needs_numbers: line
+        "You can approve when the app can show what would leave.",
+        "Puedes aprobar cuando la aplicación pueda mostrar lo que saldría.";
     start_needs(required): line
         "The study can start when {required} organizations are ready.",
         "El estudio puede iniciar cuando {required} organizaciones estén listas.";

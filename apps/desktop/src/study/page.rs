@@ -621,23 +621,15 @@ impl StudyView {
         )
     }
 
-    /// The way to the exact text that a person approves, and the dialog with it.
-    fn definition(
-        &self,
-        asked: &StudyPage,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let language = language(cx);
-        let name = words::definition(language);
-        let open = Button::new("exact-text", name)
+    /// The way to the exact text that a person approves.
+    fn definition(cx: &Context<Self>) -> Div {
+        let open = Button::new("exact-text", words::definition(language(cx)))
             .look(Look::Quiet)
             .on_press(cx.listener(|page, _, window, cx| {
                 page.exact = Some(Borrowed::take(window, cx));
                 cx.notify();
             }));
-        let dialog = self.exact_text(asked, window, cx);
-        div().mt(L).flex().child(open).children(dialog)
+        div().mt(L).flex().child(open)
     }
 
     /// The dialog with the identifier of the study and the text that the computers compare.
@@ -765,10 +757,16 @@ impl StudyView {
         if shows.dim == Some(Action::Start) {
             return Some(words::start_needs(language, count(line.required)).into());
         }
-        let numbers = self.numbers.as_ref();
-        let unseen = numbers.map_or(0, |(numbers, _)| numbers.read(cx).unseen());
-        (shows.main == Some(Action::Approve) && unseen > 0)
-            .then(|| words::unseen_parts(language, unseen).into())
+        let (numbers, _) = self.numbers.as_ref()?;
+        if shows.main != Some(Action::Approve) {
+            return None;
+        }
+        let numbers = numbers.read(cx);
+        if numbers.fault().is_some() {
+            return Some(words::needs_numbers(language).into());
+        }
+        let unseen = numbers.unseen();
+        (unseen > 0).then(|| words::unseen_parts(language, unseen).into())
     }
 
     /// The side panel: the state, the file in use and what the person can do now. In one column the frame makes the bar of it.
@@ -950,7 +948,7 @@ impl Render for StudyView {
                 .children(left)
                 .child(sees(study, &self.lines, cx))
                 .child(exposed(study, &self.lines, cx))
-                .child(self.definition(study, window, cx))
+                .child(Self::definition(cx))
         };
         let main = match shows.rows {
             Rows::Open => main.child(about(cx)),
@@ -966,7 +964,8 @@ impl Render for StudyView {
                 main.child(div().mt(XL).child(fold))
             }
         };
-        let page = frame(main);
+        // The dialog stays when the state changes and the part with its button closes.
+        let page = frame(main.children(self.exact_text(study, window, cx)));
         if has_side {
             page.side(self.side(&shows, &line, layout, cx))
         } else {

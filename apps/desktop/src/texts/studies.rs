@@ -212,6 +212,8 @@ fn next_result(language: Language, study: &StudyLine) -> Vec<SharedString> {
         if work.attempt == Attempt::Second {
             sentences.push(working_again(language).into());
         }
+    } else if study.can_stop {
+        sentences.push(background(language).into());
     }
     sentences
 }
@@ -226,13 +228,13 @@ pub fn more(language: Language, study: &StudyLine, now: i64) -> Option<Detail> {
 }
 
 fn more_result(language: Language, study: &StudyLine, now: i64) -> Option<Detail> {
+    // Without a work, `next` says what there is to say.
+    let work = study.work.as_ref()?;
     let mut sentences: Vec<Detail> = Vec::new();
-    if let Some(work) = &study.work {
-        if let Some(distance) = distance(language, work.end, now).filter(|_| work.end > now) {
-            sentences.push(can_return(language, moment(language, work.end), distance));
-        }
-        sentences.push(usually(language).into());
+    if let Some(distance) = distance(language, work.end, now).filter(|_| work.end > now) {
+        sentences.push(can_return(language, moment(language, work.end), distance));
     }
+    sentences.push(usually(language).into());
     if study.can_stop {
         sentences.push(background(language).into());
     }

@@ -14,11 +14,17 @@ use crate::parts::space::{L, S, XS, stack};
 use crate::texts::{Language, language, study as words};
 use crate::theme::theme;
 
-/// Who takes part in one line: how many organizations, and of which group.
+/// Who takes part in one line: how many organizations, and of which group. Before the start it counts the organizations that are asked, and says so.
 pub fn people_line(study: &StudyPage, invited: usize, language: Language) -> SharedString {
-    let names = study.participants.as_ref().or(study.asked.as_ref());
-    let organizations = names.map_or(invited, Vec::len);
-    words::people_line(language, organizations, &study.group_name).into()
+    let group = &study.group_name;
+    match (&study.participants, &study.asked) {
+        (Some(names), _) => words::people_line(language, names.len(), group),
+        (None, asked) => {
+            let asked = asked.as_ref().map_or(invited, Vec::len);
+            words::asked_people_line(language, asked, group)
+        }
+    }
+    .into()
 }
 
 /// The group, its server and the names of the organizations.

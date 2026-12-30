@@ -8,7 +8,7 @@ use guild_protocol::Failure;
 use super::findings::{answer, focused, tree};
 use super::*;
 use crate::scenes::{APPROVED, RUNNING, WAITING};
-use crate::texts::{faults, studies, study as words};
+use crate::texts::{common, faults, studies, study as words};
 
 const EN: Language = Language::En;
 /// The document with the sentence of each state.
@@ -370,6 +370,22 @@ fn a_study_that_runs_says_two_lines_at_most_and_the_rest_one_step_deeper(cx: &mu
         tree.contains(&format!("\"description\":{quoted}")),
         "{tree}"
     );
+}
+
+/// The mistake: news closes the part with the button of a dialog, and the dialog goes away under the eyes of the person with the focus in it.
+#[gpui::test]
+fn the_exact_text_stays_open_when_the_study_ends(cx: &mut TestAppContext) {
+    let (_, cx) = page_of(RUNNING, cx);
+    answer(words::definition(EN), cx);
+    assert!(spoken(cx).contains("min_organizations"));
+    let reason = Failure::TooFewMembers;
+    set(RUNNING, cx, |line| {
+        (line.situation, line.work, line.can_stop) = (Situation::Failed { reason }, None, false);
+    });
+    assert!(spoken(cx).contains("min_organizations"));
+    assert!(!says(words::asked(EN), cx));
+    answer(common::done(EN), cx);
+    assert!(!spoken(cx).contains("min_organizations"));
 }
 
 #[gpui::test]

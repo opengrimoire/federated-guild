@@ -426,6 +426,24 @@ fn the_exact_text_is_one_step_deeper(cx: &mut TestAppContext) {
     assert_eq!(focused(cx), words::definition(en));
 }
 
+/// The mistake: a button that does nothing, with its reason only in a closed row.
+#[gpui::test]
+fn without_the_numbers_the_page_says_why_nobody_can_approve(cx: &mut TestAppContext) {
+    let (shell, page, cx) = with_file(SHOP, cx);
+    let needs = words::needs_numbers(Language::En);
+    assert!(!spoken(cx).contains(needs));
+    page.update_in(cx, |page, window, cx| {
+        page.forget_numbers();
+        cx.global::<Work>().refuse(Fault::Storage);
+        page.shown(window, cx);
+    });
+    cx.run_until_parked();
+    assert!(spoken(cx).contains(needs));
+    page.update_in(cx, |page, window, cx| page.approve(window, cx));
+    cx.run_until_parked();
+    assert_eq!(situation(&shell, cx), Situation::Proposed);
+}
+
 #[gpui::test]
 fn after_the_file_the_page_shows_what_would_leave(cx: &mut TestAppContext) {
     let (shell, _, cx) = with_file(SHOP, cx);

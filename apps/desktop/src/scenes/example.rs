@@ -442,6 +442,7 @@ impl Example {
         revision: u32,
         page: usize,
     ) -> Result<NumbersPage, Fault> {
+        self.refused()?;
         let file = self.open();
         let file = file.as_ref().ok_or(Fault::Changed)?;
         file.planned_numbers(study, revision, page)

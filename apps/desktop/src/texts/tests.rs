@@ -95,6 +95,94 @@ fn the_first_known_language_of_the_system_wins() {
     assert_eq!(system(&[]), En);
 }
 
+/// The faults that have no other value inside.
+const PLAIN_FAULTS: [Fault; 34] = [
+    Fault::Broken,
+    Fault::AlreadyOpen,
+    Fault::Folder,
+    Fault::Keyring,
+    Fault::KeyMissing,
+    Fault::WrongKey,
+    Fault::Storage,
+    Fault::DamagedData,
+    Fault::OtherVersion,
+    Fault::NotACopy,
+    Fault::WrongCopyKey,
+    Fault::HasGroups,
+    Fault::FileAccess,
+    Fault::UnknownAnalysis,
+    Fault::Unreachable,
+    Fault::Untrusted,
+    Fault::Setup,
+    Fault::BadAnswer,
+    Fault::Refused,
+    Fault::UnknownToServer,
+    Fault::UnknownInvitation,
+    Fault::Changed,
+    Fault::Busy,
+    Fault::ServerFull,
+    Fault::ServerFault,
+    Fault::DamagedInvitation,
+    Fault::BadAddress,
+    Fault::BadName,
+    Fault::TooRecent,
+    Fault::Future,
+    Fault::UnfitStudy,
+    Fault::UnfitData,
+    Fault::Unknown,
+    Fault::NotAdministrator,
+];
+
+/// Whether a fault says what to do, and whether it gives a cause. A new fault does not compile until it has its answer here.
+fn parts_of(fault: &Fault) -> (bool, bool) {
+    match fault {
+        Fault::AlreadyOpen | Fault::Keyring | Fault::KeyMissing | Fault::WrongKey => (true, true),
+        Fault::ChangedSources { reason } | Fault::UnsafeGroup { reason } => {
+            let has_more = matches!(
+                reason,
+                Stop::FewMembersDiffer | Stop::OtherDivision | Stop::MissingRecord
+            );
+            (true, has_more)
+        }
+        Fault::BadAnswer | Fault::TooRecent => (false, true),
+        Fault::Broken
+        | Fault::Folder
+        | Fault::Storage
+        | Fault::DamagedData
+        | Fault::OtherVersion
+        | Fault::WrongCopyKey
+        | Fault::FileAccess
+        | Fault::Unreachable
+        | Fault::Untrusted
+        | Fault::Setup
+        | Fault::Refused
+        | Fault::UnknownToServer
+        | Fault::UnknownInvitation
+        | Fault::Changed
+        | Fault::Busy
+        | Fault::ServerFull
+        | Fault::ServerFault
+        | Fault::DamagedInvitation
+        | Fault::BadAddress
+        | Fault::BadName => (true, false),
+        Fault::File { reason } => {
+            let is_whole = matches!(reason, ReadError::NotATable | ReadError::Empty);
+            (!is_whole, false)
+        }
+        Fault::NotACopy
+        | Fault::HasGroups
+        | Fault::UnknownAnalysis
+        | Fault::Future
+        | Fault::UnfitStudy
+        | Fault::UnfitData
+        | Fault::Unknown
+        | Fault::NotAdministrator
+        | Fault::FullGroup
+        | Fault::TooFew { .. } => (false, false),
+    }
+}
+
+/// The mistake: a fault without its way out, or with a cause that only one language has.
 #[test]
 fn every_fault_has_a_sentence_in_both_languages() {
     let files = [
@@ -123,19 +211,20 @@ fn every_fault_has_a_sentence_in_both_languages() {
             Fault::UnsafeGroup { reason },
         ]
     });
-    let others = [
-        Fault::BadName,
-        Fault::BadAddress,
-        Fault::Unreachable,
-        Fault::Busy,
-        Fault::TooFew {
-            found: 3,
-            required: 20,
-        },
-    ];
+    let too_few = Fault::TooFew {
+        found: 3,
+        required: 20,
+    };
+    let others = PLAIN_FAULTS.into_iter().chain([Fault::FullGroup, too_few]);
     for fault in files.chain(stops).chain(others) {
         for language in [En, Es] {
-            assert!(has_its_parts(&faults::fault(language, &fault)), "{fault:?}");
+            let said = faults::fault(language, &fault);
+            assert!(has_its_parts(&said), "{fault:?}");
+            assert_eq!(
+                (said.to_do.is_some(), said.cause.is_some()),
+                parts_of(&fault),
+                "{fault:?}"
+            );
             assert!(
                 has_its_parts(&faults::trouble(language, &fault)),
                 "{fault:?}"
@@ -250,6 +339,27 @@ fn an_old_answer_of_the_server_does_not_promise_time_that_is_gone() {
     let late = next(NOW + DAY);
     assert!(!late.contains("come back"));
     assert!(late.contains(studies::background(En)));
+    // Before the first news of the work there is no mark, so the line itself says it.
+    let quiet = StudyLine {
+        work: None,
+        ..running()
+    };
+    assert_eq!(
+        studies::next(En, &quiet, NOW),
+        [studies::background(En)],
+        "the help has no line to stand beside"
+    );
+    assert_eq!(studies::more(En, &quiet, NOW), None);
+}
+
+/// The mistake: a line that says that organizations take part when they were only asked.
+#[test]
+fn before_the_start_nobody_takes_part() {
+    for language in [En, Es] {
+        let asked = study::asked_people_line(language, 21, "Hotels");
+        assert!(asked.contains(["asked", "invitadas"][usize::from(language == Es)]));
+        assert_ne!(asked, study::people_line(language, 21, "Hotels"));
+    }
 }
 
 fn study() -> Study {
@@ -814,6 +924,19 @@ fn the_short_lines_keep_the_words_that_matter() {
         (line(En, Exposure::Helpers), "server"),
         (line(Es, Exposure::Helpers), "un tercio"),
         (line(Es, Exposure::Helpers), "servidor"),
+        (line(En, Exposure::MemberList), "Invented organizations"),
+        (line(En, Exposure::MemberList), "one real organization"),
+        (line(Es, Exposure::MemberList), "Organizaciones inventadas"),
+        (line(Es, Exposure::MemberList), "la única real"),
+        (line(En, Exposure::LargeMember), "describes mostly you"),
+        (
+            line(Es, Exposure::LargeMember),
+            "te describe sobre todo a ti",
+        ),
+        (line(En, Exposure::FewAverages), "few organizations"),
+        (line(En, Exposure::FewAverages), "close to your average"),
+        (line(Es, Exposure::FewAverages), "pocas organizaciones"),
+        (line(Es, Exposure::FewAverages), "acercarse a tu promedio"),
         (line(En, Exposure::Counts), "how many organizations"),
         (line(Es, Exposure::Counts), "cuántas organizaciones"),
         (
@@ -834,7 +957,13 @@ fn the_short_lines_keep_the_words_that_matter() {
 #[test]
 fn no_short_line_promises() {
     let promises = [
-        (En, vec!["not", "never", "only", "no", "nobody", "cannot"]),
+        (
+            En,
+            vec![
+                "not", "never", "only", "no", "nobody", "cannot", "none", "nothing", "without",
+                "always", "safe", "safely", "secure", "secret", "private", "hidden",
+            ],
+        ),
         (
             Es,
             vec![
@@ -846,6 +975,21 @@ fn no_short_line_promises() {
                 "solamente",
                 "únicamente",
                 "nadie",
+                "nada",
+                "ningún",
+                "ninguna",
+                "ninguno",
+                "tampoco",
+                "sin",
+                "siempre",
+                "segura",
+                "seguro",
+                "secreta",
+                "secreto",
+                "privada",
+                "privado",
+                "oculta",
+                "oculto",
             ],
         ),
     ];

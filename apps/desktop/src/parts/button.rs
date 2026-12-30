@@ -173,6 +173,8 @@ impl RenderOnce for Button {
             .unwrap_or_else(|| own_focus(&self.id, window, cx));
         let label = self.label.clone();
         let is_answer = matches!(self.look, Look::Answer | Look::MainAnswer);
+        // With large text these can be wider than a narrow page, so their text takes more lines.
+        let takes_lines = is_answer || matches!(self.look, Look::Main | Look::Quiet);
         let has_tooltip = self.has_only_icon && !matches!(self.look, Look::Small | Look::Beside);
         let is_busy = self.busy.as_ref().is_some_and(|busy| busy.is_now);
         // The texts for a while, each with its picture.
@@ -209,14 +211,15 @@ impl RenderOnce for Button {
             .map(|button| {
                 if self.has_only_icon {
                     button.size(u(size))
-                } else if is_answer {
-                    // With large text an answer takes more lines.
+                } else if takes_lines {
+                    // One line of a control with a large text keeps the height of a field, so there is little space above it.
+                    let (above, side) = if is_answer { (4.0, 14.0) } else { (1.0, 12.0) };
                     button
                         .min_h(u(size))
                         .max_w_full()
-                        .py(u(4.0))
-                        .px(u(14.0))
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .py(u(above))
+                        .px(u(side))
+                        .when(is_answer, |button| button.font_weight(FontWeight::SEMIBOLD))
                 } else {
                     let side = if self.look == Look::Plain { 8.0 } else { 12.0 };
                     button.h(u(size)).px(u(side)).whitespace_nowrap()
@@ -270,10 +273,10 @@ impl RenderOnce for Button {
                         .justify_center()
                         .gap(u(8.0))
                         // A text gives its whole length as its smallest width, so these say that their text can take more lines.
-                        .when(is_answer, |content| content.min_w_0().text_center())
+                        .when(takes_lines, |content| content.min_w_0().text_center())
                         .children(picture.map(|picture| icon(picture).size(u(picture_size))))
                         .children(
-                            text.map(|text| div().when(is_answer, Styled::min_w_0).child(text)),
+                            text.map(|text| div().when(takes_lines, Styled::min_w_0).child(text)),
                         )
                 };
                 let usual = content(self.icon, (!self.has_only_icon).then_some(self.label));
