@@ -11,10 +11,14 @@ use crate::texts::{faults, language, studies};
 use crate::theme::{theme, u};
 
 /// The state of a study with its sentences. A screen reader says it when it changes.
-pub fn state(line: &StudyLine, now: i64, cx: &App) -> impl IntoElement + use<> {
+pub fn state(
+    line: &StudyLine,
+    situation: SharedString,
+    now: i64,
+    cx: &App,
+) -> impl IntoElement + use<> {
     let language = language(cx);
     let colors = theme(cx);
-    let situation: SharedString = studies::situation(language, line, now).in_sight();
     let reason = studies::reason(language, line.situation);
     let sentences = reason
         .into_iter()

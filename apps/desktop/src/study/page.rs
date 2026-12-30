@@ -17,6 +17,7 @@ use super::numbers::{Numbers, Outdated};
 use super::own_file::own_file;
 use super::people::people;
 use super::seen::{exposed, sees};
+use super::shows::{Action, OwnFile, Shows, shows};
 use super::state::state;
 use super::{border, part};
 use crate::app::route::{Opens, View};
@@ -181,6 +182,24 @@ impl StudyView {
     fn line<'a>(&'a self, cx: &'a App) -> Option<&'a StudyLine> {
         let known = self.desk.read(cx).study(&self.id);
         known.or_else(|| self.asked.ready().map(|asked| &asked.line))
+    }
+
+    /// What the page knows about the file of this organization.
+    fn own_file(&self) -> OwnFile {
+        match &self.file {
+            Loaded::Waiting => OwnFile::Waiting,
+            Loaded::Ready(Some(file)) if file.is_ready => OwnFile::Ready,
+            Loaded::Ready(Some(file)) => OwnFile::Unfinished {
+                questions: file.findings.iter().filter(|view| is_open(view)).count(),
+            },
+            Loaded::Ready(None) | Loaded::Fault(_) => OwnFile::Missing,
+        }
+    }
+
+    /// What this state of the study shows.
+    fn shows(&self, line: &StudyLine, cx: &App) -> Shows {
+        let now = self.desk.read(cx).now();
+        shows(language(cx), line, self.own_file(), now)
     }
 
     /// Asks for the study again.
@@ -543,10 +562,10 @@ impl StudyView {
     }
 
     /// The buttons of the decision. A person approves only numbers that are in sight.
-    fn decision(&self, line: &StudyLine, cx: &Context<Self>) -> Option<Div> {
+    fn decision(&self, shows: &Shows, cx: &Context<Self>) -> Option<Div> {
         let language = language(cx);
         let is_busy = self.is_choosing() || self.deciding.is_running();
-        let is_ready = self.file().is_some_and(|file| file.is_ready);
+        let is_ready = shows.can(Action::Approve);
         let is_approving = matches!(self.decision, Some(Decision::Approve { .. }));
         let approve = is_ready.then(|| {
             Button::new("approve", words::approve(language))
@@ -555,7 +574,7 @@ impl StudyView {
                 .disabled(!is_approving && (is_busy || self.seen(cx).is_none()))
                 .on_press(cx.listener(|page, _, window, cx| page.approve(window, cx)))
         });
-        let is_open = line.situation == guild_app::Situation::Proposed;
+        let is_open = shows.can(Action::Decline);
         let is_declining = self.decision == Some(Decision::Decline);
         let decline = is_open.then(|| {
             Button::new("decline", words::decline(language))
@@ -650,10 +669,11 @@ impl Render for StudyView {
                 .child(div().mt(M).child(result))
         });
         let stays = line.can_decide.then(|| self.stays(study, cx));
-        let decision = line.can_decide.then(|| self.decision(&line, cx));
+        let shows = self.shows(&line, cx);
+        let decision = self.decision(&shows, cx);
         div()
             .children(purpose)
-            .child(state(&line, now, cx))
+            .child(state(&line, shows.sentence.clone(), now, cx))
             .child(self.manage.clone())
             .children(stale)
             .children(result)
@@ -665,6 +685,6 @@ impl Render for StudyView {
             .child(sees(study, cx))
             .child(exposed(study, cx))
             .child(self.definition(study, cx))
-            .children(decision.flatten())
+            .children(decision)
     }
 }

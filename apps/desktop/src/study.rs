@@ -7,6 +7,7 @@ mod own_file;
 mod page;
 mod people;
 mod seen;
+mod shows;
 mod state;
 
 #[cfg(any(test, feature = "scenes"))]
