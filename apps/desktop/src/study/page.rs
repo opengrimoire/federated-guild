@@ -166,6 +166,20 @@ impl StudyView {
             .update(cx, |manage, cx| manage.ask(act, window, cx));
     }
 
+    /// Opens a row, to show it in a scene.
+    #[cfg(any(test, feature = "scenes"))]
+    pub(crate) fn show_row(&mut self, row: Row, cx: &mut Context<Self>) {
+        self.folds.open(row);
+        cx.notify();
+    }
+
+    /// Opens the whole text of a line about who sees what, to show it in a scene.
+    #[cfg(any(test, feature = "scenes"))]
+    pub fn show_line(&mut self, line: Seen, cx: &mut Context<Self>) {
+        self.lines.open(line);
+        cx.notify();
+    }
+
     /// Opens the exact text, to show it in a scene.
     #[cfg(any(test, feature = "scenes"))]
     pub fn show_exact_text(&mut self, cx: &mut Context<Self>) {
@@ -626,7 +640,7 @@ impl StudyView {
                 cx.notify();
             }));
         let dialog = self.exact_text(asked, window, cx);
-        div().mt(XL).flex().child(open).children(dialog)
+        div().mt(L).flex().child(open).children(dialog)
     }
 
     /// The dialog with the identifier of the study and the text that the computers compare.
@@ -908,7 +922,7 @@ impl Render for StudyView {
         });
         let trouble = self.trouble(cx).map(|text| problem_line(text, cx));
         let rows = div()
-            .mt(XL)
+            .mt(L)
             .child(asked_row)
             .child(people_row)
             .children(stays)

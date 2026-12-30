@@ -203,3 +203,31 @@ fn every_scene_works_with_a_keyboard_and_a_screen_reader(cx: &mut TestAppContext
         }
     }
 }
+
+/// The widest layout of the images.
+const WIDE: f32 = 1280.0;
+/// The most that the page of a study takes before a person opens a part.
+const CLOSED_STUDY: f32 = 1000.0;
+
+#[gpui::test]
+fn a_study_with_every_part_closed_is_a_short_page(cx: &mut TestAppContext) {
+    let scene = SCENES.iter().find(|scene| scene.name == "study-ready");
+    let window = size(px(WIDE), px(2.0 * CLOSED_STUDY));
+    for language in [Language::En, Language::Es] {
+        let mut cx = cx.new_app();
+        let cx = open(
+            scene.unwrap(),
+            language,
+            Percent::default(),
+            window,
+            &mut cx,
+        );
+        let top = cx.debug_bounds("page-head").unwrap().top();
+        let end = cx.debug_bounds("page-main").unwrap().bottom();
+        assert!(
+            end - top <= px(CLOSED_STUDY),
+            "{language:?}: {:?}",
+            end - top
+        );
+    }
+}

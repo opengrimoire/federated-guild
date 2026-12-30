@@ -22,6 +22,8 @@ use crate::theme::{theme, u};
 const ANSWER: f32 = 200.0;
 /// The level of the label as a heading: a part of a section.
 const LEVEL: usize = 3;
+/// The space above and below the text of a plain line.
+const DENSE: f32 = 2.0;
 
 /// What a row does when it is pressed.
 type Press = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
@@ -174,11 +176,12 @@ impl RenderOnce for Fold {
             .flex()
             .items_center()
             .gap(M)
-            .min_h(u(CONTROL))
+            // A plain line is one of a list, so it is as low as its text allows.
+            .when(!self.is_plain, |row| row.min_h(u(CONTROL)))
             // The texts stay in line with the page, and the edge of the row is outside of it.
             .mx(u(-S.pixels() - 1.0))
             .px(S)
-            .py(XS)
+            .py(u(if self.is_plain { DENSE } else { XS.pixels() }))
             .rounded(u(6.0))
             .border_1()
             .border_color(gpui::transparent_black())

@@ -13,7 +13,7 @@ mod walk;
 use std::io;
 
 use gpui::{AnyView, App, AppContext, Context, Entity, IntoElement, Render, Window};
-use guild_app::{Fault, GroupId, Preferences, Template};
+use guild_app::{Exposure, Fault, GroupId, Preferences, Template};
 
 #[cfg(test)]
 pub use example::sales;
@@ -33,7 +33,7 @@ use crate::app::settings::Section;
 use crate::app::settings::licenses::PACKAGES;
 use crate::app::{Shell, choices};
 use crate::propose::ProposePage;
-use crate::study::{Act, StudyView};
+use crate::study::{Act, Row, Seen, StudyView};
 use crate::work::{Chosen, Work};
 
 /// An example state.
@@ -130,6 +130,34 @@ fn with_exact_text(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shel
         |page, window, cx| {
             page.shown(window, cx);
             page.show_exact_text(cx);
+        },
+        shell,
+        window,
+        cx,
+    );
+}
+
+/// The same study with the row of what is asked open.
+fn with_open_row(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_connected(
+        SHOP,
+        |page, window, cx| {
+            page.shown(window, cx);
+            page.show_row(Row::Asked, cx);
+        },
+        shell,
+        window,
+        cx,
+    );
+}
+
+/// The same study with the whole text of one thing that the others can still find out.
+fn with_open_line(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_connected(
+        SHOP,
+        |page, window, cx| {
+            page.shown(window, cx);
+            page.show_line(Seen::Exposure(Exposure::FalseCount), cx);
         },
         shell,
         window,
@@ -388,6 +416,16 @@ const SCENES: &[Scene] = &[
         name: "study-ready",
         start: || Start::Usual,
         open: |window, cx| with_shell(window, cx, with_ready_study),
+    },
+    Scene {
+        name: "study-asked",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_open_row),
+    },
+    Scene {
+        name: "study-exposure",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_open_line),
     },
     Scene {
         name: "study-exact",

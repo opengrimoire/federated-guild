@@ -21,7 +21,7 @@ pub(crate) use shows::{Mark, Step};
 use gpui::{App, FontWeight, Role, SharedString, Stateful, div, prelude::*};
 
 use crate::parts::heading::{plain_section, section};
-use crate::parts::space::{L, XXL};
+use crate::parts::space::{L, XL, XXL};
 use crate::theme::theme;
 
 /// The rows of the page that open. One is open at a time.
@@ -60,7 +60,7 @@ pub(crate) fn part(
         .id(id)
         .role(Role::Group)
         .aria_label(name.clone())
-        .mt(XXL)
+        .mt(XL)
         .child(section(name, cx))
 }
 

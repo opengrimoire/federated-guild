@@ -6,8 +6,9 @@ use guild_app::{Exposure, StudyPage};
 use super::part;
 use crate::parts::detail::{Detail, paragraphs};
 use crate::parts::fold::{Fold, Folds};
+use crate::parts::heading::at_line;
 use crate::parts::said::said;
-use crate::parts::space::{S, XS, stack};
+use crate::parts::space::{S, XS};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{language, study as words};
 use crate::theme::{theme, u};
@@ -89,13 +90,10 @@ pub fn sees<Page: HasLines>(
         opens(fold, key, &whole, lines, cx)
     });
     // The one line that says what they do not see names its exception.
-    let except = div()
-        .mt(S)
-        .max_w(u(PROSE))
-        .child(said(words::except_line(language)));
+    let except = div().mt(S).child(said(words::except_line(language)));
     part("sees", words::sees(language), cx)
         .body()
-        .child(stack(XS).children(seers))
+        .child(at_line().pt(XS).children(seers))
         .child(except)
 }
 
@@ -125,7 +123,8 @@ pub fn exposed<Page: HasLines>(
     });
     let name = words::exposed(language);
     part("exposed", name, cx).body().child(
-        stack(XS)
+        at_line()
+            .pt(XS)
             .id("exposures")
             .role(Role::List)
             .aria_label(name)
