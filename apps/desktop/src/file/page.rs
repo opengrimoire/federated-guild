@@ -25,7 +25,7 @@ use crate::parts::doing::Doing;
 use crate::parts::focus::reveal;
 use crate::parts::fold::Fold;
 use crate::parts::late::Late;
-use crate::parts::page::{Actions, Layout, Page, Side};
+use crate::parts::page::{Actions, Layout, Page, Side, to_top};
 use crate::parts::problem::problem;
 use crate::parts::said::said;
 use crate::parts::space::{L, M, S, XL, line, stack};
@@ -74,6 +74,8 @@ pub struct FilePage {
     pub(super) factors: BTreeMap<String, FactorField>,
     /// The focus of the first finding that waits for the person.
     pub(super) open: FocusHandle,
+    /// The focus of the step that the person sees.
+    step: FocusHandle,
     /// The focus of each part of the page. An answer can remove the control that gave it, and then the focus stays in its part.
     places: BTreeMap<Place, FocusHandle>,
     /// The person wants to go on, and some choices still wait for the core.
@@ -86,7 +88,7 @@ pub struct FilePage {
     way: Way,
     /// The first finding that waits for the person gets the focus when the page is drawn again.
     seeks: bool,
-    /// Whether the person opened or closed how the app reads the file. Without a press, it is open when the app has a question about the reading.
+    /// Whether how the app reads the file is open. A question about the reading opens it. The answer does not close it, because the person still uses its controls.
     reads: Option<bool>,
     /// Whether the person opened or closed the first lines of the file, on a page without a side panel.
     lines: Option<bool>,
@@ -122,6 +124,7 @@ impl FilePage {
             parts: None,
             factors: BTreeMap::new(),
             open: cx.focus_handle(),
+            step: cx.focus_handle(),
             places: BTreeMap::new(),
             goes_on: false,
             lists: Lists::default(),
@@ -213,6 +216,9 @@ impl FilePage {
         };
         let open = Found::new(file, &asked.content).open_by_step();
         self.way.follow(open);
+        if self.way.open_at(Step::File) > 0 && self.reads.is_none() {
+            self.reads = Some(true);
+        }
     }
 
     /// Opens the dialog of the system for a file.
@@ -249,6 +255,8 @@ impl FilePage {
         let file = Chosen::dropped(files);
         self.has_too_many = file.is_none();
         if let Some(file) = file {
+            // The step of the file says that the app reads it.
+            self.go(Step::File, cx);
             self.open(&file, window, cx);
         }
         cx.notify();
@@ -465,10 +473,17 @@ impl FilePage {
 }
 
 impl FilePage {
-    /// The person goes to a step.
+    /// The person goes to a step, which starts at its top.
     pub fn go(&mut self, step: Step, cx: &mut Context<Self>) {
         self.way.go(step);
+        to_top(cx);
         cx.notify();
+    }
+
+    /// The person goes to a step with a button that the next step may not have, so the focus goes to the step.
+    fn go_from_bar(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) {
+        self.go(step, cx);
+        window.focus(&self.step, cx);
     }
 
     /// Opens how the app reads the file, to show it in a scene.
@@ -490,8 +505,10 @@ impl FilePage {
             return;
         };
         self.way.go(step);
-        // A question about the reading is in sight again.
-        self.reads = None;
+        if step == Step::File {
+            // The question is among the choices about the reading.
+            self.reads = Some(true);
+        }
         // The finding gets the focus when its step is drawn.
         self.seeks = true;
         cx.notify();
@@ -499,8 +516,7 @@ impl FilePage {
 
     /// Whether the page shows how the app reads the file.
     fn shows_reading(&self) -> bool {
-        let asks = self.way.open_at(Step::File) > 0;
-        self.reads.unwrap_or(asks)
+        self.reads.unwrap_or_default()
     }
 
     /// How the app reads the file: one row that says it in a few words, and the choices under it.
@@ -570,8 +586,14 @@ impl FilePage {
         let open = self.way.open();
         let actions = Actions::new();
         let actions = if open > 0 {
+            let line = match self.way.asks() {
+                Some(step) if step != now => {
+                    file::missing_in(language, open, file::steps(language, step))
+                }
+                _ => file::missing(language, open),
+            };
             actions
-                .line(file::missing(language, open))
+                .line(line)
                 .on_line(cx.listener(|page, _, _, cx| page.seek(cx)))
         } else if file.is_ready {
             actions.line(file::complete(language))
@@ -580,15 +602,16 @@ impl FilePage {
         };
         let actions = match now.before() {
             Some(step) => {
-                let go = cx.listener(move |page, _, _, cx| page.go(step, cx));
+                let go = cx.listener(move |page, _, window, cx| page.go_from_bar(step, window, cx));
                 let back = Button::new("step-before", file::back_to(language, step));
                 actions.quiet(back.look(Look::Quiet).on_press(go))
             }
             None => actions,
         };
         let next = match now.next() {
-            Some(step) => Button::new("next", file::next_step(language, step))
-                .on_press(cx.listener(move |page, _, _, cx| page.go(step, cx))),
+            Some(step) => Button::new("next", file::next_step(language, step)).on_press(
+                cx.listener(move |page, _, window, cx| page.go_from_bar(step, window, cx)),
+            ),
             None => Button::new("next", file::next(language))
                 .disabled(!file.is_ready)
                 .on_press(cx.listener(|page, _, _, cx| page.next(cx))),
@@ -614,7 +637,7 @@ impl Render for FilePage {
         let asked = file.zip(self.asked.ready());
         let names = Step::ALL.map(|step| file::steps(language, step));
         // A step with a question that waits has no check.
-        let done = Step::ALL.map(|step| file.is_some() && self.way.open_at(step) == 0);
+        let done = Step::ALL.map(|step| asked.is_some() && self.way.open_at(step) == 0);
         let steps = Steps::new("file-steps", names, now.number()).done(done);
         // Without a file the other steps have nothing.
         let steps = if asked.is_some() {
@@ -656,14 +679,15 @@ impl Render for FilePage {
                     .into_any_element()
             }
         };
-        let bar = file.map(|file| self.bar(file, cx));
+        // The app knows the open questions only with the file and the study.
+        let bar = asked.map(|(file, _)| self.bar(file, cx));
         // The part with the focus says which columns of the file stand out.
         let mut part = self.places.iter();
         let part = part.find(|(_, focus)| focus.contains_focused(window, cx));
         let part = part.map(|(part, _)| part);
         let has_panel = Layout::in_window(window).has_side_panel();
         // In the step of the file, the lines come after the name of the file and the choices that change them.
-        let is_last = now == Step::File;
+        let lines_come_after = now == Step::File;
         let (panel, fold) = match file {
             Some(file) if has_panel => {
                 let lines = lines(file, file::preview(language), part, cx);
@@ -686,10 +710,27 @@ impl Render for FilePage {
             }
             None => (None, None),
         };
-        let (before, after) = if is_last { (None, fold) } else { (fold, None) };
+        let (before, after) = if lines_come_after {
+            (None, fold)
+        } else {
+            (fold, None)
+        };
+        // Without a file, the page says that the file stays on this computer.
+        let before_approval = file.is_some().then(|| {
+            div()
+                .note()
+                .text_color(theme(cx).text_2)
+                .child(said(file::before_approval(language)))
+        });
+        let step = div()
+            .id("step")
+            .role(Role::Group)
+            .aria_label(file::steps(language, now))
+            .track_focus(&self.step)
+            .child(step);
         let main = stack(XL)
             .body()
-            .child(steps)
+            .child(stack(M).child(steps).children(before_approval))
             .children(trouble)
             .children(before)
             .child(step)

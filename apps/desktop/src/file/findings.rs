@@ -255,7 +255,13 @@ fn answers(language: Language, file: &FileView, view: &FindingView) -> Vec<(Shar
                 finding: finding.clone(),
             })
         });
-        answers.push((file::confirm(language).into(), change));
+        // The button says what happens to the rows, where the finding is about their use.
+        let name = match &view.finding {
+            Finding::Cancelled { .. } => file::keep(language),
+            Finding::Totals { .. } => file::leave_out(language),
+            _ => file::confirm(language),
+        };
+        answers.push((name.into(), change));
     }
     answers
 }
@@ -292,6 +298,17 @@ impl<'a> Found<'a> {
         let mut here: Vec<_> = here.map(|(number, (_, view))| (number, *view)).collect();
         here.sort_by_key(|(_, view)| (view.is_confirmed, view.need));
         here
+    }
+
+    /// Whether a finding that waits says that the column of a filter is not in the file or has too many texts. Only taking the column back answers it.
+    pub fn names_filter(&self, filter: &ColumnRef) -> bool {
+        let mut waiting = self.places.iter().filter(|(_, view)| is_open(view));
+        waiting.any(|(_, view)| match &view.finding {
+            Finding::MissingColumn { column } | Finding::TooManyTexts { column } => {
+                column == filter
+            }
+            _ => false,
+        })
     }
 
     /// How many findings wait for the person.

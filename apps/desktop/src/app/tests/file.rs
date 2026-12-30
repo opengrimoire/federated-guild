@@ -9,6 +9,7 @@ use guild_data::{DateSource, Delimiter, Encoding, Format, Header, OtherFormat, R
 use guild_lab::files::workbook::compound;
 use guild_lab::files::zip::zip;
 
+use super::findings::focused;
 use super::*;
 use crate::file::Step;
 use crate::scenes::SALES;
@@ -22,6 +23,8 @@ const STAYS: &str = "The app only reads it, and the file stays on this computer.
 const ONE: &str = "drop only one";
 /// A file of an old program, with a title above its names.
 const OLD: &[u8] = b"Ventas\nA\xf1o;Zona;Ingresos\n2024;Baj\xedo;10\n2025;Norte;12\n";
+
+const BEFORE_APPROVAL: &str = "No number leaves for this study before you approve it.";
 
 /// The page of the file for the study that waits.
 pub(super) fn file_page(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
@@ -108,7 +111,7 @@ fn a_person_chooses_a_file_and_sees_its_name_without_its_folder(cx: &mut TestApp
     // The app read the file without a question, so how it reads it is one closed row.
     let page = spoken(cx);
     assert!(
-        page.contains("Semicolon · In line 2") && !page.contains("Letters"),
+        page.contains("Semicolon · Names in line 2") && !page.contains("Letters"),
         "{page}"
     );
     press("reading-fold", cx);
@@ -450,4 +453,32 @@ fn a_small_window_shows_the_first_lines_with_the_choices_about_the_reading(
     choose(Some(PathBuf::from(SALES)), cx);
     at_reading(&shell, cx);
     assert!(has_lines(cx));
+}
+
+#[gpui::test]
+fn a_step_opens_at_its_top_and_takes_the_focus_of_the_button(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = file_page(cx);
+    choose(Some(written(&folder, "sales.csv", OLD)), cx);
+    at_step(&shell, Step::Columns, cx);
+    let scroll = shell.read_with(cx, |shell, _| shell.route.scroll().clone());
+    scroll.set_offset(point(px(0.0), px(-60.0)));
+    press("next", cx);
+    assert_eq!(step(&shell, cx), Step::Rows);
+    assert_eq!(scroll.offset().y, px(0.0));
+    assert_eq!(focused(cx), "Rows");
+    press("step-before", cx);
+    assert_eq!(focused(cx), "Columns");
+}
+
+#[gpui::test]
+fn every_step_of_a_file_says_that_no_number_leaves_before_the_approval(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let (shell, cx) = file_page(cx);
+    choose(Some(written(&folder, "sales.csv", OLD)), cx);
+    for step in Step::ALL {
+        at_step(&shell, step, cx);
+        let page = spoken(cx);
+        assert!(page.contains(BEFORE_APPROVAL), "{step:?}: {page}");
+    }
 }

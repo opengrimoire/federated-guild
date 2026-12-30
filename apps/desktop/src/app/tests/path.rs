@@ -153,7 +153,7 @@ fn take_part(others: &Others, cx: &mut VisualTestContext) {
     for step in [Step::Columns, Step::Rows] {
         use_button(file::steps(EN, step), ARRIVAL, cx);
         // Two requests of one day can take the same time.
-        for question in [file::confirm(EN), file::keep(EN)] {
+        for question in [file::confirm(EN), file::keep(EN), file::leave_out(EN)] {
             let count = |cx: &mut VisualTestContext| {
                 names(Some("Button"), cx)
                     .iter()

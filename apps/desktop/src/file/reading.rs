@@ -116,7 +116,7 @@ pub fn summary(file: &FileView, cx: &App) -> SharedString {
         Format::Workbook { sheet, .. } => sheet.clone().into(),
     };
     let names: SharedString = match file.header {
-        Header::Line { line } => file::header_line(language, count(line)).into(),
+        Header::Line { line } => file::names_in(language, count(line)).into(),
         Header::None => file::no_names(language).into(),
     };
     file::reading_now(language, first, names).into()

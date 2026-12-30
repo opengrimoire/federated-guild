@@ -41,8 +41,8 @@ texts! {
         "Choose the column with the date of each row.",
         "Elige la columna con la fecha de cada fila.";
     no_source: line
-        "The app did not find this in your file.",
-        "La aplicación no encontró esto en tu archivo.";
+        "The app did not find this by its name, so choose the column that has it.",
+        "La aplicación no lo encontró por su nombre, así que elige la columna que lo tiene.";
     missing_column(column): given
         "The file has no column “{column}”.",
         "El archivo no tiene la columna “{column}”.";
@@ -71,11 +71,11 @@ texts! {
         "Your largest number is {largest}, so the unit of the study probably needs it multiplied by {factor}.",
         "Tu número más grande es {largest}, así que para la unidad del estudio probablemente hay que multiplicarlo por {factor}.";
     larger(largest): line
-        "Your numbers are much larger than the last time, up to {largest}.",
-        "Tus números son mucho más grandes que la última vez, hasta {largest}.";
+        "Your numbers are much larger than the last time: the largest is now {largest}.",
+        "Tus números son mucho más grandes que la última vez: el mayor es ahora {largest}.";
     smaller(largest): line
-        "Your numbers are much smaller than the last time, up to {largest}.",
-        "Tus números son mucho más pequeños que la última vez, hasta {largest}.";
+        "Your numbers are much smaller than the last time: the largest is now {largest}.",
+        "Tus números son mucho más pequeños que la última vez: el mayor es ahora {largest}.";
     dashes(example): given
         "What does a cell with only a dash mean, as in {example}?",
         "¿Qué significa una celda con solo un guion, como en {example}?";
@@ -104,8 +104,8 @@ texts! {
         "Rows outside the months of the study, which the app leaves out: {rows}.",
         "Filas fuera de los meses del estudio, que la aplicación no usa: {rows}.";
     without_date(rows): given
-        "Rows without a date that the app can read, which it leaves out: {rows}.",
-        "Filas sin una fecha que la aplicación pueda leer, que no usa: {rows}.";
+        "The app leaves out these rows, because they have no date that it can read: {rows}.",
+        "La aplicación no usa estas filas, porque no tienen una fecha que pueda leer: {rows}.";
     totals(rows): given
         "Rows that look like totals, which the app leaves out: {rows}.",
         "Filas que parecen totales, que la aplicación no usa: {rows}.";
@@ -123,14 +123,14 @@ texts! {
         "Para cada texto de tu archivo, elige su categoría en el estudio, o déjalo fuera.";
     unknown_filter_texts: line "Choose which rows to use.", "Elige qué filas usar.";
     too_many_texts(column): given
-        "“{column}” has too many different texts to be a category. Use another column.",
-        "“{column}” tiene demasiados textos distintos para ser una categoría. Usa otra columna.";
+        "“{column}” has too many different texts. Use another column.",
+        "“{column}” tiene demasiados textos distintos. Usa otra columna.";
     no_rows: line
         "The app cannot use any row of this file.",
         "La aplicación no puede usar ninguna fila de este archivo.";
     no_rows_between(days): given
-        "No row is inside the months of the study, because the file goes {days}.",
-        "Ninguna fila está dentro de los meses del estudio, porque el archivo va {days}.";
+        "No row is inside the months of the study. The file goes {days}.",
+        "Ninguna fila está dentro de los meses del estudio. El archivo va {days}.";
     too_many_rows(count, max): line
         "The file gives {count} rows, and the study accepts at most {max}.",
         "El archivo da {count} filas, y el estudio acepta {max} como máximo.";

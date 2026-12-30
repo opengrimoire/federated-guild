@@ -17,6 +17,9 @@ texts! {
     stays: line
         "The app only reads it, and the file stays on this computer.",
         "La aplicación solo lo lee, y el archivo se queda en esta computadora.";
+    before_approval: line
+        "No number leaves for this study before you approve it.",
+        "Ningún número sale para este estudio antes de que lo apruebes.";
     one_file: line
         "The app connects one file at a time, so drop only one.",
         "La aplicación conecta un archivo a la vez, así que suelta solo uno.";
@@ -42,6 +45,7 @@ texts! {
     sheet: label "Sheet", "Hoja";
     header: label "Names of the columns", "Nombres de las columnas";
     header_line(line): label "In line {line}", "En la línea {line}";
+    names_in(line): label "Names in line {line}", "Nombres en la línea {line}";
     no_header: label "The file has none", "El archivo no tiene";
     reading_now(what, text): given "{what} · {text}", "{what} · {text}";
     no_names: label "No names of columns", "Sin nombres de columnas";
@@ -85,14 +89,14 @@ texts! {
     more: button "Show more", "Mostrar más";
 
     rows: title "Rows of your file", "Filas de tu archivo";
-    rows_in_file: label "In the file", "En el archivo";
+    rows_in_file: label "Rows in the file", "Filas en el archivo";
     totals: label "Totals, left out", "Totales, fuera";
     equal: label "Repeated, left out", "Repetidas, fuera";
     without_date: label "Without a date", "Sin fecha";
     filtered: label "Left out by you", "Las que dejaste fuera";
     other_categories: label "Of other categories", "De otras categorías";
     other_periods: label "Of other months", "De otros meses";
-    used: label "Used", "Usadas";
+    used: label "Rows used", "Filas usadas";
     filter: label "Leave out rows by a column", "Dejar fuera filas según una columna";
     remove_filter(column): line
         "Use all rows of “{column}”",
@@ -119,7 +123,12 @@ texts! {
         "The app needs 1 answer about your file", "The app needs {count} answers about your file";
         "La aplicación necesita 1 respuesta sobre tu archivo",
         "La aplicación necesita {count} respuestas sobre tu archivo";
-    next: button "Go on to the decision", "Continuar a la decisión";
+    missing_in #(step): line
+        "The app needs 1 answer in “{step}”",
+        "The app needs {count} answers, the first one in “{step}”";
+        "La aplicación necesita 1 respuesta en “{step}”",
+        "La aplicación necesita {count} respuestas, la primera en “{step}”";
+    next: button "Check what leaves and decide", "Revisar qué sale y decidir";
     complete: line
         "The app has every answer that it needs",
         "La aplicación tiene todas las respuestas que necesita";

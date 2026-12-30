@@ -56,7 +56,7 @@ This is the most important screen. It answers these questions in this order, on 
 5. **Who sees what?** The server sees who approves, who takes part and who stops, when and from which network address, the study, and the totals and counts of the group. It does not see the numbers of a member. The members see who takes part, how many approved and the result. The program of each member can also know which ones approved. The administrator sees every study of the group, who approved it and who takes part. It sees the result only when its own organization takes part. Its program signs the list of the ones that approved.
 6. **What can others still find out?** The limits that fit this study, in plain sentences. The full list is in [privacy.md](privacy.md).
 
-The button says "Approve and take part". The other one says "Do not take part". The first one is there only when the file has no open question, and it works only while the numbers of exactly this file are on the page. When the file changed in the meantime, nothing is approved: the page says so and shows the new numbers. After "Go on to the decision" on the page of the file, this page opens at the line of the computer. A person who said no can decide again until the deadline.
+The button says "Approve and take part". The other one says "Do not take part". The first one is there only when the file has no open question, and it works only while the numbers of exactly this file are on the page. When the file changed in the meantime, nothing is approved: the page says so and shows the new numbers. After "Check what leaves and decide" on the page of the file, this page opens at the line of the computer. A person who said no can decide again until the deadline.
 
 The approval signs the exact definition. The page can show that definition as text, one step deeper, with its identifier.
 
@@ -76,7 +76,7 @@ The approval signs the exact definition. The page can show that definition as te
 - A finding that waits for the person has a warning sign. One that needs nothing has a quiet sign and quiet letters. One that the person confirmed has a check, and a screen reader says "You said that it is right".
 - After an answer, the finding usually disappears with its buttons. The focus then stays in the part of the page of that finding, so the next Tab goes on from there.
 - "Rows of your file" has the choices that the person made about totals and equal rows, so each one can be changed. It also has the columns by which the person leaves out rows, at most 10. Below, it counts the rows of the file, each reason to leave rows out, and the rows that the app uses.
-- "Go on to the decision" always works. While an answer is missing, it goes to the first open finding from the top of the page, and the number of missing answers stands beside it. A press while the app still sends an answer counts when the answer is back.
+- "Check what leaves and decide" always works. While an answer is missing, it goes to the first open finding from the top of the page, and the number of missing answers stands beside it. A press while the app still sends an answer counts when the answer is back.
 - The app never leaves out or changes a value without a sentence about it. The page also shows how it reads decimal marks, dashes and dates.
 - Each answer counts at once, so there is no "Save".
 - A list that joins the texts of the file with the categories of the study shows each text once, with the number of rows only when the app counted them. A column that leaves out rows has the same list, with "Use" and "Leave out".

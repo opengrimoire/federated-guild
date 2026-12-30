@@ -79,6 +79,7 @@ impl RenderOnce for Steps {
             Some(done) => done.get(at).copied().unwrap_or_default(),
             None => at < now,
         };
+        let has_check = common::step_done(language(cx));
         let steps = self.names.into_iter().enumerate().map(|(at, name)| {
             let mark = div()
                 .flex()
@@ -115,6 +116,10 @@ impl RenderOnce for Steps {
                 .aria_label(name.clone())
                 .aria_position_in_set(at + 1)
                 .aria_size_of_set(count)
+                // The check, for a screen reader.
+                .when(at != self.now && is_done(at), |step| {
+                    step.aria_description(has_check)
+                })
                 .map(|step| {
                     if at == self.now {
                         step.font_weight(FontWeight::SEMIBOLD)

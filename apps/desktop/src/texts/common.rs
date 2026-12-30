@@ -32,6 +32,7 @@ texts! {
     copy: button "Copy", "Copiar";
     copied: button "Copied", "Copiado";
     help: label "Help", "Ayuda";
+    step_done: label "Done", "Listo";
     step_of(at, count, name): label "Step {at} of {count}: {name}", "Paso {at} de {count}: {name}";
     save_table: button "Save as CSV", "Guardar como CSV";
     saved: line "Saved.", "Guardado.";

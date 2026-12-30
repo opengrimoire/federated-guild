@@ -77,6 +77,6 @@ pub fn sources(
         );
         in_place(row, &place)
     });
-    // The first row stands right below the line of the heading.
+    // The first row brings its own space.
     at_line().child(when).children(fields).children(segments)
 }

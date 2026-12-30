@@ -17,7 +17,7 @@ const SPEND: &str = "Gasto por cliente";
 const KIND: &str = "Tipo de tienda";
 const ROWS: &str = "Rows of your file";
 const CONFIRM: &str = "That is right";
-const NEXT: &str = "Go on to the decision";
+const NEXT: &str = "Check what leaves and decide";
 const CONFIRMED: &str = "You said that it is right";
 /// The names of the columns for everything that the study asks for.
 const NAMES: &str = "Fecha;Gasto por cliente;Clientes;Giro";
@@ -105,7 +105,7 @@ fn a_finding_stands_in_the_part_of_the_page_that_it_is_about(cx: &mut TestAppCon
     // A finding is in one part only.
     assert!(!inside(&rows, ROWS).contains(&no_column));
     assert!(!inside(&columns, SPEND).contains(&totals));
-    assert!(spoken(cx).contains("The app needs 2 answers about your file"));
+    assert!(spoken(cx).contains("The app needs 2 answers, the first one in “Columns”"));
 }
 
 #[gpui::test]
@@ -201,7 +201,7 @@ fn a_person_goes_through_the_steps_of_a_file_with_the_keyboard_only(cx: &mut Tes
     assert!(stops.iter().any(|name| name == "Back to the columns"));
     // The line of the bar leads from another step to the first open question.
     answer("Columns", cx);
-    answer("The app needs 2 answers about your file", cx);
+    answer("The app needs 2 answers, the first one in “Rows”", cx);
     assert_eq!(step(&shell, cx), Step::Rows);
     let open = file(&shell, cx).unwrap();
     let first = open.findings.iter().find(|view| !view.is_confirmed);
@@ -225,7 +225,7 @@ fn the_line_of_the_bar_leads_to_the_first_open_finding_in_whichever_step(cx: &mu
     let file = file(&shell, cx).unwrap();
     // The person looks at another step than the one of the finding.
     at_step(&shell, Step::File, cx);
-    answer("The app needs 2 answers about your file", cx);
+    answer("The app needs 2 answers, the first one in “Columns”", cx);
     assert_eq!(step(&shell, cx), Step::Columns);
     // The field is above the categories on the page.
     let first = said(&file, |finding| matches!(finding, Finding::NoSource { .. }));
@@ -328,7 +328,9 @@ fn the_person_leaves_out_rows_by_a_column_and_takes_that_back(cx: &mut TestAppCo
     let remove = texts::remove_filter(Language::En, "Estado");
     assert!(!spoken(cx).contains(&remove));
 
-    // The app saw a column that can say which sales did not happen.
+    // The app saw a column that can say which sales did not happen. Its two answers say what happens to the rows.
+    let part = inside(&tree(cx), ROWS);
+    assert!(part.contains(texts::keep(Language::En)), "{part}");
     answer(texts::choose_rows(Language::En), cx);
     assert_eq!(filters(&shell, cx), ["Estado"]);
     assert_eq!(focused(cx), ROWS);

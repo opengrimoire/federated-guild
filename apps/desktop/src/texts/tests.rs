@@ -523,6 +523,7 @@ const LONGEST: &[(&str, &str, &str)] = &[
     ),
     ("near_day_of.day", "30", "30"),
     ("step_of.count", "9", "9"),
+    ("missing_in.step", "Columns", "Columnas"),
     ("large_member_line.unit", "weeks", "semanas"),
     ("members_line.unit", "weeks", "semanas"),
     ("rows.unit", "weeks", "semanas"),

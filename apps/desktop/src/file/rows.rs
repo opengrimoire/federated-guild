@@ -114,8 +114,9 @@ fn filter(
     let name = columns.name(&filter.column);
     let of = Of::Filter(filter.column.clone());
     let texts = joined(&of, name.clone(), found, page, entity, cx);
-    // A list that needs no answer is behind a row that opens it, with the way to take the column back.
-    if let Some(is_open) = page.folded_list(&of) {
+    // A list that needs no answer is behind a row that opens it, with the way to take the column back. When a finding is about the column, that way is the answer and stays in sight.
+    let is_named = found.names_filter(&filter.column);
+    if let Some(is_open) = page.folded_list(&of).filter(|_| !is_named) {
         let (opens, removes) = (entity.clone(), entity.clone());
         let column = filter.column.clone();
         let remove = Button::new("remove", file::remove_filter(language(cx), &name))

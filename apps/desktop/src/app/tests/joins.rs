@@ -1,9 +1,10 @@
 //! The list that joins the texts of a column of the file with what they are in the study.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use guild_app::{FileView, Language};
-use guild_data::{Finding, Keep, SegmentLink};
+use guild_app::{Answer, FileView, Language};
+use guild_data::{Filter, Finding, Keep, SegmentLink};
 use serde_json::Value;
 
 use super::file::{at_step, choose, file, file_page};
@@ -22,6 +23,8 @@ const LEAVE: &str = "Leave out the ones without an answer";
 const NAMES: &str = "Fecha;Gasto por cliente;Clientes;Tipo de tienda";
 /// More texts than the core names at once, and more than the page shows at once.
 const MANY: usize = 130;
+/// More different texts than the core takes for one column.
+const TOO_MANY: usize = 2_001;
 
 /// What the texts of the column of the categories are in the study.
 fn kinds(file: &FileView) -> Vec<(String, Option<String>)> {
@@ -239,4 +242,35 @@ fn one_button_leaves_out_also_the_texts_that_the_core_did_not_name_yet(cx: &mut 
     // The page still shows as many lines as before.
     assert_eq!(lines(&tree(cx), "Giro "), 15);
     assert!(inside(&tree(cx), KIND).contains(MORE));
+}
+
+#[gpui::test]
+fn a_column_with_too_many_texts_shows_the_way_to_take_it_back(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let names = format!("{NAMES};Folio");
+    let rows = (0..TOO_MANY).map(|row| format!("2025-01-05;120.50;{row};Alimentos;F{row}"));
+    let rows: Vec<String> = rows.collect();
+    let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
+    let (shell, cx) = with_text(&folder, &table(&names, &rows), cx);
+    let columns = file(&shell, cx).unwrap().columns;
+    let mut columns = columns.into_iter().map(|view| view.column);
+    let column = columns.find(|column| column.name.as_deref() == Some("Folio"));
+    let filter = Filter {
+        column: column.unwrap(),
+        texts: BTreeMap::new(),
+    };
+    let page = shell.read_with(cx, |shell, _| shell.forms.file.clone());
+    page.unwrap().1.update_in(cx, |page, window, cx| {
+        let filters = vec![filter];
+        page.answer(move |_| Some(Answer::Filters { filters }), window, cx);
+    });
+    cx.run_until_parked();
+    at_step(&shell, Step::Rows, cx);
+    assert!(has(&file(&shell, cx).unwrap(), |finding| matches!(
+        finding,
+        Finding::TooManyTexts { .. }
+    )));
+    // Nobody has to open a row to find it.
+    answer("Use all rows of “Folio”", cx);
+    assert!(file(&shell, cx).unwrap().mapping.filters.is_empty());
 }

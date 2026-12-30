@@ -97,6 +97,14 @@ pub fn keep_below(height: Pixels, cx: &mut App) {
     }
 }
 
+/// Shows the start of the page, for another content in the same view.
+pub fn to_top(cx: &mut App) {
+    stop_scrolling(cx);
+    if let Some(Place(handle)) = cx.try_global::<Place>() {
+        handle.set_offset(point(px(0.0), px(0.0)));
+    }
+}
+
 /// The lines that the app shows above every page. They are as wide as the window and scroll away with the page, so they take no room from a small window.
 struct Above(Lines);
 
