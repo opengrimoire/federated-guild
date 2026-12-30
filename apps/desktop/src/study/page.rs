@@ -84,7 +84,6 @@ pub struct StudyView {
     folds: Folds<Row>,
     /// The line about who sees what, or about what the others find out, whose whole text is open.
     lines: Folds<Seen>,
-    /// Whether the exact text is open.
     /// The dialog with the exact text, when it is open, with the focus that it gives back.
     exact: Option<Borrowed>,
     /// The dialog opens when the study is here. A dialog that is not drawn cannot keep the focus.
@@ -713,7 +712,7 @@ impl StudyView {
         }
     }
 
-    /// The button of an action. A person approves only numbers that are in sight.
+    /// The button of an action. A person approves only while the numbers of the file as it is now are here, one press away in their row.
     fn button(&self, action: Action, look: Look, cx: &Context<Self>) -> Option<Button> {
         let language = language(cx);
         let is_busy = self.is_choosing() || self.deciding.is_running();

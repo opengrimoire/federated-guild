@@ -177,8 +177,8 @@ texts! {
         "Como máximo salen {numbers} números en 1 parte, cada uno protegido antes de salir.",
         "Como máximo salen {numbers} números en {count} partes, cada uno protegido antes de salir.";
     server_line: line
-        "Names, who approves, takes part or stops, when, the network address, and the totals and counts.",
-        "Nombres, quién aprueba, participa o se sale, cuándo, la dirección de red, y los totales y conteos.";
+        "The study, names, keys, who approves, takes part or stops, when, the network address, and totals.",
+        "El estudio, nombres, claves, quién aprueba, participa o se sale, cuándo, dirección de red y totales.";
     members_line(unit): line
         "Who takes part, which ones approved, and the result with its counts and the total of {unit}.",
         "Quién participa, cuáles aprobaron, y el resultado con sus conteos y el total de {unit}.";

@@ -123,14 +123,17 @@ impl Numbers {
         self.pages.iter().flat_map(|page| &page.parts)
     }
 
-    /// The numbers that the tables of the parts here show, with the ones that only say whether there is data.
+    /// The numbers that the tables of the parts here show, with the ones that only say whether there is data, and the zeros that leave for a period without data.
     #[cfg(test)]
     pub fn in_tables(&self, language: Language) -> usize {
         let with_data = self.parts().filter(|part| part.has_data);
         let tables = with_data.filter_map(|part| table(0, part, &self.content, language));
         let own: usize = tables.map(|table| table.own_cells()).sum();
-        let lines = self.parts().flat_map(|part| &part.lines);
-        own + lines.map(NumbersLine::flags).sum::<usize>()
+        let lines = || self.parts().flat_map(|part| &part.lines);
+        let zeros = lines().filter_map(|line| line.values);
+        let zeros = zeros.filter(|values| !values.has_data);
+        own + lines().map(NumbersLine::flags).sum::<usize>()
+            + zeros.map(|values| values.own()).sum::<usize>()
     }
 
     /// How many parts with data of the person are not on the page yet.

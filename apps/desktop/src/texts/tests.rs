@@ -777,6 +777,10 @@ fn the_short_lines_keep_the_words_that_matter() {
         (line(Es, Exposure::FalseCount), "miente"),
         (line(Es, Exposure::FalseCount), "tus números"),
         (study::server_line(En).to_owned(), "stops"),
+        (study::server_line(En).to_owned(), "The study"),
+        (study::server_line(Es).to_owned(), "El estudio"),
+        (study::server_line(En).to_owned(), "keys"),
+        (study::server_line(Es).to_owned(), "claves"),
         (study::server_line(Es).to_owned(), "se sale"),
         (
             study::members_line(En, "days").to_owned(),

@@ -230,15 +230,11 @@ impl ValuesView {
 }
 
 impl ValuesView {
-    /// The numbers that this organization adds to the second sum with data of its own: its rows and each sum that the study asks for, with its square.
+    /// The numbers of this organization in the second sum besides the one that says whether there is data: its rows and each sum that the study asks for, with its square. Without data they leave as zeros.
     #[must_use]
     pub fn own(&self) -> usize {
         let sums = [self.all_rows, self.by_organization];
-        if self.has_data {
-            1 + 2 * sums.iter().flatten().count()
-        } else {
-            0
-        }
+        1 + 2 * sums.iter().flatten().count()
     }
 }
 
@@ -249,7 +245,7 @@ impl NumbersLine {
         1 + usize::from(self.values.is_some())
     }
 
-    /// The numbers of this period that leave at most: the ones that say whether there is data, and the own numbers of the second sum.
+    /// The numbers of this period that leave at most: the ones that say whether there is data, and the other numbers of the second sum.
     #[must_use]
     pub fn numbers(&self) -> usize {
         self.flags() + self.values.map_or(0, |values| values.own())
@@ -431,7 +427,8 @@ impl ResultPage {
 
 #[cfg(test)]
 mod tests {
-    use guild_compute::preview;
+    use guild_compute::{counts, preview, select, values};
+    use guild_study::limits;
 
     use super::*;
     use crate::samples;
@@ -573,23 +570,19 @@ mod tests {
         let own = &samples::tables(&study)[0];
         let cells = preview(&study, own).unwrap();
         let page = NumbersPage::new(&study, &cells, 0);
-        // Both vectors: one number for each cell in the first one, and the second one has a number for the data, the rows and each sum with its square.
-        let second = cells.iter().filter_map(|cell| cell.values);
-        let with_data = second.clone().filter(|values| values.has_data);
-        let sums = with_data.clone().map(|values| {
-            2 * [values.all_rows, values.by_organization]
-                .iter()
-                .flatten()
-                .count()
-        });
-        let expected = cells.len() + second.count() + with_data.count() + sums.sum::<usize>();
+        // Both vectors as they leave, when no part is hidden. A part without data leaves as zeros, and they count.
+        let first = counts(&study, own).unwrap();
+        let everything = select(&study, &vec![i128::from(limits::GROUP); first.len()], 0).unwrap();
+        let second = values(&study, own, &everything).unwrap();
+        let expected = first.len() + second.len();
         assert_eq!(page.numbers, expected);
         // The page has all parts here, so the lines of its tables give the same count.
         assert_eq!(page.parts.len(), page.total);
         let lines = page.parts.iter().flat_map(|part| &part.lines);
         assert_eq!(lines.map(NumbersLine::numbers).sum::<usize>(), expected);
-        // A line without data has only the two numbers that say so.
-        let empty = page.parts[2].lines[0];
-        assert_eq!((empty.flags(), empty.numbers()), (2, 2));
+        // A line without data counts as much as one with data.
+        let (full, empty) = (page.parts[0].lines[0], page.parts[2].lines[0]);
+        assert_eq!(empty.flags(), 2);
+        assert_eq!(empty.numbers(), full.numbers());
     }
 }

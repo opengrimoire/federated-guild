@@ -271,7 +271,7 @@ fn the_lines_about_who_sees_come_before_the_approval(cx: &mut TestAppContext) {
     }
 }
 
-/// A count that is lower than the tables would say that less leaves than the person can see.
+/// A count that is lower than the tables and the zeros of the periods without data would say that less leaves than what leaves.
 #[gpui::test]
 fn the_count_of_what_leaves_equals_the_numbers_in_the_tables(cx: &mut TestAppContext) {
     let (_, page, cx) = with_file(SHOP, cx);
@@ -281,7 +281,7 @@ fn the_count_of_what_leaves_equals_the_numbers_in_the_tables(cx: &mut TestAppCon
         (numbers.sizes(), in_tables, numbers.unseen())
     });
     let (parts, most) = sizes.expect("the numbers are here");
-    // Every part is here, so the tables have all numbers of the count.
+    // Every part is here, so the tables and the zeros are all numbers of the count.
     assert_eq!(unseen, 0);
     assert!(most > 0);
     assert_eq!(most, in_tables);
