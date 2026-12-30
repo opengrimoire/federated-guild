@@ -5,8 +5,9 @@ use guild_app::{Situation, StudyLine};
 use guild_member::Stop;
 use guild_protocol::Failure;
 
+use crate::format::{count, left};
 use crate::parts::marker::Kind;
-use crate::texts::{Language, studies};
+use crate::texts::{Language, studies, study as words};
 
 /// The four steps of a study, in their order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -240,6 +241,28 @@ fn marker(situation: Situation) -> (Kind, Mark) {
     }
 }
 
+/// The marker of a study in the list, in at most four words. It has the number of now where there is one.
+pub fn in_list(language: Language, line: &StudyLine, now: i64) -> (Kind, SharedString) {
+    let (kind, mark) = marker(line.situation);
+    let text = match line.situation {
+        Situation::Proposed => left(language, line.deadline, now),
+        Situation::Open | Situation::Approved => line
+            .approvals
+            .map(|ready| studies::ready_of(language, count(ready), count(line.invited))),
+        Situation::Done | Situation::Finished => Some(studies::result(language).to_owned()),
+        Situation::Missed
+        | Situation::Declined
+        | Situation::LeftOut
+        | Situation::Elsewhere
+        | Situation::Running
+        | Situation::Stopped { .. }
+        | Situation::Failed { .. }
+        | Situation::Expired => None,
+    };
+    let text = text.unwrap_or_else(|| words::marks(language, mark).to_owned());
+    (kind, text.into())
+}
+
 fn first(situation: Situation) -> First {
     match situation {
         Situation::Proposed => First::Rows,
@@ -335,6 +358,45 @@ mod tests {
         assert_eq!((shows.kind, shows.rows), (Kind::Ended, Rows::Folded));
         assert!(!shows.has_actions());
         assert_eq!((shows.main, shows.quiet), (None, Vec::new()));
+    }
+
+    /// The words of the marker of a study in the list.
+    fn listed(line: &StudyLine) -> String {
+        in_list(En, line, NOW).1.to_string()
+    }
+
+    #[test]
+    fn the_marker_in_the_list_has_the_number_of_now() {
+        assert_eq!(listed(&proposed()), "3 days left");
+        let soon = |seconds| StudyLine {
+            deadline: NOW + seconds,
+            ..proposed()
+        };
+        assert_eq!(listed(&soon(2 * 60 * 60 + 59)), "2 hours left");
+        assert_eq!(listed(&soon(61)), "1 minute left");
+        assert_eq!(listed(&line(Situation::Open)), "21 of 24 ready");
+        assert_eq!(listed(&line(Situation::Approved)), "21 of 24 ready");
+    }
+
+    /// The mistake: "3 days left" for a time that passed.
+    #[test]
+    fn without_a_number_the_marker_has_its_usual_words() {
+        for seconds in [59, 0, -5 * DAY] {
+            let late = StudyLine {
+                deadline: NOW + seconds,
+                ..proposed()
+            };
+            assert_eq!(listed(&late), "Needs your decision");
+        }
+        let unknown = StudyLine {
+            approvals: None,
+            ..line(Situation::Open)
+        };
+        assert_eq!(listed(&unknown), "Waits for the others");
+        assert_eq!(
+            listed(&line(Situation::Running)),
+            "The computers are working"
+        );
     }
 
     #[test]

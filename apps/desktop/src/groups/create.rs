@@ -76,7 +76,7 @@ impl CreateForm {
         self.creating.starts(
             |form: &mut Self| &mut form.creating,
             |core| async move { core.create_group(group).await },
-            |_, _, _, cx| cx.emit(Entered),
+            |_, group, _, cx| cx.emit(Entered::Created(group)),
             window,
             cx,
         );

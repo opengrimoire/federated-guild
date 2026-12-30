@@ -11,7 +11,7 @@ use crate::app::settings::Settings;
 use crate::copies::Copies;
 use crate::copies::RestoreForm;
 use crate::file::{Connected, FilePage};
-use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm};
+use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm, OpensGroup};
 use crate::history::{HistoryPage, RecordView};
 use crate::parts::scroll::stop_scrolling;
 use crate::propose::{ProposePage, Proposed};
@@ -27,7 +27,7 @@ pub struct Forms {
     pub restore: Option<Entity<RestoreForm>>,
     pub groups: Option<Entity<GroupsPage>>,
     /// The list of the studies, with what it opens.
-    pub studies: Option<(Entity<StudiesPage>, Subscription)>,
+    pub studies: Option<(Entity<StudiesPage>, [Subscription; 2])>,
     /// The page of the file for one study.
     pub file: Option<(ProposalId, Entity<FilePage>)>,
     /// The page of the study that the person is in, or whose step the person is in.
@@ -83,9 +83,9 @@ impl Shell {
             let form = cx.new(|cx| CreateForm::new(window, cx));
             self.forms.created =
                 Some(
-                    cx.subscribe_in(&form, window, |shell, _, _: &Entered, window, cx| {
+                    cx.subscribe_in(&form, window, |shell, _, entered: &Entered, window, cx| {
                         (shell.forms.create, shell.forms.created) = (None, None);
-                        shell.entered(window, cx);
+                        shell.entered(*entered, window, cx);
                     }),
                 );
             self.forms.create = Some(form);
@@ -222,8 +222,14 @@ impl Shell {
             self.forms.studies = None;
         } else if self.forms.studies.is_none() {
             let (desk, copies) = (self.desk.clone(), self.copies.clone());
-            let page = cx.new(|_| StudiesPage::new(desk, copies));
-            let opens = cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx));
+            let page = cx.new(|cx| StudiesPage::new(desk, copies, cx));
+            let opens = [
+                cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx)),
+                cx.subscribe(&page, |shell, _, OpensGroup(group), cx| {
+                    shell.open(View::Groups, cx);
+                    shell.invite_to(*group, cx);
+                }),
+            ];
             self.forms.studies = Some((page, opens));
         }
         if self.route.view() != View::History {
@@ -334,9 +340,9 @@ impl Shell {
         let form = cx.new(|cx| JoinForm::new(window, cx));
         self.forms.entered =
             Some(
-                cx.subscribe_in(&form, window, |shell, _, _: &Entered, window, cx| {
+                cx.subscribe_in(&form, window, |shell, _, entered: &Entered, window, cx| {
                     (shell.forms.join, shell.forms.entered) = (None, None);
-                    shell.entered(window, cx);
+                    shell.entered(*entered, window, cx);
                 }),
             );
         self.forms.join = Some(form.clone());
@@ -357,17 +363,29 @@ impl Shell {
         form.clone()
     }
 
-    /// Shows the groups after the organization got into one, if the person still waits for it.
-    fn entered(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Shows what comes after a new group, if the person still waits for it: the studies for a member, and the invitations for an administrator.
+    fn entered(&mut self, entered: Entered, window: &mut Window, cx: &mut Context<Self>) {
+        let next = match entered {
+            Entered::Joined => View::Studies,
+            Entered::Created(_) => View::Groups,
+        };
         match self.route.view() {
-            View::Join | View::Create => self.route.finish(View::Groups),
-            View::Studies => {
-                self.route.open(View::Groups);
+            View::Join | View::Create => self.route.finish(next),
+            View::Studies | View::Groups => {
+                self.route.open(next);
             }
-            View::Groups => {}
             _ => return,
         }
         window.focus(&self.focus, cx);
         super::moved(cx);
+        if let Entered::Created(group) = entered {
+            self.invite_to(group, cx);
+        }
+    }
+
+    /// Puts the person in the field for the next invitation of a group.
+    fn invite_to(&mut self, group: GroupId, cx: &mut Context<Self>) {
+        let page = self.groups_page(cx);
+        page.update(cx, |page, cx| page.invite_to(group, cx));
     }
 }

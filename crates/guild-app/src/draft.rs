@@ -19,8 +19,8 @@ use crate::{App, Fault, Result};
 
 /// With fewer organizations, many parts of a result stay hidden. The tests with synthetic organizations gave this number.
 pub const USEFUL_GROUP: u32 = 20;
-/// Organizations with data that a visible part needs.
-const MIN_ORGANIZATIONS: u32 = 5;
+/// Organizations with data that a visible part needs, so a group with fewer has no study.
+pub const MIN_ORGANIZATIONS: u32 = 5;
 /// Rows that a visible part needs.
 const MIN_ROWS: u32 = 3;
 /// Rows of one organization.

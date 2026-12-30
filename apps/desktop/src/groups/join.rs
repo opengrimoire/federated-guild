@@ -136,7 +136,7 @@ impl JoinForm {
         self.joining.starts(
             |form: &mut Self| &mut form.joining,
             |core| async move { core.join(&text).await },
-            |_, _, _, cx| cx.emit(Entered),
+            |_, _, _, cx| cx.emit(Entered::Joined),
             window,
             cx,
         );

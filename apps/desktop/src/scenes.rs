@@ -25,9 +25,9 @@ pub use example::{
     STOPPED, WAITING,
 };
 #[cfg(not(test))]
-use example::{COPY_KEY, Start};
+use example::{COPY_KEY, Quiet, Start};
 #[cfg(test)]
-pub use example::{COPY_KEY, Start};
+pub use example::{COPY_KEY, Quiet, Start};
 #[cfg(feature = "scenes")]
 pub use open::show;
 
@@ -404,7 +404,10 @@ const SCENES: &[Scene] = &[
     },
     app("studies", || Start::Usual),
     app("studies-empty", || Start::Empty),
-    app("studies-none", || Start::Quiet),
+    app("studies-none", || Start::Quiet(Quiet::Member)),
+    app("studies-waits", || Start::Quiet(Quiet::Waiting)),
+    app("studies-few", || Start::Quiet(Quiet::Few)),
+    app("studies-first", || Start::Quiet(Quiet::Ready)),
     app("studies-offline", || Start::Offline),
     app("studies-loading", || Start::Loading),
     app("studies-lost", || Start::Fault(Fault::KeyMissing)),
@@ -605,7 +608,7 @@ const SCENES: &[Scene] = &[
         open: |window, cx| with_shell(window, cx, with_question),
     },
     at!("history", Start::Usual, View::History),
-    at!("history-empty", Start::Quiet, View::History),
+    at!("history-empty", Start::Quiet(Quiet::Ready), View::History),
     at!(
         "record",
         Start::Usual,

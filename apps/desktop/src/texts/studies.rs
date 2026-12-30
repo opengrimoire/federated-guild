@@ -9,12 +9,18 @@ use super::{Detail, Language, texts};
 use crate::format::{count, day, distance, moment};
 
 texts! {
-    none: detail
-        "There are no studies yet. When the administrator of your group proposes one, it appears here.",
-        "Todavía no hay estudios. Cuando quien administra tu grupo proponga uno, aparece aquí.";
-    none_proposed: detail
-        "There are no studies yet. You can propose one to your group.",
-        "Todavía no hay estudios. Puedes proponer uno a tu grupo.";
+    none(group): line
+        "No study yet: the administrator of {group} proposes one.",
+        "Todavía no hay estudios: quien administra {group} propone uno.";
+    invite_to(group, min): line
+        "Invite organizations to {group}: a study needs at least {min}.",
+        "Invita a organizaciones a {group}: un estudio necesita al menos {min}.";
+    ready_for_first: line
+        "Your group is ready for its first study.",
+        "Tu grupo está listo para su primer estudio.";
+    all(count): button "Show all {count}", "Mostrar los {count}";
+    ready_of(ready, invited): label "{ready} of {invited} ready", "{ready} de {invited} listas";
+    result: label "Result", "Resultado";
     decide: title "Your decision", "Tu decisión";
     current: title "In progress", "En curso";
     ended: title "Ended", "Terminados";

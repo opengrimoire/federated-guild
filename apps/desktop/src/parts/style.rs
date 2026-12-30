@@ -28,7 +28,7 @@ pub const BODY: f32 = 14.0;
 pub const NOTE: f32 = 12.5;
 
 /// Height of a line of usual text.
-const LINE: f32 = 20.0;
+pub const LINE: f32 = 20.0;
 
 /// A small thing in the middle of the first line of the usual text beside it.
 pub fn on_first_line(thing: impl IntoElement) -> Div {

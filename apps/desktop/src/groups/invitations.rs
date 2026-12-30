@@ -13,7 +13,7 @@ use crate::parts::cut::cut;
 use crate::parts::dialog::text_dialog;
 use crate::parts::doing::Doing;
 use crate::parts::field::{Field, FieldEvent, Lines, TextField};
-use crate::parts::focus::Borrowed;
+use crate::parts::focus::{Borrowed, reveal};
 use crate::parts::problem::problem;
 use crate::parts::said::said;
 use crate::parts::space::{L, M, S, XS};
@@ -65,6 +65,12 @@ impl Invitations {
             shown: None,
             _change: change,
         }
+    }
+
+    /// Puts the person in the field for the next organization.
+    pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.name.focus_handle(cx), cx);
+        reveal(cx);
     }
 
     /// The name in the field, without the spaces around it.

@@ -28,6 +28,8 @@ pub struct GroupsPage {
     copies: Entity<Copies>,
     /// The invitations of each group that this computer administers.
     invitations: Vec<(GroupId, Entity<Invitations>)>,
+    /// The group whose field for a new invitation gets the focus as soon as the group is here.
+    invites: Option<GroupId>,
 }
 
 impl EventEmitter<Opens> for GroupsPage {}
@@ -38,7 +40,14 @@ impl GroupsPage {
             desk,
             copies,
             invitations: Vec::new(),
+            invites: None,
         }
+    }
+
+    /// Puts the person in the field for the next invitation of a group. A new group can come a moment later than its page.
+    pub fn invite_to(&mut self, group: GroupId, cx: &mut Context<Self>) {
+        self.invites = Some(group);
+        cx.notify();
     }
 
     /// The invitations of a group. They begin when the page shows the group for the first time.
@@ -112,11 +121,8 @@ impl GroupsPage {
     ) -> AnyElement {
         let language = language(cx);
         let colors = theme(cx);
-        let waiting = (group.membership == Membership::Waiting).then(|| {
-            div()
-                .max_w(u(PROSE))
-                .child(said(groups::waiting(language).in_sight()))
-        });
+        let waiting = (group.membership == Membership::Waiting)
+            .then(|| div().max_w(u(PROSE)).child(said(groups::waiting(language))));
         let administration = group
             .is_administrator
             .then(|| Self::administration(group, language, cx));
@@ -126,6 +132,10 @@ impl GroupsPage {
         });
         let invitations = group.is_administrator.then(|| {
             let invitations = self.invitations(group.id, window, cx);
+            if self.invites == Some(group.id) {
+                self.invites = None;
+                invitations.update(cx, |invitations, cx| invitations.focus(window, cx));
+            }
             fact(groups::invitations(language), invitations, &colors)
         });
         let server = fact(

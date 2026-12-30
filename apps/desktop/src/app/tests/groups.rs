@@ -2,16 +2,9 @@
 
 use guild_app::NewGroup;
 
+use super::findings::focused;
 use super::*;
 use crate::scenes::INVITATION;
-
-/// The name that a screen reader says for the control with the focus.
-fn focused(cx: &mut VisualTestContext) -> String {
-    let tree: serde_json::Value = serde_json::from_str(&spoken(cx)).unwrap();
-    let focus = tree["gpui_focus"].as_str().unwrap_or_default();
-    let label = &tree["nodes"][focus]["aria"]["label"];
-    label.as_str().unwrap_or_default().to_owned()
-}
 
 #[gpui::test]
 fn the_text_of_an_invitation_is_there_only_on_request(cx: &mut TestAppContext) {

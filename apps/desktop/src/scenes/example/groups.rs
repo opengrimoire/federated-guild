@@ -9,6 +9,8 @@ use guild_app::{
 use guild_member::{Membership, Stop};
 use guild_protocol::{Attempt, Exchange, Failure, Sum};
 
+use super::Quiet;
+
 const HOUR: i64 = 60 * 60;
 const DAY: i64 = 24 * HOUR;
 
@@ -269,9 +271,27 @@ pub fn usual() -> Overview {
 }
 
 /// The same groups before their first study. The copy is of this moment.
-pub fn quiet() -> Overview {
+pub fn quiet(who: Quiet) -> Overview {
+    let mut groups = groups(now());
+    match who {
+        Quiet::Ready => {}
+        Quiet::Few => {
+            groups.retain(|group| group.is_administrator);
+            for group in &mut groups {
+                group.members.truncate(1);
+                group.invited.clear();
+            }
+        }
+        Quiet::Member => groups.retain(|group| !group.is_administrator),
+        Quiet::Waiting => {
+            groups.retain(|group| !group.is_administrator);
+            for group in &mut groups {
+                group.membership = Membership::Waiting;
+            }
+        }
+    }
     Overview {
-        groups: groups(now()),
+        groups,
         studies: Vec::new(),
         copy: copied(),
         fault: None,

@@ -42,8 +42,8 @@ pub enum Start {
     Usual,
     /// An installation without groups.
     Empty,
-    /// Two groups that have no study yet.
-    Quiet,
+    /// Groups that have no study yet.
+    Quiet(Quiet),
     /// One of the servers does not answer.
     Offline,
     /// The data never opens.
@@ -52,6 +52,19 @@ pub enum Start {
     Fault(Fault),
     /// The first try fails, and the next one opens the data.
     FaultOnce(Fault),
+}
+
+/// Who has no study yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quiet {
+    /// The administrator of a group with enough organizations.
+    Ready,
+    /// The administrator of a new group, where only their own organization is.
+    Few,
+    /// A member of a group that another person administers.
+    Member,
+    /// An organization that no group let in yet.
+    Waiting,
 }
 
 /// The example core.
@@ -112,7 +125,7 @@ impl Example {
     pub fn new(start: Start, preferences: Preferences) -> Self {
         let overview = match &start {
             Start::Usual | Start::FaultOnce(_) => groups::usual(),
-            Start::Quiet => groups::quiet(),
+            Start::Quiet(who) => groups::quiet(*who),
             Start::Offline => groups::offline(),
             Start::Empty | Start::Loading | Start::Fault(_) => Overview::default(),
         };
@@ -200,9 +213,11 @@ impl Example {
         }
         match &self.start {
             Start::FaultOnce(fault) if !is_tried => Err(fault.clone()),
-            Start::Usual | Start::Empty | Start::Quiet | Start::Offline | Start::FaultOnce(_) => {
-                Ok(self.overview.subscribe())
-            }
+            Start::Usual
+            | Start::Empty
+            | Start::Quiet(_)
+            | Start::Offline
+            | Start::FaultOnce(_) => Ok(self.overview.subscribe()),
             Start::Loading => pending().await,
             Start::Fault(fault) => Err(fault.clone()),
         }

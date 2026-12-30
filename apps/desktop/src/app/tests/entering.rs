@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use guild_app::{App as Guild, KeyPlace, NewGroup, Options};
 use guild_lab::town::{CODE, Town};
 
+use super::findings::focused;
 use super::*;
 use crate::scenes::{COPY_KEY, INVITATION};
 use crate::testing::until;
@@ -50,7 +51,8 @@ fn a_person_sees_the_group_before_joining_it(cx: &mut TestAppContext) {
     assert_eq!(groups_of(&shell, cx), Vec::<String>::new());
     press("join", cx);
     assert_eq!(groups_of(&shell, cx), ["Hoteles de la costa"]);
-    assert_eq!(view_of(&shell, cx), View::Groups);
+    // The next thing for a member is a study.
+    assert_eq!(view_of(&shell, cx), View::Studies);
     shell.read_with(cx, |shell, _| assert!(shell.forms.join.is_none()));
 }
 
@@ -101,7 +103,9 @@ fn enter_creates_a_group_only_when_it_is_complete(cx: &mut TestAppContext) {
     paste("https://norte.example/", cx);
     press_keys("enter", cx);
     assert_eq!(groups_of(&shell, cx), ["Red del norte"]);
+    // The next thing for an administrator is to invite.
     assert_eq!(view_of(&shell, cx), View::Groups);
+    assert_eq!(focused(cx), "Name of the organization");
 }
 
 #[gpui::test]
@@ -229,8 +233,9 @@ fn a_real_server_gives_a_group_and_accepts_an_invitation(cx: &mut TestAppContext
     assert_eq!(groups_of(&shell, cx), Vec::<String>::new());
     press("join", cx);
     until(cx, |cx| {
-        shell.read_with(cx, |shell, _| shell.route.view() == View::Groups)
+        shell.read_with(cx, |shell, _| shell.forms.join.is_none())
     });
+    assert_eq!(view_of(&shell, cx), View::Studies);
     name_group(&shell, "Red del norte", cx);
     go_to("Address of the server", cx);
     paste(&town.address, cx);

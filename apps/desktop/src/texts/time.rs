@@ -18,6 +18,10 @@ texts! {
     minutes_ago #(): label "1 minute ago", "{count} minutes ago"; "hace 1 minuto", "hace {count} minutos";
     hours_ago #(): label "1 hour ago", "{count} hours ago"; "hace 1 hora", "hace {count} horas";
     days_ago #(): label "1 day ago", "{count} days ago"; "hace 1 día", "hace {count} días";
+    minutes_left #(): label "1 minute left", "{count} minutes left"; "Falta 1 minuto", "Faltan {count} minutos";
+    hours_left #(): label "1 hour left", "{count} hours left"; "Falta 1 hora", "Faltan {count} horas";
+    days_left #(): label "1 day left", "{count} days left"; "Falta 1 día", "Faltan {count} días";
+    range_of(first, last): line "{first} to {last}", "{first} a {last}";
     range(first, last): line "from {first} to {last}", "de {first} a {last}";
     two(one, other): given "{one} and {other}", "{one} y {other}";
     two_before_i(one, other): given "{one} and {other}", "{one} e {other}";
