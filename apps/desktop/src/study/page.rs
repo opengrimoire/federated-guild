@@ -10,27 +10,29 @@ use gpui::{
 use guild_app::{Fault, FileView, ProposalId, Situation, StudyLine, StudyPage};
 
 use super::asked::asked;
-#[cfg(any(test, feature = "scenes"))]
-use super::manage::Act;
-use super::manage::{Manage, Managed};
+use super::manage::{Act, Manage, Managed};
 use super::numbers::{Numbers, Outdated};
 use super::own_file::own_file;
 use super::people::people;
 use super::seen::{exposed, sees};
-use super::shows::{Action, OwnFile, Shows, shows};
+use super::shows::{Action, First, OwnFile, Shows, Step, shows};
 use super::state::state;
 use super::{border, part};
 use crate::app::route::{Opens, View};
 use crate::file::findings::is_open;
-use crate::format::record_moment;
+use crate::format::{count, record_moment};
 use crate::parts::button::{Button, Look};
+use crate::parts::cut::cut;
 use crate::parts::doing::Doing;
 use crate::parts::fold::Fold;
 use crate::parts::late::Late;
+use crate::parts::marker::marker;
+use crate::parts::page::{Actions, Layout, Page, Side};
 use crate::parts::problem::problem;
 use crate::parts::recent::Recent;
 use crate::parts::said::said;
-use crate::parts::space::{L, M, S, XL, XXL};
+use crate::parts::space::{L, M, S, XL, XS, stack};
+use crate::parts::steps::Steps;
 use crate::parts::style::{PROSE, TextStyles};
 use crate::result::ResultView;
 use crate::texts::{
@@ -394,17 +396,36 @@ impl StudyView {
         cx.notify();
     }
 
-    /// What stays here: the file and how it is connected.
-    fn stays(&self, asked: &StudyPage, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let language = language(cx);
-        let choose = |label, look| {
-            Button::new("choose-file", label)
-                .look(look)
-                .busy(common::loading(language), self.is_choosing())
-                .disabled(self.deciding.is_running())
-                .on_press(cx.listener(|page, _, window, cx| page.choose(window, cx)))
-        };
+    /// The button that opens the page of the file.
+    fn look(&self, label: impl Into<SharedString>, look: Look, cx: &Context<Self>) -> Button {
         let id = self.id;
+        Button::new("look-at-connection", label)
+            .look(look)
+            .on_press(cx.listener(move |_, _, _, cx| cx.emit(Opens(View::File(id)))))
+    }
+
+    /// The button that opens the dialog of the system for a file.
+    fn choose_button(
+        &self,
+        label: impl Into<SharedString>,
+        look: Look,
+        cx: &Context<Self>,
+    ) -> Button {
+        Button::new("choose-file", label)
+            .look(look)
+            .busy(common::loading(language(cx)), self.is_choosing())
+            .disabled(self.deciding.is_running())
+            .on_press(cx.listener(|page, _, window, cx| page.choose(window, cx)))
+    }
+
+    /// What stays here: the file and how it is connected.
+    fn stays(
+        &self,
+        asked: &StudyPage,
+        layout: Layout,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let language = language(cx);
         let inside = match &self.file {
             Loaded::Waiting => {
                 div().child(Late::new("file-loading", common::loading(language)).in_line())
@@ -416,27 +437,20 @@ impl StudyView {
                         .mt(L)
                         .child(said(file_texts::missing(language, open) + "."))
                 });
-                let look = if file.is_ready {
-                    Look::Quiet
-                } else {
-                    Look::Main
-                };
-                let connection = Button::new("look-at-connection", words::change(language))
-                    .look(look)
-                    .on_press(cx.listener(move |_, _, _, cx| cx.emit(Opens(View::File(id)))));
-                let other = choose(file_texts::other(language), Look::Quiet);
+                // With a side panel, the way to the file is there. A file with open questions has it as the main action.
+                let connection = (file.is_ready && !layout.has_side_panel())
+                    .then(|| self.look(words::change(language), Look::Quiet, cx));
+                let other = self.choose_button(file_texts::other(language), Look::Quiet, cx);
                 div()
                     .child(own_file(file, &asked.content, language, &theme(cx)))
                     .children(missing)
-                    .child(buttons().child(connection).child(other))
+                    .child(buttons().children(connection).child(other))
             }
-            Loaded::Ready(None) | Loaded::Fault(_) => div()
-                .child(
-                    div()
-                        .max_w(u(PROSE))
-                        .child(said(words::no_file(language).in_sight())),
-                )
-                .child(buttons().child(choose(file_texts::open(language), Look::Main))),
+            Loaded::Ready(None) | Loaded::Fault(_) => div().child(
+                div()
+                    .max_w(u(PROSE))
+                    .child(said(words::no_file(language).in_sight())),
+            ),
         };
         let trouble = self.trouble(cx).map(|text| problem_line(text, cx));
         part("stays", words::stays(language), cx)
@@ -561,45 +575,103 @@ impl StudyView {
             .child(fold)
     }
 
-    /// The buttons of the decision. A person approves only numbers that are in sight.
-    fn decision(&self, shows: &Shows, cx: &Context<Self>) -> Option<Div> {
+    /// The button of an action. A person approves only numbers that are in sight.
+    fn button(&self, action: Action, look: Look, cx: &Context<Self>) -> Option<Button> {
         let language = language(cx);
         let is_busy = self.is_choosing() || self.deciding.is_running();
-        let is_ready = shows.can(Action::Approve);
-        let is_approving = matches!(self.decision, Some(Decision::Approve { .. }));
-        let approve = is_ready.then(|| {
-            Button::new("approve", words::approve(language))
-                .look(Look::Main)
-                .busy(common::loading(language), is_approving)
-                .disabled(!is_approving && (is_busy || self.seen(cx).is_none()))
-                .on_press(cx.listener(|page, _, window, cx| page.approve(window, cx)))
-        });
-        let is_open = shows.can(Action::Decline);
-        let is_declining = self.decision == Some(Decision::Decline);
-        let decline = is_open.then(|| {
-            Button::new("decline", words::decline(language))
-                .look(Look::Quiet)
-                .busy(common::loading(language), is_declining)
-                .disabled(!is_declining && is_busy)
-                .on_press(cx.listener(|page, _, window, cx| {
-                    page.decide(Decision::Decline, window, cx);
+        let manage = |act: Act| {
+            Button::new(act.id(), act.name(language))
+                .look(look)
+                .on_press(cx.listener(move |page, _, window, cx| {
+                    page.manage
+                        .update(cx, |manage, cx| manage.ask(act, window, cx));
                 }))
-        });
-        let fault = self.deciding.fault().map(|fault| {
-            let text = faults::fault(language, fault);
-            problem_line(text.in_sight(), cx)
-        });
-        if approve.is_none() && decline.is_none() && fault.is_none() {
-            return None;
+        };
+        Some(match action {
+            Action::Connect => self.choose_button(words::connect(language), look, cx),
+            Action::Again => self.choose_button(words::again(language), look, cx),
+            Action::Answer { questions } => self.look(words::answer(language, questions), look, cx),
+            Action::Look => self.look(words::change(language), look, cx),
+            Action::Approve => {
+                let is_approving = matches!(self.decision, Some(Decision::Approve { .. }));
+                Button::new("approve", words::approve(language))
+                    .look(look)
+                    .busy(common::loading(language), is_approving)
+                    .disabled(!is_approving && (is_busy || self.seen(cx).is_none()))
+                    .on_press(cx.listener(|page, _, window, cx| page.approve(window, cx)))
+            }
+            Action::Decline => {
+                let is_declining = self.decision == Some(Decision::Decline);
+                Button::new("decline", words::decline(language))
+                    .look(look)
+                    .busy(common::loading(language), is_declining)
+                    .disabled(!is_declining && is_busy)
+                    .on_press(cx.listener(|page, _, window, cx| {
+                        page.decide(Decision::Decline, window, cx);
+                    }))
+            }
+            Action::Start => manage(Act::Start),
+            Action::Stop => manage(Act::Stop),
+            Action::Withdraw => manage(Act::Withdraw),
+            Action::Record => {
+                let id = self.id;
+                Button::new("look-at-record", history::left_title(language))
+                    .look(look)
+                    .on_press(cx.listener(move |_, _, _, cx| cx.emit(Opens(View::Record(id)))))
+            }
+            // The result has the button that saves it.
+            Action::Save => return None,
+        })
+    }
+
+    /// Why the main action is not possible now.
+    fn reason(&self, shows: &Shows, line: &StudyLine, cx: &App) -> Option<SharedString> {
+        let language = language(cx);
+        if shows.dim == Some(Action::Start) {
+            return Some(words::start_needs(language, count(line.required)).into());
         }
-        let buttons = buttons().children(approve).children(decline);
-        let unseen = (self.numbers.as_ref()).map_or(0, |(numbers, _)| numbers.read(cx).unseen());
-        let unseen = (is_ready && unseen > 0).then(|| {
-            let text = said(words::unseen_parts(language, unseen).in_sight());
-            div().max_w(u(PROSE)).mt(XXL).child(text)
-        });
-        let buttons = buttons.mt(if unseen.is_some() { M } else { XXL });
-        Some(div().body().children(unseen).child(buttons).children(fault))
+        let numbers = self.numbers.as_ref();
+        let unseen = numbers.map_or(0, |(numbers, _)| numbers.read(cx).unseen());
+        (shows.main == Some(Action::Approve) && unseen > 0)
+            .then(|| words::unseen_parts(language, unseen).in_sight())
+    }
+
+    /// The side panel: the state, the file in use and what the person can do now. In one column the frame makes the bar of it.
+    fn side(&self, shows: &Shows, line: &StudyLine, layout: Layout, cx: &Context<Self>) -> Side {
+        let language = language(cx);
+        let name = match shows.step {
+            Step::Decide => words::side_decision(language),
+            Step::Wait | Step::Calculate | Step::Result => words::side_study(language),
+        };
+        let mark = marker(shows.kind, words::marks(language, shows.mark), cx);
+        let mut actions = Actions::new().marker(mark).line(shows.sentence.clone());
+        let main = shows
+            .main
+            .and_then(|action| self.button(action, Look::Main, cx));
+        let dim = shows
+            .dim
+            .and_then(|action| self.button(action, Look::Main, cx));
+        if let Some(button) = main.or(dim.map(|button| button.disabled(true))) {
+            actions = actions.main(button);
+        }
+        for action in &shows.quiet {
+            if let Some(button) = self.button(*action, Look::Quiet, cx) {
+                actions = actions.quiet(button);
+            }
+        }
+        if let Some(reason) = self.reason(shows, line, cx) {
+            actions = actions.reason(reason);
+        }
+        let file = self
+            .file()
+            .filter(|file| layout.has_side_panel() && file.is_ready && line.can_decide)
+            .map(|file| {
+                stack(XS)
+                    .items_start()
+                    .child(cut("side-file", file.name.clone()))
+                    .child(self.look(words::change(language), Look::Quiet, cx))
+            });
+        Side::new().name(name).actions(actions).children(file)
     }
 
     /// What the page shows before the study is here.
@@ -640,51 +712,74 @@ fn problem_line(text: impl Into<SharedString>, cx: &App) -> Div {
 }
 
 impl Render for StudyView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let line = self.line(cx).cloned();
         let leaves = self.leaves(cx);
+        let title = line.as_ref().map(|line| line.title.clone());
+        let frame = |main: Div| Page::new(main).back().question(title.unwrap_or_default());
         let (Some(study), Some(line)) = (self.asked.ready(), line) else {
-            return self.nothing(cx);
+            return frame(self.nothing(cx));
         };
         let language = language(cx);
+        let layout = Layout::in_window(window);
         let now = self.desk.read(cx).now();
+        let shows = self.shows(&line, cx);
+        // A state with nothing to do has its marker beside the question, and its sentence on the page.
+        let has_side =
+            shows.has_actions() || !matches!(shows.first, First::Sentence | First::Reason);
         let purpose = (!study.content.purpose.is_empty()).then(|| {
             div()
                 .body()
                 .max_w(u(PROSE))
-                .mb(M)
                 .text_color(theme(cx).text_2)
                 .child(Text::new(
                     "purpose".into(),
                     study.content.purpose.clone().into(),
                 ))
         });
+        let names = Step::ALL.map(|step| words::steps(language, step));
+        let steps = Steps::new("steps", names, shows.step.place());
+        let sentence = (!has_side).then(|| shows.sentence.clone());
+        let state = state(&line, sentence, now, cx).map(|state| state.mt(L));
         let stale = self
             .stale
             .as_ref()
+            .map(|fault| problem_line(faults::fault(language, fault).in_sight(), cx));
+        let fault = self
+            .deciding
+            .fault()
             .map(|fault| problem_line(faults::fault(language, fault).in_sight(), cx));
         let result = self.result.clone().map(|result| {
             part("result", result_texts::title(language), cx)
                 .body()
                 .child(div().mt(M).child(result))
         });
-        let stays = line.can_decide.then(|| self.stays(study, cx));
-        let shows = self.shows(&line, cx);
-        let decision = self.decision(&shows, cx);
-        div()
+        let stays = line.can_decide.then(|| self.stays(study, layout, cx));
+        // The way to the record is an action of the page when the study is done.
+        let left = (!shows.can(Action::Record))
+            .then(|| self.left(&line, cx))
+            .flatten();
+        let main = div()
             .children(purpose)
-            .child(state(&line, shows.sentence.clone(), now, cx))
+            .child(div().mt(M).child(steps))
+            .children(state)
             .child(self.manage.clone())
             .children(stale)
+            .children(fault)
             .children(result)
             .child(asked(&study.content, cx))
             .child(people(study, cx))
             .children(stays)
             .children(leaves)
-            .children(self.left(&line, cx))
+            .children(left)
             .child(sees(study, cx))
             .child(exposed(study, cx))
-            .child(self.definition(study, cx))
-            .children(decision)
+            .child(self.definition(study, cx));
+        let page = frame(main);
+        if has_side {
+            page.side(self.side(&shows, &line, layout, cx))
+        } else {
+            page.marker(marker(shows.kind, words::marks(language, shows.mark), cx))
+        }
     }
 }

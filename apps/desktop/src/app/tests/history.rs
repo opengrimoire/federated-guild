@@ -141,7 +141,7 @@ fn the_record_and_the_study_lead_to_each_other(cx: &mut TestAppContext) {
     cx.run_until_parked();
     answer(words::study(EN), cx);
     assert_eq!(view_of(&shell, cx), View::Study(study));
-    go_to(words::look(EN), cx);
+    go_to(words::left_title(EN), cx);
     press_keys("enter", cx);
     assert_eq!(view_of(&shell, cx), View::Record(study));
 }

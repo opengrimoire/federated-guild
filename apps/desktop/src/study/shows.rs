@@ -142,6 +142,8 @@ pub struct Shows {
     pub sentence: SharedString,
     /// The one action that the page asks for.
     pub main: Option<Action>,
+    /// An action that is in sight and not possible yet, with a line that says why.
+    pub dim: Option<Action>,
     /// The other actions, in the order of their buttons.
     pub quiet: Vec<Action>,
     /// The first part of the page.
@@ -154,6 +156,11 @@ impl Shows {
     /// Whether the person can do this now.
     pub fn can(&self, action: Action) -> bool {
         self.main == Some(action) || self.quiet.contains(&action)
+    }
+
+    /// Whether the page has a button.
+    pub fn has_actions(&self) -> bool {
+        self.main.is_some() || self.dim.is_some() || !self.quiet.is_empty()
     }
 }
 
@@ -171,6 +178,9 @@ pub fn shows(language: Language, line: &StudyLine, file: OwnFile, now: i64) -> S
         line.can_withdraw.then_some(Action::Withdraw),
         save.and(line.sent).map(|_| Action::Record),
     ];
+    // An administrator sees the start before enough organizations are ready, and reads what it needs.
+    let waits = matches!(situation, Situation::Open | Situation::Approved);
+    let dim = (main.is_none() && waits && line.can_withdraw).then_some(Action::Start);
     let (kind, mark) = marker(situation);
     Shows {
         step: step(line),
@@ -178,6 +188,7 @@ pub fn shows(language: Language, line: &StudyLine, file: OwnFile, now: i64) -> S
         mark,
         sentence: studies::situation(language, line, now).in_sight(),
         main,
+        dim,
         quiet: quiet.into_iter().flatten().collect(),
         first: first(situation),
         rows: rows(situation),
@@ -322,6 +333,7 @@ mod tests {
         let shows = of(&line(situation), OwnFile::Ready);
         assert_eq!((shows.step, shows.mark, shows.first), (step, mark, first));
         assert_eq!((shows.kind, shows.rows), (Kind::Ended, Rows::Folded));
+        assert!(!shows.has_actions());
         assert_eq!((shows.main, shows.quiet), (None, Vec::new()));
     }
 
@@ -466,7 +478,8 @@ mod tests {
             ..line(Situation::Approved)
         };
         let shows = of(&few, OwnFile::Ready);
-        assert_eq!(shows.main, None);
+        assert_eq!((shows.main, shows.dim), (None, Some(Action::Start)));
+        assert!(!shows.can(Action::Start));
         assert_eq!(shows.quiet, [Action::Stop, Action::Withdraw]);
     }
 

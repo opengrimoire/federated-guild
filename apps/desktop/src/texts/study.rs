@@ -6,6 +6,7 @@ use guild_study::{Combine, Field, PeriodUnit, RowUnit};
 use super::time::range;
 use super::{Detail, Language, texts};
 use crate::format::number;
+use crate::study::{Mark, Step};
 
 texts! {
     asked: title "What is asked", "Lo que se pide";
@@ -223,6 +224,34 @@ texts! {
         "It ends for the whole group. You can propose it again.",
         "Termina para todo el grupo. Puedes proponerlo otra vez.";
     cancel: button "Go back", "Volver";
+
+    side_decision: title "Your decision", "Tu decisión";
+    side_study: title "This study", "Este estudio";
+    steps[Step]: label {
+        Decide: "Decide", "Decidir";
+        Wait: "Wait for the others", "Esperar a las demás";
+        Calculate: "Calculate", "Calcular";
+        Result: "Result", "Resultado";
+    }
+    marks[Mark]: label {
+        NeedsDecision: "Needs your decision", "Necesita tu decisión";
+        WaitsForOthers: "Waits for the others", "Espera a las demás";
+        Working: "The computers are working", "Las computadoras trabajan";
+        HasResult: "Has its result", "Tiene su resultado";
+        SaidNo: "You said no", "Dijiste que no";
+        NotDecided: "Not decided in time", "Sin decisión a tiempo";
+        WithoutYou: "Without your organization", "Sin tu organización";
+        Elsewhere: "On another computer", "En otra computadora";
+        NoResult: "No result", "Sin resultado";
+    }
+    connect: button "Connect a file", "Conectar un archivo";
+    answer #(): button
+        "Answer 1 question", "Answer {count} questions";
+        "Responder 1 pregunta", "Responder {count} preguntas";
+    again: button "Decide again", "Decidir de nuevo";
+    start_needs(required): line
+        "The study can start when {required} organizations are ready.",
+        "El estudio puede iniciar cuando {required} organizaciones estén listas.";
 }
 
 /// Says how several rows of one unit become one number. A row alone needs no sentence.

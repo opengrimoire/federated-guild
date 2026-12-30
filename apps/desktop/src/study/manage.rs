@@ -12,7 +12,7 @@ use crate::parts::dialog::text_dialog;
 use crate::parts::doing::Doing;
 use crate::parts::focus::Borrowed;
 use crate::parts::problem::problem;
-use crate::parts::space::{L, M, S};
+use crate::parts::space::{M, S};
 use crate::texts::{Detail, Language, common, faults, language, study as words};
 use crate::work::{Desk, Work};
 
@@ -31,9 +31,6 @@ pub(crate) enum Act {
 }
 
 impl Act {
-    /// Every act, in the order of their buttons.
-    const ALL: [Self; 3] = [Self::Start, Self::Stop, Self::Withdraw];
-
     /// Whether the study is in a state for it.
     fn can(self, line: &StudyLine) -> bool {
         match self {
@@ -44,7 +41,7 @@ impl Act {
     }
 
     /// The id of the button that asks for it.
-    fn id(self) -> &'static str {
+    pub(crate) fn id(self) -> &'static str {
         match self {
             Self::Start => "start",
             Self::Stop => "stop",
@@ -52,7 +49,8 @@ impl Act {
         }
     }
 
-    fn name(self, language: Language) -> &'static str {
+    /// The name of the button that asks for it, and of the one that does it.
+    pub(crate) fn name(self, language: Language) -> &'static str {
         match self {
             Self::Start => words::start(language),
             Self::Stop => words::stop(language),
@@ -86,7 +84,7 @@ impl Act {
     }
 }
 
-/// The buttons of a study and the question of each one.
+/// The question before each final act of a study, and the problem of the act.
 pub(crate) struct Manage {
     id: ProposalId,
     desk: Entity<Desk>,
@@ -251,14 +249,6 @@ impl Render for Manage {
             return div();
         };
         let language = language(cx);
-        let buttons: Vec<_> = Act::ALL
-            .into_iter()
-            .filter(|act| act.can(&line))
-            .map(|act| {
-                Button::new(act.id(), act.name(language))
-                    .on_press(cx.listener(move |this, _, window, cx| this.ask(act, window, cx)))
-            })
-            .collect();
         // Without its question, the problem of an act stands on the page.
         let problem = self
             .asking
@@ -266,9 +256,6 @@ impl Render for Manage {
             .then(|| self.problem(language, cx))
             .flatten();
         div()
-            .when(!buttons.is_empty(), |all| {
-                all.child(div().mt(L).flex().flex_wrap().gap(S).children(buttons))
-            })
             .children(problem)
             .children(self.dialog(language, &line, window, cx))
     }

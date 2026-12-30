@@ -89,8 +89,9 @@ impl Shell {
             let page = Page::new(page).back();
             page.question(question(study)).into_any_element()
         };
-        if let (View::Study(_), Some((study, page, _))) = (self.route.view(), &self.forms.study) {
-            return asks(study, page.clone().into_any_element());
+        // The page of a study has its own frame, because it puts the decision in the side panel.
+        if let (View::Study(_), Some((_, page, _))) = (self.route.view(), &self.forms.study) {
+            return page.clone().into_any_element();
         }
         if let (View::Record(_), Some((study, page, _))) = (self.route.view(), &self.forms.record) {
             return asks(study, page.clone().into_any_element());

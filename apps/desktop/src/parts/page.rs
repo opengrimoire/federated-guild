@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use gpui::{
     Action, AnyElement, App, Div, Global, IntoElement, ParentElement, Pixels, RenderOnce,
-    ScrollHandle, SharedString, Stateful, Window, div, point, prelude::*, px,
+    ScrollHandle, SharedString, Stateful, Text, Window, div, point, prelude::*, px,
 };
 
 use crate::app::keys::Back;
@@ -18,7 +18,7 @@ use crate::parts::heading::{question, small, title};
 use crate::parts::news::news;
 use crate::parts::scroll::{Scroll, stop_scrolling};
 use crate::parts::space::{L, M, S, Space, XL, XS, XXL, line, stack};
-use crate::parts::style::{MAIN_COLUMN, SIDE_PANEL};
+use crate::parts::style::{MAIN_COLUMN, SIDE_PANEL, TextStyles};
 use crate::texts::{common, language};
 use crate::theme::{theme, u};
 
@@ -112,7 +112,8 @@ pub struct Actions {
     marker: Option<AnyElement>,
     line: Option<SharedString>,
     main: Option<AnyElement>,
-    quiet: Option<AnyElement>,
+    quiet: Vec<AnyElement>,
+    reason: Option<SharedString>,
 }
 
 impl Actions {
@@ -138,17 +139,35 @@ impl Actions {
         self
     }
 
-    /// The button of the other action.
+    /// The button of another action. A page has few of them.
     pub fn quiet(mut self, button: impl IntoElement) -> Self {
-        self.quiet = Some(button.into_any_element());
+        self.quiet.push(button.into_any_element());
+        self
+    }
+
+    /// One line that says why the main action is not possible now.
+    pub fn reason(mut self, text: impl Into<SharedString>) -> Self {
+        self.reason = Some(text.into());
         self
     }
 
     fn is_empty(&self) -> bool {
-        self.marker.is_none() && self.line.is_none() && self.main.is_none() && self.quiet.is_none()
+        self.marker.is_none()
+            && self.line.is_none()
+            && self.main.is_none()
+            && self.quiet.is_empty()
+            && self.reason.is_none()
     }
 
-    /// The marker and the line. The line is there without a text too, because a screen reader only says changes of what it knows.
+    /// Why the main action is not possible, in the quiet color.
+    fn why(text: SharedString, cx: &App) -> Div {
+        div()
+            .note()
+            .text_color(theme(cx).text_2)
+            .child(Text::new("page-reason".into(), text))
+    }
+
+    /// The marker and the line, side by side. The line is there without a text too, because a screen reader only says changes of what it knows.
     fn text(marker: Option<AnyElement>, text: Option<SharedString>) -> Div {
         line(S).items_start().children(marker).child(
             news("page-line", text)
@@ -160,7 +179,11 @@ impl Actions {
 
     /// The bar at the bottom of a page, as wide as the content above it.
     fn bar(self, layout: Layout, width: f32, cx: &App) -> Stateful<Div> {
-        let text = beside_buttons(Self::text(self.marker, self.line));
+        let reason = self.reason.map(|text| Self::why(text, cx));
+        let text = stack(XS)
+            .child(Self::text(self.marker, self.line))
+            .children(reason);
+        let text = beside_buttons(text);
         let buttons = beside_text(line(S))
             .children(self.quiet)
             .children(self.main);
@@ -214,20 +237,29 @@ impl Side {
     }
 
     /// The whole panel: its name, the marker and the line, its other content, then the buttons.
-    fn panel(self) -> Div {
+    fn panel(self, cx: &App) -> Div {
         let Actions {
             marker,
             line: text,
             main,
             quiet,
+            reason,
         } = self.actions;
         let has_text = marker.is_some() || text.is_some();
-        let has_buttons = main.is_some() || quiet.is_some();
+        let has_buttons = main.is_some() || !quiet.is_empty() || reason.is_some();
+        let reason = reason.map(|text| Actions::why(text, cx));
+        let buttons = has_buttons.then(|| {
+            stack(S)
+                .items_start()
+                .children(main)
+                .children(reason)
+                .children(quiet)
+        });
         stack(M)
             .children(self.name.map(small))
-            .children(has_text.then(|| Actions::text(marker, text)))
+            .children(has_text.then(|| Actions::text(marker, text).flex_col()))
             .children(self.rest)
-            .children(has_buttons.then(|| stack(S).items_start().children(main).children(quiet)))
+            .children(buttons)
     }
 }
 
@@ -315,15 +347,16 @@ fn arrange(
     layout: Layout,
     side: Option<Side>,
     bar: Option<Actions>,
+    cx: &App,
 ) -> (Option<Div>, Option<Div>, Option<Actions>) {
     let Some(side) = side else {
         return (None, None, bar);
     };
     if layout.has_side_panel() {
-        return (Some(side.panel()), None, bar);
+        return (Some(side.panel(cx)), None, bar);
     }
     if bar.is_some() || side.actions.is_empty() {
-        return (None, Some(side.panel()), bar);
+        return (None, Some(side.panel(cx)), bar);
     }
     // The name of the panel says what the actions are for, so it goes away with them.
     let under = (!side.rest.is_empty()).then(|| stack(M).children(side.rest));
@@ -378,7 +411,7 @@ impl RenderOnce for Page {
                     }))
                     .children(beside)
             });
-        let (panel, under, bar) = arrange(layout, self.side, self.bar);
+        let (panel, under, bar) = arrange(layout, self.side, self.bar, cx);
         let width = if panel.is_some() {
             MAIN_COLUMN + XXL.pixels() + SIDE_PANEL
         } else {

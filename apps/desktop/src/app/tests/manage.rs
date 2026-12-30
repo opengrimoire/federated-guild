@@ -131,6 +131,47 @@ fn each_state_has_its_sentence(cx: &mut TestAppContext) {
     }
 }
 
+/// The names of the buttons of the page.
+fn buttons(cx: &mut VisualTestContext) -> Vec<String> {
+    let tree = tree(cx);
+    let nodes = tree["nodes"].as_object().unwrap().values();
+    nodes
+        .filter(|node| node["aria"]["role"] == "Button")
+        .filter_map(|node| node["aria"]["label"].as_str().map(str::to_owned))
+        .collect()
+}
+
+#[gpui::test]
+fn the_main_action_of_each_state_is_on_the_page(cx: &mut TestAppContext) {
+    let (_, cx) = page_of(WAITING, cx);
+    let has =
+        |name: &str, cx: &mut VisualTestContext| buttons(cx).iter().any(|known| known == name);
+    for (state, main) in [
+        (Situation::Proposed, words::connect(EN)),
+        (Situation::Declined, words::again(EN)),
+    ] {
+        set(WAITING, cx, |line| {
+            line.situation = state;
+            line.can_decide = true;
+        });
+        assert!(has(main, cx), "{state:?}: {:?}", buttons(cx));
+    }
+    set(WAITING, cx, |line| {
+        line.situation = Situation::Approved;
+        line.can_decide = false;
+        line.can_start = true;
+    });
+    assert!(has(words::start(EN), cx), "{:?}", buttons(cx));
+    // A state where a person can do nothing has no button of the study.
+    set(WAITING, cx, |line| {
+        line.situation = Situation::Missed;
+        line.can_start = false;
+        line.can_withdraw = false;
+    });
+    let ours = [words::connect(EN), words::start(EN), words::decline(EN)];
+    assert!(!ours.iter().any(|name| has(name, cx)), "{:?}", buttons(cx));
+}
+
 #[gpui::test]
 fn the_page_offers_only_what_the_state_allows(cx: &mut TestAppContext) {
     let (shell, cx) = page_of(APPROVED, cx);
@@ -139,9 +180,13 @@ fn the_page_offers_only_what_the_state_allows(cx: &mut TestAppContext) {
         shell.open(View::Study(Example::numbered(WAITING)), cx);
     });
     cx.run_until_parked();
-    assert_eq!(acts(cx), [words::withdraw(EN)]);
+    // The start is in sight and dim, with the reason, until enough organizations are ready.
+    let reason = "The study can start when";
+    assert_eq!(acts(cx), [words::start(EN), words::withdraw(EN)]);
+    assert!(says(reason, cx));
     set(WAITING, cx, |line| line.can_start = true);
     assert_eq!(acts(cx), [words::start(EN), words::withdraw(EN)]);
+    assert!(!says(reason, cx));
 }
 
 #[gpui::test]

@@ -101,6 +101,7 @@ fn the_page_answers_the_six_questions_in_their_order(cx: &mut TestAppContext) {
             "Who sees what",
             "What the others can still find out",
             words::definition(Language::En),
+            words::side_decision(Language::En),
         ]
     );
 }
@@ -134,8 +135,10 @@ fn everything_about_what_leaves_and_who_sees_it_is_there_without_a_press(cx: &mu
 }
 
 #[gpui::test]
-fn without_a_file_a_person_can_only_say_no(cx: &mut TestAppContext) {
+fn without_a_file_a_person_can_only_connect_one_or_say_no(cx: &mut TestAppContext) {
     let (_, _, cx) = study_page(cx);
+    assert!(has_button(words::connect(Language::En), cx));
+    assert!(!has_button(words::change(Language::En), cx));
     assert!(!has_button(APPROVE, cx) && has_button(DECLINE, cx));
     let headings = named("Heading", &tree(cx));
     assert!(!headings.iter().any(|name| name == LEAVES), "{headings:?}");
@@ -152,6 +155,11 @@ fn a_file_with_open_questions_cannot_be_approved(cx: &mut TestAppContext) {
         "{stays}"
     );
     assert!(!has_button(APPROVE, cx));
+    let open = page.read_with(cx, |page, _| {
+        let file = page.file().unwrap();
+        file.findings.iter().filter(|view| is_open(view)).count()
+    });
+    assert!(open > 0 && has_button(&words::answer(Language::En, open), cx));
     page.update_in(cx, |page, window, cx| page.approve(window, cx));
     cx.run_until_parked();
     assert!(has_button(DECLINE, cx));
@@ -210,7 +218,7 @@ fn a_person_who_said_no_can_decide_again(cx: &mut TestAppContext) {
     assert_eq!(situation(&shell, cx), Situation::Declined);
     // The no is said already, and the core forgot the file.
     assert!(!has_button(DECLINE, cx) && !has_button(APPROVE, cx));
-    assert!(has_button("Choose a file", cx));
+    assert!(has_button("Decide again", cx));
     open(SHOP, cx);
     page.update_in(cx, |page, window, cx| page.shown(window, cx));
     cx.run_until_parked();
@@ -349,7 +357,7 @@ fn wide_page<'a>(
         shell.open(View::Study(Example::undecided()), cx)
     });
     cx.run_until_parked();
-    go_to("Choose a file", cx);
+    go_to("Connect a file", cx);
     choose(Some(path), cx);
     press_keys("alt-left", cx);
     (shell, cx)

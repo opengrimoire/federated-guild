@@ -197,7 +197,7 @@ fn a_member_joins_takes_part_and_reads_the_result_and_the_record(cx: &mut TestAp
         name.starts_with("Food")
     });
 
-    use_button(history::look(EN), ARRIVAL, cx);
+    use_button(history::left_title(EN), ARRIVAL, cx);
     use_button(common::save_table(EN), ARRIVAL, cx);
     let table = others.file.with_file_name("record.csv");
     assert!(cx.did_prompt_for_new_path());
