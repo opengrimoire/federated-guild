@@ -15,7 +15,7 @@ use crate::parts::style::{CONTROL, TextStyles};
 use crate::theme::{theme, u};
 
 /// Smallest width of a value. In a narrow place the values go to the next line.
-const NARROW: f32 = 108.0;
+const NARROW: f32 = 80.0;
 
 type Choose<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 
@@ -51,12 +51,6 @@ impl<T: Clone + PartialEq + 'static> Segmented<T> {
     /// The label stands beside the control and has this width, as in a row of a form. In a narrow place the control goes below it.
     pub fn beside(mut self, label: f32) -> Self {
         self.around.beside = Some(label);
-        self
-    }
-
-    /// The largest width of the control beside its label, for a short answer.
-    pub fn width(mut self, width: f32) -> Self {
-        self.around.width = Some(width);
         self
     }
 
@@ -127,7 +121,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Segmented<T> {
                 .justify_center()
                 .min_w(u(NARROW))
                 .min_h(u(CONTROL - 2.0))
-                .px(u(12.0))
+                .px(u(8.0))
                 .pt(u(2.0))
                 .bg(colors.surface)
                 .border_b_2()

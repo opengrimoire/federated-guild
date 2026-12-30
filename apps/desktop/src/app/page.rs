@@ -13,7 +13,8 @@ use super::start;
 use crate::groups::start as start_page;
 use crate::parts::drop::takes_files;
 use crate::parts::page::{Page, above_with, scroll_with};
-use crate::propose::templates;
+use crate::parts::space::{XL, stack};
+use crate::propose::{Step, steps, templates};
 use crate::texts::{
     copies as copy_texts, groups as group_texts, language, propose as propose_texts,
 };
@@ -152,7 +153,10 @@ impl Shell {
                 // The window is there, because the person pressed something in it.
                 let _ = shell.update(cx, |shell, cx| shell.open(view, cx));
             };
-            let page = Page::new(templates(choose, cx)).back();
+            // The other steps come with a template.
+            let steps = steps(Step::Template, |_| false, language);
+            let main = stack(XL).child(steps).child(templates(choose, cx));
+            let page = Page::new(main).back();
             return page
                 .title(propose_texts::title(language))
                 .into_any_element();

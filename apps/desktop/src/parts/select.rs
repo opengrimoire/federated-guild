@@ -10,7 +10,6 @@ use gpui::{
 use crate::app::keys::{ScrollBy, Step};
 use crate::assets::Icon;
 use crate::parts::cut::cut;
-use crate::parts::detail::Detail;
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::icon::icon;
 use crate::parts::labelled::Around;
@@ -84,12 +83,6 @@ impl<T: Clone + PartialEq + 'static> Select<T> {
     /// The largest width of the control beside its label, for a short answer.
     pub fn width(mut self, width: f32) -> Self {
         self.around.width = Some(width);
-        self
-    }
-
-    /// A question mark beside the label that explains the control.
-    pub fn help(mut self, id: impl Into<ElementId>, text: impl Into<Detail>) -> Self {
-        self.around.help = Some((id.into(), text.into()));
         self
     }
 

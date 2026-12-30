@@ -13,6 +13,7 @@ mod walk;
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::io;
+use std::mem;
 
 use gpui::{AnyView, App, AppContext, Context, Entity, IntoElement, Render, Window};
 use guild_app::{Answer, Exposure, Fault, FileView, GroupId, Preferences, Template};
@@ -36,7 +37,7 @@ use crate::app::settings::Section;
 use crate::app::settings::licenses::PACKAGES;
 use crate::app::{Shell, choices};
 use crate::file::{FilePage, Step};
-use crate::propose::ProposePage;
+use crate::propose::{self, ProposePage};
 use crate::study::{Act, Row, Seen, StudyView};
 use crate::work::{Chosen, Work};
 
@@ -361,19 +362,50 @@ fn with_study(
     Some(shell.propose_page(group, template?, window, cx))
 }
 
-/// The administrator tried to propose a study that has empty fields.
+/// The administrator tried to go on from a step that has empty fields.
 fn with_empty_study(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
     let Some(page) = with_study(Template::Own, shell, window, cx) else {
         return;
     };
-    let tried = cx.observe_in(&page, window, |_, page, window, cx| {
+    let mut is_tried = false;
+    let tried = cx.observe_in(&page, window, move |_, page, window, cx| {
         page.update(cx, |page, cx| {
-            if page.fields().is_some() && !page.is_tried() {
-                page.propose(window, cx);
+            if page.fields().is_some() && !mem::replace(&mut is_tried, true) {
+                page.go(propose::Step::Parts, window, cx);
             }
         });
     });
     tried.detach();
+}
+
+/// The options that the administrator writes, one in each line.
+const OPTIONS: &str = "Restaurantes\nHoteles\nArtesanías";
+
+/// The administrator is at a later step of a study, with the options that no template has.
+fn with_study_at(
+    step: propose::Step,
+    shell: &mut Shell,
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) {
+    let Some(page) = with_study(Template::Income, shell, window, cx) else {
+        return;
+    };
+    let mut is_written = false;
+    let written = cx.observe_in(&page, window, move |_, page, window, cx| {
+        page.update(cx, |page, cx| {
+            let options = page.fields().and_then(|fields| fields.segments.first());
+            let Some(options) = options.map(|segment| segment.lines.field.clone()) else {
+                return;
+            };
+            if !mem::replace(&mut is_written, true) {
+                options.update(cx, |field, cx| field.set_text(OPTIONS, cx));
+                page.changed(cx);
+                page.go(step, window, cx);
+            }
+        });
+    });
+    written.detach();
 }
 
 /// The whole app with a view on the page.
@@ -489,6 +521,24 @@ const SCENES: &[Scene] = &[
         open: |window, cx| {
             with_shell(window, cx, |shell, window, cx| {
                 with_study(Template::Income, shell, window, cx);
+            })
+        },
+    },
+    Scene {
+        name: "propose-parts",
+        start: || Start::Usual,
+        open: |window, cx| {
+            with_shell(window, cx, |shell, window, cx| {
+                with_study_at(propose::Step::Parts, shell, window, cx);
+            })
+        },
+    },
+    Scene {
+        name: "propose-rules",
+        start: || Start::Usual,
+        open: |window, cx| {
+            with_shell(window, cx, |shell, window, cx| {
+                with_study_at(propose::Step::Rules, shell, window, cx);
             })
         },
     },

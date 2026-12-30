@@ -71,7 +71,7 @@ pub fn outcome(written: &Written, check: Option<&DraftCheck>, cx: &App) -> State
         let group = count_of(&written.min_group).unwrap_or_default();
         let group = group.min(check.members);
         let small = (check.is_small && group > 0).then(|| {
-            let text = propose::small(language, count(group)).in_sight();
+            let text = propose::small(language, count(group));
             div()
                 .flex()
                 .gap(S)

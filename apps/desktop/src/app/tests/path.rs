@@ -13,6 +13,7 @@ use tokio::sync::oneshot;
 use super::findings::{answer, tree};
 use super::*;
 use crate::file::Step;
+use crate::propose::Step as FormStep;
 use crate::testing::until_within;
 use crate::texts::{common, file, groups, history, propose, result, study};
 
@@ -230,12 +231,15 @@ fn an_administrator_asks_a_question_and_the_group_answers(cx: &mut TestAppContex
     wait_for("Municipality 20", ARRIVAL, cx);
     use_button(propose::title(EN), ARRIVAL, cx);
     use_button(propose::templates(EN, Template::Days), ARRIVAL, cx);
-    // The files of the other organizations have these words. The first name is the one of the number.
-    go_to(propose::label(EN), cx);
-    write(propose::label(EN), "Procedure", cx);
+    use_button(propose::next_step(EN, FormStep::Parts), ARRIVAL, cx);
+    // The files of the other organizations have these words.
+    find(None, ARRIVAL, cx, propose::levels(EN), |name| {
+        name == propose::levels(EN)
+    });
+    write(propose::category(EN), "Procedure", cx);
     let options = "Construction license\nBusiness permit\nProperty certificate";
     write(propose::levels(EN), options, cx);
-    cx.executor().advance_clock(PAUSE);
+    use_button(propose::next_step(EN, FormStep::Rules), ARRIVAL, cx);
     use_button(propose::propose(EN), ARRIVAL, cx);
     wait_for("How long do people wait for an answer?", ARRIVAL, cx);
     take_part(&others, cx);

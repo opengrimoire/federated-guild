@@ -1,55 +1,41 @@
-//! The form of a study, its check by the core, and what the study does beside it.
+//! The form of a study in its steps, its check by the core, and what the study does beside it.
 
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, Context, Div, EventEmitter, IntoElement, ParentElement, Render, Role,
-    SharedString, Styled, Task, Window, div, prelude::*,
+    App, Context, EventEmitter, FocusHandle, IntoElement, ParentElement, Render, Role, Styled,
+    Task, Window, div, prelude::*,
 };
 use guild_app::{DraftCheck, Fault, GroupId, Language, ProposalId, Template};
-use guild_study::{Combine, PeriodUnit, RowUnit, limits};
 
-use super::errors::{Errors, MeasureErrors, SegmentErrors, errors};
-use super::fields::{Fields, MeasureFields, SegmentFields, Text};
+use super::content::Shown;
+use super::errors::{Errors, errors};
+use super::fields::{Fields, MeasureFields};
 use super::form::Written;
 use super::outcome::outcome;
-use crate::assets::Icon;
-use crate::format::count;
+use super::steps::{Step, Way};
 use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
-use crate::parts::field::TextField;
 use crate::parts::focus::reveal;
-use crate::parts::heading::{section, small};
 use crate::parts::late::Late;
-use crate::parts::options::Choice;
-use crate::parts::page::{Layout, Page, Side};
-use crate::parts::period::periods;
+use crate::parts::page::{Actions, Layout, Page, Side, to_top};
 use crate::parts::problem::problem;
-use crate::parts::said::said;
-use crate::parts::segmented::Segmented;
-use crate::parts::select::Select;
-use crate::parts::space::{L, M, S, Space, XL, XS, XXL, stack};
+use crate::parts::space::{M, XL, XXL, stack};
+use crate::parts::steps::Steps;
 use crate::parts::style::TextStyles;
 use crate::texts::{common, faults, language, propose};
-use crate::theme::{theme, u};
 use crate::work::{Loaded, Work};
 
 /// How long the form stays still before the core looks at the study.
 const PAUSE: Duration = Duration::from_millis(300);
-/// Years before the newest period that a study can begin.
-const YEARS: i32 = 10;
-/// Space between two controls, and between two controls of the same line.
-const BETWEEN: Space = XL;
-const NEXT: Space = L;
-/// The least width of a control beside another one.
-const HALF: f32 = 200.0;
 
-const ROWS: [RowUnit; 4] = [RowUnit::Record, RowUnit::Day, RowUnit::Week, RowUnit::Month];
-const UNITS: [PeriodUnit; 3] = [PeriodUnit::Month, PeriodUnit::Quarter, PeriodUnit::Year];
-const COMBINES: [Combine; 2] = [Combine::Sum, Combine::Mean];
-
-/// The group has a new study.
-pub struct Proposed(pub ProposalId);
+/// The person leaves the form.
+pub enum Leaves {
+    /// The group has a new study.
+    Proposed(ProposalId),
+    /// The person looks at the templates again. The form stays as it is.
+    Templates,
+}
 
 /// What the core did with a study that the person proposes.
 enum Answer {
@@ -70,11 +56,14 @@ pub struct ProposePage {
     /// Why the core could not look at the study.
     fault: Option<Fault>,
     proposing: Doing,
-    /// The person tried to propose the study, so the empty fields are problems now.
-    is_tried: bool,
+    way: Way,
+    /// The step that the person wants to reach, while the core looks at the last change.
+    wanted: Option<Step>,
+    /// The focus of the content of the step, for a press on a button that the next step may not have.
+    step: FocusHandle,
 }
 
-impl EventEmitter<Proposed> for ProposePage {}
+impl EventEmitter<Leaves> for ProposePage {}
 
 impl ProposePage {
     pub fn new(
@@ -91,7 +80,9 @@ impl ProposePage {
             checking: None,
             fault: None,
             proposing: Doing::default(),
-            is_tried: false,
+            way: Way::new(),
+            wanted: None,
+            step: cx.focus_handle(),
         };
         page.start(window, cx);
         page
@@ -126,6 +117,7 @@ impl ProposePage {
     /// After a change of the person. The first check comes at once.
     pub fn changed(&mut self, cx: &mut Context<Self>) {
         self.proposing.forget();
+        self.wanted = None;
         let pause = if self.check.is_some() {
             PAUSE
         } else {
@@ -179,7 +171,7 @@ impl ProposePage {
     }
 
     /// Changes something that is no text.
-    fn change(&mut self, change: impl FnOnce(&mut Fields), cx: &mut Context<Self>) {
+    pub(super) fn change(&mut self, change: impl FnOnce(&mut Fields), cx: &mut Context<Self>) {
         if let Loaded::Ready(fields) = &mut self.fields {
             change(fields);
             self.changed(cx);
@@ -187,7 +179,7 @@ impl ProposePage {
     }
 
     /// Changes one number to compare.
-    fn change_measure(
+    pub(super) fn change_measure(
         &mut self,
         index: usize,
         change: impl FnOnce(&mut MeasureFields),
@@ -202,7 +194,7 @@ impl ProposePage {
     }
 
     /// Adds or removes a part of the study. The answers before counted the parts in another way.
-    fn arrange(
+    pub(super) fn arrange(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -214,6 +206,7 @@ impl ProposePage {
                 check.problems.clear();
             }
             self.proposing.forget();
+            self.wanted = None;
             self.look(Duration::ZERO, cx);
             reveal(cx);
         }
@@ -227,7 +220,8 @@ impl ProposePage {
         if self.proposing.is_running() {
             return;
         }
-        self.is_tried = true;
+        self.way.try_all();
+        self.wanted = None;
         cx.notify();
         let Some(draft) = fields.written(cx).draft() else {
             self.show_problem(window, cx);
@@ -247,12 +241,16 @@ impl ProposePage {
                 }
             },
             |page, answer, window, cx| match answer {
-                Answer::Proposed(study) => cx.emit(Proposed(study)),
+                Answer::Proposed(study) => cx.emit(Leaves::Proposed(study)),
                 // The person changed the study in the meantime, and its next check is on its way.
                 Answer::Wrong(_) if page.checking.is_some() => {}
                 Answer::Wrong(check) => {
                     page.checked(Ok(check), cx);
-                    page.show_problem(window, cx);
+                    let is_shown = page.show_problem(window, cx);
+                    if !is_shown && page.checking.is_none() {
+                        // The core refuses the study for a reason that no field has.
+                        page.fault = Some(Fault::UnfitStudy);
+                    }
                 }
             },
             window,
@@ -262,18 +260,67 @@ impl ProposePage {
 
     /// What each field says now.
     fn errors(&self, written: &Written, language: Language) -> Errors {
-        errors(language, written, self.check.as_ref(), self.is_tried)
+        errors(language, written, self.check.as_ref(), &self.way)
+    }
+}
+
+/// The way through the steps. The page is drawn again by the callers.
+impl ProposePage {
+    /// Opens a step at its top.
+    fn open(&mut self, step: Step, window: &mut Window, cx: &mut App) {
+        self.way.go(step);
+        window.focus(&self.step, cx);
+        to_top(cx);
     }
 
-    /// Goes to the first field with a problem.
-    fn show_problem(&self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Goes to the first problem of the form. It answers whether there is one.
+    fn show_problem(&mut self, window: &mut Window, cx: &mut App) -> bool {
+        let Loaded::Ready(fields) = &self.fields else {
+            return false;
+        };
+        let errors = self.errors(&fields.written(cx), language(cx));
+        let Some(step) = errors.first_step() else {
+            return false;
+        };
+        if let Some(focus) = fields.first_wrong(step, &errors, cx) {
+            window.focus(&focus, cx);
+            reveal(cx);
+        }
+        self.way.go(step);
+        true
+    }
+
+    /// Opens a step, or shows the first problem of the steps before it.
+    fn arrive(&mut self, target: Step, window: &mut Window, cx: &mut App) {
         let Loaded::Ready(fields) = &self.fields else {
             return;
         };
         let errors = self.errors(&fields.written(cx), language(cx));
-        if let Some(focus) = fields.first_wrong(&errors, cx) {
-            window.focus(&focus, cx);
-            reveal(cx);
+        let is_open = errors.first_step().is_none_or(|step| step >= target);
+        if is_open {
+            self.open(target, window, cx);
+        } else {
+            self.show_problem(window, cx);
+        }
+    }
+
+    /// The person goes to a step. The way back is always open, and the way on needs the steps before it without a problem.
+    pub fn go(&mut self, target: Step, window: &mut Window, cx: &mut Context<Self>) {
+        cx.notify();
+        self.wanted = None;
+        if target == Step::Template {
+            cx.emit(Leaves::Templates);
+        } else if target <= self.way.now() {
+            self.open(target, window, cx);
+        } else {
+            self.way.try_before(target);
+            if self.checking.is_some() || self.fault.is_some() {
+                // The core did not look at the last change yet. The answer opens the step.
+                self.wanted = Some(target);
+                self.look(Duration::ZERO, cx);
+            } else {
+                self.arrive(target, window, cx);
+            }
         }
     }
 
@@ -283,365 +330,24 @@ impl ProposePage {
         self.fields.ready()
     }
 
-    /// Whether the person tried to propose the study.
-    #[cfg(any(test, feature = "scenes"))]
-    pub fn is_tried(&self) -> bool {
-        self.is_tried
+    /// The step that the person sees.
+    #[cfg(test)]
+    pub fn step(&self) -> Step {
+        self.way.now()
     }
 }
 
-/// A place for a text with its label.
-fn text(text: &Text, label: &'static str, error: &Option<SharedString>) -> TextField {
-    TextField::new(&text.field, label).error(error.clone())
-}
-
-/// Two controls beside each other. In a narrow place the second one goes below.
-fn pair(first: impl IntoElement, second: impl IntoElement) -> Div {
-    let half = |control: AnyElement| {
-        div()
-            .flex_grow(1.0)
-            .flex_shrink(1.0)
-            .flex_basis(u(HALF))
-            .min_w_0()
-            .child(control)
-    };
-    div()
-        .flex()
-        .flex_wrap()
-        .items_start()
-        .gap_x(NEXT)
-        .gap_y(BETWEEN)
-        .child(half(first.into_any_element()))
-        .child(half(second.into_any_element()))
-}
-
-/// Controls one below the other.
-fn column() -> Div {
-    stack(BETWEEN)
-}
-
-/// A part of the form with its name.
-fn part(id: &'static str, name: &'static str, content: Div, cx: &App) -> AnyElement {
-    div()
-        .id(id)
-        .role(Role::Group)
-        .aria_label(name)
-        .mt(XXL)
-        .child(section(name, cx).mb(L))
-        .child(content)
-        .into_any_element()
-}
-
-/// The name that the person wrote, or another one while there is none.
-fn name_or(written: &str, other: &'static str) -> SharedString {
-    match written.trim() {
-        "" => other.into(),
-        name => name.to_owned().into(),
-    }
-}
-
-/// The values of a control with their names.
-fn named<T: Copy>(
-    values: impl IntoIterator<Item = T>,
-    name: impl Fn(T) -> &'static str,
-) -> Vec<(T, SharedString)> {
-    let values = values.into_iter();
-    values.map(|value| (value, name(value).into())).collect()
-}
-
-/// The form with what the page needs to show it.
-struct Shown<'a> {
-    fields: &'a Fields,
-    written: &'a Written,
-    errors: &'a Errors,
-    check: Option<&'a DraftCheck>,
-    language: Language,
-}
-
-impl Shown<'_> {
-    fn question(&self) -> Div {
-        let (fields, errors, language) = (self.fields, self.errors, self.language);
-        column()
-            .child(text(
-                &fields.title,
-                propose::question(language),
-                &errors.title,
-            ))
-            .child(text(
-                &fields.purpose,
-                propose::purpose(language),
-                &errors.purpose,
-            ))
-    }
-
-    /// The controls of one number to compare.
-    fn measure(
-        &self,
-        index: usize,
-        fields: &MeasureFields,
-        errors: &MeasureErrors,
-        cx: &Context<ProposePage>,
-    ) -> AnyElement {
-        let language = self.language;
-        let is_one_of_many = self.fields.measures.len() > 1;
-        let name = name_or(
-            &self.written.measures[index].label,
-            propose::new_number(language),
-        );
-        let top = is_one_of_many.then(|| {
-            let remove = propose::remove(language, name.clone());
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(S)
-                .pt(M)
-                .border_t_1()
-                .border_color(theme(cx).rule)
-                .child(small(name.clone()))
-                .child(
-                    Button::icon("remove", Icon::Close, remove).on_press(cx.listener(
-                        move |page, _, window, cx| {
-                            page.arrange(window, cx, |fields, window, cx| {
-                                fields.measures.remove(index);
-                                window.focus(&fields.add_measure, cx);
-                            });
-                        },
-                    )),
-                )
-        });
-        let decimals = (0..=limits::DECIMALS).map(|count| Choice::new(count, count.to_string()));
-        let decimals = Select::new(
-            "decimals",
-            propose::decimals(language),
-            decimals.collect(),
-            Some(fields.decimals),
-        )
-        .on_choose(cx.listener(move |page, &decimals, _, cx| {
-            page.change_measure(index, |measure| measure.decimals = decimals, cx);
-        }));
-        let limits = div()
-            .flex()
-            .flex_col()
-            .gap(XS)
-            .child(pair(
-                text(&fields.min, propose::min(language), &errors.min),
-                text(&fields.max, propose::max(language), &errors.max),
-            ))
-            .child(
-                div()
-                    .note()
-                    .text_color(theme(cx).text_3)
-                    .child(said(propose::bounds_note(language))),
-            );
-        let together = propose::together(language, self.fields.row).map(|label| {
-            let choices = named(COMBINES, |value| propose::combines(language, value));
-            Segmented::new("together", label, choices, fields.combine).on_choose(cx.listener(
-                move |page, &combine, _, cx| {
-                    page.change_measure(index, |measure| measure.combine = combine, cx);
-                },
-            ))
-        });
-        let answers = named([true, false], |is_yes| {
-            if is_yes {
-                propose::yes(language)
-            } else {
-                propose::no(language)
-            }
-        });
-        let commercial = Segmented::new(
-            "commercial",
-            propose::commercial(language),
-            answers,
-            fields.commercial,
-        )
-        .note((fields.commercial).then(|| propose::commercial_note(language).in_sight()))
-        .on_choose(cx.listener(move |page, &commercial, _, cx| {
-            page.change_measure(index, |measure| measure.commercial = commercial, cx);
-        }));
-        let meaning = text(&fields.meaning, propose::meaning(language), &errors.meaning)
-            .note(Some(propose::meaning_note(language).into()));
-        // The controls of a number keep their state when another number goes away.
-        let controls = column()
-            .id(("measure", fields.label.field.entity_id()))
-            .children(top)
-            .child(text(&fields.label, propose::label(language), &errors.label))
-            .child(meaning)
-            .child(pair(
-                text(&fields.unit, propose::unit(language), &errors.unit),
-                decimals,
-            ))
-            .child(limits)
-            .children(together)
-            .child(commercial);
-        if is_one_of_many {
-            let controls = controls.role(Role::Group).aria_label(name);
-            controls.into_any_element()
-        } else {
-            controls.into_any_element()
-        }
-    }
-
-    fn numbers(&self, cx: &Context<ProposePage>) -> AnyElement {
-        let language = self.language;
-        let rows = named(ROWS, |row| propose::rows(language, row)).into_iter();
-        let rows = rows.map(|(row, name)| Choice::new(row, name)).collect();
-        let row = Select::new("row", propose::row(language), rows, Some(self.fields.row))
-            .on_choose(cx.listener(|page, &row, _, cx| page.change(|fields| fields.row = row, cx)));
-        let measures = self.fields.measures.iter().zip(&self.errors.measures);
-        let measures = measures.enumerate();
-        let measures =
-            measures.map(|(index, (fields, errors))| self.measure(index, fields, errors, cx));
-        let has_room = self.fields.measures.len() < limits::FIELDS;
-        let add = has_room.then(|| {
-            Button::new("add-number", propose::add_number(language))
-                .focus(&self.fields.add_measure)
-                .on_press(cx.listener(|page, _, window, cx| {
-                    page.arrange(window, cx, Fields::add_measure);
-                }))
-        });
-        let content = column()
-            .child(row)
-            .children(measures)
-            .children(add.map(|add| div().flex().child(add)));
-        part("numbers", propose::numbers(language), content, cx)
-    }
-
-    /// The controls of one list of categories.
-    fn segment(
-        &self,
-        index: usize,
-        fields: &SegmentFields,
-        errors: &SegmentErrors,
-        cx: &Context<ProposePage>,
-    ) -> AnyElement {
-        let language = self.language;
-        let name = name_or(
-            &self.written.segments[index].label,
-            propose::categories(language),
-        );
-        let remove = Button::icon(
-            "remove",
-            Icon::Close,
-            propose::remove(language, name.clone()),
-        )
-        .on_press(cx.listener(move |page, _, window, cx| {
-            page.arrange(window, cx, |fields, window, cx| {
-                fields.segments.remove(index);
-                window.focus(&fields.add_segment, cx);
-            });
-        }));
-        let label = div()
-            .flex()
-            .items_start()
-            .gap(S)
-            .child(div().flex_1().min_w_0().child(text(
-                &fields.label,
-                propose::category(language),
-                &errors.label,
-            )))
-            // The button stands beside the control, below the line of the label.
-            .child(div().flex_none().mt(XL).child(remove));
-        column()
-            .id(("segment", fields.label.field.entity_id()))
-            .role(Role::Group)
-            .aria_label(name)
-            .pb(BETWEEN)
-            .border_b_1()
-            .border_color(theme(cx).rule)
-            .child(label)
-            .child(
-                text(&fields.lines, propose::levels(language), &errors.levels)
-                    .note(Some(propose::levels_note(language).in_sight())),
-            )
-            .into_any_element()
-    }
-
-    fn categories(&self, cx: &Context<ProposePage>) -> AnyElement {
-        let language = self.language;
-        let segments = self.fields.segments.iter().zip(&self.errors.segments);
-        let segments = segments.enumerate();
-        let segments =
-            segments.map(|(index, (fields, errors))| self.segment(index, fields, errors, cx));
-        let has_room = self.fields.segments.len() < limits::SEGMENTS;
-        let add = has_room.then(|| {
-            Button::new("add-category", propose::add_category(language))
-                .focus(&self.fields.add_segment)
-                .on_press(cx.listener(|page, _, window, cx| {
-                    page.arrange(window, cx, Fields::add_segment);
-                }))
-        });
-        let content = column()
-            .children(segments)
-            .children(add.map(|add| div().flex().child(add)));
-        part("categories", propose::categories(language), content, cx)
-    }
-
-    fn time(&self, cx: &Context<ProposePage>) -> AnyElement {
-        let language = self.language;
-        let time = self.fields.time;
-        let units = named(UNITS, |unit| propose::units(language, unit));
-        let unit = Segmented::new(
-            "unit-of-time",
-            propose::unit_of_time(language),
-            units,
-            time.unit(),
-        )
-        .on_choose(cx.listener(|page, &unit, _, cx| {
-            page.change(|fields| fields.time.set_unit(unit), cx);
-        }));
-        // Right after another length of the periods, the core has not said the newest one yet.
-        let newest = self.check.map(|check| check.newest);
-        let newest = newest.filter(|newest| newest.unit() == time.unit());
-        let newest = newest.unwrap_or(time.last);
-        let choices = periods(newest, YEARS, &[time.first, time.last], language);
-        let first = Select::new(
-            "first",
-            propose::first(language),
-            choices.clone(),
-            Some(time.first),
-        )
-        .on_choose(cx.listener(|page, &first, _, cx| {
-            page.change(|fields| fields.time.first = first, cx);
-        }));
-        let last = Select::new("last", propose::last(language), choices, Some(time.last))
-            .focus(&self.fields.last)
-            .error(self.errors.periods.clone())
-            .on_choose(cx.listener(|page, &last, _, cx| {
-                page.change(|fields| fields.time.last = last, cx);
-            }));
-        let content = column().child(unit).child(pair(first, last));
-        part("time", propose::time(language), content, cx)
-    }
-
-    fn participation(&self, cx: &App) -> AnyElement {
-        let (fields, errors, language) = (self.fields, self.errors, self.language);
-        let members = self.check.map(|check| count(check.members));
-        let members = members.map(|members| propose::group_note(language, members).into());
-        let content = column()
-            .child(text(&fields.min_group, propose::group(language), &errors.group).note(members))
-            .child(text(
-                &fields.decision_days,
-                propose::decision(language),
-                &errors.decision,
-            ))
-            .child(
-                text(
-                    &fields.exchange_hours,
-                    propose::exchange(language),
-                    &errors.exchange,
-                )
-                .note(Some(propose::exchange_note(language).into())),
-            );
-        let name = propose::participation(language);
-        part("participation", name, content, cx)
-    }
+/// The steps of a new study in one line. A step is done when the person left it without a problem.
+pub fn steps(now: Step, done: impl Fn(Step) -> bool, language: Language) -> Steps {
+    let names = Step::ALL.map(|step| propose::steps(language, step));
+    Steps::new("propose-steps", names, now.number()).done(Step::ALL.map(done))
 }
 
 impl ProposePage {
     /// The whole form in its frame, with what the study does in the side panel.
     fn form(&self, fields: &Fields, window: &Window, cx: &Context<Self>) -> Page {
         let language = language(cx);
+        let now = self.way.now();
         let written = fields.written(cx);
         let errors = self.errors(&written, language);
         let shown = Shown {
@@ -651,36 +357,82 @@ impl ProposePage {
             check: self.check.as_ref(),
             language,
         };
-        let form = div()
-            .child(shown.question())
-            .child(shown.numbers(cx))
-            .child(shown.categories(cx))
-            .child(shown.time(cx))
-            .child(shown.participation(cx));
-        let send = Button::new("propose", propose::propose(language))
-            .look(Look::Main)
-            .busy(common::loading(language), self.proposing.is_running())
-            .on_press(cx.listener(|page, _, window, cx| page.propose(window, cx)));
+        let is_done =
+            |step| step == Step::Template || (self.way.has_tried(step) && errors.count(step) == 0);
+        let page = cx.weak_entity();
+        let steps = steps(now, is_done, language).on_go(move |at, window, cx| {
+            let Some(step) = Step::at(at) else {
+                return;
+            };
+            // The page is there, because the person pressed a step of it.
+            let _ = page.update(cx, |page, cx| page.go(step, window, cx));
+        });
+        let content = div()
+            .id("step")
+            .role(Role::Group)
+            .aria_label(propose::steps(language, now))
+            .track_focus(&self.step)
+            .child(shown.step(now, cx));
         let fault = self.proposing.fault().or(self.fault.as_ref());
         let fault = fault.map(|fault| faults::fault(language, fault).in_sight());
-        let problems = errors.study.iter().cloned();
-        let end = div()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(M)
-            .children(problems.map(|text| problem(text, cx)))
-            .child(send)
-            .children(fault.map(|text: SharedString| problem(text, cx)));
         let outcome = outcome(&written, shown.check, cx);
-        if Layout::in_window(window).has_side_panel() {
-            let main = div().child(form).child(end.mt(XXL));
-            self.page(main, cx).side(Side::new().child(outcome))
+        let has_panel = Layout::in_window(window).has_side_panel();
+        let (panel, below) = if has_panel {
+            (Some(Side::new().child(outcome)), None)
         } else {
-            // In one column, what the study does comes after the form that changes it.
-            let main = column().gap(XXL).child(form).child(outcome).child(end);
-            self.page(main, cx)
+            // In one column, what the study does comes right before the person proposes it.
+            (None, (now == Step::Rules).then_some(outcome))
+        };
+        let main = stack(XL)
+            .child(steps)
+            .child(stack(XXL).child(content).children(below))
+            .children(fault.map(|text| problem(text, cx)));
+        let page = self.page(main, cx).bar(self.bar(&errors, cx));
+        match panel {
+            Some(panel) => page.side(panel),
+            None => page,
         }
+    }
+
+    /// The bar of the page: how many problems there are, and the way to the steps beside this one.
+    fn bar(&self, errors: &Errors, cx: &Context<Self>) -> Actions {
+        let language = language(cx);
+        let now = self.way.now();
+        let actions = Actions::new();
+        let actions = match errors.first_step() {
+            Some(step) => {
+                let count = errors.total();
+                let line = if step == now {
+                    propose::problems(language, count)
+                } else {
+                    propose::problems_in(language, count, propose::steps(language, step))
+                };
+                actions
+                    .line(line)
+                    .on_line(cx.listener(|page, _, window, cx| {
+                        page.show_problem(window, cx);
+                        cx.notify();
+                    }))
+            }
+            None => actions,
+        };
+        // The templates are a step above the page, and the way back at its top leads there.
+        let actions = match now.before().filter(|&step| step != Step::Template) {
+            Some(step) => {
+                let go = cx.listener(move |page, _, window, cx| page.go(step, window, cx));
+                let back = Button::new("step-before", propose::back_to(language, step));
+                actions.quiet(back.look(Look::Quiet).on_press(go))
+            }
+            None => actions,
+        };
+        let next = match now.next() {
+            Some(step) => Button::new("next", propose::next_step(language, step))
+                .on_press(cx.listener(move |page, _, window, cx| page.go(step, window, cx))),
+            None => Button::new("propose", propose::propose(language))
+                .busy(common::loading(language), self.proposing.is_running())
+                .on_press(cx.listener(|page, _, window, cx| page.propose(window, cx))),
+        };
+        actions.main(next.look(Look::Main))
     }
 
     /// The frame of the page, with the name of the template.
@@ -693,6 +445,11 @@ impl ProposePage {
 impl Render for ProposePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let language = language(cx);
+        if self.checking.is_none()
+            && let Some(target) = self.wanted.take()
+        {
+            self.arrive(target, window, cx);
+        }
         match &self.fields {
             Loaded::Waiting => {
                 let waiting = Late::new("start", common::loading(language)).in_line();
@@ -704,11 +461,8 @@ impl Render for ProposePage {
                     Button::new("start-again", common::try_again(language))
                         .on_press(cx.listener(|page, _, window, cx| page.start(window, cx)))
                 });
-                let content = div()
-                    .flex()
-                    .flex_col()
+                let content = stack(M)
                     .items_start()
-                    .gap(M)
                     .child(problem(faults::fault(language, fault).in_sight(), cx))
                     .children(again);
                 self.page(content, cx)

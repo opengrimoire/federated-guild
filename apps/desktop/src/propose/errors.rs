@@ -2,8 +2,10 @@
 
 use gpui::SharedString;
 use guild_app::{DraftCheck, DraftProblem, Flaw, Language, Spot};
+use guild_study::{is_visible_text, limits};
 
-use super::form::{Measure, Written, count_of, levels, shows, whole_number};
+use super::form::{Measure, Written, count_of, levels, whole_number};
+use super::steps::{Step, Way};
 use crate::format::count;
 use crate::texts::propose;
 
@@ -44,31 +46,67 @@ pub struct Errors {
     pub study: Vec<SharedString>,
 }
 
-/// The problems that the person sees now, with the language of their sentences.
-struct Problems {
-    shown: Vec<DraftProblem>,
+impl Errors {
+    /// How many problems the person sees in a step.
+    pub fn count(&self, step: Step) -> usize {
+        let is_there = |sentence: &&Sentence| sentence.is_some();
+        match step {
+            Step::Template => 0,
+            Step::Question => {
+                let measures = self.measures.iter();
+                let measures =
+                    measures.flat_map(|it| [&it.label, &it.meaning, &it.unit, &it.min, &it.max]);
+                let all = [&self.title, &self.purpose].into_iter().chain(measures);
+                all.filter(is_there).count()
+            }
+            Step::Parts => {
+                let segments = self.segments.iter().flat_map(|it| [&it.label, &it.levels]);
+                let all = segments.chain([&self.periods]);
+                all.filter(is_there).count() + self.study.len()
+            }
+            Step::Rules => {
+                let all = [&self.group, &self.decision, &self.exchange];
+                all.into_iter().filter(is_there).count()
+            }
+        }
+    }
+
+    /// How many problems the person sees in the whole form.
+    pub fn total(&self) -> usize {
+        Step::ALL.into_iter().map(|step| self.count(step)).sum()
+    }
+
+    /// The first step with a problem.
+    pub fn first_step(&self) -> Option<Step> {
+        Step::ALL.into_iter().find(|&step| self.count(step) > 0)
+    }
+}
+
+/// The problems of the core, with the steps that the person tried to leave and the language of the sentences.
+struct Problems<'a> {
+    known: &'a [DraftProblem],
+    way: &'a Way,
     language: Language,
 }
 
-impl Problems {
+impl Problems<'_> {
     fn at(&self, spot: Spot) -> impl Iterator<Item = Flaw> {
-        let shown = self.shown.iter();
-        shown
+        let known = self.known.iter();
+        known
             .filter(move |problem| problem.spot == spot)
             .map(|problem| problem.flaw)
     }
 
-    /// A text is wrong because it is empty, or because of its letters.
-    fn wrong_text(&self, text: &str) -> SharedString {
-        if text.trim().is_empty() {
-            propose::empty(self.language).into()
+    /// A text is wrong because of its letters, or because it is empty after the person tried to go on. The page says it without the core, so that the answer about an older text never stands under a newer one.
+    fn text(&self, step: Step, text: &str, most: usize) -> Sentence {
+        let text = text.trim();
+        if text.is_empty() {
+            let is_tried = self.way.has_tried(step);
+            is_tried.then(|| propose::empty(self.language).into())
         } else {
-            propose::bad_text(self.language).into()
+            let is_wrong = !is_visible_text(text, most);
+            is_wrong.then(|| propose::bad_text(self.language).into())
         }
-    }
-
-    fn text(&self, spot: Spot, text: &str) -> Sentence {
-        self.at(spot).next().map(|_| self.wrong_text(text))
     }
 
     fn flaw(&self, spot: Spot) -> Sentence {
@@ -92,18 +130,7 @@ impl Problems {
 
     fn measure(&self, measure: usize, written: &Measure) -> MeasureErrors {
         let flaws: Vec<Flaw> = self.at(Spot::Measure { measure }).collect();
-        // The core says that one of the texts is wrong. It is the empty one, or the longest one.
-        let texts = [&written.label, &written.meaning, &written.unit];
-        let has_empty = texts.iter().any(|text| text.trim().is_empty());
-        let longest = texts.map(|text| text.chars().count()).into_iter().max();
-        let text = |text: &str| {
-            let is_wrong = if has_empty {
-                text.trim().is_empty()
-            } else {
-                Some(text.chars().count()) == longest
-            };
-            (flaws.contains(&Flaw::Text) && is_wrong).then(|| self.wrong_text(text))
-        };
+        let text = |text: &str, most| self.text(Step::Question, text, most);
         let number = |text: &str| {
             let is_other = whole_number(text).is_none();
             is_other.then(|| propose::no_number(self.language).into())
@@ -113,9 +140,9 @@ impl Problems {
             is_there.then(|| propose::flaw(self.language, flaw).in_sight())
         };
         MeasureErrors {
-            label: sentence(Flaw::Duplicate).or_else(|| text(&written.label)),
-            meaning: text(&written.meaning),
-            unit: text(&written.unit),
+            label: text(&written.label, limits::LABEL).or_else(|| sentence(Flaw::Duplicate)),
+            meaning: text(&written.meaning, limits::TEXT),
+            unit: text(&written.unit, limits::LABEL),
             min: number(&written.min),
             max: number(&written.max).or_else(|| sentence(Flaw::Bounds)),
         }
@@ -123,7 +150,11 @@ impl Problems {
 
     fn levels(&self, segment: usize, lines: &str) -> Sentence {
         let language = self.language;
-        let wrong = self.shown.iter().find_map(|problem| match problem.spot {
+        let is_tried = self.way.has_tried(Step::Parts);
+        if levels(lines).is_empty() {
+            return is_tried.then(|| propose::empty(language).into());
+        }
+        let wrong = self.known.iter().find_map(|problem| match problem.spot {
             Spot::Level {
                 segment: known,
                 level,
@@ -143,7 +174,8 @@ impl Problems {
         }
         self.at(Spot::Segment { segment })
             .find_map(|flaw| match flaw {
-                Flaw::Count { min, max } => {
+                // The person writes one option after the other, so a short list is a problem only after a try.
+                Flaw::Count { min, max } if is_tried => {
                     Some(propose::category_count(language, count(min), count(max)).into())
                 }
                 _ => None,
@@ -151,38 +183,38 @@ impl Problems {
     }
 
     fn segment_label(&self, segment: usize, label: &str) -> Sentence {
-        let flaws = self.at(Spot::Segment { segment });
-        let mut flaws = flaws.filter(|flaw| matches!(flaw, Flaw::Text | Flaw::Duplicate));
-        Some(match flaws.next()? {
-            Flaw::Text => self.wrong_text(label),
-            flaw => propose::flaw(self.language, flaw).in_sight(),
+        self.text(Step::Parts, label, limits::LABEL).or_else(|| {
+            let mut flaws = self.at(Spot::Segment { segment });
+            let flaw = flaws.find(|flaw| matches!(flaw, Flaw::Duplicate))?;
+            Some(propose::flaw(self.language, flaw).in_sight())
         })
     }
 }
 
-/// Places each problem beside the field where the person can solve it.
+/// Places each problem beside the field where the person can solve it. An empty field is a problem only in a step that the person tried to leave.
 pub fn errors(
     language: Language,
     written: &Written,
     check: Option<&DraftCheck>,
-    is_tried: bool,
+    way: &Way,
 ) -> Errors {
+    // While a field for a number has another text, the core cannot look at the study, so its last answer is about an older one.
+    let check = check.filter(|_| written.draft().is_some());
     let all = check.map_or(&[][..], |check| &check.problems);
     // Without options there are no parts, so the number of parts is wrong only because of them.
     let has_bad_options = all.iter().any(|problem| {
         matches!(problem.spot, Spot::Segment { .. }) && matches!(problem.flaw, Flaw::Count { .. })
     });
     let problems = Problems {
-        shown: (all.iter().copied())
-            .filter(|problem| shows(problem, is_tried))
-            .collect(),
+        known: all,
+        way,
         language,
     };
     let measures = written.measures.iter().enumerate();
     let segments = written.segments.iter().enumerate();
     Errors {
-        title: problems.text(Spot::Title, &written.title),
-        purpose: problems.text(Spot::Purpose, &written.purpose),
+        title: problems.text(Step::Question, &written.title, limits::LABEL),
+        purpose: problems.text(Step::Question, &written.purpose, limits::TEXT),
         periods: problems.flaw(Spot::Periods),
         group: problems.count(Spot::Group, &written.min_group),
         decision: problems.count(Spot::Decision, &written.decision_days),
@@ -213,11 +245,18 @@ mod tests {
 
     const ENGLISH: Language = Language::En;
 
-    /// The errors of a form for a group with this many organizations, after a try.
-    fn tried(written: &Written, members: u32) -> Errors {
+    /// The errors of a form for a group with this many organizations.
+    fn on(way: &Way, written: &Written, members: u32) -> Errors {
         let draft = written.draft();
         let check = draft.map(|draft| check_draft(&draft, members, date(2025, 12, 1)));
-        errors(ENGLISH, written, check.as_ref(), true)
+        errors(ENGLISH, written, check.as_ref(), way)
+    }
+
+    /// The errors after the person tried to propose the study.
+    fn tried(written: &Written, members: u32) -> Errors {
+        let mut way = Way::new();
+        way.try_all();
+        on(&way, written, members)
     }
 
     fn text(sentence: &Sentence) -> &str {
@@ -261,7 +300,7 @@ mod tests {
         let mut form = written();
         form.measures[0].min = "nothing".to_owned();
         form.min_group = "all".to_owned();
-        let errors = errors(ENGLISH, &form, None, false);
+        let errors = errors(ENGLISH, &form, None, &Way::new());
         assert_eq!(text(&errors.measures[0].min), propose::no_number(ENGLISH));
         assert_eq!(text(&errors.group), propose::no_number(ENGLISH));
         assert_eq!(errors.decision, None);
@@ -271,8 +310,53 @@ mod tests {
     fn a_count_that_the_core_cannot_read_is_no_number() {
         let mut form = written();
         form.exchange_hours = "2000000".to_owned();
-        let errors = errors(ENGLISH, &form, None, false);
+        let errors = errors(ENGLISH, &form, None, &Way::new());
         assert_eq!(text(&errors.exchange), propose::no_number(ENGLISH));
+    }
+
+    #[test]
+    fn an_empty_field_is_a_problem_only_in_a_step_that_the_person_tried_to_leave() {
+        let mut form = written();
+        form.title.clear();
+        form.segments[0].label.clear();
+        form.segments[0].lines.clear();
+        let mut way = Way::new();
+        assert_eq!(on(&way, &form, 20).first_step(), None);
+        way.try_before(Step::Parts);
+        let errors = on(&way, &form, 20);
+        assert_eq!(text(&errors.title), propose::empty(ENGLISH));
+        assert_eq!(
+            (errors.count(Step::Question), errors.count(Step::Parts)),
+            (1, 0)
+        );
+        way.try_before(Step::Rules);
+        let errors = on(&way, &form, 20);
+        assert_eq!(errors.count(Step::Parts), 2);
+        assert_eq!(errors.first_step(), Some(Step::Question));
+    }
+
+    #[test]
+    fn a_short_list_of_options_is_a_problem_only_after_a_try() {
+        let mut form = written();
+        form.segments[0].lines = "Food".to_owned();
+        assert_eq!(on(&Way::new(), &form, 20).first_step(), None);
+        let errors = tried(&form, 20);
+        let expected = propose::category_count(ENGLISH, 2, limits::LEVELS);
+        assert_eq!(text(&errors.segments[0].levels), expected);
+    }
+
+    #[test]
+    fn an_old_answer_of_the_core_says_nothing_about_a_form_that_it_cannot_read() {
+        let mut form = written();
+        form.measures[0].min = "2,000,000".to_owned();
+        let draft = form.draft().unwrap();
+        let check = check_draft(&draft, 20, date(2025, 12, 1));
+        assert!(!check.problems.is_empty());
+        // The person solves the problem, and another field has no number now.
+        form.measures[0].min = "0".to_owned();
+        form.min_group = "all".to_owned();
+        let errors = errors(ENGLISH, &form, Some(&check), &Way::new());
+        assert_eq!(errors.first_step(), Some(Step::Rules));
     }
 
     #[test]

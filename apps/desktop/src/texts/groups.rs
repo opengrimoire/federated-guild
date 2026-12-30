@@ -45,7 +45,7 @@ texts! {
         "You invite the organizations and propose the studies.",
         "Tú invitas a las organizaciones y propones los estudios.";
     group_name: label "Name of the group", "Nombre del grupo";
-    own_organization_note: line
+    own_organization_note: help
         "Leave it empty if you only administer the group and bring no data.",
         "Déjalo vacío si solo administras el grupo y no aportas datos.";
     address: label "Address of the server", "Dirección del servidor";
@@ -53,7 +53,7 @@ texts! {
         "The person who operates the server gives it to you. Anybody can operate one: the documentation of the project says how.",
         "Te la da quien opera el servidor. Cualquiera puede operar uno: la documentación del proyecto dice cómo.";
     code: label "Code", "Código";
-    code_note: line "Only if the server asks for one.", "Solo si el servidor pide uno.";
+    code_note: help "Only if the server asks for one.", "Solo si el servidor pide uno.";
     create: button "Create", "Crear";
 
     organization_name: label "Invite an organization", "Invitar a otra organización";

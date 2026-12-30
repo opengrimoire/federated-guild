@@ -14,7 +14,7 @@ use crate::file::{Connected, FilePage};
 use crate::groups::{CreateForm, Entered, GroupsPage, JoinForm, OpensGroup};
 use crate::history::{HistoryPage, RecordView};
 use crate::parts::scroll::stop_scrolling;
-use crate::propose::{ProposePage, Proposed};
+use crate::propose::{Leaves, ProposePage};
 use crate::studies::StudiesPage;
 use crate::study::{Decided, StudyView};
 use crate::work::Loaded;
@@ -291,22 +291,33 @@ impl Shell {
             return page;
         }
         let page = cx.new(|cx| ProposePage::new(group, template, window, cx));
-        let proposed = cx.subscribe_in(&page, window, move |shell, page, event, window, cx| {
-            let Proposed(study) = event;
-            shell.forms.proposals.retain(|(known, _)| known != page);
+        let left = cx.subscribe_in(&page, window, move |shell, page, event, window, cx| {
             let here = View::Propose {
                 group,
                 template: Some(template),
             };
             // The person can be in another place already.
-            if shell.route.view() == here {
-                shell.route.finish(View::Study(*study));
-                window.focus(&shell.focus, cx);
-                super::moved(cx);
+            let is_here = shell.route.view() == here;
+            match event {
+                Leaves::Proposed(study) => {
+                    shell.forms.proposals.retain(|(known, _)| known != page);
+                    if is_here {
+                        shell.route.finish(View::Study(*study));
+                        window.focus(&shell.focus, cx);
+                        super::moved(cx);
+                    }
+                }
+                Leaves::Templates => {
+                    if is_here {
+                        let template = None;
+                        shell.open(View::Propose { group, template }, cx);
+                        window.focus(&shell.focus, cx);
+                    }
+                }
             }
             cx.notify();
         });
-        self.forms.proposals.push((page.clone(), proposed));
+        self.forms.proposals.push((page.clone(), left));
         page
     }
 

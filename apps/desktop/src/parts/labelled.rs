@@ -12,7 +12,7 @@ use crate::parts::space::{XS, XXL, line, stack};
 use crate::parts::style::{CONTROL, LINE, TextStyles};
 use crate::theme::{theme, u};
 
-/// The least width of a control beside its label. With less room it goes below the label.
+/// The room that a control needs beside its label. With less room it goes below the label, where it can be narrower.
 const BESIDE: f32 = 240.0;
 
 /// What a control says around itself.
@@ -113,8 +113,10 @@ impl Around {
                 .children(label)
                 .child(
                     stack(XS)
-                        .flex_1()
-                        .min_w(u(BESIDE))
+                        .flex_grow_1()
+                        .flex_shrink_1()
+                        .flex_basis(u(BESIDE))
+                        .min_w_0()
                         .child(control)
                         .children(below),
                 );

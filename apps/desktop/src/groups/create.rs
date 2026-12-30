@@ -1,8 +1,8 @@
 //! Creating a group on a server.
 
 use gpui::{
-    App, AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render,
-    SharedString, Styled, Subscription, Window, div,
+    App, AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
+    Subscription, Window, div,
 };
 use guild_app::{Fault, NewGroup};
 use guild_protocol::limits;
@@ -87,14 +87,12 @@ impl Render for CreateForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let language = language(cx);
         let form = cx.weak_entity();
-        let field = |field, label: &'static str, note: Option<SharedString>| {
+        let field = |field, label: &'static str| {
             let form = form.clone();
-            TextField::new(field, label)
-                .note(note)
-                .on_enter(move |window, cx| {
-                    // The form is there, because its field has the focus.
-                    let _ = form.update(cx, |form, cx| form.create(window, cx));
-                })
+            TextField::new(field, label).on_enter(move |window, cx| {
+                // The form is there, because its field has the focus.
+                let _ = form.update(cx, |form, cx| form.create(window, cx));
+            })
         };
         let fault = self.creating.fault();
         let text = fault.map(|fault| faults::fault(language, fault));
@@ -113,22 +111,20 @@ impl Render for CreateForm {
             .flex()
             .flex_col()
             .gap(XL)
-            .child(field(&self.name, groups::group_name(language), None))
-            .child(field(
-                &self.organization,
-                groups::own_organization(language),
-                Some(groups::own_organization_note(language).into()),
-            ))
+            .child(field(&self.name, groups::group_name(language)))
             .child(
-                field(&self.server, groups::address(language), None)
+                field(&self.organization, groups::own_organization(language))
+                    .help("organization-help", groups::own_organization_note(language)),
+            )
+            .child(
+                field(&self.server, groups::address(language))
                     .help("address-help", groups::address_note(language))
                     .error(address.map(|text| text.in_sight())),
             )
-            .child(field(
-                &self.code,
-                groups::code(language),
-                Some(groups::code_note(language).into()),
-            ))
+            .child(
+                field(&self.code, groups::code(language))
+                    .help("code-help", groups::code_note(language)),
+            )
             .child(
                 div()
                     .flex()
