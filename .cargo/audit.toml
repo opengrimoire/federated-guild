@@ -1,8 +1,6 @@
 # Each entry has the date and the reason. An advisory with a fix that can be installed is never ignored.
 [advisories]
 ignore = [
-  # 2026-12-27, zbus 5, a message with an unknown field cuts a program off from D-Bus. GPUI 0.3.0 is the newest version and needs zbus 5 for screen readers and the dialogs of files, and there is no zbus 5 with the fix. Only a program of the same person can send such a message, and it stops those two services until the next start. It gives no access to data. The keyring uses zbus 6 with the fix. Remove this when GPUI uses zbus 6.
-  "RUSTSEC-2026-0724",
   # 2026-12-27, zvariant, zbus_names and zvariant_derive, unmaintained because zbus 6 contains them. No vulnerability is known. GPUI 0.3.0 needs zbus 5. Remove these when GPUI uses zbus 6.
   "RUSTSEC-2026-0370",
   "RUSTSEC-2026-0371",
