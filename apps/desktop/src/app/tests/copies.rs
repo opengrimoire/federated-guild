@@ -9,7 +9,7 @@ use super::*;
 use crate::scenes::COPY_KEY;
 use crate::testing::until;
 
-const OFFER: &str = "It does not have your last study";
+const OFFER: &str = "does not have your last study";
 const NOT_COPIED: &str = "You did not copy the key";
 
 /// Whether the key is on the window.
@@ -146,7 +146,8 @@ fn a_real_copy_opens_only_with_its_key(cx: &mut TestAppContext) {
     let page = attempt(&copy, "a word");
     assert!(page.contains("This key does not open the copy"), "{page}");
     let page = attempt(&other, &key);
-    let not_a_copy = crate::texts::faults::fault(guild_app::Language::En, &Fault::NotACopy);
+    let not_a_copy =
+        crate::texts::faults::fault(guild_app::Language::En, &Fault::NotACopy).in_sight();
     assert!(page.contains(&*not_a_copy), "{page}");
     attempt(&copy, &key);
     until(cx, |cx| {

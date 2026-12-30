@@ -123,29 +123,51 @@ fn every_fault_has_a_sentence_in_both_languages() {
     ];
     for fault in files.chain(stops).chain(others) {
         for language in [En, Es] {
-            assert!(is_sentence(&faults::fault(language, &fault)), "{fault:?}");
-            assert!(is_sentence(&faults::trouble(language, &fault)), "{fault:?}");
+            assert!(
+                is_sentence(&faults::fault(language, &fault).in_sight()),
+                "{fault:?}"
+            );
+            assert!(
+                is_sentence(&faults::trouble(language, &fault).in_sight()),
+                "{fault:?}"
+            );
         }
     }
     let quote = Fault::File {
         reason: ReadError::OpenQuote { line: 1200 },
     };
-    assert!(faults::fault(Es, &quote).contains("línea 1,200"));
+    assert!(faults::fault(Es, &quote).in_sight().contains("línea 1,200"));
 }
 
 #[test]
 fn a_name_that_is_too_long_shows_the_limit_of_the_core() {
     let limit = guild_protocol::limits::NAME.to_string();
-    assert!(faults::fault(En, &Fault::BadName).contains(&limit));
-    assert!(faults::fault(Es, &Fault::BadName).contains(&limit));
+    assert!(
+        faults::fault(En, &Fault::BadName)
+            .in_sight()
+            .contains(&limit)
+    );
+    assert!(
+        faults::fault(Es, &Fault::BadName)
+            .in_sight()
+            .contains(&limit)
+    );
 }
 
 #[test]
 fn a_problem_that_ends_alone_asks_for_nothing() {
     for passing in [Fault::Unreachable, Fault::Busy] {
         assert!(faults::is_passing(&passing));
-        assert!(faults::trouble(En, &passing).ends_with("The app keeps trying."));
-        assert!(!faults::fault(En, &passing).contains("keeps trying"));
+        assert!(
+            faults::trouble(En, &passing)
+                .in_sight()
+                .ends_with("The app keeps trying.")
+        );
+        assert!(
+            !faults::fault(En, &passing)
+                .in_sight()
+                .contains("keeps trying")
+        );
     }
     assert!(!faults::is_passing(&Fault::Untrusted));
 }

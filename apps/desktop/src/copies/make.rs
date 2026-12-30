@@ -14,7 +14,7 @@ use crate::parts::doing::Doing;
 use crate::parts::focus::Borrowed;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
-use crate::parts::space::{L, S};
+use crate::parts::space::{L, S, XS};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::texts::{Language, common, copies, faults, file, language};
 use crate::theme::u;
@@ -161,7 +161,7 @@ fn reason(language: Language, overview: &Overview) -> Option<SharedString> {
         return None;
     }
     match copy.made {
-        None => Some(copies::never(language).in_sight()),
+        None => Some(copies::never(language).into()),
         Some(_) if copy.studies_after == 0 => None,
         Some(made) => Some(
             copies::old(
@@ -169,7 +169,7 @@ fn reason(language: Language, overview: &Overview) -> Option<SharedString> {
                 usize::try_from(copy.studies_after).unwrap_or(usize::MAX),
                 day(language, made),
             )
-            .in_sight(),
+            .into(),
         ),
     }
 }
@@ -199,8 +199,10 @@ pub fn make(copies: &Entity<Copies>, cx: &App) -> AnyElement {
             this.update(cx, |copies, cx| copies.start(window, cx));
         });
     let fault = state.making.fault();
-    let fault = fault.map(|fault| faults::fault(language, fault));
-    let no_dialog = state.has_no_dialog.then(|| file::no_dialog(language));
+    let fault = fault.map(|fault| faults::fault(language, fault).in_sight());
+    let no_dialog = state
+        .has_no_dialog
+        .then(|| file::no_dialog(language).in_sight());
     div()
         .w_full()
         .max_w(u(PROSE))
@@ -209,7 +211,7 @@ pub fn make(copies: &Entity<Copies>, cx: &App) -> AnyElement {
         .items_start()
         .gap(S)
         .child(button)
-        .children(no_dialog.or(fault).map(|text| problem(text.in_sight(), cx)))
+        .children(no_dialog.or(fault).map(|text| problem(text, cx)))
         .into_any_element()
 }
 
@@ -222,13 +224,20 @@ pub fn key_dialog(
     let language = language(cx);
     let key = copies.read(cx).key.as_ref()?;
     let warning = (key.is_warned && !key.is_copied)
-        .then(|| problem(copies::not_copied(language).in_sight(), cx).into_any_element());
+        .then(|| problem(copies::not_copied(language), cx).into_any_element());
     let content = div()
         .flex()
         .flex_col()
         .gap(L)
         .child(key.text.clone())
-        .child(said(copies::key_note(language).in_sight()))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(XS)
+                .child(said(copies::key_note(language)))
+                .child(said(copies::key_apart(language))),
+        )
         .children(warning);
     let focus = key.focus.handle().clone();
     let this = copies.clone();

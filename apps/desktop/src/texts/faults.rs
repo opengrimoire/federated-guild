@@ -1,5 +1,6 @@
-//! What happened, what still works and what to do, for each fault of the core.
+//! What happened, what to do and the cause, for each fault of the core.
 
+use gpui::SharedString;
 use guild_app::Fault;
 use guild_data::{OtherFormat, ReadError};
 use guild_member::Stop;
@@ -10,6 +11,56 @@ use crate::format::count;
 
 /// An address that shows the form of all addresses.
 const EXAMPLE: &str = "https://guild.example";
+
+/// What the app says about a fault.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Said {
+    /// What happened, in one line.
+    pub happened: SharedString,
+    /// What the person can do, or what the app does, in one line.
+    pub to_do: Option<SharedString>,
+    /// Why it happened, for the people who want to know.
+    pub cause: Option<Detail>,
+}
+
+impl Said {
+    /// A fault that has only what happened.
+    fn only(happened: impl Into<SharedString>) -> Self {
+        Self {
+            happened: happened.into(),
+            to_do: None,
+            cause: None,
+        }
+    }
+
+    /// Adds what the person can do.
+    fn so(mut self, to_do: impl Into<SharedString>) -> Self {
+        self.to_do = Some(to_do.into());
+        self
+    }
+
+    /// Adds the cause.
+    fn because(mut self, cause: impl Into<Detail>) -> Self {
+        self.cause = Some(cause.into());
+        self
+    }
+
+    /// The two lines as one text, for a place that has one line.
+    pub fn lines(&self) -> SharedString {
+        match &self.to_do {
+            Some(to_do) => format!("{} {to_do}", self.happened).into(),
+            None => self.happened.clone(),
+        }
+    }
+
+    /// Everything as one text, for a page that still shows a fault in one piece.
+    pub fn in_sight(&self) -> SharedString {
+        match &self.cause {
+            Some(cause) => format!("{} {}", self.lines(), cause.clone().in_sight()).into(),
+            None => self.lines(),
+        }
+    }
+}
 
 texts! {
     stop[Stop]: detail {
@@ -33,221 +84,278 @@ texts! {
             "The numbers of the group contradict each other, so your computer did not continue.",
             "Los números del grupo se contradicen, así que tu computadora no continuó.";
     }
-    other_format[OtherFormat]: detail {
-        BinaryExcel:
-            "The app does not read this older format of Excel. Save the file as .xlsx and choose that one.",
-            "La aplicación no lee este formato antiguo de Excel. Guarda el archivo como .xlsx y elige ese.";
-        OpenDocument:
-            "The app does not read this format. Save the file as .xlsx or CSV and choose that one.",
-            "La aplicación no lee este formato. Guarda el archivo como .xlsx o CSV y elige ese.";
-        WebPage:
-            "This file is a web page, also when its name says Excel. Open it in Excel, save it as .xlsx and choose that one.",
-            "Este archivo es una página web, aunque su nombre diga Excel. Ábrelo en Excel, guárdalo como .xlsx y elige ese.";
-        Pdf:
-            "This file is a PDF. The app needs the same table as Excel or CSV.",
-            "Este archivo es un PDF. La aplicación necesita la misma tabla en Excel o CSV.";
-    }
-    open_quote(line): detail
-        "A quotation mark in line {line} has no end. Correct it in the file and choose it again.",
-        "Unas comillas en la línea {line} no se cierran. Corrígelas en el archivo y vuelve a elegirlo.";
-    too_few(found, required): line
-        "{found} organizations are ready, and the study needs {required}.",
-        "{found} organizaciones están listas, y el estudio necesita {required}.";
-    bad_name(longest): line
-        "Write a name of at most {longest} characters that no other organization of the group has.",
-        "Escribe un nombre de {longest} caracteres como máximo que no tenga otra organización del grupo.";
-    bad_address(example): detail
-        "This is not the address of a server. An example is {example}.",
-        "Esta no es la dirección de un servidor. Un ejemplo es {example}.";
     too_recent: detail
         "Prices, sales and costs need to be at least 3 months old, because recent numbers between competitors can break the law.",
         "Los precios, ventas y costos deben tener al menos 3 meses, porque los números recientes entre competidores pueden violar la ley.";
     future: line
         "The study has a period that has not ended.",
         "El estudio tiene un periodo que no ha terminado.";
-    unreachable_yet: detail
-        "The server does not answer. The app keeps trying.",
-        "El servidor no responde. La aplicación lo sigue intentando.";
-    busy_yet: detail
-        "The server has too much work now. The app keeps trying.",
-        "El servidor tiene demasiado trabajo ahora. La aplicación lo sigue intentando.";
+
+    broken: line "The app has a fault.", "La aplicación tiene una falla.";
+    broken_do: line "Close it and open it again.", "Ciérrala y ábrela de nuevo.";
+    already_open: line
+        "The app is already open, or another program uses its folder.",
+        "La aplicación ya está abierta, u otro programa usa su carpeta.";
+    already_open_do: line "Close it and try again.", "Ciérralo e intenta de nuevo.";
+    folder: line "The app cannot use its folder.", "La aplicación no puede usar su carpeta.";
+    folder_do: line
+        "Look if the disk is full and if your account can write there.",
+        "Revisa si el disco está lleno y si tu cuenta puede escribir ahí.";
+    keyring: line
+        "The keyring of the system did not answer.",
+        "El llavero del sistema no respondió.";
+    keyring_do: line "Unlock it and try again.", "Desbloquéalo e intenta de nuevo.";
+    keyring_why: detail
+        "The app keeps the key of your data in the keyring of the system.",
+        "La aplicación guarda la clave de tus datos en el llavero del sistema.";
+    key_missing: line
+        "The key of your data is not in the keyring of the system.",
+        "La clave de tus datos no está en el llavero del sistema.";
+    from_copy: line
+        "If you have a copy, you can go on from it.",
+        "Si tienes una copia, puedes continuar con ella.";
+    key_missing_why: detail
+        "Your data is on this computer. The app changed nothing.",
+        "Tus datos están en esta computadora. La aplicación no cambió nada.";
+    wrong_key: line
+        "The key does not open the data on this computer.",
+        "La clave no abre los datos de esta computadora.";
+    changed_nothing: detail "The app changed nothing.", "La aplicación no cambió nada.";
+    storage: line
+        "The app could not read or write its data on this computer.",
+        "La aplicación no pudo leer o escribir sus datos en esta computadora.";
+    damaged_data: line
+        "The data of the app on this computer is damaged.",
+        "Los datos de la aplicación en esta computadora están dañados.";
+    other_version: line
+        "A newer version of the app wrote the data on this computer.",
+        "Una versión más nueva de la aplicación escribió los datos de esta computadora.";
+    other_version_do: line "Install that version again.", "Instala otra vez esa versión.";
+    not_a_copy: line
+        "This file is not a copy of Federated Guild, or it is damaged.",
+        "Este archivo no es una copia de Federated Guild, o está dañado.";
+    wrong_copy_key: line "This key does not open the copy.", "Esta clave no abre la copia.";
+    wrong_copy_key_do: line
+        "Look if it is complete and if it belongs to this file.",
+        "Revisa que esté completa y que sea la de este archivo.";
+    has_groups: line
+        "This computer already has a group, so it cannot go on from a copy.",
+        "Esta computadora ya tiene un grupo, así que no puede continuar desde una copia.";
+    file_access: line
+        "The app could not read or write this file.",
+        "La aplicación no pudo leer o escribir este archivo.";
+    file_access_do: line
+        "Look if the file is still there, if the disk is full and if another program uses it.",
+        "Revisa que el archivo siga ahí, que el disco tenga espacio y que otro programa no lo use.";
+    unknown_analysis: line
+        "This version of the app cannot do this kind of study.",
+        "Esta versión de la aplicación no puede hacer este tipo de estudio.";
+    unreachable: line "The server does not answer.", "El servidor no responde.";
+    unreachable_do: line
+        "Look at your internet connection and try again.",
+        "Revisa tu conexión a internet e intenta de nuevo.";
+    keeps_trying: line "The app keeps trying.", "La aplicación lo sigue intentando.";
+    untrusted: line
+        "The app cannot confirm that this is the right server.",
+        "La aplicación no puede confirmar que este es el servidor correcto.";
+    untrusted_do: line
+        "Do not continue, and tell the administrator.",
+        "No continúes y avisa a quien administra el grupo.";
+    setup: line
+        "The app could not prepare its connections.",
+        "La aplicación no pudo preparar sus conexiones.";
+    setup_do: line
+        "If it uses its own certificate, look at that file.",
+        "Si usa un certificado propio, revisa ese archivo.";
+    bad_answer: line
+        "The server sent something that does not fit.",
+        "El servidor envió algo que no corresponde.";
+    not_used: detail "The app did not use it.", "La aplicación no lo usó.";
+    refused: line
+        "The server does not accept your organization in this group.",
+        "El servidor no acepta a tu organización en este grupo.";
+    ask_administrator: line "Ask the administrator.", "Pregunta a quien administra el grupo.";
+    unknown_to_server: line
+        "The server does not know this group or study any more.",
+        "El servidor ya no conoce este grupo o estudio.";
+    unknown_invitation: line
+        "The server does not know this invitation.",
+        "El servidor no conoce esta invitación.";
+    unknown_invitation_do: line "Ask for a new one.", "Pide una nueva.";
+    changed: line "Something changed in the meantime.", "Algo cambió mientras tanto.";
+    changed_do: line "Look at it again.", "Revísalo de nuevo.";
+    busy: line
+        "The server has too much work now.",
+        "El servidor tiene demasiado trabajo ahora.";
+    busy_do: line "Try again in a minute.", "Intenta de nuevo en un minuto.";
+    server_full: line "The server has no place for more.", "El servidor no tiene lugar para más.";
+    tell_operator: line "Tell the person who operates it.", "Avisa a quien lo opera.";
+    server_fault: line "The server has a fault.", "El servidor tiene una falla.";
+    damaged_invitation: line "The invitation is not complete.", "La invitación no está completa.";
+    damaged_invitation_do: line "Copy the whole text again.", "Copia todo el texto otra vez.";
+    bad_address: line
+        "This is not the address of a server.",
+        "Esta no es la dirección de un servidor.";
+    bad_address_do(example): line "An example is {example}.", "Un ejemplo es {example}.";
+    bad_name: line
+        "This name is too long, or another organization of the group has it.",
+        "Este nombre es demasiado largo, o ya lo tiene otra organización del grupo.";
+    bad_name_do(longest): line
+        "Write another one of at most {longest} characters.",
+        "Escribe otro de {longest} caracteres como máximo.";
+    old_enough: line
+        "Prices, sales and costs need to be at least 3 months old.",
+        "Los precios, ventas y costos deben tener al menos 3 meses.";
+    old_enough_why: detail
+        "Recent numbers between competitors can break the law.",
+        "Los números recientes entre competidores pueden violar la ley.";
+    unfit_study: line
+        "The study is not complete or is too large.",
+        "El estudio no está completo o es demasiado grande.";
+    unfit_data: line
+        "The numbers of the file do not fit the study.",
+        "Los números del archivo no corresponden al estudio.";
+    changed_sources: line
+        "These columns do not agree with an earlier study.",
+        "Estas columnas no coinciden con un estudio anterior.";
+    unsafe_group: line
+        "The study cannot start with these organizations.",
+        "El estudio no puede empezar con estas organizaciones.";
+    unknown: line
+        "This group or study is not on this computer any more.",
+        "Este grupo o estudio ya no está en esta computadora.";
+    not_administrator: line
+        "Only the administrator of the group can do this.",
+        "Solo quien administra el grupo puede hacer esto.";
+    full_group: line
+        "The group has no place for another organization.",
+        "El grupo no tiene lugar para otra organización.";
+    too_few(found, required): line
+        "{found} organizations are ready, and the study needs {required}.",
+        "{found} organizaciones están listas, y el estudio necesita {required}.";
+
+    too_large: line "The file is too large.", "El archivo es demasiado grande.";
+    too_large_do: line
+        "Save only the months of the study in another file and choose that one.",
+        "Guarda solo los meses del estudio en otro archivo y elige ese.";
+    not_a_table: line
+        "The app found no table in this file.",
+        "La aplicación no encontró una tabla en este archivo.";
+    other_format[OtherFormat]: line {
+        BinaryExcel:
+            "The app does not read this older format of Excel.",
+            "La aplicación no lee este formato antiguo de Excel.";
+        OpenDocument: "The app does not read this format.", "La aplicación no lee este formato.";
+        WebPage:
+            "This file is a web page, also when its name says Excel.",
+            "Este archivo es una página web, aunque su nombre diga Excel.";
+        Pdf: "This file is a PDF.", "Este archivo es un PDF.";
+    }
+    other_format_do[OtherFormat]: line {
+        BinaryExcel:
+            "Save the file as .xlsx and choose that one.",
+            "Guarda el archivo como .xlsx y elige ese.";
+        OpenDocument:
+            "Save the file as .xlsx or CSV and choose that one.",
+            "Guarda el archivo como .xlsx o CSV y elige ese.";
+        WebPage:
+            "Open it in Excel, save it as .xlsx and choose that one.",
+            "Ábrelo en Excel, guárdalo como .xlsx y elige ese.";
+        Pdf:
+            "The app needs the same table as Excel or CSV.",
+            "La aplicación necesita la misma tabla en Excel o CSV.";
+    }
+    locked: line "The file has a password.", "El archivo tiene contraseña.";
+    locked_do: line
+        "Save it without one and choose it again.",
+        "Guárdalo sin ella y vuelve a elegirlo.";
+    damaged: line
+        "The app cannot read this file.",
+        "La aplicación no puede leer este archivo.";
+    damaged_do: line
+        "Open it in Excel, save it again and choose the new one.",
+        "Ábrelo en Excel, guárdalo otra vez y elige el nuevo.";
+    wrong_encoding: line
+        "The letters of this file do not fit this choice.",
+        "Las letras de este archivo no corresponden a esta opción.";
+    wrong_encoding_do: line "Choose another one.", "Elige otra.";
+    open_quote(line): line
+        "A quotation mark in line {line} has no end.",
+        "Unas comillas en la línea {line} no se cierran.";
+    open_quote_do: line
+        "Correct it in the file and choose it again.",
+        "Corrígelas en el archivo y vuelve a elegirlo.";
+    empty: line "The file is empty.", "El archivo está vacío.";
 }
 
 /// Says a fault after something that the person asked for.
-pub fn fault(language: Language, fault: &Fault) -> Detail {
-    let [en, es] = match fault {
-        Fault::Broken => [
-            "The app has a fault. Close it and open it again.",
-            "La aplicación tiene una falla. Ciérrala y ábrela de nuevo.",
-        ],
-        Fault::AlreadyOpen => [
-            "The app is already open, or another program uses its folder. Close it and try again.",
-            "La aplicación ya está abierta, u otro programa usa su carpeta. Ciérralo e intenta de nuevo.",
-        ],
-        Fault::Folder => [
-            "The app cannot use its folder. Look if the disk is full and if your account can write there.",
-            "La aplicación no puede usar su carpeta. Revisa si el disco está lleno y si tu cuenta puede escribir ahí.",
-        ],
-        Fault::Keyring => [
-            "The app keeps the key of your data in the keyring of the system, and the keyring did not answer. Unlock it and try again.",
-            "La aplicación guarda la clave de tus datos en el llavero del sistema, y el llavero no respondió. Desbloquéalo e intenta de nuevo.",
-        ],
-        Fault::KeyMissing => [
-            "Your data is on this computer, but its key is not in the keyring of the system. The app changed nothing. If you have a copy, you can go on from it.",
-            "Tus datos están en esta computadora, pero su clave no está en el llavero del sistema. La aplicación no cambió nada. Si tienes una copia, puedes continuar con ella.",
-        ],
-        Fault::WrongKey => [
-            "The key does not open the data on this computer. The app changed nothing. If you have a copy, you can go on from it.",
-            "La clave no abre los datos de esta computadora. La aplicación no cambió nada. Si tienes una copia, puedes continuar con ella.",
-        ],
-        Fault::Storage => [
-            "The app could not read or write its data on this computer.",
-            "La aplicación no pudo leer o escribir sus datos en esta computadora.",
-        ],
-        Fault::DamagedData => [
-            "The data of the app on this computer is damaged. If you have a copy, you can go on from it.",
-            "Los datos de la aplicación en esta computadora están dañados. Si tienes una copia, puedes continuar con ella.",
-        ],
-        Fault::OtherVersion => [
-            "A newer version of the app wrote the data on this computer. Install that version again.",
-            "Una versión más nueva de la aplicación escribió los datos de esta computadora. Instala otra vez esa versión.",
-        ],
-        Fault::NotACopy => [
-            "This file is not a copy of Federated Guild, or it is damaged.",
-            "Este archivo no es una copia de Federated Guild, o está dañado.",
-        ],
-        Fault::WrongCopyKey => [
-            "This key does not open the copy. Look if it is complete and if it belongs to this file.",
-            "Esta clave no abre la copia. Revisa que esté completa y que sea la de este archivo.",
-        ],
-        Fault::HasGroups => [
-            "This computer already has a group, so it cannot go on from a copy.",
-            "Esta computadora ya tiene un grupo, así que no puede continuar desde una copia.",
-        ],
-        Fault::FileAccess => [
-            "The app could not read or write this file. Look if the file is still there, if the disk is full and if another program uses it.",
-            "La aplicación no pudo leer o escribir este archivo. Revisa que el archivo siga ahí, que haya espacio en el disco y que otro programa no lo esté usando.",
-        ],
-        Fault::File { reason } => return read_error(language, reason),
-        Fault::UnknownAnalysis => [
-            "This version of the app cannot do this kind of study.",
-            "Esta versión de la aplicación no puede hacer este tipo de estudio.",
-        ],
-        Fault::Unreachable => [
-            "The server does not answer. Look at your internet connection and try again.",
-            "El servidor no responde. Revisa tu conexión a internet e intenta de nuevo.",
-        ],
-        Fault::Untrusted => [
-            "The app cannot confirm that this is the right server. Do not continue, and tell the administrator.",
-            "La aplicación no puede confirmar que este es el servidor correcto. No continúes y avisa a quien administra el grupo.",
-        ],
-        Fault::Setup => [
-            "The app could not prepare its connections. If it uses its own certificate, look at that file.",
-            "La aplicación no pudo preparar sus conexiones. Si usa un certificado propio, revisa ese archivo.",
-        ],
-        Fault::BadAnswer => [
-            "The server sent something that does not fit. The app did not use it.",
-            "El servidor envió algo que no corresponde. La aplicación no lo usó.",
-        ],
-        Fault::Refused => [
-            "The server does not accept your organization in this group. Ask the administrator.",
-            "El servidor no acepta a tu organización en este grupo. Pregunta a quien administra el grupo.",
-        ],
-        Fault::UnknownToServer => [
-            "The server does not know this group or study any more. Ask the administrator.",
-            "El servidor ya no conoce este grupo o estudio. Pregunta a quien administra el grupo.",
-        ],
-        Fault::UnknownInvitation => [
-            "The server does not know this invitation. Ask for a new one.",
-            "El servidor no conoce esta invitación. Pide una nueva.",
-        ],
-        Fault::Changed => [
-            "Something changed in the meantime. Look at it again.",
-            "Algo cambió mientras tanto. Revísalo de nuevo.",
-        ],
-        Fault::Busy => [
-            "The server has too much work now. Try again in a minute.",
-            "El servidor tiene demasiado trabajo ahora. Intenta de nuevo en un minuto.",
-        ],
-        Fault::ServerFull => [
-            "The server has no place for more. Tell the person who operates it.",
-            "El servidor no tiene lugar para más. Avisa a quien lo opera.",
-        ],
-        Fault::ServerFault => [
-            "The server has a fault. Tell the person who operates it.",
-            "El servidor tiene una falla. Avisa a quien lo opera.",
-        ],
-        Fault::DamagedInvitation => [
-            "The invitation is not complete. Copy the whole text again.",
-            "La invitación no está completa. Copia todo el texto otra vez.",
-        ],
-        Fault::BadAddress => return bad_address(language, EXAMPLE),
-        Fault::BadName => return bad_name(language, count(limits::NAME)).into(),
-        Fault::TooRecent => return too_recent(language),
-        Fault::Future => return future(language).into(),
-        Fault::UnfitStudy => [
-            "The study is not complete or is too large.",
-            "El estudio no está completo o es demasiado grande.",
-        ],
-        Fault::UnfitData => [
-            "The numbers of the file do not fit the study.",
-            "Los números del archivo no corresponden al estudio.",
-        ],
-        Fault::ChangedSources { reason } | Fault::UnsafeGroup { reason } => {
-            return stop(language, *reason);
-        }
-        Fault::Unknown => [
-            "This group or study is not on this computer any more.",
-            "Este grupo o estudio ya no está en esta computadora.",
-        ],
-        Fault::NotAdministrator => [
-            "Only the administrator of the group can do this.",
-            "Solo quien administra el grupo puede hacer esto.",
-        ],
-        Fault::FullGroup => [
-            "The group has no place for another organization.",
-            "El grupo no tiene lugar para otra organización.",
-        ],
+pub fn fault(language: Language, fault: &Fault) -> Said {
+    let l = language;
+    match fault {
+        Fault::Broken => Said::only(broken(l)).so(broken_do(l)),
+        Fault::AlreadyOpen => Said::only(already_open(l)).so(already_open_do(l)),
+        Fault::Folder => Said::only(self::folder(l)).so(folder_do(l)),
+        Fault::Keyring => Said::only(keyring(l))
+            .so(keyring_do(l))
+            .because(keyring_why(l)),
+        Fault::KeyMissing => Said::only(key_missing(l))
+            .so(from_copy(l))
+            .because(key_missing_why(l)),
+        Fault::WrongKey => Said::only(wrong_key(l))
+            .so(from_copy(l))
+            .because(changed_nothing(l)),
+        Fault::Storage => Said::only(storage(l)),
+        Fault::DamagedData => Said::only(damaged_data(l)).so(from_copy(l)),
+        Fault::OtherVersion => Said::only(other_version(l)).so(other_version_do(l)),
+        Fault::NotACopy => Said::only(not_a_copy(l)),
+        Fault::WrongCopyKey => Said::only(wrong_copy_key(l)).so(wrong_copy_key_do(l)),
+        Fault::HasGroups => Said::only(has_groups(l)),
+        Fault::FileAccess => Said::only(file_access(l)).so(file_access_do(l)),
+        Fault::File { reason } => read_error(l, reason),
+        Fault::UnknownAnalysis => Said::only(unknown_analysis(l)),
+        Fault::Unreachable => Said::only(unreachable(l)).so(unreachable_do(l)),
+        Fault::Untrusted => Said::only(untrusted(l)).so(untrusted_do(l)),
+        Fault::Setup => Said::only(setup(l)).so(setup_do(l)),
+        Fault::BadAnswer => Said::only(bad_answer(l)).because(not_used(l)),
+        Fault::Refused => Said::only(refused(l)).so(ask_administrator(l)),
+        Fault::UnknownToServer => Said::only(unknown_to_server(l)).so(ask_administrator(l)),
+        Fault::UnknownInvitation => Said::only(unknown_invitation(l)).so(unknown_invitation_do(l)),
+        Fault::Changed => Said::only(changed(l)).so(changed_do(l)),
+        Fault::Busy => Said::only(busy(l)).so(busy_do(l)),
+        Fault::ServerFull => Said::only(server_full(l)).so(tell_operator(l)),
+        Fault::ServerFault => Said::only(server_fault(l)).so(tell_operator(l)),
+        Fault::DamagedInvitation => Said::only(damaged_invitation(l)).so(damaged_invitation_do(l)),
+        Fault::BadAddress => Said::only(bad_address(l)).so(bad_address_do(l, EXAMPLE)),
+        Fault::BadName => Said::only(bad_name(l)).so(bad_name_do(l, count(limits::NAME))),
+        Fault::TooRecent => Said::only(old_enough(l)).because(old_enough_why(l)),
+        Fault::Future => Said::only(future(l)),
+        Fault::UnfitStudy => Said::only(unfit_study(l)),
+        Fault::UnfitData => Said::only(unfit_data(l)),
+        Fault::ChangedSources { reason } => Said::only(changed_sources(l)).because(stop(l, *reason)),
+        Fault::UnsafeGroup { reason } => Said::only(unsafe_group(l)).because(stop(l, *reason)),
+        Fault::Unknown => Said::only(unknown(l)),
+        Fault::NotAdministrator => Said::only(not_administrator(l)),
+        Fault::FullGroup => Said::only(full_group(l)),
         Fault::TooFew { found, required } => {
-            return too_few(language, count(found), count(required)).into();
+            Said::only(too_few(l, count(found), count(required)))
         }
-    };
-    match language {
-        Language::En => en.into(),
-        Language::Es => es.into(),
     }
 }
 
 /// Says why a file cannot be read.
-fn read_error(language: Language, reason: &ReadError) -> Detail {
-    let [en, es] = match reason {
-        ReadError::TooLarge => [
-            "The file is too large. Save only the months of the study in another file and choose that one.",
-            "El archivo es demasiado grande. Guarda solo los meses del estudio en otro archivo y elige ese.",
-        ],
-        ReadError::NotATable => [
-            "The app found no table in this file.",
-            "La aplicación no encontró una tabla en este archivo.",
-        ],
-        ReadError::Unsupported { format } => return other_format(language, *format),
-        ReadError::Locked => [
-            "The file has a password. Save it without one and choose it again.",
-            "El archivo tiene contraseña. Guárdalo sin ella y vuelve a elegirlo.",
-        ],
-        ReadError::Damaged => [
-            "The app cannot read this file. Open it in Excel, save it again and choose the new one.",
-            "La aplicación no puede leer este archivo. Ábrelo en Excel, guárdalo otra vez y elige el nuevo.",
-        ],
-        ReadError::WrongEncoding => [
-            "The letters of this file do not fit this choice. Choose another one.",
-            "Las letras de este archivo no corresponden a esta opción. Elige otra.",
-        ],
-        ReadError::OpenQuote { line } => return open_quote(language, count(line)),
-        ReadError::Empty => ["The file is empty.", "El archivo está vacío."],
-    };
-    match language {
-        Language::En => en.into(),
-        Language::Es => es.into(),
+fn read_error(language: Language, reason: &ReadError) -> Said {
+    let l = language;
+    match reason {
+        ReadError::TooLarge => Said::only(too_large(l)).so(too_large_do(l)),
+        ReadError::NotATable => Said::only(not_a_table(l)),
+        ReadError::Unsupported { format } => {
+            Said::only(other_format(l, *format)).so(other_format_do(l, *format))
+        }
+        ReadError::Locked => Said::only(locked(l)).so(locked_do(l)),
+        ReadError::Damaged => Said::only(damaged(l)).so(damaged_do(l)),
+        ReadError::WrongEncoding => Said::only(wrong_encoding(l)).so(wrong_encoding_do(l)),
+        ReadError::OpenQuote { line } => Said::only(open_quote(l, count(line))).so(open_quote_do(l)),
+        ReadError::Empty => Said::only(empty(l)),
     }
 }
 
@@ -257,10 +365,10 @@ pub fn is_passing(fault: &Fault) -> bool {
 }
 
 /// Says a problem that the app met while it works alone, where the person did not ask for anything.
-pub fn trouble(language: Language, trouble: &Fault) -> Detail {
+pub fn trouble(language: Language, trouble: &Fault) -> Said {
     match trouble {
-        Fault::Unreachable => unreachable_yet(language),
-        Fault::Busy => busy_yet(language),
+        Fault::Unreachable => Said::only(unreachable(language)).so(keeps_trying(language)),
+        Fault::Busy => Said::only(busy(language)).so(keeps_trying(language)),
         _ => fault(language, trouble),
     }
 }

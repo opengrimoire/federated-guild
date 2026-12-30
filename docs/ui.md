@@ -149,7 +149,7 @@ To start a study, to stop taking part in it and to withdraw it are final, so eac
 
 The core sends a code with its data, never a sentence. The catalog has the sentence. A test finds a code without a text in one of the languages.
 
-- An error says what happened, what still works and what to do.
+- An error says what happened and what to do, in at most two lines. Its cause is apart, for the people who want to know it.
 - An error of a field stands under the field. An error of an action stands beside its button. A problem that continues, such as a server without an answer, stands in one line at the top of the page.
 - To be without a connection is normal. The app keeps trying, and says when each server gave its last answer.
 - The same problem has two sentences: one for an action of the person, who can try again, and one for the work that the app does alone. A problem that ends without the person has a neutral mark, not a warning.
@@ -158,7 +158,7 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Server without an answer, after an action                            | "The server does not answer. Look at your internet connection and try again."                                                                         |
 | Server without an answer, while the app works alone                  | "The server does not answer. The app keeps trying."                                                                                                   |
-| Data without its key                                                 | "Your data is on this computer, but its key is not in the keyring of the system. The app changed nothing. If you have a copy, you can go on from it." |
+| Data without its key                                                 | "The key of your data is not in the keyring of the system. If you have a copy, you can go on from it." The cause: "Your data is on this computer. The app changed nothing."|
 | Certificate that is not trusted                                      | "The app cannot confirm that this is the right server. Do not continue, and tell the administrator."                                                  |
 | Damaged data                                                         | "The data of the app on this computer is damaged. If you have a copy, you can go on from it."                                                         |
 | Data of a newer version                                              | "A newer version of the app wrote the data on this computer. Install that version again."                                                            |
@@ -169,7 +169,7 @@ The core sends a code with its data, never a sentence. The catalog has the sente
 | Wrong key of a copy                                                  | "This key does not open the copy. Look if it is complete and if it belongs to this file."                                                             |
 | File that is not a table, or has a format that the app does not read | What the file is, and how to save it so that the app can read it                                                                                      |
 | Group with fewer than 20 organizations                               | "With {n} organizations, many parts of the result can stay hidden. A larger group shows more of them." This is a note, and never stops anybody.                                          |
-| Commercial numbers that are too recent                               | "Prices, sales and costs need to be at least 3 months old, because recent numbers between competitors can break the law."                             |
+| Commercial numbers that are too recent                               | "Prices, sales and costs need to be at least 3 months old." The cause: "Recent numbers between competitors can break the law."                             |
 | Too few organizations to start                                       | "{found} organizations are ready, and the study needs {required}."                                                                                    |
 
 ## The history

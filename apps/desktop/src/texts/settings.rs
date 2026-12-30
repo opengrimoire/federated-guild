@@ -27,9 +27,9 @@ texts! {
     as_system: label "As the system", "Como el sistema";
     notifications: title "Notifications", "Notificaciones";
     notify: label "Tell me about my studies", "Avisarme de mis estudios";
-    notify_help: detail
-        "When a study needs your decision or has a result. The notification never names the study.",
-        "Cuando un estudio necesita tu decisión o tiene un resultado. La notificación nunca dice el nombre del estudio.";
+    notify_help: line
+        "When a study needs your decision or has a result, without the name of the study",
+        "Cuando un estudio necesita tu decisión o tiene un resultado, sin el nombre del estudio";
     shortcut: label "Shortcut:", "Atajo:";
     shortcuts: label "Shortcuts:", "Atajos:";
     main_key: label "Ctrl", "Ctrl";
@@ -49,12 +49,12 @@ texts! {
     choose_part: label "Choose a part", "Elige una parte";
     part: label "Part", "Parte";
     address: label "Address", "Dirección";
-    no_text: detail
-        "The package has no license text. The name of its license says which one it is.",
-        "El paquete no trae el texto de la licencia. El nombre de la licencia dice cuál es.";
-    not_saved: detail
-        "The app could not save this choice. It works until you close the app.",
-        "La aplicación no pudo guardar esta elección. Funciona hasta que cierres la aplicación.";
+    no_text: line
+        "The package has no license text, and the name of its license says which one it is.",
+        "El paquete no trae el texto de la licencia, y el nombre de la licencia dice cuál es.";
+    not_saved: line
+        "The app could not save this choice, so it works until you close the app.",
+        "La aplicación no pudo guardar esta elección, así que funciona hasta que cierres la aplicación.";
 }
 
 /// The name of a language, in that language.

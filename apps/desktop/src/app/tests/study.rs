@@ -182,7 +182,7 @@ fn a_page_that_is_not_current_cannot_approve(cx: &mut TestAppContext) {
     answer(APPROVE, cx);
     assert_eq!(situation(&shell, cx), Situation::Proposed);
     let said = spoken(cx);
-    let sentence = faults::fault(Language::En, &Fault::Changed);
+    let sentence = faults::fault(Language::En, &Fault::Changed).in_sight();
     assert!(said.contains(&*sentence), "{said}");
     // The page shows the numbers of now, and the person can approve these.
     answer(APPROVE, cx);
@@ -361,7 +361,7 @@ fn another_file_takes_the_problem_of_the_last_decision_away(cx: &mut TestAppCont
     let (_, cx) = wide_page(&folder, cx);
     cx.update(|_, cx| cx.global::<Work>().refuse(Fault::Unreachable));
     answer(APPROVE, cx);
-    let problem = faults::fault(Language::En, &Fault::Unreachable);
+    let problem = faults::fault(Language::En, &Fault::Unreachable).in_sight();
     assert!(spoken(cx).contains(&*problem));
     go_to(file_texts::other(Language::En), cx);
     choose(

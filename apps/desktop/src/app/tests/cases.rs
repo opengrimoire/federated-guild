@@ -51,7 +51,7 @@ fn every_difficult_file_opens_and_each_finding_has_its_sentence(cx: &mut TestApp
             // The page says why the app cannot read the file.
             let reason = DataFile::open(case.file(), &Choices::default()).err();
             let reason = reason.unwrap_or_else(|| panic!("{name}: no file and no reason"));
-            let reason = fault(Language::En, &Fault::File { reason });
+            let reason = fault(Language::En, &Fault::File { reason }).in_sight();
             assert!(page.contains(&*reason), "{name}: {reason} in {page}");
             refused += 1;
             continue;

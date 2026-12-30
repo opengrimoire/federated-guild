@@ -9,7 +9,7 @@ texts! {
     day_of(day, month, year): label "{month} {day}, {year}", "{day} de {month} de {year}";
     near_day_of(day, month): label "{month} {day}", "{day} de {month}";
     at_one(day, time): label "{day} at {time}", "{day} a la {time}";
-    at(day, time): title "{day} at {time}", "{day} a las {time}";
+    at(day, time): label "{day} at {time}", "{day} a las {time}";
     morning(time): label "{time} AM", "{time} a.m.";
     afternoon(time): label "{time} PM", "{time} p.m.";
     in_minutes #(): label "in 1 minute", "in {count} minutes"; "dentro de 1 minuto", "dentro de {count} minutos";
