@@ -12,17 +12,17 @@ use crate::parts::copy_field::CopyField;
 use crate::parts::cut::cut;
 use crate::parts::dialog::text_dialog;
 use crate::parts::doing::Doing;
+use crate::parts::facts::fact_with_buttons;
 use crate::parts::field::{Field, FieldEvent, Lines, TextField};
 use crate::parts::focus::{Borrowed, reveal};
-use crate::parts::problem::problem;
 use crate::parts::said::said;
-use crate::parts::space::{L, M, S, XS};
-use crate::parts::style::TextStyles;
+use crate::parts::space::{L, XS, stack};
+use crate::parts::style::{LABEL, TextStyles};
 use crate::texts::{Language, common, faults, groups, language};
 use crate::theme::{theme, u};
 use crate::work::Desk;
 
-/// Width of the form and of the list.
+/// Largest width of the field with its button, and of the list.
 const WIDTH: f32 = 448.0;
 
 /// The invitations of one group.
@@ -181,6 +181,12 @@ impl Invitations {
             let organization = name.clone();
             let show = groups::show(language);
             let spoken = format!("{show}: {}", groups::invitation_for(language, name));
+            let button = Button::new(("show", index), show)
+                .look(Look::Small)
+                .spoken(spoken)
+                .on_press(cx.listener(move |this, _, window, cx| {
+                    this.ask(organization.clone(), window, cx);
+                }));
             div()
                 .id(("invited", index))
                 .role(Role::ListItem)
@@ -188,28 +194,20 @@ impl Invitations {
                 .items_center()
                 .justify_between()
                 .gap(L)
-                .py(XS)
-                .border_b_1()
-                .border_color(colors.rule)
                 .child(cut("name", name.clone()))
-                .child(
-                    Button::new(("show", index), show)
-                        .look(Look::Plain)
-                        .spoken(spoken)
-                        .on_press(cx.listener(move |this, _, window, cx| {
-                            this.ask(organization.clone(), window, cx);
-                        })),
-                )
+                .child(button)
         });
         let list = div()
             .id("not-yet")
             .role(Role::List)
             .aria_label(groups::not_yet(language))
+            .max_w(u(WIDTH))
+            .flex()
+            .flex_col()
+            .gap(XS)
             .children(lines);
-        let label = div()
-            .text_color(colors.text_2)
-            .child(groups::not_yet(language));
-        Some(div().child(label).child(list).into_any_element())
+        let row = fact_with_buttons(groups::not_yet(language), list, &colors);
+        Some(row.into_any_element())
     }
 }
 
@@ -217,33 +215,25 @@ impl Render for Invitations {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let language = language(cx);
         let this = cx.weak_entity();
-        let name = TextField::new(&self.name, groups::organization_name(language)).on_enter(
-            move |window, cx| {
-                // The view is there, because its field has the focus.
-                let _ = this.update(cx, |this, cx| this.invite(window, cx));
-            },
-        );
         let invite = Button::new("invite", groups::invite(language))
             .disabled(self.written(cx).is_empty())
             .busy(common::loading(language), self.asking.is_running())
             .on_press(cx.listener(|this, _, window, cx| this.invite(window, cx)));
         let fault = self.asking.fault();
-        let fault = fault.map(|fault| problem(faults::fault(language, fault).in_sight(), cx));
-        let form = div()
-            .flex()
-            .items_end()
-            .gap(S)
-            .child(div().flex_1().min_w_0().child(name))
-            .child(invite);
-        div()
+        let fault = fault.map(|fault| faults::fault(language, fault).in_sight());
+        let name = TextField::new(&self.name, groups::organization_name(language))
+            .beside(LABEL)
+            .width(WIDTH)
+            .after(invite)
+            .error(fault)
+            .on_enter(move |window, cx| {
+                // The view is there, because its field has the focus.
+                let _ = this.update(cx, |this, cx| this.invite(window, cx));
+            });
+        stack(L)
             .body()
-            .flex()
-            .flex_col()
-            .gap(M)
             .w_full()
-            .max_w(u(WIDTH))
-            .child(form)
-            .children(fault)
+            .child(name)
             .children(self.waiting(language, cx))
             .children(self.dialog(language, window, cx))
     }

@@ -12,6 +12,7 @@ use crate::testing::until;
 use crate::texts::faults;
 
 /// Longer than the pause after a change.
+const INVITE: &str = "Invite an organization";
 const PAUSE: Duration = Duration::from_millis(300);
 
 fn groups_of(shell: &Entity<Shell>, cx: &VisualTestContext) -> Vec<String> {
@@ -106,7 +107,7 @@ fn enter_creates_a_group_only_when_it_is_complete(cx: &mut TestAppContext) {
     assert_eq!(groups_of(&shell, cx), ["Red del norte"]);
     // The next thing for an administrator is to invite.
     assert_eq!(view_of(&shell, cx), View::Groups);
-    assert_eq!(focused(cx), "Name of the organization");
+    assert_eq!(focused(cx), INVITE);
 }
 
 #[gpui::test]

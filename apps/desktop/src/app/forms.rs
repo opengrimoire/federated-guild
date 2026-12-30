@@ -250,7 +250,7 @@ impl Shell {
             return page.clone();
         }
         let (desk, copies) = (self.desk.clone(), self.copies.clone());
-        let page = cx.new(|_| GroupsPage::new(desk, copies));
+        let page = cx.new(|cx| GroupsPage::new(desk, copies, cx));
         let opens = cx.subscribe(&page, |shell, _, Opens(view), cx| shell.open(*view, cx));
         self.forms.opens = Some(opens);
         self.forms.groups = Some(page.clone());

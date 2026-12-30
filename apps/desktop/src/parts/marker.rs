@@ -27,6 +27,8 @@ pub enum Kind {
     Ended,
     /// Something is wrong.
     Problem,
+    /// The person administers it.
+    Yours,
 }
 
 impl Kind {
@@ -38,6 +40,7 @@ impl Kind {
             Self::Done => Icon::Check,
             Self::Ended => Icon::Nothing,
             Self::Problem => Icon::Warning,
+            Self::Yours => Icon::You,
         }
     }
 }
@@ -48,7 +51,9 @@ pub fn marker(kind: Kind, text: impl Into<SharedString>, cx: &App) -> Div {
     let (picture, words) = match kind {
         Kind::NeedsYou => (colors.select, colors.text),
         Kind::Problem => (colors.problem, colors.text),
-        Kind::Waits | Kind::Works | Kind::Done | Kind::Ended => (colors.text_2, colors.text_2),
+        Kind::Waits | Kind::Works | Kind::Done | Kind::Ended | Kind::Yours => {
+            (colors.text_2, colors.text_2)
+        }
     };
     line(XS)
         .flex_none()

@@ -3,13 +3,21 @@
 use super::{Language, texts};
 
 texts! {
-    administers: line "You administer this group.", "Tú administras este grupo.";
+    administers: label "You administer it", "Tú lo administras";
+    waits: label "Waiting to get in", "Esperando entrar";
+    many #(): label "1 organization", "{count} organizations"; "1 organización", "{count} organizaciones";
+    nobody: label "No organizations yet", "Todavía sin organizaciones";
+    too_few(min): line
+        "A study needs at least {min} organizations.",
+        "Un estudio necesita al menos {min} organizaciones.";
+    small(members): line
+        "With {members} organizations, many parts of the result can stay hidden.",
+        "Con {members} organizaciones, muchas partes del resultado pueden quedar ocultas.";
     waiting(group): line
         "You will be in {group} as soon as its administrator has the app open.",
         "Estarás en {group} en cuanto quien lo administra tenga abierta la aplicación.";
     open: button "Open the group", "Abrir el grupo";
     organizations: label "Organizations", "Organizaciones";
-    invitations: label "Invitations", "Invitaciones";
     server: label "Server", "Servidor";
 
     join_title: button "Join a group", "Unirse a un grupo";
@@ -48,7 +56,7 @@ texts! {
     code_note: line "Only if the server asks for one.", "Solo si el servidor pide uno.";
     create: button "Create", "Crear";
 
-    organization_name: label "Name of the organization", "Nombre de la organización";
+    organization_name: label "Invite an organization", "Invitar a otra organización";
     invite: button "Invite", "Invitar";
     not_yet: label "Not in the group yet", "Todavía no están en el grupo";
     show: button "Show", "Mostrar";

@@ -7,6 +7,7 @@ use gpui::{
 };
 
 use crate::app::keys::{ScrollBy, Step};
+use crate::parts::detail::Detail;
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::labelled::Around;
 use crate::parts::options::after;
@@ -45,6 +46,24 @@ impl<T: Clone + PartialEq + 'static> Segmented<T> {
             value,
             choose: None,
         }
+    }
+
+    /// The label stands beside the control and has this width, as in a row of a form. In a narrow place the control goes below it.
+    pub fn beside(mut self, label: f32) -> Self {
+        self.around.beside = Some(label);
+        self
+    }
+
+    /// The largest width of the control beside its label, for a short answer.
+    pub fn width(mut self, width: f32) -> Self {
+        self.around.width = Some(width);
+        self
+    }
+
+    /// A question mark beside the label that explains the control.
+    pub fn help(mut self, id: impl Into<ElementId>, text: impl Into<Detail>) -> Self {
+        self.around.help = Some((id.into(), text.into()));
+        self
     }
 
     /// A text below that helps to choose.

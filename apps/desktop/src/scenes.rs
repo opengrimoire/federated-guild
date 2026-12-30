@@ -89,9 +89,21 @@ fn with_copy(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
     form.update(cx, |form, cx| form.show(copy, cx));
 }
 
+/// The group that the person administers is open.
+fn own_group(shell: &mut Shell, _: &mut Window, cx: &mut Context<Shell>) {
+    shell.open(View::Groups, cx);
+    let own = Example::groups()
+        .into_iter()
+        .find(|group| group.is_administrator);
+    if let Some(group) = own {
+        let page = shell.groups_page(cx);
+        page.update(cx, |page, cx| page.open(group.id, cx));
+    }
+}
+
 /// The administrator asked for the text of an invitation.
 fn invitation(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
-    shell.open(View::Groups, cx);
+    own_group(shell, window, cx);
     let invited = Example::groups()
         .into_iter()
         .find(|group| group.is_administrator);
@@ -438,6 +450,11 @@ const SCENES: &[Scene] = &[
         open: |window, cx| with_shell(window, cx, with_copy),
     },
     at!("groups", Start::Usual, View::Groups),
+    Scene {
+        name: "groups-open",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, own_group),
+    },
     Scene {
         name: "invitation",
         start: || Start::Usual,

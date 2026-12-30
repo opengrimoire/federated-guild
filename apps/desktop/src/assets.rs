@@ -57,6 +57,7 @@ icons! {
     Studies = "file-text.svg",
     Sun = "sun.svg",
     Warning = "triangle-alert.svg",
+    You = "user.svg",
 }
 
 /// Gives the icons to GPUI.

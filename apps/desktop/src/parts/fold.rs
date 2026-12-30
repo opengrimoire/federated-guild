@@ -12,16 +12,20 @@ use crate::assets::Icon;
 use crate::parts::detail::Detail;
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::icon::icon;
+use crate::parts::marker::{Kind, marker};
 use crate::parts::page::keep_below;
 use crate::parts::said::said;
-use crate::parts::space::{M, S, XS, XXL};
+use crate::parts::space::{L, M, S, XS, XXL, line};
 use crate::parts::style::{CONTROL, LABEL, TextStyles};
 use crate::theme::{theme, u};
 
 /// The least width of the answer. With less room it goes below the label.
 const ANSWER: f32 = 200.0;
-/// The level of the label as a heading: a part of a section.
+/// The least width of the label beside a marker. With less room the marker goes below it.
+const NAME: f32 = 240.0;
+/// The level of the label as a heading: a part of a section, or a thing of a list that is the page.
 const LEVEL: usize = 3;
+const THING_LEVEL: usize = 2;
 /// The space above and below the text of a plain line.
 const DENSE: f32 = 2.0;
 
@@ -39,6 +43,8 @@ pub struct Fold {
     id: ElementId,
     label: SharedString,
     answer: Option<SharedString>,
+    below: Option<SharedString>,
+    marker: Option<(Kind, SharedString)>,
     spoken: Option<SharedString>,
     description: Option<SharedString>,
     is_plain: bool,
@@ -54,6 +60,8 @@ impl Fold {
             id: id.into(),
             label: label.into(),
             answer: None,
+            below: None,
+            marker: None,
             spoken: None,
             description: None,
             is_plain: false,
@@ -66,6 +74,18 @@ impl Fold {
     /// The answer in a few words. It stays in sight when the row is open.
     pub fn answer(mut self, answer: impl Into<SharedString>) -> Self {
         self.answer = Some(answer.into());
+        self
+    }
+
+    /// The row is a thing of a list, such as a group. This quiet line stands under its name, which has the whole width.
+    pub fn below(mut self, line: impl Into<SharedString>) -> Self {
+        self.below = Some(line.into());
+        self
+    }
+
+    /// The state of the thing at the right.
+    pub fn marker(mut self, marker: Option<(Kind, SharedString)>) -> Self {
+        self.marker = marker;
         self
     }
 
@@ -117,9 +137,17 @@ impl RenderOnce for Fold {
         // A row with nothing under it is a line of text: no button and no arrow. Its answer is a text for a screen reader, because no button says it.
         let opens = self.press.is_some() || is_open;
         let name = self.spoken.unwrap_or_else(|| self.label.clone());
-        let spoken: SharedString = match &self.answer {
-            Some(answer) => format!("{name}, {answer}").into(),
-            None => name.clone(),
+        let state = self.marker.as_ref().map(|(_, text)| text);
+        let said_after = [self.answer.as_ref(), self.below.as_ref(), state];
+        let mut spoken = name.to_string();
+        for text in said_after.into_iter().flatten() {
+            spoken.push_str(", ");
+            spoken.push_str(text);
+        }
+        let level = if self.below.is_some() {
+            THING_LEVEL
+        } else {
+            LEVEL
         };
         let is_text = self.is_plain && self.answer.is_none();
         let label = div()
@@ -155,6 +183,26 @@ impl RenderOnce for Fold {
                     .child(answer)
             }
             None => label,
+        };
+        let texts = match self.below {
+            Some(below) => div()
+                .child(texts)
+                .child(div().note().text_color(colors.text_2).child(below)),
+            None => texts,
+        };
+        let texts = match self.marker {
+            Some((kind, state)) => line(L)
+                .flex_wrap()
+                .gap_y(XS)
+                .child(
+                    texts
+                        .flex_grow(1.0)
+                        .flex_shrink(1.0)
+                        .flex_basis(u(NAME))
+                        .min_w_0(),
+                )
+                .child(marker(kind, state, cx)),
+            None => texts,
         };
         let row = div()
             .id("row")
@@ -224,7 +272,7 @@ impl RenderOnce for Fold {
                 div()
                     .id("label")
                     .when(!self.is_plain, |label| {
-                        label.role(Role::Heading).aria_level(LEVEL).aria_label(name)
+                        label.role(Role::Heading).aria_level(level).aria_label(name)
                     })
                     .flex()
                     .flex_col()

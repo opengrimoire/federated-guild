@@ -88,9 +88,12 @@ impl Shell {
         if let (View::Study(_), Some((_, page, _))) = (self.route.view(), &self.forms.study) {
             return page.clone().into_any_element();
         }
-        // The list of the studies has its own frame, because the button of its head depends on the groups.
+        // The lists of the studies and of the groups have their own frames, because the buttons of their heads are theirs.
         if let (View::Studies, Some((studies, _))) = (self.route.view(), &self.forms.studies) {
             return studies.clone().into_any_element();
+        }
+        if let (View::Groups, Some(groups)) = (self.route.view(), &self.forms.groups) {
+            return groups.clone().into_any_element();
         }
         if let (View::Record(_), Some((study, page, _))) = (self.route.view(), &self.forms.record) {
             return asks(study, page.clone().into_any_element());
@@ -120,9 +123,6 @@ impl Shell {
                 Page::new(start_page(join.clone(), open, cx))
                     .title(group_texts::join_title(language))
                     .narrow()
-            }
-            (View::Groups, ..) if self.forms.groups.is_some() => {
-                Page::new(div().children(self.forms.groups.clone()))
             }
             (View::History, ..) => {
                 let history = self.forms.history.as_ref();

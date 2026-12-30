@@ -3,13 +3,14 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, Entity, Focusable, KeyDownEvent, RenderOnce, SharedString, Window, div,
-    prelude::*,
+    AnyElement, App, ElementId, Entity, Focusable, KeyDownEvent, RenderOnce, SharedString, Window,
+    div, prelude::*,
 };
 
 use super::Field;
 use crate::parts::detail::Detail;
 use crate::parts::labelled::Around;
+use crate::parts::space::{S, line};
 
 /// What the page says about the text of a field.
 #[derive(Clone, Default)]
@@ -34,6 +35,7 @@ pub struct TextField {
     around: Around,
     placeholder: SharedString,
     is_plain: bool,
+    after: Option<AnyElement>,
     on_enter: Option<OnEnter>,
 }
 
@@ -47,6 +49,7 @@ impl TextField {
             },
             placeholder: SharedString::default(),
             is_plain: false,
+            after: None,
             on_enter: None,
         }
     }
@@ -72,6 +75,24 @@ impl TextField {
     /// What Enter does in a field with one line, such as sending its form.
     pub fn on_enter(mut self, act: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_enter = Some(Rc::new(act));
+        self
+    }
+
+    /// The label stands beside the control and has this width, as in a row of a form. In a narrow place the control goes below it.
+    pub fn beside(mut self, label: f32) -> Self {
+        self.around.beside = Some(label);
+        self
+    }
+
+    /// The largest width of the control beside its label, for a short answer.
+    pub fn width(mut self, width: f32) -> Self {
+        self.around.width = Some(width);
+        self
+    }
+
+    /// The button that sends the text, at the right of the field.
+    pub fn after(mut self, button: impl IntoElement) -> Self {
+        self.after = Some(button.into_any_element());
         self
     }
 
@@ -118,6 +139,13 @@ impl RenderOnce for TextField {
                 })
             })
             .child(self.field);
+        let field = match self.after {
+            Some(after) => line(S)
+                .child(field.flex_1().min_w_0())
+                .child(after)
+                .into_any_element(),
+            None => field.into_any_element(),
+        };
         self.around.show(field, cx)
     }
 }

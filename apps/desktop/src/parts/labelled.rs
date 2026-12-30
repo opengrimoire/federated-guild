@@ -1,4 +1,4 @@
-//! The text above a control, and the note or the problem below it.
+//! The text above a control or beside it, and the note or the problem below it.
 
 use gpui::{
     App, Div, ElementId, FocusHandle, IntoElement, MouseButton, ParentElement, SharedString,
@@ -8,9 +8,12 @@ use gpui::{
 use crate::parts::detail::Detail;
 use crate::parts::help::help;
 use crate::parts::news::silent_news;
-use crate::parts::space::{XS, line};
-use crate::parts::style::TextStyles;
+use crate::parts::space::{XS, XXL, line, stack};
+use crate::parts::style::{CONTROL, LINE, TextStyles};
 use crate::theme::{theme, u};
+
+/// The least width of a control beside its label. With less room it goes below the label.
+const BESIDE: f32 = 240.0;
 
 /// What a control says around itself.
 #[derive(Clone, Default)]
@@ -19,6 +22,10 @@ pub struct Around {
     pub label: SharedString,
     /// Only a screen reader says the label, because the page shows it in another way.
     pub hides_label: bool,
+    /// Width of the label when it stands beside the control, as in a row of a form.
+    pub beside: Option<f32>,
+    /// The largest width of the control beside its label.
+    pub width: Option<f32>,
     /// What explains the control, behind a question mark beside the label.
     pub help: Option<(ElementId, Detail)>,
     /// What helps to answer.
@@ -64,6 +71,54 @@ impl Around {
             (None, None) => None,
         };
         let mark = self.help.map(|(id, text)| help(id, text));
+        let below = below.map(|below| div().note().child(below));
+        let label = (!self.hides_label).then(|| {
+            let label = div()
+                .min_w_0()
+                .text_color(colors.text_2)
+                .when_some(focus, |label, focus| {
+                    label.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        cx.stop_propagation();
+                        window.prevent_default();
+                        window.focus(&focus, cx);
+                    })
+                })
+                .child(self.label);
+            match mark {
+                Some(mark) => line(XS).child(label).child(mark),
+                None => label,
+            }
+        });
+        if let Some(width) = self.beside {
+            // The first line of the label stands in the middle of a control with one line.
+            let label = label.map(|label| {
+                div()
+                    .flex_none()
+                    .w(u(width))
+                    .max_w_full()
+                    .pt(u((CONTROL - LINE) / 2.0))
+                    .child(label)
+            });
+            let control = div()
+                .when_some(self.width, |area, width| area.max_w(u(width)))
+                .child(control);
+            return div()
+                .flex()
+                .flex_wrap()
+                .gap_x(XXL)
+                .gap_y(XS)
+                .w_full()
+                .min_w_0()
+                .body()
+                .children(label)
+                .child(
+                    stack(XS)
+                        .flex_1()
+                        .min_w(u(BESIDE))
+                        .child(control)
+                        .children(below),
+                );
+        }
         div()
             .flex()
             .flex_col()
@@ -71,23 +126,8 @@ impl Around {
             .w_full()
             .min_w_0()
             .body()
-            .when(!self.hides_label, |area| {
-                let label = div()
-                    .text_color(colors.text_2)
-                    .when_some(focus, |label, focus| {
-                        label.on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                            cx.stop_propagation();
-                            window.prevent_default();
-                            window.focus(&focus, cx);
-                        })
-                    })
-                    .child(self.label);
-                area.child(match mark {
-                    Some(mark) => line(XS).child(label).child(mark),
-                    None => label,
-                })
-            })
+            .children(label)
             .child(control)
-            .children(below.map(|below| div().note().child(below)))
+            .children(below)
     }
 }
