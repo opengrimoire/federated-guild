@@ -243,6 +243,13 @@ impl Table {
         self
     }
 
+    /// How many cells have a number of the own organization.
+    #[cfg(test)]
+    pub fn own_cells(&self) -> usize {
+        let cells = self.rows.iter().flatten();
+        cells.filter(|cell| cell.is_own).count()
+    }
+
     /// The size of the text of the cells.
     fn size(&self) -> f32 {
         match self.kind {

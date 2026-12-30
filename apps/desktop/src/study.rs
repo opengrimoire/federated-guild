@@ -33,6 +33,8 @@ pub(crate) enum Row {
     People,
     /// What stays on this computer.
     Stays,
+    /// What leaves this computer.
+    Leaves,
 }
 
 impl Row {
@@ -42,6 +44,7 @@ impl Row {
             Self::Asked => "asked",
             Self::People => "people",
             Self::Stays => "stays",
+            Self::Leaves => "what-leaves",
         }
     }
 }
@@ -81,7 +84,6 @@ pub(crate) fn border(
         .border_color(theme(cx).text)
         .child(heading)
 }
-
 /// The value that the others in its part describe.
 fn strong(value: impl IntoElement) -> gpui::Div {
     div()

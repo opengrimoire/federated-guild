@@ -12,6 +12,7 @@ use crate::assets::Icon;
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::icon::icon;
 use crate::parts::page::keep_below;
+use crate::parts::said::said;
 use crate::parts::space::{M, S, XS, XXL};
 use crate::parts::style::{CONTROL, LABEL, TextStyles};
 use crate::theme::{theme, u};
@@ -27,7 +28,7 @@ type Press = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 /// Where the open detail of a group was drawn last.
 type Drawn = Rc<Cell<Option<Bounds<Pixels>>>>;
 
-/// A row with a label, one line with the answer and an arrow. A press on the whole row opens the detail under it.
+/// A row with a label, one line with the answer and an arrow. A press on the whole row opens the detail under it. A row that no press opens has no arrow and is only its texts.
 ///
 /// The label is a heading for a screen reader. The row is a button that says the label, the answer and whether it is open.
 #[derive(IntoElement)]
@@ -94,6 +95,8 @@ impl RenderOnce for Fold {
         let colors = theme(cx);
         let focus = own_focus(&self.id, window, cx);
         let is_open = self.detail.is_some();
+        // A row with nothing under it is a line of text: no button and no arrow. Its answer is a text for a screen reader, because no button says it.
+        let opens = self.press.is_some() || is_open;
         let name = self.spoken.unwrap_or_else(|| self.label.clone());
         let spoken: SharedString = match &self.answer {
             Some(answer) => format!("{name}, {answer}").into(),
@@ -110,7 +113,13 @@ impl RenderOnce for Fold {
                     .debug_selector(move || format!("{selector}-answer"))
                     .flex_1()
                     .min_w(u(ANSWER))
-                    .child(answer);
+                    .map(|line| {
+                        if opens {
+                            line.child(answer)
+                        } else {
+                            line.child(said(answer))
+                        }
+                    });
                 div()
                     .flex()
                     .flex_wrap()
@@ -127,11 +136,15 @@ impl RenderOnce for Fold {
                 move || selector
             })
             .relative()
-            .role(Role::Button)
-            .aria_label(spoken)
-            .aria_expanded(is_open)
-            .track_focus(&focus)
-            .child(place_of(&focus))
+            .when(opens, |row| {
+                row.role(Role::Button)
+                    .aria_label(spoken)
+                    .aria_expanded(is_open)
+                    .track_focus(&focus)
+                    .child(place_of(&focus))
+                    .hover(move |style| style.bg(colors.hover))
+                    .focus_visible(move |style| style.border_color(colors.select))
+            })
             .flex()
             .items_center()
             .gap(M)
@@ -143,8 +156,6 @@ impl RenderOnce for Fold {
             .rounded(u(6.0))
             .border_1()
             .border_color(gpui::transparent_black())
-            .hover(move |style| style.bg(colors.hover))
-            .focus_visible(move |style| style.border_color(colors.select))
             .when_some(self.press, |row, press| {
                 row.on_click(move |event, window, cx| {
                     cx.stop_propagation();
@@ -152,12 +163,10 @@ impl RenderOnce for Fold {
                 })
             })
             .child(texts.flex_1().min_w_0())
-            .child(
-                icon(Icon::Down)
-                    .size(u(13.0))
-                    .turned(is_open)
-                    .text_color(colors.text_2),
-            );
+            .when(opens, |row| {
+                let arrow = icon(Icon::Down).size(u(13.0)).turned(is_open);
+                row.child(arrow.text_color(colors.text_2))
+            });
         let drawn = self.drawn;
         let detail = self.detail.map(|detail| {
             let place = canvas(
@@ -224,6 +233,12 @@ impl<Key: PartialEq> Folds<Key> {
     /// Whether a row is the open one.
     pub fn is_open(&self, key: &Key) -> bool {
         self.open.as_ref() == Some(key)
+    }
+
+    /// Opens a row without a press, when the page itself goes to it.
+    pub fn open(&mut self, key: Key) {
+        self.drawn.take();
+        self.open = Some(key);
     }
 
     /// Opens the pressed row and closes the other one, or closes the pressed row if it is open.

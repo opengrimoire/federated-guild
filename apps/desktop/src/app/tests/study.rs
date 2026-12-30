@@ -10,6 +10,7 @@ use super::file::{choose, written};
 use super::findings::{answer, focused, inside, tree};
 use super::*;
 use crate::file::findings::is_open;
+use crate::format::count;
 use crate::scenes::{SALES, SHOP};
 use crate::study::StudyView;
 use crate::texts::{faults, file as file_texts, study as words};
@@ -124,10 +125,6 @@ fn everything_about_what_leaves_and_who_sees_it_is_there_without_a_press(cx: &mu
     let (_, page, cx) = with_file(SHOP, cx);
     let tree = tree(cx);
     let en = Language::En;
-    let leaves = inside(&tree, LEAVES);
-    for sentence in [&*words::most(en).in_sight(), words::squares_note(en)] {
-        assert!(leaves.contains(sentence), "{sentence}: {leaves}");
-    }
     let sees = inside(&tree, words::sees(en));
     let study = page.read_with(cx, |page, _| page.study().cloned()).unwrap();
     let members_see = words::members_see(en, words::unit_words(en, study.content.row));
@@ -145,6 +142,33 @@ fn everything_about_what_leaves_and_who_sees_it_is_there_without_a_press(cx: &mu
         let sentence = words::exposure(en, *exposure, study.content.row).in_sight();
         assert!(exposed.contains(&*sentence), "{sentence}: {exposed}");
     }
+    // What leaves has its line in sight, and the whole text is one press away.
+    let line = inside(&tree, LEAVES);
+    assert!(line.contains("At most") && line.contains("protected first"));
+    assert!(!line.contains(&*words::most(en).in_sight()), "{line}");
+    let leaves = unfold(LEAVES, cx);
+    for sentence in [&*words::most(en).in_sight(), words::squares_note(en)] {
+        assert!(leaves.contains(sentence), "{sentence}: {leaves}");
+    }
+}
+
+/// A count that is lower than the tables would say that less leaves than the person can see.
+#[gpui::test]
+fn the_count_of_what_leaves_equals_the_numbers_in_the_tables(cx: &mut TestAppContext) {
+    let (_, page, cx) = with_file(SHOP, cx);
+    let (sizes, in_tables, unseen) = page.read_with(cx, |page, cx| {
+        let numbers = page.numbers().expect("a ready file has numbers").read(cx);
+        let in_tables = numbers.in_tables(Language::En);
+        (numbers.sizes(), in_tables, numbers.unseen())
+    });
+    let (parts, most) = sizes.expect("the numbers are here");
+    // Every part is here, so the tables have all numbers of the count.
+    assert_eq!(unseen, 0);
+    assert!(most > 0);
+    assert_eq!(most, in_tables);
+    let line = words::leaves_line(Language::En, parts, count(most));
+    let row = inside(&tree(cx), LEAVES);
+    assert!(row.contains(&line), "{line}: {row}");
 }
 
 #[gpui::test]
@@ -153,8 +177,15 @@ fn without_a_file_a_person_can_only_connect_one_or_say_no(cx: &mut TestAppContex
     assert!(has_button(words::connect(Language::En), cx));
     assert!(!has_button(words::change(Language::En), cx));
     assert!(!has_button(APPROVE, cx) && has_button(DECLINE, cx));
-    let headings = named("Heading", &tree(cx));
-    assert!(!headings.iter().any(|name| name == LEAVES), "{headings:?}");
+    // Nothing can leave without a file, and the row says how to see it. No press opens it.
+    let tree = tree(cx);
+    let leaves = inside(&tree, LEAVES);
+    assert!(
+        leaves.contains(words::connect_to_see(Language::En)),
+        "{leaves}"
+    );
+    let buttons = named("Button", &tree);
+    assert!(!buttons.iter().any(|name| name.starts_with(LEAVES)));
 }
 
 #[gpui::test]
@@ -181,7 +212,7 @@ fn a_file_with_open_questions_cannot_be_approved(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_person_approves_the_numbers_on_the_page(cx: &mut TestAppContext) {
     let (shell, _, cx) = with_file(SHOP, cx);
-    let leaves = inside(&tree(cx), LEAVES);
+    let leaves = unfold(LEAVES, cx);
     assert!(leaves.contains("Artesanías, Gasto por cliente"), "{leaves}");
     assert!(
         leaves.contains(OWN) && leaves.contains("Not enough data"),
@@ -339,21 +370,33 @@ fn wide_file() -> String {
 fn the_other_parts_come_with_a_press_and_none_is_forgotten(cx: &mut TestAppContext) {
     let folder = Folder::new();
     let (_, cx) = wide_page(&folder, cx);
-    let tables = |cx: &mut VisualTestContext| {
-        let names = named("Table", &tree(cx));
+    unfold(LEAVES, cx);
+    // The list has one line for each part, and one table is in sight.
+    let parts = |cx: &mut VisualTestContext| {
+        let tree = tree(cx);
+        let list = inside(&tree, words::parts_list(Language::En));
+        let names: Vec<&str> = list.lines().skip(1).collect();
         assert!(
             names
                 .iter()
                 .enumerate()
-                .all(|(at, name)| !names[..at].contains(name))
+                .all(|(at, name)| !names[..at].contains(name)),
+            "{names:?}"
         );
-        names.len()
+        let tables = named("Table", &tree);
+        assert_eq!(tables.len(), 1, "{tables:?}");
+        assert!(names.contains(&&*tables[0]), "{tables:?}: {names:?}");
+        (names.len(), tables[0].clone())
     };
-    assert_eq!(tables(cx), 12);
+    let (count, first) = parts(cx);
+    assert_eq!(count, 12);
     let unseen = words::unseen_parts(Language::En, 4);
     assert!(spoken(cx).contains(&*unseen), "{unseen}");
     answer("Show more parts", cx);
-    assert_eq!(tables(cx), 16);
+    // The first of the new parts shows its table.
+    let (count, new) = parts(cx);
+    assert_eq!(count, 16);
+    assert_ne!(first, new);
     assert!(!spoken(cx).contains("more parts have data of yours"));
     assert!(!has_button("Show more parts", cx));
 }

@@ -1,7 +1,7 @@
 //! The own numbers of a study, exactly as they leave this computer, with one table for each part.
 
 use gpui::{
-    App, Context, EventEmitter, FocusHandle, IntoElement, Render, SharedString, Window, div,
+    App, Context, EventEmitter, FocusHandle, IntoElement, Render, Role, SharedString, Window, div,
     prelude::*,
 };
 use guild_app::{Fault, NumbersLine, NumbersPage, NumbersPart, ProposalId, SumView};
@@ -11,14 +11,19 @@ use crate::format::{average_decimals, count, number, period};
 use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
 use crate::parts::late::Late;
+use crate::parts::page::Layout;
 use crate::parts::problem::problem;
+use crate::parts::row::{BETWEEN, Row, in_line};
 use crate::parts::said::said;
-use crate::parts::space::{L, M, XL};
+use crate::parts::space::{L, M, S, XL};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::parts::table::{Cell, Table};
 use crate::texts::{Language, common, faults, history, language, study as words};
 use crate::theme::{theme, u};
 use crate::work::Work;
+
+/// The width of the list of the parts beside the table.
+const NAMES: f32 = 220.0;
 
 /// The numbers are about a file that is not open any more.
 pub struct Outdated;
@@ -39,7 +44,9 @@ pub struct Numbers {
     content: Study,
     pages: Vec<NumbersPage>,
     asking: Doing,
-    /// The first part of the last page, which gets the focus of the button that brought it.
+    /// The place among the parts with data of the one whose table is in sight.
+    chosen: usize,
+    /// The table in sight, which gets the focus of the button that brought more parts.
     newest: FocusHandle,
 }
 
@@ -80,6 +87,7 @@ impl Numbers {
             content,
             pages: Vec::new(),
             asking: Doing::default(),
+            chosen: 0,
             newest: cx.focus_handle(),
         };
         numbers.ask(false, window, cx);
@@ -97,6 +105,32 @@ impl Numbers {
     /// Whether the person can see the numbers.
     pub fn is_here(&self) -> bool {
         !self.pages.is_empty()
+    }
+
+    /// How many parts the study has, and how many numbers leave at most. Both come with the parts of the tables, so they are about the same file.
+    pub fn sizes(&self) -> Option<(usize, usize)> {
+        let page = self.pages.first()?;
+        Some((page.total, page.numbers))
+    }
+
+    /// The problem that keeps the numbers away, while none is here.
+    pub fn fault(&self) -> Option<&Fault> {
+        self.asking.fault().filter(|_| !self.is_here())
+    }
+
+    /// The parts that are here, in the order of the list.
+    fn parts(&self) -> impl Iterator<Item = &NumbersPart> {
+        self.pages.iter().flat_map(|page| &page.parts)
+    }
+
+    /// The numbers that the tables of the parts here show, with the ones that only say whether there is data.
+    #[cfg(test)]
+    pub fn in_tables(&self, language: Language) -> usize {
+        let with_data = self.parts().filter(|part| part.has_data);
+        let tables = with_data.filter_map(|part| table(0, part, &self.content, language));
+        let own: usize = tables.map(|table| table.own_cells()).sum();
+        let lines = self.parts().flat_map(|part| &part.lines);
+        own + lines.map(NumbersLine::flags).sum::<usize>()
     }
 
     /// How many parts with data of the person are not on the page yet.
@@ -126,8 +160,14 @@ impl Numbers {
                     cx.emit(Outdated);
                 }
                 if let Some(page) = numbers.asking.end(answer) {
+                    let before = numbers.parts().filter(|part| part.has_data).count();
+                    let has_new = page.parts.iter().any(|part| part.has_data);
                     numbers.pages.push(page);
                     if is_wanted {
+                        // The first new part shows its table, so the press has an answer in sight.
+                        if has_new {
+                            numbers.chosen = before;
+                        }
                         window.focus(&numbers.newest, cx);
                     }
                 }
@@ -205,33 +245,89 @@ fn table(index: usize, part: &NumbersPart, study: &Study, language: Language) ->
         row
     };
     let rows = part.lines.iter().map(row).collect();
-    let mut name = part.part.categories.clone();
-    name.push(field.label.clone());
-    let table = Table::new(("part", index), name.join(", "), heads, rows);
+    let table = Table::new(("part", index), name(part, study)?, heads, rows);
     Some(table.unit(field.unit.clone()))
 }
 
+/// The name of a part: its categories and its measure.
+fn name(part: &NumbersPart, study: &Study) -> Option<SharedString> {
+    let field = study.field(&part.part.field)?;
+    let mut name = part.part.categories.clone();
+    name.push(field.label.clone());
+    Some(name.join(", ").into())
+}
+
 impl Render for Numbers {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let language = language(cx);
-        let last = self.pages.len().saturating_sub(1);
-        let mut index = 0;
-        let mut pages = Vec::new();
-        for (place, page) in self.pages.iter().enumerate() {
-            let mut tables = Vec::new();
-            for part in page.parts.iter().filter(|part| part.has_data) {
-                let table = table(index, part, &self.content, language);
-                tables.extend(table.map(|table| div().mt(XL).child(table)));
-                index += 1;
+        let colors = theme(cx);
+        let shown = self.parts().filter(|part| part.has_data).count();
+        let chosen = self.chosen.min(shown.saturating_sub(1));
+        let mut names = Vec::new();
+        let mut place = 0;
+        for (index, part) in self.parts().enumerate() {
+            let Some(name) = name(part, &self.content) else {
+                continue;
+            };
+            if part.has_data {
+                let at = place;
+                place += 1;
+                let line = Row::new(("part-name", index), name.clone())
+                    .chosen(at == chosen)
+                    .on_press(cx.listener(move |numbers, _, _, cx| {
+                        numbers.chosen = at;
+                        cx.notify();
+                    }))
+                    .child(name);
+                names.push(line.into_any_element());
+            } else {
+                // Its only numbers say that the organization has no data in it.
+                let note = div()
+                    .note()
+                    .text_color(colors.text_2)
+                    .child(said(words::no_data(language)));
+                let line = div()
+                    .id(("part-name", index))
+                    .p(S)
+                    .border_1()
+                    .border_color(gpui::transparent_black())
+                    .text_color(colors.text_2)
+                    .child(said(name))
+                    .child(note);
+                names.push(line.into_any_element());
             }
-            let page = div()
-                .id(("parts", place))
-                .when(place == last, |page| page.track_focus(&self.newest))
-                .children(tables);
-            pages.push(page);
         }
+        let part = self.parts().filter(|part| part.has_data).nth(chosen);
+        let table = part.and_then(|part| table(chosen, part, &self.content, language));
+        let is_wide = Layout::in_window(window).has_side_panel();
+        let list = (!names.is_empty()).then(|| {
+            let list = div()
+                .id("part-names")
+                .role(Role::Group)
+                .aria_label(words::parts_list(language))
+                .flex()
+                .flex_col()
+                .gap(BETWEEN)
+                .children(names);
+            in_line(list).when(is_wide, |list| list.flex_none().w(u(NAMES)))
+        });
+        let table = div()
+            .id("part-shown")
+            .track_focus(&self.newest)
+            .flex_1()
+            .min_w_0()
+            .children(table);
+        let parts = list.map(|list| {
+            div()
+                .mt(M)
+                .flex()
+                .when(!is_wide, gpui::Styled::flex_col)
+                .gap(XL)
+                .child(list)
+                .child(table)
+        });
         let first = self.pages.first();
-        let has_more = first.is_some_and(|page| index < page.with_data);
+        let has_more = first.is_some_and(|page| shown < page.with_data);
         let has_squares = first.is_some_and(|page| page.with_data > 0);
         // The page of the study takes other numbers when the file changed.
         let fault = self
@@ -265,14 +361,19 @@ impl Render for Numbers {
                 .child(said(text))
         };
         let rest = self.rest(language).map(|text| note(text, cx));
+        // The whole text about what leaves is for numbers that did not leave yet.
+        let most = self
+            .revision()
+            .map(|_| note(words::most(language).in_sight(), cx));
         let squares = has_squares.then(|| note(words::squares_note(language).into(), cx));
         div()
             .body()
             .children(waits)
-            .children(pages)
+            .children(parts)
             .children(more)
             .children(fault)
             .children(rest)
+            .children(most)
             .children(squares)
     }
 }

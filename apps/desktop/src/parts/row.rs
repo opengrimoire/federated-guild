@@ -1,8 +1,8 @@
 //! A line of a list that opens its page.
 
 use gpui::{
-    AnyElement, App, ClickEvent, Div, ElementId, IntoElement, ParentElement, RenderOnce, Role,
-    SharedString, Window, div, prelude::*,
+    AnyElement, App, ClickEvent, Div, ElementId, FontWeight, IntoElement, ParentElement,
+    RenderOnce, Role, SharedString, Toggled, Window, div, prelude::*,
 };
 
 use crate::parts::focus::{own_focus, place_of};
@@ -24,6 +24,7 @@ pub struct Row {
     id: ElementId,
     spoken: SharedString,
     press: Option<Press>,
+    is_chosen: Option<bool>,
     content: Vec<AnyElement>,
 }
 
@@ -34,8 +35,15 @@ impl Row {
             id: id.into(),
             spoken: spoken.into(),
             press: None,
+            is_chosen: None,
             content: Vec::new(),
         }
+    }
+
+    /// The line is one of a list where a person chooses one, and this says whether it is the chosen one.
+    pub fn chosen(mut self, is_chosen: bool) -> Self {
+        self.is_chosen = Some(is_chosen);
+        self
     }
 
     /// What the line does.
@@ -76,6 +84,16 @@ impl RenderOnce for Row {
             .border_color(gpui::transparent_black())
             .body()
             .text_color(colors.text)
+            .when_some(self.is_chosen, |row, is_chosen| {
+                let toggled = if is_chosen {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                };
+                row.aria_toggled(toggled).when(is_chosen, |row| {
+                    row.bg(colors.hover).font_weight(FontWeight::MEDIUM)
+                })
+            })
             .hover(move |style| style.bg(colors.hover))
             .focus_visible(move |style| style.border_color(colors.select))
             .when_some(self.press, |row, press| {

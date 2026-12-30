@@ -33,7 +33,7 @@ use crate::app::settings::Section;
 use crate::app::settings::licenses::PACKAGES;
 use crate::app::{Shell, choices};
 use crate::propose::ProposePage;
-use crate::study::Act;
+use crate::study::{Act, StudyView};
 use crate::work::{Chosen, Work};
 
 /// An example state.
@@ -120,12 +120,23 @@ fn with_wrong_file(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shel
 
 /// A study whose file has no open question, so that the person sees what would leave and decides. The exact text is open too.
 fn with_ready_study(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
-    with_connected(SHOP, shell, window, cx);
+    with_connected(SHOP, with_exact_text, shell, window, cx);
+}
+
+/// The page takes the file of the scene, and its exact text is open.
+fn with_exact_text(page: &mut StudyView, window: &mut Window, cx: &mut Context<StudyView>) {
+    page.shown(window, cx);
+    page.show_exact_text(cx);
+}
+
+/// The same study after the page of its file: the numbers of one part that would leave are in sight.
+fn with_numbers(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_connected(SHOP, StudyView::show_what_leaves, shell, window, cx);
 }
 
 /// A study whose file still has open questions.
 fn with_open_study(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
-    with_connected(SALES, shell, window, cx);
+    with_connected(SALES, with_exact_text, shell, window, cx);
 }
 
 /// A study that the person declined while the others can still decide, so the decision can change.
@@ -162,7 +173,13 @@ fn with_result(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) 
 }
 
 /// The page of the study that waits, with an invented file.
-fn with_connected(name: &str, shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+fn with_connected(
+    name: &str,
+    then: fn(&mut StudyView, &mut Window, &mut Context<StudyView>),
+    shell: &mut Shell,
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) {
     let study = Example::undecided();
     shell.open(View::Study(study), cx);
     let page = shell.study_page(study, window, cx);
@@ -170,10 +187,7 @@ fn with_connected(name: &str, shell: &mut Shell, window: &mut Window, cx: &mut C
     cx.spawn_in(window, async move |_, cx| {
         // A scene without its file shows the study without one, and a person sees it in the image.
         let _ = file.await;
-        let _ = page.update_in(cx, |page, window, cx| {
-            page.shown(window, cx);
-            page.show_exact_text(cx);
-        });
+        let _ = page.update_in(cx, then);
     })
     .detach();
 }
@@ -366,6 +380,11 @@ const SCENES: &[Scene] = &[
         name: "study-ready",
         start: || Start::Usual,
         open: |window, cx| with_shell(window, cx, with_ready_study),
+    },
+    Scene {
+        name: "study-leaves",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_numbers),
     },
     at!(
         "study-running",

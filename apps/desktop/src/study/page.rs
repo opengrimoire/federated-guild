@@ -14,11 +14,11 @@ use super::asked::{asked, asked_line};
 use super::manage::{Act, Manage, Managed};
 use super::numbers::{Numbers, Outdated};
 use super::own_file::{columns_in_use, own_file};
+use super::part;
 use super::people::{people, people_line};
 use super::seen::{exposed, sees};
 use super::shows::{Action, First, OwnFile, Shows, Step, shows};
 use super::state::state;
-use super::{border, part};
 use crate::app::route::{Opens, View};
 use crate::file::findings::is_open;
 use crate::format::{count, record_moment};
@@ -174,6 +174,12 @@ impl StudyView {
         self.asked.ready()
     }
 
+    /// The numbers that would leave, when the page has them.
+    #[cfg(test)]
+    pub fn numbers(&self) -> Option<&Entity<Numbers>> {
+        self.numbers.as_ref().map(|(numbers, _)| numbers)
+    }
+
     /// The moment between a change of the file and its numbers.
     #[cfg(test)]
     pub fn forget_numbers(&mut self) {
@@ -298,11 +304,12 @@ impl StudyView {
         }
     }
 
-    /// Goes to what leaves this computer, once and only when its numbers are here. The focus goes there too, so a screen reader says where the person is.
+    /// Goes to what leaves this computer and opens its numbers, once and only when they are here. The focus goes there too, so a screen reader says where the person is.
     fn arrive(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.shows_leaves && self.seen(cx).is_some() {
             self.shows_leaves = false;
             self.is_arriving = true;
+            self.folds.open(Row::Leaves);
             window.focus(&self.leaves, cx);
             cx.notify();
         }
@@ -511,12 +518,45 @@ impl StudyView {
         fault.map(|fault| faults::fault(language, fault).in_sight())
     }
 
-    /// What would leave this computer.
-    fn leaves(&mut self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        let (numbers, _) = self.numbers.as_ref()?;
-        let numbers = numbers.clone();
+    /// The line of what would leave: how many numbers at most, from the same answer as the tables.
+    fn leaves_line(&self, cx: &App) -> SharedString {
         let language = language(cx);
-        let is_arriving = mem::take(&mut self.is_arriving);
+        let Some((numbers, _)) = &self.numbers else {
+            return if self.file().is_some() {
+                words::answer_to_see(language).into()
+            } else {
+                words::connect_to_see(language).into()
+            };
+        };
+        let numbers = numbers.read(cx);
+        if let Some((parts, most)) = numbers.sizes() {
+            words::leaves_line(language, parts, count(most)).into()
+        } else if let Some(fault) = numbers.fault() {
+            faults::fault(language, fault).lines()
+        } else {
+            common::loading(language).into()
+        }
+    }
+
+    /// What would leave this computer, below the line that divides the computer from the rest. The row opens the numbers of each part.
+    fn leaves(&self, is_arriving: bool, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let language = language(cx);
+        let name = words::leaves(language);
+        let row = Row::Leaves;
+        let fold = Fold::new(row.id(), name)
+            .answer(self.leaves_line(cx))
+            .of(&self.folds);
+        let fold = match &self.numbers {
+            Some((numbers, _)) => {
+                let detail = self.folds.is_open(&row).then(|| numbers.clone());
+                fold.detail(detail)
+                    .on_press(cx.listener(move |page, event, _, cx| {
+                        page.folds.press(row, event, cx);
+                        cx.notify();
+                    }))
+            }
+            None => fold,
+        };
         // A place as tall as the window puts the start of this part at the top.
         let place = canvas(
             move |place, window, _| {
@@ -527,18 +567,19 @@ impl StudyView {
             },
             |_, (), _, _| (),
         );
-        Some(
-            border("leaves", words::leaves(language), cx)
-                .track_focus(&self.leaves)
-                .body()
-                .child(place.absolute().inset_0())
-                .child(
-                    div()
-                        .max_w(u(PROSE))
-                        .child(said(words::most(language).in_sight())),
-                )
-                .child(numbers),
-        )
+        div()
+            .id("leaves")
+            .role(Role::Group)
+            .aria_label(name)
+            .debug_selector(|| "leaves".to_owned())
+            .relative()
+            .mt(M)
+            .pt(M)
+            .border_t_2()
+            .border_color(theme(cx).text)
+            .track_focus(&self.leaves)
+            .child(place.absolute().inset_0())
+            .child(fold)
     }
 
     /// What left this computer, with the way to its record.
@@ -752,7 +793,7 @@ fn problem_line(text: impl Into<SharedString>, cx: &App) -> Div {
 impl Render for StudyView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let line = self.line(cx).cloned();
-        let leaves = self.leaves(cx);
+        let is_arriving = mem::take(&mut self.is_arriving);
         let title = line.as_ref().map(|line| line.title.clone());
         let frame = |main: Div| Page::new(main).back().question(title.unwrap_or_default());
         let (Some(study), Some(line)) = (self.asked.ready(), line) else {
@@ -836,7 +877,7 @@ impl Render for StudyView {
             .children(fault)
             .children(result)
             .child(rows)
-            .children(leaves)
+            .children(line.can_decide.then(|| self.leaves(is_arriving, cx)))
             .children(left)
             .child(sees(study, cx))
             .child(exposed(study, cx))

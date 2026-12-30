@@ -163,6 +163,13 @@ texts! {
         "If the server and one third of the organizations or more secretly work together, they could read your numbers. Look at who runs the server and who is in the group.",
         "Si el servidor y un tercio o más de las organizaciones se ponen de acuerdo en secreto, podrían leer tus números. Revisa quién opera el servidor y quién está en el grupo.";
 
+    connect_to_see: line
+        "Connect a file to see what would leave",
+        "Conecta un archivo para ver qué saldría";
+    answer_to_see: line
+        "Answer the questions about the file to see what would leave",
+        "Responde las preguntas sobre el archivo para ver qué saldría";
+    parts_list: label "Parts", "Partes";
     leaves_line #(numbers): line
         "At most {numbers} numbers in 1 part leave, each one protected first.",
         "At most {numbers} numbers in {count} parts leave, each one protected first.";
