@@ -450,10 +450,10 @@ impl FilePage {
     fn trouble(&self, cx: &Context<Self>) -> Option<SharedString> {
         let language = language(cx);
         if self.has_no_dialog {
-            return Some(file::no_dialog(language).in_sight());
+            return Some(file::no_dialog(language).into());
         }
         if self.has_too_many {
-            return Some(file::one_file(language).in_sight());
+            return Some(file::one_file(language).into());
         }
         let fault = match (&self.file, &self.asked) {
             (Loaded::Fault(fault), _) | (_, Loaded::Fault(fault)) => Some(fault),
@@ -557,8 +557,8 @@ impl FilePage {
             div()
                 .note()
                 .text_color(theme(cx).text_2)
-                .child(said(file::kinds(language).in_sight()))
-                .child(said(file::drop(language)))
+                .child(said(file::kinds(language)))
+                .child(said(file::stays(language)))
         });
         stack(M).child(top).children(hint)
     }
@@ -716,7 +716,7 @@ mod tests {
     use crate::file::date::source_column;
     use crate::file::findings::about_table;
     use crate::file::number::{column_of, number_column};
-    use crate::scenes::{Example, MARKET, PICTURE, SALES, SHOP, Start};
+    use crate::scenes::{Example, MARKET, ORDERS, PICTURE, SALES, SHOP, Start};
     use crate::testing::dress;
 
     #[gpui::test]
@@ -732,10 +732,7 @@ mod tests {
         cx.run_until_parked();
         page.update_in(cx, |page, window, cx| {
             page.chosen(Err(NoDialog), window, cx);
-            assert_eq!(
-                page.trouble(cx),
-                Some(file::no_dialog(language(cx)).in_sight())
-            );
+            assert_eq!(page.trouble(cx), Some(file::no_dialog(language(cx)).into()));
             page.chosen(Ok(None), window, cx);
             assert_eq!(page.trouble(cx), None);
         });
@@ -795,6 +792,9 @@ mod tests {
         let (now, asked) = way(&page, cx);
         assert_eq!(now, Step::Columns);
         assert_eq!(asked, [0, 1, 1]);
+        // The orders have the names of the study, and only their rows ask something.
+        open(&page, ORDERS, cx);
+        assert_eq!(way(&page, cx), (Step::Rows, [0, 0, 3]));
         // Another file opens at its own step, whatever step the person was at.
         page.update(cx, |page, _| page.way.go(Step::File));
         open(&page, SHOP, cx);
@@ -823,7 +823,7 @@ mod tests {
         page.update_in(cx, |page, _, cx| {
             let trouble = page.trouble(cx);
             assert!(trouble.is_some());
-            assert_ne!(trouble, Some(file::no_dialog(language(cx)).in_sight()));
+            assert_ne!(trouble, Some(file::no_dialog(language(cx)).into()));
         });
     }
 

@@ -31,7 +31,7 @@ pub const COPY_KEY: &str = "4f1c2a9be07d35886a1f0c3d7e92b45514c08fd6a37be2901c5d
 
 #[cfg(test)]
 pub use file::sales;
-pub use file::{MARKET, PICTURE, SALES, SHOP};
+pub use file::{MARKET, ORDERS, PICTURE, SALES, SHOP};
 pub use groups::{APPROVED, DONE, FAILED, RUNNING, STOPPED, WAITING};
 
 /// How an example starts.

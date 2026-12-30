@@ -319,7 +319,7 @@ fn a_finding_shows_an_example_of_the_file() {
                 rows: rows(example(1041, "x"))
             }
         ),
-        "Rows that end before the last column: 3 of 1,200, for example line 1,041 (“x”).".into()
+        "Rows that end before the last column: 3 of 1,200, for example line 1,041 (“x”)."
     );
     assert!(
         say(
@@ -347,7 +347,7 @@ fn a_finding_shows_an_example_of_the_file() {
     );
     assert!(
         outside
-            .contains("The study accepts from 0.00 to 100.00%, and yours go from 0.50 to 1,200.")
+            .contains("the study accepts from 0.00 to 100.00%, and yours go from 0.50 to 1,200.")
     );
     let days = Days {
         first: date(2024, 1, 1),
@@ -365,7 +365,7 @@ fn a_finding_shows_an_example_of_the_file() {
                 periods: empty.to_vec()
             }
         ),
-        "No hay filas para febrero de 2025 y marzo de 2025.".into()
+        "No hay filas para febrero de 2025 y marzo de 2025."
     );
 }
 
@@ -723,6 +723,20 @@ fn every_text_keeps_the_limits_of_its_level() {
         }
     }
     assert!(broken.is_empty(), "{}", report(&broken));
+}
+
+/// A finding is in sight beside its answers, so it says what is there and, at most, what the person can do.
+#[test]
+fn a_finding_has_at_most_two_sentences() {
+    let findings = findings::TABLE.iter().flat_map(|text| {
+        let forms = text.forms.iter();
+        forms.map(|form| (text.name, [form.english, form.spanish]))
+    });
+    for (name, words) in findings {
+        for words in words {
+            assert!(sentences(words) <= 2, "{name}: {words}");
+        }
+    }
 }
 
 #[test]

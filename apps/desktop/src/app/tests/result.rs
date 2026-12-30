@@ -208,5 +208,5 @@ fn the_complete_result_goes_to_a_file(cx: &mut TestAppContext) {
     let said = spoken(cx);
     assert!(said.contains(&*faults::fault(EN, &Fault::FileAccess).in_sight()));
     assert!(!said.contains(common::saved(EN)));
-    assert!(!said.contains(&*file::no_dialog(EN)));
+    assert!(!said.contains(file::no_dialog(EN)));
 }

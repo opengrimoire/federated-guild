@@ -534,7 +534,7 @@ impl StudyView {
     fn trouble(&self, cx: &App) -> Option<SharedString> {
         let language = language(cx);
         if self.has_no_dialog {
-            return Some(file_texts::no_dialog(language).in_sight());
+            return Some(file_texts::no_dialog(language).into());
         }
         let file = match &self.file {
             Loaded::Fault(fault) => Some(fault),

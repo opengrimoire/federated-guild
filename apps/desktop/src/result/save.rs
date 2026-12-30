@@ -120,7 +120,7 @@ impl SaveTable {
 
     fn trouble(&self, language: Language) -> Option<SharedString> {
         if self.has_no_dialog {
-            return Some(file::no_dialog(language).in_sight());
+            return Some(file::no_dialog(language).into());
         }
         let fault = self.writing.fault()?;
         Some(faults::fault(language, fault).in_sight())

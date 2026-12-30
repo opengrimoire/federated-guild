@@ -344,7 +344,7 @@ impl<'a> Found<'a> {
         let colors = theme(cx);
         let is_open = is_open(view);
         let text: SharedString =
-            sentence(language, &view.finding, self.study, &self.file.columns).in_sight();
+            sentence(language, &view.finding, self.study, &self.file.columns).into();
         let (picture, spoken, answers) = if view.is_confirmed {
             let spoken = format!("{text} {}", file::confirmed(language)).into();
             (Icon::Check, spoken, Vec::new())

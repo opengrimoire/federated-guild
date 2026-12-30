@@ -11,16 +11,18 @@ mod open;
 mod walk;
 
 use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::io;
 
 use gpui::{AnyView, App, AppContext, Context, Entity, IntoElement, Render, Window};
-use guild_app::{Exposure, Fault, GroupId, Preferences, Template};
+use guild_app::{Answer, Exposure, Fault, FileView, GroupId, Preferences, Template};
+use guild_data::{Filter, Keep};
 
 #[cfg(test)]
 pub use example::sales;
 pub use example::{
-    APPROVED, DONE, Example, FAILED, INVITATION, MARKET, PICTURE, RUNNING, SALES, SHOP, STOPPED,
-    WAITING,
+    APPROVED, DONE, Example, FAILED, INVITATION, MARKET, ORDERS, PICTURE, RUNNING, SALES, SHOP,
+    STOPPED, WAITING,
 };
 #[cfg(not(test))]
 use example::{COPY_KEY, Start};
@@ -244,7 +246,7 @@ fn with_invented(name: &str, shell: &mut Shell, window: &mut Window, cx: &mut Co
 fn with_invented_at(
     name: &str,
     step: Step,
-    then: fn(&mut FilePage, &mut Context<FilePage>),
+    then: fn(&mut FilePage, &mut Window, &mut Context<FilePage>),
     shell: &mut Shell,
     window: &mut Window,
     cx: &mut Context<Shell>,
@@ -252,14 +254,14 @@ fn with_invented_at(
     with_invented(name, shell, window, cx);
     let page = shell.file_page(Example::undecided(), window, cx);
     let is_there = Cell::new(false);
-    cx.observe(&page, move |_, page, cx| {
+    cx.observe_in(&page, window, move |_, page, window, cx| {
         // The page chooses its step when the file comes, and the person goes to another one after that.
         if page.read(cx).file().is_none() || is_there.replace(true) {
             return;
         }
         page.update(cx, |page, cx| {
             page.go(step, cx);
-            then(page, cx);
+            then(page, window, cx);
         });
     })
     .detach();
@@ -267,17 +269,59 @@ fn with_invented_at(
 
 /// The step of the file, for a file that the app read without a question about it.
 fn with_chosen_file(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
-    with_invented_at(SALES, Step::File, |_, _| (), shell, window, cx);
+    with_invented_at(SALES, Step::File, |_, _, _| (), shell, window, cx);
 }
 
 /// The same step with how the app reads the file in sight.
 fn with_reading(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
-    with_invented_at(SALES, Step::File, FilePage::show_reading, shell, window, cx);
+    let show = |page: &mut FilePage, _: &mut Window, cx: &mut Context<FilePage>| {
+        page.show_reading(cx);
+    };
+    with_invented_at(SALES, Step::File, show, shell, window, cx);
 }
 
 /// The rows of a file that has a question about them.
 fn with_rows(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
-    with_invented_at(MARKET, Step::Rows, |_, _| (), shell, window, cx);
+    with_invented_at(MARKET, Step::Rows, |_, _, _| (), shell, window, cx);
+}
+
+/// The column with the first question has the focus, so it stands out in the first lines of the file.
+fn with_marked_column(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    let seek = |page: &mut FilePage, _: &mut Window, cx: &mut Context<FilePage>| page.seek(cx);
+    with_invented_at(MARKET, Step::Columns, seek, shell, window, cx);
+}
+
+/// The rows of a file that has totals, repeated rows and cancelled orders. The person did not answer yet.
+fn with_doubtful_rows(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    with_invented(ORDERS, shell, window, cx);
+}
+
+/// The same rows after the answers about totals and repeated rows. The person now chooses which orders to use.
+fn with_chosen_rows(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    let answer = |page: &mut FilePage, window: &mut Window, cx: &mut Context<FilePage>| {
+        let answers = [
+            Answer::Totals {
+                keep: Keep::LeaveOut,
+            },
+            Answer::EqualRows {
+                keep: Keep::LeaveOut,
+            },
+        ];
+        for answer in answers {
+            page.answer(move |_| Some(answer), window, cx);
+        }
+        let by_state = |file: &FileView| {
+            let state = file.columns.last()?;
+            Some(Answer::Filters {
+                filters: vec![Filter {
+                    column: state.column.clone(),
+                    texts: BTreeMap::new(),
+                }],
+            })
+        };
+        page.answer(by_state, window, cx);
+    };
+    with_invented_at(ORDERS, Step::Rows, answer, shell, window, cx);
 }
 
 /// A file that needs no answer, so the page opens at its rows with the button to go on.
@@ -452,6 +496,21 @@ const SCENES: &[Scene] = &[
         name: "file-rows",
         start: || Start::Usual,
         open: |window, cx| with_shell(window, cx, with_rows),
+    },
+    Scene {
+        name: "file-marked",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_marked_column),
+    },
+    Scene {
+        name: "file-doubts",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_doubtful_rows),
+    },
+    Scene {
+        name: "file-choices",
+        start: || Start::Usual,
+        open: |window, cx| with_shell(window, cx, with_chosen_rows),
     },
     Scene {
         name: "file-ready",

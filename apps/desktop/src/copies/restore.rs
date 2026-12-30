@@ -150,9 +150,7 @@ impl Render for RestoreForm {
         });
         let fault = self.restoring.fault();
         let fault = fault.map(|fault| faults::fault(language, fault).in_sight());
-        let no_dialog = self
-            .has_no_dialog
-            .then(|| file::no_dialog(language).in_sight());
+        let no_dialog = self.has_no_dialog.then(|| file::no_dialog(language).into());
         div()
             .body()
             .w_full()

@@ -11,14 +11,18 @@ texts! {
     title: title "Connect a file", "Conectar un archivo";
     open: button "Choose a file", "Elegir un archivo";
     other: button "Choose another file", "Elegir otro archivo";
-    kinds: detail
-        "An Excel file (.xlsx) or a CSV file. The app only reads it, and the file stays on this computer.",
-        "Un archivo de Excel (.xlsx) o un CSV. La aplicación solo lo lee, y el archivo se queda en esta computadora.";
-    drop: line "You can also drop the file on this window.", "También puedes soltar el archivo en esta ventana.";
-    one_file: detail "The app connects one file. Drop only one.", "La aplicación conecta un archivo. Suelta solo uno.";
-    no_dialog: detail
-        "The system did not open its window for files. On Linux, this window comes from the package xdg-desktop-portal.",
-        "El sistema no abrió su ventana para archivos. En Linux, esa ventana viene del paquete xdg-desktop-portal.";
+    kinds: line
+        "An Excel file (.xlsx) or a CSV file, which you can also drop on this window.",
+        "Un archivo de Excel (.xlsx) o un CSV, que también puedes soltar en esta ventana.";
+    stays: line
+        "The app only reads it, and the file stays on this computer.",
+        "La aplicación solo lo lee, y el archivo se queda en esta computadora.";
+    one_file: line
+        "The app connects one file at a time, so drop only one.",
+        "La aplicación conecta un archivo a la vez, así que suelta solo uno.";
+    no_dialog: line
+        "The window for files did not open; on Linux it comes from the package xdg-desktop-portal.",
+        "La ventana para archivos no se abrió; en Linux viene del paquete xdg-desktop-portal.";
     reading: title "How the app reads it", "Cómo lo lee la aplicación";
     encoding: label "Letters", "Letras";
     encodings[Encoding]: label {
@@ -55,7 +59,7 @@ texts! {
     count_rows: label "Each row counts as one", "Cada fila cuenta como uno";
     all_rows(option): title "All rows: {option}", "Todas las filas: {option}";
     factor: label "Multiply by", "Multiplicar por";
-    factor_note: detail
+    factor_note: help
         "Only when the column has another unit than the study. For a column in thousands, write 1000.",
         "Solo si la columna tiene otra unidad que el estudio. Si la columna está en miles, escribe 1000.";
     factor_error: line

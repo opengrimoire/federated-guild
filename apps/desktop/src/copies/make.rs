@@ -202,7 +202,7 @@ pub fn make(copies: &Entity<Copies>, cx: &App) -> AnyElement {
     let fault = fault.map(|fault| faults::fault(language, fault).in_sight());
     let no_dialog = state
         .has_no_dialog
-        .then(|| file::no_dialog(language).in_sight());
+        .then(|| file::no_dialog(language).into());
     div()
         .w_full()
         .max_w(u(PROSE))

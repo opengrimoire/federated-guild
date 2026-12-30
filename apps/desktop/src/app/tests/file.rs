@@ -16,8 +16,10 @@ use crate::texts::faults;
 
 const CHOOSE: &str = "Choose a file";
 const OTHER: &str = "Choose another file";
-const DROP: &str = "You can also drop the file";
-const ONE: &str = "Drop only one";
+const DROP: &str = "which you can also drop on this window";
+/// What the page promises about the file.
+const STAYS: &str = "The app only reads it, and the file stays on this computer.";
+const ONE: &str = "drop only one";
 /// A file of an old program, with a title above its names.
 const OLD: &[u8] = b"Ventas\nA\xf1o;Zona;Ingresos\n2024;Baj\xedo;10\n2025;Norte;12\n";
 
@@ -95,7 +97,7 @@ fn a_person_chooses_a_file_and_sees_its_name_without_its_folder(cx: &mut TestApp
     let (shell, cx) = file_page(cx);
     let page = spoken(cx);
     assert!(page.contains(CHOOSE) && page.contains(DROP), "{page}");
-    assert!(!page.contains(OTHER));
+    assert!(page.contains(STAYS) && !page.contains(OTHER), "{page}");
     // The person closes the window of the system without a file.
     choose(None, cx);
     assert!(file(&shell, cx).is_none());

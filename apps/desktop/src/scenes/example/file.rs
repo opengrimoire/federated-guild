@@ -53,6 +53,10 @@ const STANDS: [&str; 26] = [
     "Artículos religiosos",
     "Otros",
 ];
+
+/// The name of the invented file with the orders of a workshop: some rows are totals, repeated or cancelled.
+pub const ORDERS: &str = "pedidos del taller.csv";
+
 /// The months that the file of the market has.
 const MARKET_MONTHS: usize = 4;
 
@@ -64,6 +68,8 @@ pub fn invented(path: &Path) -> Option<(&'static str, Vec<u8>)> {
         Some((SHOP, shop()))
     } else if path == Path::new(MARKET) {
         Some((MARKET, market()))
+    } else if path == Path::new(ORDERS) {
+        Some((ORDERS, orders()))
     } else if path == Path::new(PICTURE) {
         Some((PICTURE, PICTURE_START.to_vec()))
     } else {
@@ -268,6 +274,40 @@ fn shop() -> Vec<u8> {
             ("Artesanías", 16_000)
         }
     })
+}
+
+/// The orders of a workshop with the names that the study uses, one row for each day. The program of the workshop adds a total with the date of the last day of each month, writes some days twice and keeps the orders that somebody cancelled.
+fn orders() -> Vec<u8> {
+    let mut lines = vec!["Fecha;Gasto por cliente;Clientes;Tipo de tienda;Estado".to_owned()];
+    let mut day_of_year = 0_u32;
+    for (month, (name, days)) in MONTHS.iter().zip(DAYS).enumerate() {
+        let month = month + 1;
+        let mut clients_of_month = 0;
+        for day in 1..=days {
+            day_of_year += 1;
+            let cents = 24_000 + day_of_year * 137 % 6_000;
+            let clients = 12 + day_of_year * 7 % 19;
+            clients_of_month += clients;
+            let state = if day_of_year % 23 == 7 {
+                "Cancelado"
+            } else {
+                "Entregado"
+            };
+            let line = format!(
+                "2025-{month:02}-{day:02};{}.{:02};{clients};Artesanías;{state}",
+                cents / 100,
+                cents % 100
+            );
+            if day_of_year % 73 == 11 {
+                lines.push(line.clone());
+            }
+            lines.push(line);
+        }
+        lines.push(format!(
+            "2025-{month:02}-{days:02};;{clients_of_month};Artesanías;Total {name}"
+        ));
+    }
+    lines.join("\n").into_bytes()
 }
 
 /// The numbers of a restaurant. In the month when it was closed it only sold crafts.
