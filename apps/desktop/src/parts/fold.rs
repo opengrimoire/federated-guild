@@ -45,7 +45,6 @@ pub struct Fold {
     answer: Option<SharedString>,
     below: Option<SharedString>,
     marker: Option<(Kind, SharedString)>,
-    spoken: Option<SharedString>,
     description: Option<SharedString>,
     is_plain: bool,
     detail: Option<AnyElement>,
@@ -62,7 +61,6 @@ impl Fold {
             answer: None,
             below: None,
             marker: None,
-            spoken: None,
             description: None,
             is_plain: false,
             detail: None,
@@ -86,12 +84,6 @@ impl Fold {
     /// The state of the thing at the right.
     pub fn marker(mut self, marker: Option<(Kind, SharedString)>) -> Self {
         self.marker = marker;
-        self
-    }
-
-    /// The name for a screen reader, when the page has other rows with the same label.
-    pub fn spoken(mut self, name: impl Into<SharedString>) -> Self {
-        self.spoken = Some(name.into());
         self
     }
 
@@ -136,10 +128,10 @@ impl RenderOnce for Fold {
         let is_open = self.detail.is_some();
         // A row with nothing under it is a line of text: no button and no arrow. Its answer is a text for a screen reader, because no button says it.
         let opens = self.press.is_some() || is_open;
-        let name = self.spoken.unwrap_or_else(|| self.label.clone());
+        let name = self.label.clone();
         let state = self.marker.as_ref().map(|(_, text)| text);
         let said_after = [self.answer.as_ref(), self.below.as_ref(), state];
-        let mut spoken = name.to_string();
+        let mut spoken = self.label.to_string();
         for text in said_after.into_iter().flatten() {
             spoken.push_str(", ");
             spoken.push_str(text);

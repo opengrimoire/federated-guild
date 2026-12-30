@@ -233,7 +233,7 @@ impl RecordView {
         });
         div()
             .body()
-            .child(problem(faults::fault(language, fault).in_sight(), cx))
+            .child(problem(faults::fault(language, fault), cx))
             .children(again)
     }
 }
@@ -278,10 +278,7 @@ impl Render for RecordView {
         });
         let stale = self.stale.as_ref().map(|fault| {
             let text = faults::fault(language, fault);
-            div()
-                .mt(M)
-                .max_w(u(PROSE))
-                .child(problem(text.in_sight(), cx))
+            div().mt(M).max_w(u(PROSE)).child(problem(text, cx))
         });
         let facts = self.facts(study, cx);
         // In one column the numbers come before what identifies the record.

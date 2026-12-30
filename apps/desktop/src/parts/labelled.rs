@@ -8,8 +8,10 @@ use gpui::{
 use crate::parts::detail::Detail;
 use crate::parts::help::help;
 use crate::parts::news::silent_news;
+use crate::parts::problem::{in_lines, whole};
 use crate::parts::space::{XS, XXL, line, stack};
 use crate::parts::style::{CONTROL, LINE, TextStyles};
+use crate::texts::faults::Said;
 use crate::theme::{theme, u};
 
 /// The room that a control needs beside its label. With less room it goes below the label, where it can be narrower.
@@ -31,7 +33,7 @@ pub struct Around {
     /// What helps to answer.
     pub note: Option<SharedString>,
     /// What is wrong with the answer. It takes the place of the note.
-    pub error: Option<SharedString>,
+    pub error: Option<Said>,
     /// What gets the focus after a press on the label.
     pub focus: Option<FocusHandle>,
 }
@@ -41,10 +43,8 @@ impl Around {
     pub fn description(&self) -> Option<SharedString> {
         let help = self.help.as_ref();
         let help = || help.map(|(_, text)| text.in_one_line());
-        self.error
-            .clone()
-            .or_else(|| self.note.clone())
-            .or_else(help)
+        let error = self.error.as_ref().map(whole);
+        error.or_else(|| self.note.clone()).or_else(help)
     }
 
     /// Puts the texts around the control.
@@ -53,10 +53,10 @@ impl Around {
         let focus = self.focus;
         let below = match (self.error, self.note) {
             (Some(error), _) => {
-                let shown = div().text_color(colors.problem).child(error.clone());
+                let shown = in_lines(&error).text_color(colors.problem);
                 // The person can be at another control when the problem appears.
                 Some(match &focus {
-                    Some(focus) => silent_news((ElementId::from(focus), "error"), error)
+                    Some(focus) => silent_news((ElementId::from(focus), "error"), error.lines())
                         .child(shown)
                         .into_any_element(),
                     None => shown.into_any_element(),

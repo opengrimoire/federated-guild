@@ -205,7 +205,7 @@ fn fault(copies: &Entity<Copies>, cx: &App) -> Option<AnyElement> {
     let language = language(cx);
     let state = copies.read(cx);
     let fault = state.making.fault();
-    let fault = fault.map(|fault| faults::fault(language, fault).in_sight());
+    let fault = fault.map(|fault| faults::fault(language, fault));
     let no_dialog = state
         .has_no_dialog
         .then(|| file::no_dialog(language).into());

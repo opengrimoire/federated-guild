@@ -74,9 +74,12 @@ texts! {
     file_open(file, answers): given "{file}. {answers}", "{file}. {answers}";
     no_file_line: line "No file connected", "Sin archivo conectado";
     file: label "File", "Archivo";
-    no_file: detail
-        "To decide, connect the file that has these numbers. You see what would leave before you approve.",
-        "Para decidir, conecta el archivo que tiene estos números. Antes de aprobar ves lo que saldría de aquí.";
+    no_file: line
+        "To decide, connect the file that has these numbers.",
+        "Para decidir, conecta el archivo que tiene estos números.";
+    no_file_help: help
+        "You see what would leave before you approve.",
+        "Antes de aprobar ves lo que saldría de aquí.";
     change: button "Look at the file", "Revisar el archivo";
     leaves: title "Leaves this computer", "Sale de esta computadora";
     most: detail
@@ -87,9 +90,12 @@ texts! {
         "For {count} other parts, the only thing that leaves is that you do not have enough data.";
         "De la otra parte solo sale que no tienes suficientes datos.",
         "De las otras {count} partes solo sale que no tienes suficientes datos.";
-    no_parts: detail
-        "Only that you do not have enough data in any part. The study would get no number of yours.",
-        "Solo que no tienes suficientes datos en ninguna parte. El estudio no recibiría ningún número tuyo.";
+    no_parts: line
+        "Only that you do not have enough data in any part.",
+        "Solo que no tienes suficientes datos en ninguna parte.";
+    no_numbers: line
+        "The study would get no number of yours.",
+        "El estudio no recibiría ningún número tuyo.";
     no_data: label "Not enough data", "Datos insuficientes";
     only_counted: label "Only that you have enough data", "Solo que tienes suficientes datos";
     squares_note: line
@@ -207,11 +213,11 @@ texts! {
         "The server and one third or more of the organizations, working together, could read your numbers.",
         "El servidor y un tercio o más de las organizaciones, de acuerdo entre sí, podrían leer tus números.";
 
-    unseen_parts #(): detail
-        "1 more part has data of yours. “Show more parts” shows its numbers.",
-        "{count} more parts have data of yours. “Show more parts” shows their numbers.";
-        "1 parte más tiene datos tuyos. “Mostrar más partes” muestra sus números.",
-        "{count} partes más tienen datos tuyos. “Mostrar más partes” muestra sus números.";
+    unseen_parts #(): line
+        "“Show more parts” shows 1 more part with data of yours.",
+        "“Show more parts” shows {count} more parts with data of yours.";
+        "“Mostrar más partes” muestra 1 parte más con datos tuyos.",
+        "“Mostrar más partes” muestra {count} partes más con datos tuyos.";
     approve: button "Approve and take part", "Aprobar y participar";
     decline: button "Do not take part", "No participar";
     definition: label "The exact text that you approve", "El texto exacto que apruebas";

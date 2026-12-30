@@ -1,13 +1,14 @@
 //! What a person can do with a study that is on its way: start it, stop taking part in it, or withdraw it.
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, EventEmitter, Render, Subscription, Text, Window, div,
+    AnyElement, App, Context, Div, Entity, EventEmitter, Render, Subscription, Window, div,
     prelude::*,
 };
 use guild_app::{ProposalId, StudyLine};
 
 use crate::format::count;
 use crate::parts::button::{Button, Look};
+use crate::parts::detail::paragraphs;
 use crate::parts::dialog::text_dialog;
 use crate::parts::doing::Doing;
 use crate::parts::focus::Borrowed;
@@ -191,7 +192,7 @@ impl Manage {
         Some(
             div()
                 .mt(M)
-                .child(problem(faults::fault(language, fault).in_sight(), cx)),
+                .child(problem(faults::fault(language, fault), cx)),
         )
     }
 
@@ -205,10 +206,7 @@ impl Manage {
         let (act, focus) = self.asking.as_ref()?;
         let act = *act;
         let content = div()
-            .child(Text::new(
-                "note".into(),
-                act.note(language, line).in_sight(),
-            ))
+            .child(paragraphs(&act.note(language, line)))
             .children(self.problem(language, cx));
         let actions = div()
             .flex()

@@ -405,7 +405,7 @@ impl ProposePage {
                 let sign = icon(Icon::Warning).text_color(theme(cx).problem);
                 actions
                     .marker(on_first_line(sign))
-                    .line(faults::fault(language, fault).in_sight())
+                    .line(faults::fault(language, fault))
             }
             (None, Some(step)) => {
                 let count = errors.total();
@@ -470,7 +470,7 @@ impl Render for ProposePage {
                 });
                 let content = stack(M)
                     .items_start()
-                    .child(problem(faults::fault(language, fault).in_sight(), cx))
+                    .child(problem(faults::fault(language, fault), cx))
                     .children(again);
                 self.page(content, cx)
             }

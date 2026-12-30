@@ -32,11 +32,6 @@ impl Detail {
         }
     }
 
-    /// The text in one paragraph, for a page that shows a detail in sight.
-    pub fn in_sight(&self) -> SharedString {
-        self.in_one_line()
-    }
-
     /// The text as the catalog has it.
     #[cfg(test)]
     pub fn words(&self) -> &str {

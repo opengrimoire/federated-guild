@@ -10,13 +10,13 @@ use guild_protocol::limits;
 use crate::parts::button::{Button, Look};
 use crate::parts::copy_field::CopyField;
 use crate::parts::cut::cut;
+use crate::parts::detail::paragraphs;
 use crate::parts::dialog::text_dialog;
 use crate::parts::doing::Doing;
 use crate::parts::facts::fact_with_buttons;
 use crate::parts::field::{Field, FieldEvent, Lines, TextField};
 use crate::parts::focus::{Borrowed, reveal};
 use crate::parts::problem::problem;
-use crate::parts::said::said;
 use crate::parts::space::{L, XS, stack};
 use crate::parts::style::{LABEL, TextStyles};
 use crate::texts::{Language, common, faults, groups, language};
@@ -159,7 +159,7 @@ impl Invitations {
             .flex_col()
             .gap(L)
             .child(shown.text.clone())
-            .child(said(groups::send_note(language, organization).in_sight()));
+            .child(paragraphs(&groups::send_note(language, organization)));
         let done = Button::new("done", common::done(language))
             .look(Look::Main)
             .on_press(cx.listener(|this, _, window, cx| this.hide(window, cx)));
@@ -229,7 +229,7 @@ impl Render for Invitations {
             .busy(common::loading(language), self.asking.is_running())
             .on_press(cx.listener(|this, _, window, cx| this.invite(window, cx)));
         let fault = self.asking.fault();
-        let fault = fault.map(|fault| faults::fault(language, fault).in_sight());
+        let fault = fault.map(|fault| faults::fault(language, fault));
         let (of_name, of_list) = if self.is_new {
             (fault, None)
         } else {

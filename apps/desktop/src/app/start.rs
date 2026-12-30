@@ -12,14 +12,15 @@ use crate::format::{list, moment};
 use crate::parts::button::{Button, Look, at_edge};
 use crate::parts::detail::{Detail, paragraphs};
 use crate::parts::fold::Fold;
+use crate::parts::help::help;
 use crate::parts::icon::icon;
 use crate::parts::late::Late;
 use crate::parts::news::{news, silent_news};
 use crate::parts::page::Page;
-use crate::parts::space::{L, S, XL, stack};
+use crate::parts::space::{L, M, S, XL, XS, line, stack};
 use crate::parts::style::TextStyles;
 use crate::texts::{common, faults, language};
-use crate::theme::{theme, u};
+use crate::theme::theme;
 use crate::work::{Desk, Loaded};
 
 /// The page while there is no data: nothing, a wait, or why the data did not open.
@@ -98,24 +99,27 @@ impl RenderOnce for Cause {
 pub fn troubles(overview: &Overview, cx: &App) -> Vec<AnyElement> {
     let language = language(cx);
     let own = overview.fault.as_ref();
-    let own = own.map(|fault| (faults::fault(language, fault).in_sight().to_string(), None));
+    let own = own.map(|fault| {
+        let said = faults::fault(language, fault);
+        (said.lines().to_string(), None, said.cause)
+    });
     let groups = by_fault(&overview.groups);
     let groups = groups.into_iter().map(|(fault, groups)| {
         let names: Vec<&str> = groups.iter().map(|group| group.name.as_str()).collect();
-        let problem = faults::trouble(language, fault).in_sight();
-        let text = common::problem_of(language, list(language, &names), problem);
+        let said = faults::trouble(language, fault);
+        let text = common::problem_of(language, list(language, &names), said.lines());
         let mark = if faults::is_passing(fault) {
             Mark::Passing
         } else {
             Mark::Problem
         };
-        (text, answers(language, &groups), mark)
+        (text, answers(language, &groups), said.cause, mark)
     });
-    let own = own.map(|(text, detail)| (text, detail, Mark::Problem));
+    let own = own.map(|(text, detail, cause)| (text, detail, cause, Mark::Problem));
     own.into_iter()
         .chain(groups)
         .enumerate()
-        .map(|(index, (text, detail, mark))| line(index, text, detail, mark, cx))
+        .map(|(index, (text, detail, cause, mark))| trouble(index, text, detail, cause, mark, cx))
         .collect()
 }
 
@@ -153,7 +157,15 @@ fn by_fault(groups: &[GroupView]) -> Vec<(&Fault, Vec<&GroupView>)> {
     problems
 }
 
-fn line(index: usize, text: String, detail: Option<String>, mark: Mark, cx: &App) -> AnyElement {
+/// One problem in a line: what happened, the last answer of the server and the mark that opens the cause.
+fn trouble(
+    index: usize,
+    text: String,
+    detail: Option<String>,
+    cause: Option<Detail>,
+    mark: Mark,
+    cx: &App,
+) -> AnyElement {
     let colors = theme(cx);
     let mark = match mark {
         Mark::Problem => icon(Icon::Warning).text_color(colors.problem),
@@ -170,8 +182,7 @@ fn line(index: usize, text: String, detail: Option<String>, mark: Mark, cx: &App
         .items_center()
         .gap(S)
         .px(XL)
-        .py(S)
-        .min_h(u(44.0))
+        .py(M)
         .border_b_1()
         .border_color(colors.rule)
         .child(mark)
@@ -183,7 +194,12 @@ fn line(index: usize, text: String, detail: Option<String>, mark: Mark, cx: &App
                 .flex_wrap()
                 .items_center()
                 .gap_x(L)
-                .child(div().min_w_0().child(text))
+                .child(
+                    line(XS)
+                        .min_w_0()
+                        .child(div().min_w_0().child(text))
+                        .children(cause.map(|cause| help(("trouble-cause", index), cause))),
+                )
                 .children(detail.map(|detail| {
                     div()
                         .min_w_0()

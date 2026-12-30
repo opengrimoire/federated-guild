@@ -35,11 +35,12 @@ use crate::parts::page::{Actions, Layout, Page, Side};
 use crate::parts::problem::problem;
 use crate::parts::recent::Recent;
 use crate::parts::said::said;
-use crate::parts::space::{L, M, S, XL, XS, stack};
+use crate::parts::space::{self, L, M, S, XL, XS, stack};
 use crate::parts::steps::Steps;
 use crate::parts::style::{PROSE, TextStyles};
 use crate::result::ResultView;
-use crate::texts::{common, faults, file as file_texts, history, language, study as words};
+use crate::texts::faults::{self, Said};
+use crate::texts::{common, file as file_texts, history, language, study as words};
 use crate::theme::{theme, u};
 use crate::work::{Chosen, Desk, Loaded, NoDialog, Work, choose_file};
 
@@ -476,11 +477,10 @@ impl StudyView {
                     .children(missing)
                     .child(buttons().children(connection).child(other))
             }
-            Loaded::Ready(None) | Loaded::Fault(_) => div().child(
-                div()
-                    .max_w(u(PROSE))
-                    .child(said(words::no_file(language).in_sight())),
-            ),
+            Loaded::Ready(None) | Loaded::Fault(_) => space::line(XS)
+                .items_start()
+                .child(div().min_w_0().child(said(words::no_file(language))))
+                .child(help("no-file", words::no_file_help(language))),
         }
     }
 
@@ -529,7 +529,7 @@ impl StudyView {
     }
 
     /// Why the person has no file or not the one that they chose.
-    fn trouble(&self, cx: &App) -> Option<SharedString> {
+    fn trouble(&self, cx: &App) -> Option<Said> {
         let language = language(cx);
         if self.has_no_dialog {
             return Some(file_texts::no_dialog(language).into());
@@ -539,7 +539,7 @@ impl StudyView {
             _ => None,
         };
         let fault = self.opening.fault().or(file);
-        fault.map(|fault| faults::fault(language, fault).in_sight())
+        fault.map(|fault| faults::fault(language, fault))
     }
 
     /// The line of what would leave: how many numbers at most, from the same answer as the tables.
@@ -768,7 +768,7 @@ impl StudyView {
         let numbers = self.numbers.as_ref();
         let unseen = numbers.map_or(0, |(numbers, _)| numbers.read(cx).unseen());
         (shows.main == Some(Action::Approve) && unseen > 0)
-            .then(|| words::unseen_parts(language, unseen).in_sight())
+            .then(|| words::unseen_parts(language, unseen).into())
     }
 
     /// The side panel: the state, the file in use and what the person can do now. In one column the frame makes the bar of it.
@@ -829,7 +829,7 @@ impl StudyView {
                 });
                 div()
                     .body()
-                    .child(problem(faults::fault(language, fault).in_sight(), cx))
+                    .child(problem(faults::fault(language, fault), cx))
                     .children(again)
             }
             _ => div()
@@ -850,7 +850,7 @@ fn buttons() -> Div {
         .gap_y(S)
 }
 
-fn problem_line(text: impl Into<SharedString>, cx: &App) -> Div {
+fn problem_line(text: impl Into<Said>, cx: &App) -> Div {
     div().mt(M).max_w(u(PROSE)).child(problem(text, cx))
 }
 
@@ -891,11 +891,11 @@ impl Render for StudyView {
         let stale = self
             .stale
             .as_ref()
-            .map(|fault| problem_line(faults::fault(language, fault).in_sight(), cx));
+            .map(|fault| problem_line(faults::fault(language, fault), cx));
         let fault = self
             .deciding
             .fault()
-            .map(|fault| problem_line(faults::fault(language, fault).in_sight(), cx));
+            .map(|fault| problem_line(faults::fault(language, fault), cx));
         let result = self.result.clone().map(|result| {
             part("result", shows.sentence.clone(), cx)
                 .body()

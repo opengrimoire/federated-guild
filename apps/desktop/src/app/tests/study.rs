@@ -213,9 +213,11 @@ fn everything_about_what_leaves_and_who_sees_it_has_a_line_without_a_press(
     // What leaves has its line in sight, and the whole text is one press away.
     let line = inside(&tree, LEAVES);
     assert!(line.contains("At most") && line.contains("protected first"));
-    assert!(!line.contains(&*words::most(en).in_sight()), "{line}");
+    let most = words::most(en);
+    let whole: Vec<&str> = most.lines().collect();
+    assert!(!whole.iter().any(|part| line.contains(part)), "{line}");
     let leaves = unfold(LEAVES, cx);
-    for sentence in [&*words::most(en).in_sight(), words::squares_note(en)] {
+    for sentence in whole.into_iter().chain([words::squares_note(en)]) {
         assert!(leaves.contains(sentence), "{sentence}: {leaves}");
     }
 }
@@ -353,7 +355,7 @@ fn a_page_that_is_not_current_cannot_approve(cx: &mut TestAppContext) {
     answer(APPROVE, cx);
     assert_eq!(situation(&shell, cx), Situation::Proposed);
     let said = spoken(cx);
-    let sentence = faults::fault(Language::En, &Fault::Changed).in_sight();
+    let sentence = faults::fault(Language::En, &Fault::Changed).lines();
     assert!(said.contains(&*sentence), "{said}");
     // The page shows the numbers of now, and the person can approve these.
     answer(APPROVE, cx);
@@ -538,7 +540,7 @@ fn the_other_parts_come_with_a_press_and_none_is_forgotten(cx: &mut TestAppConte
     let (count, new) = parts(cx);
     assert_eq!(count, 16);
     assert_ne!(first, new);
-    assert!(!spoken(cx).contains("more parts have data of yours"));
+    assert!(!spoken(cx).contains("with data of yours"));
     assert!(!has_button("Show more parts", cx));
 }
 
@@ -566,7 +568,7 @@ fn another_file_takes_the_problem_of_the_last_decision_away(cx: &mut TestAppCont
     let (_, cx) = wide_page(&folder, cx);
     cx.update(|_, cx| cx.global::<Work>().refuse(Fault::Unreachable));
     answer(APPROVE, cx);
-    let problem = faults::fault(Language::En, &Fault::Unreachable).in_sight();
+    let problem = faults::fault(Language::En, &Fault::Unreachable).lines();
     assert!(spoken(cx).contains(&*problem));
     unfold(words::stays(Language::En), cx);
     go_to(file_texts::other(Language::En), cx);

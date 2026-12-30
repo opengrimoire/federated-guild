@@ -144,7 +144,8 @@ impl StudiesPage {
         let time = periods(language, study.first_period, study.last_period);
         let (kind, state) = in_list(language, study, now);
         let fault = study.fault.as_ref();
-        let fault = fault.map(|fault| trouble(language, fault).in_sight().to_string());
+        // The page of the study has the cause.
+        let fault = fault.map(|fault| trouble(language, fault).lines().to_string());
         let quiet = [Some(time), group].into_iter().flatten();
         let quiet: Vec<String> = quiet.collect();
         let mut spoken = vec![study.title.clone()];

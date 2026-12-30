@@ -393,7 +393,7 @@ fn a_proposal_that_fails_says_so_in_the_bar(cx: &mut TestAppContext) {
     cx.update(|_, cx| cx.global::<Work>().refuse(Fault::Unreachable));
     answer(PROPOSE, cx);
     cx.run_until_parked();
-    let fault = faults::fault(Language::En, &Fault::Unreachable).in_sight();
+    let fault = faults::fault(Language::En, &Fault::Unreachable).lines();
     assert!(spoken(cx).contains(&*fault));
     assert!(line(cx) > empty, "not in the bar");
     assert!(matches!(view_of(&shell, cx), View::Propose { .. }));
@@ -427,6 +427,6 @@ fn a_person_who_does_not_administer_the_group_sees_why_there_is_no_form(cx: &mut
         shell.open(View::Propose { group, template }, cx);
     });
     cx.run_until_parked();
-    let why = crate::texts::faults::fault(Language::En, &Fault::NotAdministrator).in_sight();
+    let why = crate::texts::faults::fault(Language::En, &Fault::NotAdministrator).lines();
     assert!(spoken(cx).contains(&*why));
 }

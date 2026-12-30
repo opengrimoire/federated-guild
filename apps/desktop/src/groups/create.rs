@@ -119,7 +119,7 @@ impl Render for CreateForm {
             .child(
                 field(&self.server, groups::address(language))
                     .help("address-help", groups::address_note(language))
-                    .error(address.map(|text| text.in_sight())),
+                    .error(address),
             )
             .child(
                 field(&self.code, groups::code(language))
@@ -132,7 +132,7 @@ impl Render for CreateForm {
                     .items_start()
                     .gap(M)
                     .child(send)
-                    .children(other.map(|text| problem(text.in_sight(), cx))),
+                    .children(other.map(|text| problem(text, cx))),
             )
     }
 }

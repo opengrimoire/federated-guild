@@ -2,7 +2,7 @@
 
 use std::pin::Pin;
 
-use gpui::{Context, IntoElement, Render, SharedString, Task, Window, div, prelude::*};
+use gpui::{Context, IntoElement, Render, Task, Window, div, prelude::*};
 use guild_app::{Fault, ProposalId};
 use guild_study::RowUnit;
 
@@ -12,7 +12,8 @@ use crate::parts::doing::Doing;
 use crate::parts::problem::problem;
 use crate::parts::recent::Recent;
 use crate::parts::space::S;
-use crate::texts::{Language, common, faults, file, history, language, result as words, study};
+use crate::texts::faults::{self, Said};
+use crate::texts::{Language, common, file, history, language, result as words, study};
 use crate::work::{Chosen, NoDialog, Work, choose_place};
 
 /// Which table the file gets. The names of its columns are in the language of the app at the moment of the press.
@@ -118,12 +119,12 @@ impl SaveTable {
         cx.notify();
     }
 
-    fn trouble(&self, language: Language) -> Option<SharedString> {
+    fn trouble(&self, language: Language) -> Option<Said> {
         if self.has_no_dialog {
             return Some(file::no_dialog(language).into());
         }
         let fault = self.writing.fault()?;
-        Some(faults::fault(language, fault).in_sight())
+        Some(faults::fault(language, fault))
     }
 }
 

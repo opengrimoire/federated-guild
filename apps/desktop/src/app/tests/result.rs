@@ -278,7 +278,7 @@ fn a_result_that_does_not_open_can_be_asked_again(cx: &mut TestAppContext) {
     let core = usual();
     core.refuse(Fault::Busy);
     let cx = page_of(core, cx);
-    assert!(result(cx).contains(&*faults::fault(EN, &Fault::Busy).in_sight()));
+    assert!(result(cx).contains(&*faults::fault(EN, &Fault::Busy).lines()));
     answer(common::try_again(EN), cx);
     let said = result(cx);
     assert!(said.contains(FOOD) && !said.contains(common::try_again(EN)));
@@ -298,7 +298,7 @@ fn the_complete_result_goes_to_a_file(cx: &mut TestAppContext) {
     cx.run_until_parked();
     save(Some("/home/ana/secret folder/result.csv"), cx);
     let said = spoken(cx);
-    assert!(said.contains(&*faults::fault(EN, &Fault::FileAccess).in_sight()));
+    assert!(said.contains(&*faults::fault(EN, &Fault::FileAccess).lines()));
     assert!(!said.contains(common::saved(EN)));
     assert!(!said.contains(file::no_dialog(EN)));
 }

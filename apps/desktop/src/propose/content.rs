@@ -26,7 +26,7 @@ use crate::parts::segmented::Segmented;
 use crate::parts::select::Select;
 use crate::parts::space::{L, M, Space, XXL, stack};
 use crate::parts::style::LABEL;
-use crate::texts::propose;
+use crate::texts::{faults::Said, propose};
 use crate::theme::theme;
 
 /// Years before the newest period that a study can begin.
@@ -41,7 +41,7 @@ const UNITS: [PeriodUnit; 3] = [PeriodUnit::Month, PeriodUnit::Quarter, PeriodUn
 const COMBINES: [Combine; 2] = [Combine::Sum, Combine::Mean];
 
 /// A row for a text, with its label at the left.
-fn text(text: &Text, label: &'static str, error: &Option<SharedString>) -> TextField {
+fn text(text: &Text, label: &'static str, error: &Option<Said>) -> TextField {
     TextField::new(&text.field, label)
         .beside(LABEL)
         .error(error.clone())
@@ -358,7 +358,7 @@ impl Shown<'_> {
             stack(M)
                 .id("study-problems")
                 .role(Role::Group)
-                .aria_label(texts.join("\n"))
+                .aria_label(texts.iter().map(Said::lines).collect::<Vec<_>>().join("\n"))
                 .track_focus(focus)
                 .relative()
                 .child(place_of(focus))

@@ -157,8 +157,7 @@ fn a_real_copy_opens_only_with_its_key(cx: &mut TestAppContext) {
     let page = attempt(&copy, "a word");
     assert!(page.contains("This key does not open the copy"), "{page}");
     let page = attempt(&other, &key);
-    let not_a_copy =
-        crate::texts::faults::fault(guild_app::Language::En, &Fault::NotACopy).in_sight();
+    let not_a_copy = crate::texts::faults::fault(guild_app::Language::En, &Fault::NotACopy).lines();
     assert!(page.contains(&*not_a_copy), "{page}");
     attempt(&copy, &key);
     until(cx, |cx| {

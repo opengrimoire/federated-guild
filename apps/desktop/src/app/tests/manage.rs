@@ -264,7 +264,7 @@ fn a_problem_stays_in_the_question_until_the_person_closes_it(cx: &mut TestAppCo
     answer(words::stop(EN), cx);
     refuse(Fault::Unreachable, cx);
     answer(words::stop(EN), cx);
-    let problem = faults::fault(EN, &Fault::Unreachable).in_sight();
+    let problem = faults::fault(EN, &Fault::Unreachable).lines();
     assert!(says(&problem, cx));
     assert!(says(words::stop_title(EN), cx));
     assert_eq!(situation(RUNNING, &shell, cx), Situation::Running);
@@ -296,7 +296,7 @@ fn the_problem_of_a_question_that_went_away_stands_on_the_page(cx: &mut TestAppC
     answer(words::stop(EN), cx);
     set(RUNNING, cx, |line| line.can_stop = false);
     assert!(!says(words::stop_title(EN), cx));
-    assert!(says(&faults::fault(EN, &Fault::Unreachable).in_sight(), cx));
+    assert!(says(&faults::fault(EN, &Fault::Unreachable).lines(), cx));
 }
 
 /// Presses keys without a pause, so nothing that is on its way arrives between them.
@@ -325,7 +325,7 @@ fn a_question_stays_until_its_act_has_an_answer(cx: &mut TestAppContext) {
     at_once("enter escape", cx);
     cx.run_until_parked();
     assert!(says(words::stop_title(EN), cx));
-    assert!(says(&faults::fault(EN, &Fault::Unreachable).in_sight(), cx));
+    assert!(says(&faults::fault(EN, &Fault::Unreachable).lines(), cx));
     assert_eq!(situation(RUNNING, &shell, cx), Situation::Running);
 }
 
@@ -345,7 +345,7 @@ fn an_answer_that_comes_after_the_study_moved_on_closes_the_question(cx: &mut Te
     at_once("enter", cx);
     cx.run_until_parked();
     assert!(!says(words::stop_title(EN), cx));
-    assert!(says(&faults::fault(EN, &Fault::Unreachable).in_sight(), cx));
+    assert!(says(&faults::fault(EN, &Fault::Unreachable).lines(), cx));
 }
 
 #[gpui::test]

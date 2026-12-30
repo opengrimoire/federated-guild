@@ -100,7 +100,7 @@ fn a_line_says_that_its_server_does_not_answer(cx: &mut TestAppContext) {
         let study = study.find(|study| study.title == name).unwrap();
         study.fault = Some(Fault::Unreachable);
     });
-    let trouble = crate::texts::faults::trouble(Language::En, &Fault::Unreachable).in_sight();
+    let trouble = crate::texts::faults::trouble(Language::En, &Fault::Unreachable).lines();
     assert!(line(name, cx).ends_with(&*trouble));
 }
 

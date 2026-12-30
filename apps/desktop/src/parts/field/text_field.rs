@@ -11,6 +11,7 @@ use super::Field;
 use crate::parts::detail::Detail;
 use crate::parts::labelled::Around;
 use crate::parts::space::{S, line};
+use crate::texts::faults::Said;
 
 /// What the page says about the text of a field.
 #[derive(Clone, Default)]
@@ -109,7 +110,7 @@ impl TextField {
     }
 
     /// What is wrong with the text.
-    pub fn error(mut self, error: Option<SharedString>) -> Self {
+    pub fn error(mut self, error: Option<Said>) -> Self {
         self.around.error = error;
         self
     }

@@ -18,9 +18,11 @@ use crate::parts::focus::{own_focus, place_of};
 use crate::parts::frame::usual_width;
 use crate::parts::heading::{question, small, title};
 use crate::parts::news::news;
+use crate::parts::problem::cause;
 use crate::parts::scroll::{Scroll, stop_scrolling};
 use crate::parts::space::{L, M, S, Space, XL, XS, XXL, line, stack};
 use crate::parts::style::{MAIN_COLUMN, PROSE, SIDE_PANEL, TextStyles};
+use crate::texts::faults::Said;
 use crate::texts::{common, language};
 use crate::theme::{theme, u};
 
@@ -122,7 +124,7 @@ pub fn above_with(lines: impl Fn(&App) -> Vec<AnyElement> + 'static, cx: &mut Ap
 #[derive(Default)]
 pub struct Actions {
     marker: Option<AnyElement>,
-    line: Option<SharedString>,
+    line: Option<Said>,
     main: Option<AnyElement>,
     quiet: Vec<AnyElement>,
     reason: Option<SharedString>,
@@ -178,8 +180,8 @@ impl Actions {
         self
     }
 
-    /// One line that says what happens or what is missing. A screen reader says its changes.
-    pub fn line(mut self, text: impl Into<SharedString>) -> Self {
+    /// One line that says what happens or what is missing. A screen reader says its changes. A fault also has the mark that opens its cause.
+    pub fn line(mut self, text: impl Into<Said>) -> Self {
         self.line = Some(text.into());
         self
     }
@@ -225,10 +227,19 @@ impl Actions {
     }
 
     /// The marker and the line, side by side. The line is there without a text too, because a screen reader only says changes of what it knows.
-    fn text(marker: Option<AnyElement>, text: Option<SharedString>, press: Option<Press>) -> Div {
+    fn text(marker: Option<AnyElement>, said: Option<Said>, press: Option<Press>) -> Div {
+        let mark = said.as_ref().and_then(cause);
+        let text = said.map(|said| said.lines());
         let text = match (press, text) {
             (Some(press), Some(text)) => div().flex().child(Pressed { text, press }),
-            (_, text) => div().child(news("page-line", text).debug_selector(|| "page-line".into())),
+            (_, text) => line(XS)
+                .items_start()
+                .child(
+                    news("page-line", text)
+                        .min_w_0()
+                        .debug_selector(|| "page-line".into()),
+                )
+                .children(mark),
         };
         // A line with less room than this goes under the marker.
         let text = text.flex_1().min_w(u(LINE));

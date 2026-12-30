@@ -90,7 +90,7 @@ pub(super) fn written(folder: &Folder, name: &str, content: &[u8]) -> PathBuf {
 
 fn sentence(reason: ReadError) -> String {
     faults::fault(Language::En, &Fault::File { reason })
-        .in_sight()
+        .lines()
         .to_string()
 }
 
@@ -232,7 +232,7 @@ fn each_file_that_the_app_cannot_read_has_its_sentence(cx: &mut TestAppContext) 
     choose(Some(large), cx);
     assert!(spoken(cx).contains(&sentence(ReadError::TooLarge)));
     choose(Some(folder.join("gone.csv")), cx);
-    let gone = faults::fault(Language::En, &Fault::FileAccess).in_sight();
+    let gone = faults::fault(Language::En, &Fault::FileAccess).lines();
     assert!(spoken(cx).contains(&*gone));
     // A file that the app reads takes the sentence away, and a wrong file after it leaves it open.
     choose(Some(written(&folder, "sales.csv", OLD)), cx);

@@ -73,6 +73,18 @@ fn is_sentence(text: &str) -> bool {
     })
 }
 
+/// Whether what happened, what to do and the cause are sentences, and no two of them say the same.
+fn has_its_parts(said: &faults::Said) -> bool {
+    let to_do = said.to_do.as_deref();
+    let cause = said.cause.as_ref().map(Detail::words);
+    let parts: Vec<&str> = [Some(&*said.happened), to_do, cause]
+        .into_iter()
+        .flatten()
+        .collect();
+    let is_new = |(index, part): (usize, &&str)| !parts[..index].contains(part);
+    parts.iter().all(|part| is_sentence(part)) && parts.iter().enumerate().all(is_new)
+}
+
 #[test]
 fn the_first_known_language_of_the_system_wins() {
     let system = |locales: &[&str]| first_known(locales.iter().map(|&locale| locale.to_owned()));
@@ -123,12 +135,9 @@ fn every_fault_has_a_sentence_in_both_languages() {
     ];
     for fault in files.chain(stops).chain(others) {
         for language in [En, Es] {
+            assert!(has_its_parts(&faults::fault(language, &fault)), "{fault:?}");
             assert!(
-                is_sentence(&faults::fault(language, &fault).in_sight()),
-                "{fault:?}"
-            );
-            assert!(
-                is_sentence(&faults::trouble(language, &fault).in_sight()),
+                has_its_parts(&faults::trouble(language, &fault)),
                 "{fault:?}"
             );
         }
@@ -136,22 +145,14 @@ fn every_fault_has_a_sentence_in_both_languages() {
     let quote = Fault::File {
         reason: ReadError::OpenQuote { line: 1200 },
     };
-    assert!(faults::fault(Es, &quote).in_sight().contains("línea 1,200"));
+    assert!(faults::fault(Es, &quote).lines().contains("línea 1,200"));
 }
 
 #[test]
 fn a_name_that_is_too_long_shows_the_limit_of_the_core() {
     let limit = guild_protocol::limits::NAME.to_string();
-    assert!(
-        faults::fault(En, &Fault::BadName)
-            .in_sight()
-            .contains(&limit)
-    );
-    assert!(
-        faults::fault(Es, &Fault::BadName)
-            .in_sight()
-            .contains(&limit)
-    );
+    assert!(faults::fault(En, &Fault::BadName).lines().contains(&limit));
+    assert!(faults::fault(Es, &Fault::BadName).lines().contains(&limit));
 }
 
 #[test]
@@ -160,14 +161,10 @@ fn a_problem_that_ends_alone_asks_for_nothing() {
         assert!(faults::is_passing(&passing));
         assert!(
             faults::trouble(En, &passing)
-                .in_sight()
+                .lines()
                 .ends_with("The app keeps trying.")
         );
-        assert!(
-            !faults::fault(En, &passing)
-                .in_sight()
-                .contains("keeps trying")
-        );
+        assert!(!faults::fault(En, &passing).lines().contains("keeps trying"));
     }
     assert!(!faults::is_passing(&Fault::Untrusted));
 }
@@ -399,12 +396,12 @@ fn every_problem_of_a_draft_has_a_sentence() {
         .into_iter()
         .chain(STOPS.map(|reason| Flaw::Unsafe { reason }))
     {
-        assert!(is_sentence(&propose::flaw(En, flaw)), "{flaw:?}");
-        assert!(is_sentence(&propose::flaw(Es, flaw)), "{flaw:?}");
+        assert!(has_its_parts(&propose::flaw(En, flaw)), "{flaw:?}");
+        assert!(has_its_parts(&propose::flaw(Es, flaw)), "{flaw:?}");
     }
     let range = Flaw::Range { min: 1, max: 1000 };
     assert_eq!(
-        &*propose::flaw(Es, range),
+        &*propose::flaw(Es, range).lines(),
         "Escribe un número de 1 a 1,000."
     );
     assert_eq!(

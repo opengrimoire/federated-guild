@@ -3,8 +3,8 @@
 use guild_app::{Flaw, Template};
 use guild_study::{Combine, PeriodUnit, RowUnit};
 
-use super::faults::{future, stop, too_recent};
-use super::{Detail, Language, texts};
+use super::faults::{Said, future, not_safe, too_recent};
+use super::{Language, texts};
 use crate::format::count;
 use crate::propose::Step;
 
@@ -222,20 +222,19 @@ pub fn each(language: Language, unit: PeriodUnit, parts: usize) -> String {
 }
 
 /// Says a problem of a draft.
-pub fn flaw(language: Language, flaw: Flaw) -> Detail {
-    let text: Detail = match flaw {
+pub fn flaw(language: Language, flaw: Flaw) -> Said {
+    match flaw {
         Flaw::Text => bad_text(language).into(),
         Flaw::Duplicate => duplicate(language).into(),
         Flaw::Count { .. } | Flaw::TooLarge => too_large(language).into(),
         Flaw::Order => wrong_order(language).into(),
         Flaw::Bounds => wrong_bounds(language).into(),
-        Flaw::Range { min, max } => return outside(language, count(min), count(max)).into(),
+        Flaw::Range { min, max } => outside(language, count(min), count(max)).into(),
         Flaw::Future => future(language).into(),
         Flaw::TooRecent => too_recent(language),
-        Flaw::Unsafe { reason } => stop(language, reason),
+        Flaw::Unsafe { reason } => not_safe(language, reason),
         Flaw::Other => unfit(language).into(),
-    };
-    text
+    }
 }
 
 /// The texts of a template in the form. Another number starts empty.

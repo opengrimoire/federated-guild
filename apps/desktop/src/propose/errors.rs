@@ -1,18 +1,17 @@
 //! Each problem of a draft, beside the field where the person can solve it.
 
-use gpui::SharedString;
 use guild_app::{DraftCheck, DraftProblem, Flaw, Language, Spot};
 use guild_study::{is_visible_text, limits};
 
 use super::form::{Measure, Written, count_of, levels, whole_number};
 use super::steps::{Step, Way};
 use crate::format::count;
-use crate::texts::propose;
+use crate::texts::{faults::Said, propose};
 
 /// Letters of a wrong name that a sentence shows.
 const SHOWN: usize = 40;
 
-type Sentence = Option<SharedString>;
+type Sentence = Option<Said>;
 
 /// What the fields of one number say.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -43,7 +42,7 @@ pub struct Errors {
     pub measures: Vec<MeasureErrors>,
     pub segments: Vec<SegmentErrors>,
     /// Problems of the study as a whole.
-    pub study: Vec<SharedString>,
+    pub study: Vec<Said>,
 }
 
 impl Errors {
@@ -111,7 +110,7 @@ impl Problems<'_> {
 
     fn flaw(&self, spot: Spot) -> Sentence {
         let flaw = self.at(spot).next()?;
-        Some(propose::flaw(self.language, flaw).in_sight())
+        Some(propose::flaw(self.language, flaw))
     }
 
     /// A field for a count says first that its text is no number.
@@ -137,7 +136,7 @@ impl Problems<'_> {
         };
         let sentence = |flaw: Flaw| {
             let is_there = flaws.contains(&flaw);
-            is_there.then(|| propose::flaw(self.language, flaw).in_sight())
+            is_there.then(|| propose::flaw(self.language, flaw))
         };
         MeasureErrors {
             label: text(&written.label, limits::LABEL).or_else(|| sentence(Flaw::Duplicate)),
@@ -186,7 +185,7 @@ impl Problems<'_> {
         self.text(Step::Parts, label, limits::LABEL).or_else(|| {
             let mut flaws = self.at(Spot::Segment { segment });
             let flaw = flaws.find(|flaw| matches!(flaw, Flaw::Duplicate))?;
-            Some(propose::flaw(self.language, flaw).in_sight())
+            Some(propose::flaw(self.language, flaw))
         })
     }
 }
@@ -230,7 +229,7 @@ pub fn errors(
             .collect(),
         study: (problems.at(Spot::Study))
             .filter(|flaw| !(has_bad_options && matches!(flaw, Flaw::Count { .. })))
-            .map(|flaw| propose::flaw(language, flaw).in_sight())
+            .map(|flaw| propose::flaw(language, flaw))
             .collect(),
     }
 }
@@ -259,8 +258,9 @@ mod tests {
         on(&way, written, members)
     }
 
-    fn text(sentence: &Sentence) -> &str {
-        sentence.as_deref().unwrap_or_default()
+    fn text(sentence: &Sentence) -> String {
+        let lines = sentence.as_ref().map(Said::lines);
+        lines.unwrap_or_default().to_string()
     }
 
     #[test]
@@ -387,7 +387,7 @@ mod tests {
         form.segments[0].lines.clear();
         let errors = tried(&form, 20);
         assert!(errors.segments[0].levels.is_some());
-        assert_eq!(errors.study, Vec::<SharedString>::new());
+        assert_eq!(errors.study, Vec::new());
     }
 
     #[test]
@@ -402,6 +402,7 @@ mod tests {
         form.time.last = "2025-11".parse().unwrap();
         let errors = tried(&form, 20);
         let expected = propose::flaw(ENGLISH, Flaw::TooRecent);
-        assert_eq!(text(&errors.periods), expected.words());
+        assert!(expected.cause.is_some());
+        assert_eq!(errors.periods, Some(expected));
     }
 }

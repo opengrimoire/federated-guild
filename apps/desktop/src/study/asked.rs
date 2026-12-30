@@ -4,6 +4,7 @@ use gpui::{App, Div, SharedString, Text, div, prelude::*};
 use guild_study::{Field, RowUnit, Study};
 
 use crate::format::{count, list, period};
+use crate::parts::detail::paragraphs;
 use crate::parts::facts::fact;
 use crate::parts::said::said;
 use crate::parts::space::{S, stack};
@@ -86,7 +87,7 @@ pub fn asked(study: &Study, cx: &App) -> Div {
         ))
         .child(line(
             "hidden",
-            fact(words::hidden(language), said(hidden.in_sight()), colors),
+            fact(words::hidden(language), paragraphs(&hidden), colors),
         ))
 }
 

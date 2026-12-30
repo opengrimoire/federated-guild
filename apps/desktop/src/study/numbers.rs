@@ -1,21 +1,22 @@
 //! The own numbers of a study, exactly as they leave this computer, with one table for each part.
 
 use gpui::{
-    App, Context, EventEmitter, FocusHandle, IntoElement, Render, Role, SharedString, Window, div,
-    prelude::*,
+    App, Context, Div, EventEmitter, FocusHandle, IntoElement, Render, Role, SharedString, Window,
+    div, prelude::*,
 };
 use guild_app::{Fault, NumbersLine, NumbersPage, NumbersPart, ProposalId, SumView, ValuesView};
 use guild_study::Study;
 
 use crate::format::{average_decimals, count, number, period};
 use crate::parts::button::{Button, Look};
+use crate::parts::detail::paragraphs;
 use crate::parts::doing::Doing;
 use crate::parts::late::Late;
 use crate::parts::page::Layout;
 use crate::parts::problem::problem;
 use crate::parts::row::{BETWEEN, Row, in_line};
 use crate::parts::said::said;
-use crate::parts::space::{L, M, S, XL};
+use crate::parts::space::{L, M, S, XL, XS, stack};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::parts::table::{Cell, Table};
 use crate::texts::{Language, common, faults, history, language, study as words};
@@ -186,17 +187,22 @@ impl Numbers {
     }
 
     /// What the page says after the tables, when a part has nothing.
-    fn rest(&self, language: Language) -> Option<SharedString> {
-        let page = self.pages.first()?;
+    fn rest(&self, language: Language) -> Vec<SharedString> {
+        let Some(page) = self.pages.first() else {
+            return Vec::new();
+        };
         if page.with_data == 0 {
-            let none = match self.source {
-                Source::File(_) => words::no_parts(language).in_sight(),
-                Source::Record => history::no_parts(language).into(),
+            return match self.source {
+                Source::File(_) => vec![
+                    words::no_parts(language).into(),
+                    words::no_numbers(language).into(),
+                ],
+                Source::Record => vec![history::no_parts(language).into()],
             };
-            return Some(none);
         }
         let others = page.total.saturating_sub(page.with_data);
-        (others > 0).then(|| words::other_parts(language, others).into())
+        let others = (others > 0).then(|| words::other_parts(language, others).into());
+        others.into_iter().collect()
     }
 }
 
@@ -363,23 +369,20 @@ impl Render for Numbers {
         });
         let fault = fault.map(|fault| {
             let text = faults::fault(language, fault);
-            div().mt(M).child(problem(text.in_sight(), cx))
+            div().mt(M).child(problem(text, cx))
         });
         let waits = (!self.is_here() && self.asking.is_running())
             .then(|| Late::new("numbers-loading", common::loading(language)).in_line());
-        let note = |text: SharedString, cx: &App| {
-            div()
-                .mt(L)
-                .max_w(u(PROSE))
-                .text_color(theme(cx).text_2)
-                .child(said(text))
-        };
-        let rest = self.rest(language).map(|text| note(text, cx));
+        let note = |text: Div, cx: &App| text.mt(L).max_w(u(PROSE)).text_color(theme(cx).text_2);
+        let rest = self.rest(language);
+        let rest =
+            (!rest.is_empty()).then(|| note(stack(XS).children(rest.into_iter().map(said)), cx));
         // The whole text about what leaves is for numbers that did not leave yet.
         let most = self
             .revision()
-            .map(|_| note(words::most(language).in_sight(), cx));
-        let squares = has_squares.then(|| note(words::squares_note(language).into(), cx));
+            .map(|_| note(paragraphs(&words::most(language)), cx));
+        let squares =
+            has_squares.then(|| note(div().child(said(words::squares_note(language))), cx));
         div()
             .body()
             .children(waits)

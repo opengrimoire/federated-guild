@@ -656,7 +656,7 @@ impl Render for ResultView {
         });
         let fault = fault.map(|fault| {
             let text = faults::fault(language, fault);
-            div().mt(M).child(problem(text.in_sight(), cx))
+            div().mt(M).child(problem(text, cx))
         });
         let waits = (!is_here && self.asking.is_running())
             .then(|| Late::new("result-loading", common::loading(language)).in_line());

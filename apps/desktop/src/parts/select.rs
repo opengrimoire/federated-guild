@@ -16,6 +16,7 @@ use crate::parts::labelled::Around;
 use crate::parts::list::{self, Line, Lines, List};
 use crate::parts::options::Choice;
 use crate::parts::style::{CONTROL, SMALL_CONTROL, TextStyles};
+use crate::texts::faults::Said;
 use crate::theme::{theme, u};
 
 /// Width of a small one, which stands at the end of a row of the settings.
@@ -87,7 +88,7 @@ impl<T: Clone + PartialEq + 'static> Select<T> {
     }
 
     /// What is wrong with the value.
-    pub fn error(mut self, error: Option<SharedString>) -> Self {
+    pub fn error(mut self, error: Option<Said>) -> Self {
         self.around.error = error;
         self
     }

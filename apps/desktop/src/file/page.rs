@@ -5,7 +5,7 @@ use std::mem;
 
 use gpui::{
     Context, Div, EventEmitter, ExternalPaths, FocusHandle, FontWeight, IntoElement, ParentElement,
-    Render, Role, SharedString, Stateful, Styled, Task, Window, div, prelude::*,
+    Render, Role, Stateful, Styled, Task, Window, div, prelude::*,
 };
 use guild_app::{Answer, Fault, FileView, ProposalId, StudyPage};
 
@@ -31,7 +31,8 @@ use crate::parts::said::said;
 use crate::parts::space::{L, M, S, XL, line, stack};
 use crate::parts::steps::Steps;
 use crate::parts::style::TextStyles;
-use crate::texts::{common, faults, file, language};
+use crate::texts::faults::{self, Said};
+use crate::texts::{common, file, language};
 use crate::theme::theme;
 use crate::work::{Chosen, Loaded, NoDialog, Work, choose_file};
 
@@ -455,7 +456,7 @@ impl FilePage {
     }
 
     /// The sentence about what went wrong, if something did.
-    fn trouble(&self, cx: &Context<Self>) -> Option<SharedString> {
+    fn trouble(&self, cx: &Context<Self>) -> Option<Said> {
         let language = language(cx);
         if self.has_no_dialog {
             return Some(file::no_dialog(language).into());
@@ -468,7 +469,7 @@ impl FilePage {
             _ => None,
         };
         let fault = self.opening.fault().or(self.fault.as_ref()).or(fault);
-        fault.map(|fault| faults::fault(language, fault).in_sight())
+        fault.map(|fault| faults::fault(language, fault))
     }
 }
 

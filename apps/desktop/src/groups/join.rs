@@ -183,7 +183,7 @@ impl Render for JoinForm {
             Reading::Failed(fault) => Some(fault),
             _ => None,
         };
-        let error = fault.map(|fault| faults::fault(language, fault).in_sight());
+        let error = fault.map(|fault| faults::fault(language, fault));
         // The text is right, so the person needs another way to ask again.
         let again = fault.filter(|fault| faults::is_passing(fault)).map(|_| {
             div().flex().child(
@@ -201,7 +201,7 @@ impl Render for JoinForm {
         let waits = matches!(self.reading, Reading::Waiting { .. });
         let late = waits.then(|| Late::new("reading", common::loading(language)).in_line());
         let failed = self.joining.fault();
-        let failed = failed.map(|fault| problem(faults::fault(language, fault).in_sight(), cx));
+        let failed = failed.map(|fault| problem(faults::fault(language, fault), cx));
         div()
             .body()
             .flex()

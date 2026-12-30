@@ -17,7 +17,7 @@ const EXAMPLE: &str = "https://guild.example";
 pub struct Said {
     /// What happened, in one line.
     pub happened: SharedString,
-    /// What the person can do, or what the app does, in one line.
+    /// What the person can do, what the app does, or the reason of a stop, in one line.
     pub to_do: Option<SharedString>,
     /// Why it happened, for the people who want to know.
     pub cause: Option<Detail>,
@@ -53,12 +53,49 @@ impl Said {
         }
     }
 
-    /// Everything as one text, for a page that shows a fault in one piece.
-    pub fn in_sight(&self) -> SharedString {
-        match &self.cause {
-            Some(cause) => format!("{} {}", self.lines(), cause.clone().in_sight()).into(),
-            None => self.lines(),
+    /// Adds why the app stops here: the reason in one line, and the whole one as the cause.
+    fn stopped(self, language: Language, reason: Stop) -> Self {
+        Self {
+            cause: more(language, reason),
+            ..self.so(stop_line(language, reason))
         }
+    }
+}
+
+/// The whole reason of a stop, when it says more than its line.
+fn more(language: Language, reason: Stop) -> Option<Detail> {
+    let whole = stop(language, reason);
+    (whole != Detail::new(stop_line(language, reason))).then_some(whole)
+}
+
+impl From<&'static str> for Said {
+    fn from(line: &'static str) -> Self {
+        Self::only(line)
+    }
+}
+
+impl From<String> for Said {
+    fn from(line: String) -> Self {
+        Self::only(line)
+    }
+}
+
+impl From<SharedString> for Said {
+    fn from(line: SharedString) -> Self {
+        Self::only(line)
+    }
+}
+
+/// Says that commercial numbers are too recent, and why that matters.
+pub fn too_recent(language: Language) -> Said {
+    Said::only(old_enough(language)).because(old_enough_why(language))
+}
+
+/// Says why a study is not safe beside the earlier ones.
+pub fn not_safe(language: Language, reason: Stop) -> Said {
+    Said {
+        cause: more(language, reason),
+        ..Said::only(stop_line(language, reason))
     }
 }
 
@@ -105,9 +142,6 @@ texts! {
             "The numbers of the group contradict each other, so your computer did not continue.",
             "Los números del grupo se contradicen, así que tu computadora no continuó.";
     }
-    too_recent: detail
-        "Prices, sales and costs need to be at least 3 months old, because recent numbers between competitors can break the law.",
-        "Los precios, ventas y costos deben tener al menos 3 meses, porque los números recientes entre competidores pueden violar la ley.";
     future: line
         "The study has a period that has not ended.",
         "El estudio tiene un periodo que no ha terminado.";
@@ -392,12 +426,12 @@ pub fn fault(language: Language, fault: &Fault) -> Said {
         Fault::DamagedInvitation => Said::only(damaged_invitation(l)).so(damaged_invitation_do(l)),
         Fault::BadAddress => Said::only(bad_address(l)).so(bad_address_do(l, EXAMPLE)),
         Fault::BadName => Said::only(bad_name(l)).so(bad_name_do(l, count(limits::NAME))),
-        Fault::TooRecent => Said::only(old_enough(l)).because(old_enough_why(l)),
+        Fault::TooRecent => too_recent(l),
         Fault::Future => Said::only(future(l)),
         Fault::UnfitStudy => Said::only(unfit_study(l)),
         Fault::UnfitData => Said::only(unfit_data(l)),
-        Fault::ChangedSources { reason } => Said::only(changed_sources(l)).because(stop(l, *reason)),
-        Fault::UnsafeGroup { reason } => Said::only(unsafe_group(l)).because(stop(l, *reason)),
+        Fault::ChangedSources { reason } => Said::only(changed_sources(l)).stopped(l, *reason),
+        Fault::UnsafeGroup { reason } => Said::only(unsafe_group(l)).stopped(l, *reason),
         Fault::Unknown => Said::only(unknown(l)),
         Fault::NotAdministrator => Said::only(not_administrator(l)),
         Fault::FullGroup => Said::only(full_group(l)),
