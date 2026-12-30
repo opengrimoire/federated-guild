@@ -13,6 +13,7 @@ use super::columns::Columns;
 use super::date::Parts;
 use super::findings::{Found, Place, is_open};
 use super::joins::{Lists, Of};
+use super::lines::lines;
 use super::number::FactorField;
 use super::reading::{reading, summary};
 use super::rows::rows;
@@ -24,7 +25,7 @@ use crate::parts::doing::Doing;
 use crate::parts::focus::reveal;
 use crate::parts::fold::Fold;
 use crate::parts::late::Late;
-use crate::parts::page::{Actions, Page};
+use crate::parts::page::{Actions, Layout, Page, Side};
 use crate::parts::problem::problem;
 use crate::parts::said::said;
 use crate::parts::space::{L, M, S, XL, line, stack};
@@ -87,6 +88,8 @@ pub struct FilePage {
     seeks: bool,
     /// Whether the person opened or closed how the app reads the file. Without a press, it is open when the app has a question about the reading.
     reads: Option<bool>,
+    /// Whether the person opened or closed the first lines of the file, on a page without a side panel.
+    lines: Option<bool>,
 }
 
 impl Choice {
@@ -126,6 +129,7 @@ impl FilePage {
             way: Way::default(),
             seeks: false,
             reads: None,
+            lines: None,
         };
         page.load(window, cx);
         page.ask(window, cx);
@@ -274,6 +278,7 @@ impl FilePage {
                 page.opened += 1;
                 page.way.forget();
                 page.reads = None;
+                page.lines = None;
                 page.take(file, window, cx);
             },
             window,
@@ -652,8 +657,48 @@ impl Render for FilePage {
             }
         };
         let bar = file.map(|file| self.bar(file, cx));
-        let main = stack(XL).body().child(steps).children(trouble).child(step);
+        // The part with the focus says which columns of the file stand out.
+        let mut part = self.places.iter();
+        let part = part.find(|(_, focus)| focus.contains_focused(window, cx));
+        let part = part.map(|(part, _)| part);
+        let has_panel = Layout::in_window(window).has_side_panel();
+        // In the step of the file, the lines come after the name of the file and the choices that change them.
+        let is_last = now == Step::File;
+        let (panel, fold) = match file {
+            Some(file) if has_panel => {
+                let lines = lines(file, file::preview(language), part, cx);
+                (Some(Side::new().child(lines)), None)
+            }
+            Some(file) => {
+                // The choices about the reading change these lines, so the lines are open beside them.
+                let asks = now == Step::File && self.shows_reading();
+                let is_open = self.lines.unwrap_or(asks);
+                let fold =
+                    Fold::new("lines-fold", file::preview(language))
+                        .detail(is_open.then(|| {
+                            lines(file, file::preview(language), part, cx).below_its_name()
+                        }))
+                        .on_press(cx.listener(move |page, _, _, cx| {
+                            page.lines = Some(!is_open);
+                            cx.notify();
+                        }));
+                (None, Some(fold))
+            }
+            None => (None, None),
+        };
+        let (before, after) = if is_last { (None, fold) } else { (fold, None) };
+        let main = stack(XL)
+            .body()
+            .child(steps)
+            .children(trouble)
+            .children(before)
+            .child(step)
+            .children(after);
         let page = frame(main);
+        let page = match panel {
+            Some(panel) => page.side(panel),
+            None => page,
+        };
         match bar {
             Some(bar) => page.bar(bar),
             None => page,

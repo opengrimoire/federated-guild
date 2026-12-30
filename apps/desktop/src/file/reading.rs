@@ -1,4 +1,4 @@
-//! How the app reads the file: its letters, what separates its columns, its sheet, the line with the names, and its first lines.
+//! How the app reads the file: its letters, what separates its columns, its sheet, and the line with the names.
 
 use gpui::{App, Div, Entity, IntoElement, ParentElement, SharedString, Styled, div};
 use guild_app::{Answer, FileView};
@@ -8,8 +8,7 @@ use super::FilePage;
 use crate::format::count;
 use crate::parts::options::Choice;
 use crate::parts::select::Select;
-use crate::parts::space::{L, XL};
-use crate::parts::table::{Cell, Table};
+use crate::parts::space::L;
 use crate::texts::{file, language};
 use crate::theme::u;
 
@@ -31,7 +30,7 @@ const DELIMITERS: [Delimiter; 4] = [
 /// Usual width of a choice, and its largest width.
 const CHOICE: (f32, f32) = (240.0, 288.0);
 
-/// The choices about the reading, and the first lines of the file below them.
+/// The choices about the reading.
 pub fn reading(file: &FileView, page: &Entity<FilePage>, cx: &App) -> Div {
     let language = language(cx);
     let choice = |control: gpui::AnyElement| {
@@ -103,17 +102,10 @@ pub fn reading(file: &FileView, page: &Entity<FilePage>, cx: &App) -> Div {
     }));
     div()
         .flex()
-        .flex_col()
-        .gap(XL)
-        .child(
-            div()
-                .flex()
-                .flex_wrap()
-                .gap(L)
-                .children(format)
-                .child(choice(header.into_any_element())),
-        )
-        .child(preview(file, cx))
+        .flex_wrap()
+        .gap(L)
+        .children(format)
+        .child(choice(header.into_any_element()))
 }
 
 /// How the app reads the file now, in a few words: what separates its columns or its sheet, and where the names are.
@@ -166,30 +158,4 @@ fn headers(file: &FileView, cx: &App) -> Vec<Choice<Header>> {
     });
     let none = Choice::new(Header::None, file::no_header(language));
     lines.chain([none]).collect()
-}
-
-/// The first lines of the file as they are, with the line of the names in strong letters.
-fn preview(file: &FileView, cx: &App) -> Table {
-    let language = language(cx);
-    let longest = file.lines.iter().map(|line| line.cells.len()).max();
-    let columns = file.columns.len().max(longest.unwrap_or_default());
-    let numbers = (1..=columns).map(|number| file::unnamed(language, count(number)).into());
-    let heads: Vec<SharedString> = [file::line(language).into()]
-        .into_iter()
-        .chain(numbers)
-        .collect();
-    let rows = file.lines.iter().map(|line| {
-        let cells = line.cells.iter().map(|cell| Cell::new(cell.clone()));
-        [Cell::new(count(line.line))]
-            .into_iter()
-            .chain(cells)
-            .collect()
-    });
-    let strong = match file.header {
-        Header::Line { line } => file.lines.iter().position(|shown| shown.line == line),
-        Header::None => None,
-    };
-    Table::new("preview", file::preview(language), heads, rows.collect())
-        .texts()
-        .strong(strong)
 }

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use gpui::{ExternalPaths, FileDropEvent};
 use guild_app::{FileView, Language};
-use guild_data::{Delimiter, Encoding, Format, Header, OtherFormat, ReadError, limits};
+use guild_data::{DateSource, Delimiter, Encoding, Format, Header, OtherFormat, ReadError, limits};
 use guild_lab::files::workbook::compound;
 use guild_lab::files::zip::zip;
 
@@ -378,4 +378,74 @@ fn the_page_finds_the_file_again_after_the_person_comes_back(cx: &mut TestAppCon
     cx.run_until_parked();
     assert_eq!(file(&shell, cx).unwrap().name, SALES);
     assert!(spoken(cx).contains("Departamento"));
+}
+
+/// Whether the page shows the table of the first lines.
+fn has_lines(cx: &mut VisualTestContext) -> bool {
+    let tree: serde_json::Value = serde_json::from_str(&spoken(cx)).unwrap();
+    let nodes = tree["nodes"].as_object().unwrap();
+    let is_table = |node: &serde_json::Value| {
+        node["aria"]["role"] == "Table" && node["aria"]["label"] == "First lines of the file"
+    };
+    nodes.values().any(is_table)
+}
+
+/// The columns of the table of the first lines that stand out, counted as the table counts them.
+fn marked(file: &FileView, cx: &mut VisualTestContext) -> Vec<usize> {
+    let columns = 1..=file.columns.len();
+    columns
+        .filter(|column| cx.debug_bounds(format!("marked-{column}").leak()).is_some())
+        .collect()
+}
+
+#[gpui::test]
+fn the_first_lines_stand_beside_the_steps_and_show_the_column_of_the_row_with_the_focus(
+    cx: &mut TestAppContext,
+) {
+    let (shell, cx) = file_page(cx);
+    cx.simulate_resize(size(px(1280.0), px(800.0)));
+    choose(Some(PathBuf::from(SALES)), cx);
+    at_step(&shell, Step::Columns, cx);
+    let file = file(&shell, cx).unwrap();
+    assert!(cx.debug_bounds("page-side").is_some());
+    assert!(cx.debug_bounds("lines-fold").is_none());
+    assert!(spoken(cx).contains("First lines of the file"));
+    // No row has the focus, so no column stands out.
+    assert_eq!(marked(&file, cx), [] as [usize; 0]);
+
+    go_to("Date", cx);
+    let Some(DateSource::Column { column, .. }) = &file.mapping.date else {
+        panic!("the date of the invented file is one column");
+    };
+    let place = file.columns.iter().position(|view| view.column == *column);
+    // The first column of the table counts the lines.
+    assert_eq!(marked(&file, cx), [place.unwrap() + 1]);
+}
+
+#[gpui::test]
+fn a_small_window_has_the_first_lines_behind_a_row_in_each_step(cx: &mut TestAppContext) {
+    let (shell, cx) = file_page(cx);
+    cx.simulate_resize(size(px(800.0), px(700.0)));
+    choose(Some(PathBuf::from(SALES)), cx);
+    for step in Step::ALL {
+        at_step(&shell, step, cx);
+        assert!(cx.debug_bounds("page-side").is_none());
+        assert!(cx.debug_bounds("lines-fold").is_some(), "{step:?}");
+        assert!(!has_lines(cx), "{step:?}");
+    }
+    press("lines-fold", cx);
+    assert!(has_lines(cx));
+    press("lines-fold", cx);
+    assert!(!has_lines(cx));
+}
+
+#[gpui::test]
+fn a_small_window_shows_the_first_lines_with_the_choices_about_the_reading(
+    cx: &mut TestAppContext,
+) {
+    let (shell, cx) = file_page(cx);
+    cx.simulate_resize(size(px(800.0), px(700.0)));
+    choose(Some(PathBuf::from(SALES)), cx);
+    at_reading(&shell, cx);
+    assert!(has_lines(cx));
 }

@@ -94,6 +94,8 @@ struct State {
     /// The next frame has to show the cell.
     reveals: bool,
     scroll: ScrollHandle,
+    /// The columns that stood out when the table moved to show them.
+    marked: Vec<usize>,
 }
 
 impl State {
@@ -201,6 +203,8 @@ pub struct Table {
     rows: Vec<Vec<Cell>>,
     kind: Kind,
     strong: Option<usize>,
+    marked: Vec<usize>,
+    has_name: bool,
 }
 
 impl Table {
@@ -222,6 +226,8 @@ impl Table {
             rows,
             kind: Kind::Numbers,
             strong: None,
+            marked: Vec::new(),
+            has_name: true,
         }
     }
 
@@ -240,6 +246,18 @@ impl Table {
     /// One row stands out, such as the line with the names of the columns.
     pub fn strong(mut self, row: Option<usize>) -> Self {
         self.strong = row;
+        self
+    }
+
+    /// Some columns stand out, such as the ones that the row with the focus uses. The table moves sideways to show the first of them when they change.
+    pub fn marked(mut self, columns: Vec<usize>) -> Self {
+        self.marked = columns;
+        self
+    }
+
+    /// The name is not above the table, because a heading right above it says the same. A screen reader still says it.
+    pub fn below_its_name(mut self) -> Self {
+        self.has_name = false;
         self
     }
 
@@ -337,6 +355,24 @@ impl RenderOnce for Table {
                 state.scroll.clone(),
             )
         };
+        let first_marked = self.marked.first().filter(|column| **column < count);
+        if state.read(cx).marked != self.marked {
+            let place = first_marked.map(|column| columns.place(*column, count));
+            let marked = self.marked.clone();
+            state.update(cx, |state, cx| {
+                if state.scroll.bounds().size.width > px(0.0) {
+                    if let Some(place) = &place {
+                        state.show(place);
+                    }
+                    state.marked = marked;
+                } else if place.is_none() {
+                    state.marked = marked;
+                } else {
+                    // Before the first frame nobody knows the width of the table, so the next frame shows the column.
+                    cx.notify();
+                }
+            });
+        }
         let seen = columns.seen(&scroll, window);
         let is_seen = |place: &Range<Pixels>| place.end > seen.start && place.start < seen.end;
         // An empty place stands for the columns that the window does not show.
@@ -368,6 +404,11 @@ impl RenderOnce for Table {
                         .aria_column_index(column)
                         .note()
                         .text_color(colors.text_2)
+                        .when(self.marked.contains(&column), |head| {
+                            head.text_color(colors.select)
+                                .bg(colors.selection)
+                                .debug_selector(move || format!("marked-{column}"))
+                        })
                         .child(head.clone())
                 })
             })
@@ -404,6 +445,9 @@ impl RenderOnce for Table {
                         // It has the rest of the line, whose end can be out of sight.
                         .when(is_note, |area| area.justify_start().text_left());
                     let is_chosen = chosen == Some((row, column));
+                    // A short line of a file, such as a title, is in no column.
+                    let is_marked = covers == 1 && self.marked.contains(&column);
+                    let area = area.when(is_marked, |area| area.bg(colors.selection));
                     let room = (at.end - at.start - sides).min(limit);
                     let is_cut = kind == Kind::Texts && text_widths[row + 1][column] > room;
                     let cell = text_of(area, cell, kind, column, cx)
@@ -518,6 +562,8 @@ impl RenderOnce for Table {
             .w_full()
             .min_w_0()
             .body()
+            // Without the name, the line is below the table, so the news of a copy do not move the table.
+            .when(!self.has_name, |table| table.flex_col_reverse())
             .child(
                 div()
                     .flex()
@@ -529,7 +575,7 @@ impl RenderOnce for Table {
                             .flex_1()
                             .min_w_0()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(self.name),
+                            .children(self.has_name.then_some(self.name)),
                     )
                     .child(
                         news((self.id.clone(), "copied"), copied_news)

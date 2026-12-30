@@ -5,6 +5,7 @@ pub mod columns;
 mod date;
 pub mod findings;
 mod joins;
+mod lines;
 mod number;
 mod page;
 mod reading;
