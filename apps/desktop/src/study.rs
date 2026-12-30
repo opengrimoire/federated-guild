@@ -15,7 +15,7 @@ pub(crate) use manage::Act;
 pub use numbers::Numbers;
 pub use page::{Decided, StudyView};
 pub use people::people;
-pub use seen::{exposed, sees};
+pub use seen::{HasLines, Seen, exposed, sees};
 pub(crate) use shows::{Mark, Step};
 
 use gpui::{App, FontWeight, Role, SharedString, Stateful, div, prelude::*};

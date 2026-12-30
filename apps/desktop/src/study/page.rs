@@ -16,7 +16,7 @@ use super::numbers::{Numbers, Outdated};
 use super::own_file::{columns_in_use, own_file};
 use super::part;
 use super::people::{people, people_line};
-use super::seen::{exposed, sees};
+use super::seen::{HasLines, Seen, exposed, sees};
 use super::shows::{Action, First, OwnFile, Shows, Step, shows};
 use super::state::state;
 use crate::app::route::{Opens, View};
@@ -77,6 +77,8 @@ pub struct StudyView {
     decision: Option<Decision>,
     /// Which row of the page is open.
     folds: Folds<Row>,
+    /// The line about who sees what, or about what the others find out, whose whole text is open.
+    lines: Folds<Seen>,
     /// Whether the exact text is open.
     is_exact: bool,
     copied: Recent,
@@ -122,6 +124,7 @@ impl StudyView {
             deciding: Doing::default(),
             decision: None,
             folds: Folds::default(),
+            lines: Folds::default(),
             is_exact: false,
             copied: Recent::default(),
             manage,
@@ -879,8 +882,8 @@ impl Render for StudyView {
             .child(rows)
             .children(line.can_decide.then(|| self.leaves(is_arriving, cx)))
             .children(left)
-            .child(sees(study, cx))
-            .child(exposed(study, cx))
+            .child(sees(study, &self.lines, cx))
+            .child(exposed(study, &self.lines, cx))
             .child(self.definition(study, cx));
         let page = frame(main);
         if has_side {
@@ -888,5 +891,11 @@ impl Render for StudyView {
         } else {
             page.marker(marker(shows.kind, words::marks(language, shows.mark), cx))
         }
+    }
+}
+
+impl HasLines for StudyView {
+    fn lines(&mut self) -> &mut Folds<Seen> {
+        &mut self.lines
     }
 }

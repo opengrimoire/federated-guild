@@ -9,6 +9,7 @@ use gpui::{
 };
 
 use crate::assets::Icon;
+use crate::parts::detail::Detail;
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::icon::icon;
 use crate::parts::page::keep_below;
@@ -37,6 +38,8 @@ pub struct Fold {
     label: SharedString,
     answer: Option<SharedString>,
     spoken: Option<SharedString>,
+    description: Option<SharedString>,
+    is_plain: bool,
     detail: Option<AnyElement>,
     press: Option<Press>,
     drawn: Option<Drawn>,
@@ -50,6 +53,8 @@ impl Fold {
             label: label.into(),
             answer: None,
             spoken: None,
+            description: None,
+            is_plain: false,
             detail: None,
             press: None,
             drawn: None,
@@ -65,6 +70,18 @@ impl Fold {
     /// The name for a screen reader, when the page has other rows with the same label.
     pub fn spoken(mut self, name: impl Into<SharedString>) -> Self {
         self.spoken = Some(name.into());
+        self
+    }
+
+    /// The whole text that the row opens. A screen reader says it after the name of the row, so it needs no press for it.
+    pub fn described(mut self, whole: &Detail) -> Self {
+        self.description = Some(whole.in_one_line());
+        self
+    }
+
+    /// The row is a line of a list and no heading. Without an answer, its label is the line and has the weight of a text.
+    pub fn plain(mut self) -> Self {
+        self.is_plain = true;
         self
     }
 
@@ -102,9 +119,17 @@ impl RenderOnce for Fold {
             Some(answer) => format!("{name}, {answer}").into(),
             None => name.clone(),
         };
+        let is_text = self.is_plain && self.answer.is_none();
         let label = div()
-            .font_weight(FontWeight::MEDIUM)
-            .child(self.label.clone());
+            .when(!is_text, |label| label.font_weight(FontWeight::MEDIUM))
+            .map(|label| {
+                // No button and no heading says the label of a plain line that does not open.
+                if self.is_plain && !opens {
+                    label.child(said(self.label.clone()))
+                } else {
+                    label.child(self.label.clone())
+                }
+            });
         let selector = self.id.to_string();
         let texts = match self.answer {
             Some(answer) => {
@@ -140,6 +165,7 @@ impl RenderOnce for Fold {
                 row.role(Role::Button)
                     .aria_label(spoken)
                     .aria_expanded(is_open)
+                    .when_some(self.description, |row, text| row.aria_description(text))
                     .track_focus(&focus)
                     .child(place_of(&focus))
                     .hover(move |style| style.bg(colors.hover))
@@ -194,9 +220,9 @@ impl RenderOnce for Fold {
             .child(
                 div()
                     .id("label")
-                    .role(Role::Heading)
-                    .aria_level(LEVEL)
-                    .aria_label(name)
+                    .when(!self.is_plain, |label| {
+                        label.role(Role::Heading).aria_level(LEVEL).aria_label(name)
+                    })
                     .flex()
                     .flex_col()
                     .child(row),

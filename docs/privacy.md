@@ -66,7 +66,7 @@ Each promise has the limits of the section above. `cargo xtask rules` checks tha
 
 ## What the app says before an approval
 
-The approval page has one sentence for each fact below that is true for the study. The tests show that the fact is real, so nobody reads a warning without a reason or misses one.
+The approval page has one line in sight for each fact below that is true for the study. The whole sentence of a line opens with one press. The tests show that the fact is real, so nobody reads a warning without a reason or misses one.
 
 | Fact | Name | Tests |
 | --- | --- | --- |

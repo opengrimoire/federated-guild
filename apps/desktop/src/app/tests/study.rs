@@ -96,6 +96,73 @@ fn unfold(part: &str, cx: &mut VisualTestContext) -> String {
     panic!("no row {part}: {}", spoken(cx));
 }
 
+/// Every name and value that a screen reader finds, from the top of the page to its end.
+fn in_order(tree: &Value) -> Vec<String> {
+    let nodes = tree["nodes"].as_object().unwrap();
+    let mut waiting = vec![tree["root"].as_str().unwrap()];
+    let mut said = Vec::new();
+    while let Some(id) = waiting.pop() {
+        let node = &nodes[id];
+        said.extend(node["aria"]["label"].as_str().map(str::to_owned));
+        said.extend(node["aria"]["value"].as_str().map(str::to_owned));
+        let children = node["children"].as_array().into_iter().flatten();
+        waiting.extend(children.rev().filter_map(Value::as_str));
+    }
+    said
+}
+
+/// What a screen reader says after the name of the button that has this line.
+fn described(tree: &Value, line: &str) -> Option<String> {
+    let nodes = tree["nodes"].as_object().unwrap();
+    let mut buttons = nodes.values().filter(|node| {
+        let name = node["aria"]["label"].as_str();
+        node["aria"]["role"] == "Button" && name.is_some_and(|name| name.contains(line))
+    });
+    let button = buttons.next()?;
+    button["aria"]["description"].as_str().map(str::to_owned)
+}
+
+/// Presses a line with the keyboard, and gives what a screen reader says in its part of the page.
+fn press_line(line: &str, part: &str, cx: &mut VisualTestContext) -> String {
+    for _ in 0..60 {
+        press_keys("tab", cx);
+        if focused(cx).contains(line) {
+            press_keys("enter", cx);
+            return inside(&tree(cx), part);
+        }
+    }
+    panic!("no line {line}: {}", spoken(cx));
+}
+
+/// The lines about who sees what and about what the others can find out, each with its whole text when one opens.
+type Lines = Vec<(String, Option<String>)>;
+
+fn privacy_lines(study: &guild_app::StudyPage) -> (Lines, Lines) {
+    let en = Language::En;
+    let unit = words::unit_words(en, study.content.row);
+    let whole = |text: crate::parts::detail::Detail| Some(text.words().to_owned());
+    let seers = vec![
+        (
+            words::server_line(en).to_owned(),
+            whole(words::server_sees(en)),
+        ),
+        (
+            words::members_line(en, unit),
+            whole(words::members_see(en, unit)),
+        ),
+        (
+            words::administrator_line(en).to_owned(),
+            whole(words::administrator_sees(en)),
+        ),
+    ];
+    let exposures = study.exposures.iter().map(|exposure| {
+        let line = words::exposure_line(en, *exposure, study.content.row);
+        let text = words::exposure(en, *exposure, study.content.row);
+        (line.text, (!line.is_whole).then(|| text.words().to_owned()))
+    });
+    (seers, exposures.collect())
+}
+
 fn has_button(name: &str, cx: &mut VisualTestContext) -> bool {
     named("Button", &tree(cx)).iter().any(|known| known == name)
 }
@@ -121,26 +188,28 @@ fn the_page_answers_the_six_questions_in_their_order(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn everything_about_what_leaves_and_who_sees_it_is_there_without_a_press(cx: &mut TestAppContext) {
+fn everything_about_what_leaves_and_who_sees_it_has_a_line_without_a_press(
+    cx: &mut TestAppContext,
+) {
     let (_, page, cx) = with_file(SHOP, cx);
     let tree = tree(cx);
     let en = Language::En;
     let sees = inside(&tree, words::sees(en));
     let study = page.read_with(cx, |page, _| page.study().cloned()).unwrap();
-    let members_see = words::members_see(en, words::unit_words(en, study.content.row));
-    for sentence in [
-        words::server_sees(en),
-        members_see,
-        words::administrator_sees(en),
-    ] {
-        assert!(sees.contains(&*sentence), "{sentence}: {sees}");
+    let (seers, exposures) = privacy_lines(&study);
+    for (line, _) in &seers {
+        assert!(sees.contains(line), "{line}: {sees}");
     }
+    // The line that says what nobody sees names its exception.
+    let except = words::except_line(en);
+    assert!(except.contains("except in the cases below"));
+    assert!(sees.contains(except), "{sees}");
     let exposed = inside(&tree, words::exposed(en));
-    // The sentence about an organization that lies is on the page of every study.
+    // The line about an organization that lies is on the page of every study.
     assert!(study.exposures.contains(&guild_app::Exposure::FalseCount));
-    for exposure in &study.exposures {
-        let sentence = words::exposure(en, *exposure, study.content.row).in_sight();
-        assert!(exposed.contains(&*sentence), "{sentence}: {exposed}");
+    assert_eq!(exposures.len(), study.exposures.len());
+    for (line, _) in &exposures {
+        assert!(exposed.contains(line), "{line}: {exposed}");
     }
     // What leaves has its line in sight, and the whole text is one press away.
     let line = inside(&tree, LEAVES);
@@ -149,6 +218,57 @@ fn everything_about_what_leaves_and_who_sees_it_is_there_without_a_press(cx: &mu
     let leaves = unfold(LEAVES, cx);
     for sentence in [&*words::most(en).in_sight(), words::squares_note(en)] {
         assert!(leaves.contains(sentence), "{sentence}: {leaves}");
+    }
+}
+
+/// The mistake: a short line whose whole text is nowhere, or only for the eyes.
+#[gpui::test]
+fn each_line_about_who_sees_opens_its_whole_text_and_says_it_before(cx: &mut TestAppContext) {
+    let (_, page, cx) = with_file(SHOP, cx);
+    let en = Language::En;
+    let study = page.read_with(cx, |page, _| page.study().cloned()).unwrap();
+    let (seers, exposures) = privacy_lines(&study);
+    let mut opened = 0;
+    let parts = [(words::sees(en), seers), (words::exposed(en), exposures)];
+    for (part, lines) in parts {
+        for (line, whole) in lines {
+            let Some(whole) = whole else { continue };
+            let paragraphs = whole.lines().collect::<Vec<_>>();
+            let before = tree(cx);
+            let shown = inside(&before, part);
+            assert!(!paragraphs.iter().any(|text| shown.contains(text)));
+            // A screen reader gets the whole text with the line, without a press.
+            let described = described(&before, &line).expect("the line is a button");
+            assert_eq!(described, whole.replace('\n', " "), "{line}");
+            let after = press_line(&line, part, cx);
+            for text in paragraphs {
+                assert!(after.contains(text), "{text}: {after}");
+            }
+            opened += 1;
+        }
+    }
+    // The three who see, and at least the organization that lies.
+    assert!(opened >= 4, "{opened}");
+}
+
+/// The mistake: a person reaches the approval before what the others can find out.
+#[gpui::test]
+fn the_lines_about_who_sees_come_before_the_approval(cx: &mut TestAppContext) {
+    let (_, page, cx) = with_file(SHOP, cx);
+    let study = page.read_with(cx, |page, _| page.study().cloned()).unwrap();
+    let (seers, exposures) = privacy_lines(&study);
+    let order = in_order(&tree(cx));
+    let place = |text: &str| {
+        let found = order.iter().position(|said| said.contains(text));
+        found.unwrap_or_else(|| panic!("{text} is not on the page: {order:?}"))
+    };
+    let approval = place(APPROVE);
+    let lines = seers
+        .iter()
+        .chain(&exposures)
+        .map(|(line, _)| line.as_str());
+    for line in lines.chain([words::except_line(Language::En)]) {
+        assert!(place(line) < approval, "{line}");
     }
 }
 

@@ -12,13 +12,14 @@ use crate::app::route::{Opens, View};
 use crate::format::record_moment;
 use crate::parts::button::Button;
 use crate::parts::facts::fact;
+use crate::parts::fold::Folds;
 use crate::parts::late::Late;
 use crate::parts::problem::problem;
 use crate::parts::said::said;
 use crate::parts::space::{L, M, S, XXL};
 use crate::parts::style::{PROSE, TextStyles};
 use crate::result::{Contents, SaveTable};
-use crate::study::{Numbers, border, exposed, people, sees};
+use crate::study::{HasLines, Numbers, Seen, border, exposed, people, sees};
 use crate::texts::{Language, common, faults, history as words, language, study as study_words};
 use crate::theme::{theme, u};
 use crate::work::{Desk, Loaded, Work};
@@ -37,7 +38,15 @@ pub struct RecordView {
     /// The numbers, and how many sums had left when the page asked for them.
     numbers: Option<(usize, Entity<Numbers>)>,
     save: Option<Entity<SaveTable>>,
+    /// The line about who sees what, or about what the others find out, whose whole text is open.
+    lines: Folds<Seen>,
     _changes: Subscription,
+}
+
+impl HasLines for RecordView {
+    fn lines(&mut self) -> &mut Folds<Seen> {
+        &mut self.lines
+    }
 }
 
 impl EventEmitter<Opens> for RecordView {}
@@ -58,6 +67,7 @@ impl RecordView {
             asking: None,
             numbers: None,
             save: None,
+            lines: Folds::default(),
             _changes: changes,
         };
         record.ask(window, cx);
@@ -240,8 +250,8 @@ impl Render for RecordView {
             .child(div().mt(L).flex().child(look))
             .children(stale)
             .child(self.left(study, cx))
-            .child(sees(study, cx))
-            .child(exposed(study, cx))
+            .child(sees(study, &self.lines, cx))
+            .child(exposed(study, &self.lines, cx))
             .child(people(study, cx))
     }
 }

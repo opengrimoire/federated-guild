@@ -443,6 +443,8 @@ fn the_approval_page_says_what_the_server_knows_and_what_a_liar_can_do() {
             "salvo en los casos de abajo",
         ),
         (study::members_see(En, "rows"), "except in the cases below"),
+        (study::except_line(En).into(), "except in the cases below"),
+        (study::except_line(Es).into(), "salvo en los casos de abajo"),
         (
             study::members_see(Es, "filas"),
             "salvo en los casos de abajo",
