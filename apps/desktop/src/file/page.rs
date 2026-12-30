@@ -16,6 +16,7 @@ use super::number::FactorField;
 use super::reading::reading;
 use super::rows::rows;
 use super::sources::sources;
+use super::steps::Way;
 use crate::parts::button::{Button, Look};
 use crate::parts::cut::cut;
 use crate::parts::doing::Doing;
@@ -78,6 +79,8 @@ pub struct FilePage {
     pub(super) lists: Lists,
     /// The list whose texts the answer that the core works on leaves out, and the first of these texts.
     leaving: Option<(Of, String)>,
+    /// The step that the person sees, and the open questions of each step.
+    way: Way,
 }
 
 impl Choice {
@@ -114,6 +117,7 @@ impl FilePage {
             goes_on: false,
             lists: Lists::default(),
             leaving: None,
+            way: Way::default(),
         };
         page.load(window, cx);
         page.ask(window, cx);
@@ -167,6 +171,7 @@ impl FilePage {
                     let places = Place::all(&asked.content).into_iter();
                     page.places = places.map(|place| (place, cx.focus_handle())).collect();
                 }
+                page.count();
                 cx.notify();
             });
         })
@@ -185,7 +190,17 @@ impl FilePage {
         }
         self.lists.follow(&file, cx);
         self.file = Loaded::Ready(Some(file));
+        self.count();
         self.arrange_factors(window, cx);
+    }
+
+    /// Counts the open questions of each step again. The page needs the file and what the study asks for.
+    fn count(&mut self) {
+        let (Some(file), Loaded::Ready(asked)) = (self.file(), &self.asked) else {
+            return;
+        };
+        let open = Found::new(file, &asked.content).open_by_step();
+        self.way.follow(open);
     }
 
     /// Opens the dialog of the system for a file.
@@ -249,6 +264,7 @@ impl FilePage {
                 page.lists = Lists::default();
                 page.leaving = None;
                 page.opened += 1;
+                page.way.forget();
                 page.take(file, window, cx);
             },
             window,
@@ -544,7 +560,8 @@ mod tests {
     use crate::file::date::source_column;
     use crate::file::findings::about_table;
     use crate::file::number::{column_of, number_column};
-    use crate::scenes::{Example, PICTURE, SALES, Start};
+    use crate::file::steps::Step;
+    use crate::scenes::{Example, MARKET, PICTURE, SALES, SHOP, Start};
     use crate::testing::dress;
 
     #[gpui::test]
@@ -571,15 +588,7 @@ mod tests {
 
     /// The page alone in a window, with the invented file of a shop.
     fn with_sales(cx: &mut TestAppContext) -> (Entity<FilePage>, &mut VisualTestContext) {
-        cx.update(|cx| {
-            dress(cx);
-            cx.set_global(
-                Work::example(Example::new(Start::Usual, Preferences::default())).unwrap(),
-            );
-        });
-        let (page, cx) =
-            cx.add_window_view(|window, cx| FilePage::new(Example::undecided(), window, cx));
-        cx.run_until_parked();
+        let (page, cx) = alone(cx);
         open(&page, SALES, cx);
         (page, cx)
     }
@@ -593,6 +602,59 @@ mod tests {
 
     fn file(page: &Entity<FilePage>, cx: &VisualTestContext) -> FileView {
         page.read_with(cx, |page, _| page.file().cloned()).unwrap()
+    }
+
+    /// The page alone in a window, before the person chose a file.
+    fn alone(cx: &mut TestAppContext) -> (Entity<FilePage>, &mut VisualTestContext) {
+        cx.update(|cx| {
+            dress(cx);
+            cx.set_global(
+                Work::example(Example::new(Start::Usual, Preferences::default())).unwrap(),
+            );
+        });
+        let (page, cx) =
+            cx.add_window_view(|window, cx| FilePage::new(Example::undecided(), window, cx));
+        cx.run_until_parked();
+        (page, cx)
+    }
+
+    /// The step that the person sees, and the open questions of each step.
+    fn way(page: &Entity<FilePage>, cx: &VisualTestContext) -> (Step, [usize; 3]) {
+        page.read_with(cx, |page, _| {
+            (page.way.now(), Step::ALL.map(|step| page.way.open_at(step)))
+        })
+    }
+
+    #[gpui::test]
+    fn a_file_that_needs_no_answer_opens_at_the_rows(cx: &mut TestAppContext) {
+        let (page, cx) = alone(cx);
+        assert_eq!(way(&page, cx), (Step::File, [0, 0, 0]));
+        open(&page, SHOP, cx);
+        assert_eq!(way(&page, cx), (Step::Rows, [0, 0, 0]));
+    }
+
+    #[gpui::test]
+    fn a_file_with_questions_opens_at_the_first_step_that_has_one(cx: &mut TestAppContext) {
+        let (page, cx) = alone(cx);
+        open(&page, MARKET, cx);
+        let (now, asked) = way(&page, cx);
+        assert_eq!(now, Step::Columns);
+        assert_eq!(asked, [0, 1, 1]);
+        // Another file opens at its own step, whatever step the person was at.
+        page.update(cx, |page, _| page.way.go(Step::File));
+        open(&page, SHOP, cx);
+        assert_eq!(way(&page, cx).0, Step::Rows);
+    }
+
+    #[gpui::test]
+    fn a_file_that_the_app_cannot_read_stays_at_the_file(cx: &mut TestAppContext) {
+        let (page, cx) = alone(cx);
+        open(&page, PICTURE, cx);
+        assert_eq!(way(&page, cx), (Step::File, [0, 0, 0]));
+        // The file before stays in its place, at the step where the person was.
+        open(&page, SALES, cx);
+        open(&page, PICTURE, cx);
+        assert_eq!(way(&page, cx).0, Step::Columns);
     }
 
     #[gpui::test]

@@ -11,5 +11,6 @@ mod reading;
 mod rows;
 mod segment;
 mod sources;
+mod steps;
 
 pub use page::{Connected, FilePage};

@@ -14,6 +14,7 @@ use guild_study::Study;
 use super::FilePage;
 use super::date::{in_order, orders};
 use super::number::{column_of, number_column};
+use super::steps::{Open, Step};
 use crate::assets::Icon;
 use crate::parts::button::Button;
 use crate::parts::focus::place_of;
@@ -297,6 +298,16 @@ impl<'a> Found<'a> {
     pub fn open(&self) -> usize {
         let views = self.places.iter();
         views.filter(|(_, view)| is_open(view)).count()
+    }
+
+    /// How many findings wait for the person in each step.
+    pub fn open_by_step(&self) -> Open {
+        let mut open = Open::default();
+        let waiting = self.places.iter().filter(|(_, view)| is_open(view));
+        for (place, _) in waiting {
+            open[Step::of(place).number()] += 1;
+        }
+        open
     }
 
     /// The findings of one place, if it has some.
