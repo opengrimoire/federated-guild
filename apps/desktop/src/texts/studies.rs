@@ -74,7 +74,7 @@ texts! {
     starts_when_all: line "It starts when all are ready.", "Empieza cuando todas estén listas.";
     or_starts(moment, required): line
         "If not, it starts on {moment} with the ready ones, if they are {required} or more.",
-        "Si no, empieza el {moment} sin las demás, si {required} o más están listas.";
+        "Si no, empieza el {moment} con las que estén listas, si son {required} o más.";
     or_ends(moment): line
         "If one is missing on {moment}, there is no result.",
         "Si falta una el {moment}, no hay resultado.";

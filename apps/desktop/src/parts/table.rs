@@ -429,7 +429,7 @@ impl RenderOnce for Table {
                         .note()
                         .text_color(colors.text_2)
                         .when(self.marked.contains(&column), |head| {
-                            head.text_color(colors.select)
+                            head.text_color(colors.text)
                                 .bg(colors.selection)
                                 .debug_selector(move || format!("marked-{column}"))
                         })
@@ -592,8 +592,8 @@ impl RenderOnce for Table {
                 div()
                     .flex()
                     .items_baseline()
+                    // The name starts where the lines of the table and the texts of the page start.
                     .gap(u(12.0))
-                    .px(u(SIDE))
                     .child(
                         div()
                             .flex_1()

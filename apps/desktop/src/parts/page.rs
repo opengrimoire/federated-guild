@@ -331,7 +331,8 @@ impl Side {
         });
         stack(M)
             .children(self.name.map(small))
-            .children(has_text.then(|| Actions::text(marker, text, press).flex_col()))
+            // One column that does not wrap keeps a long line inside the panel.
+            .children(has_text.then(|| Actions::text(marker, text, press).flex_col().flex_nowrap()))
             .children(self.rest)
             .children(buttons)
     }

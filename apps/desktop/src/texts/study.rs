@@ -186,7 +186,7 @@ texts! {
         "Como máximo salen {numbers} números en 1 parte, cada uno protegido antes de salir.",
         "Como máximo salen {numbers} números en {count} partes, cada uno protegido antes de salir.";
     server_line: line
-        "The study, names, keys, who approves, takes part or stops, when, the network address, and totals.",
+        "The study, names, public keys, who approves, takes part or stops, when, network address and totals.",
         "El estudio, nombres, claves, quién aprueba, participa o se sale, cuándo, dirección de red y totales.";
     members_line(unit): line
         "Who takes part, which ones approved, and the result with its counts and the total of {unit}.",
@@ -195,8 +195,8 @@ texts! {
         "Every study, who approved it and takes part, and the result when its own organization takes part.",
         "Cada estudio, quién lo aprobó y quién participa, y el resultado si su organización participa.";
     except_line: line
-        "The server and the organizations do not see your numbers, except in the cases below.",
-        "El servidor y las organizaciones no ven tus números, salvo en los casos de abajo.";
+        "The server, administrator and organizations do not see your numbers, except in the cases below.",
+        "El servidor, quien administra y las organizaciones no ven tus números, salvo en los casos de abajo.";
     member_list_line: line
         "Invented organizations could leave yours as the one real organization.",
         "Organizaciones inventadas podrían dejar a la tuya como la única real.";
@@ -205,7 +205,7 @@ texts! {
         "El grupo ve cuántas organizaciones tienen datos en cada parte, y eso puede mostrar si la tuya tiene.";
     large_member_line(unit): line
         "If most {unit} of a part are yours, the average over all of them describes mostly you.",
-        "Si casi todo el total de {unit} es tuyo, el promedio de la parte te describe sobre todo a ti.";
+        "Si la mayor parte de {unit} es tuya, el promedio que junta todo te describe sobre todo a ti.";
     few_averages_line: line
         "With few organizations in a part, somebody can come close to your average.",
         "Con pocas organizaciones en una parte, alguien puede acercarse a tu promedio.";

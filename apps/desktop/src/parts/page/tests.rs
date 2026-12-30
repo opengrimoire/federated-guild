@@ -18,6 +18,9 @@ const LINE: f32 = 40.0;
 
 /// What makes the name of a button long. One button still fits in the smallest window, and two do not.
 const LONG: &str = "it now";
+/// A line that is wider than the side panel.
+const LONG_LINE: &str =
+    "You have until the second of January at half past three to decide (in three days)";
 
 /// A page with every part of the frame.
 struct Sample {
@@ -28,7 +31,7 @@ struct Sample {
     /// Whether the page has its own bar.
     has_bar: bool,
     zoom: Percent,
-    /// Whether the buttons have long names, as in another language.
+    /// Whether the buttons and the line are long, as in another language.
     has_long_names: bool,
     pressed: Vec<&'static str>,
 }
@@ -64,8 +67,13 @@ impl Sample {
     }
 
     fn actions(&self, cx: &mut Context<Self>) -> Actions {
+        let line = if self.has_long_names {
+            LONG_LINE
+        } else {
+            "Two answers are missing."
+        };
         Actions::new()
-            .line("Two answers are missing.")
+            .line(line)
             .main(self.button("approve", cx))
             .quiet(self.button("decline", cx))
     }
@@ -331,6 +339,16 @@ fn buttons_with_long_names_go_to_more_lines(cx: &mut TestAppContext) {
     // The two buttons of the bar do not fit in one line, so the main one goes under the quiet one.
     assert!(place("decline", cx).bottom() <= place("approve", cx).top());
     assert!(place("page-name", cx).bottom() <= place("more", cx).top());
+}
+
+#[gpui::test]
+fn a_long_line_stays_inside_the_side_panel(cx: &mut TestAppContext) {
+    let (sample, cx) = show(1280.0, 800.0, cx);
+    let short = place("page-line", cx).size.height;
+    change(&sample, cx, |sample| sample.has_long_names = true);
+    let (side, line) = (place("page-side", cx), place("page-line", cx));
+    assert!(line.left() >= side.left() && line.right() <= side.right());
+    assert!(line.size.height > short);
 }
 
 #[gpui::test]
