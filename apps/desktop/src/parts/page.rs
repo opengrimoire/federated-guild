@@ -17,11 +17,12 @@ use crate::parts::button::{Button, Look, at_edge};
 use crate::parts::focus::{own_focus, place_of};
 use crate::parts::frame::usual_width;
 use crate::parts::heading::{question, small, title};
+use crate::parts::icon::icon;
 use crate::parts::news::news;
 use crate::parts::problem::cause;
 use crate::parts::scroll::{Scroll, stop_scrolling};
 use crate::parts::space::{L, M, S, Space, XL, XS, XXL, line, stack};
-use crate::parts::style::{MAIN_COLUMN, PROSE, SIDE_PANEL, TextStyles};
+use crate::parts::style::{MAIN_COLUMN, PROSE, SIDE_PANEL, TextStyles, on_first_line};
 use crate::texts::faults::Said;
 use crate::texts::{common, language};
 use crate::theme::{theme, u};
@@ -124,6 +125,7 @@ pub fn above_with(lines: impl Fn(&App) -> Vec<AnyElement> + 'static, cx: &mut Ap
 #[derive(Default)]
 pub struct Actions {
     marker: Option<AnyElement>,
+    sign: Option<AnyElement>,
     line: Option<Said>,
     main: Option<AnyElement>,
     quiet: Vec<AnyElement>,
@@ -186,6 +188,13 @@ impl Actions {
         self
     }
 
+    /// Why the last action did nothing, as the line, with a sign before it.
+    pub fn trouble(mut self, text: impl Into<Said>, cx: &App) -> Self {
+        let sign = icon(Icon::Warning).text_color(theme(cx).problem);
+        self.sign = Some(on_first_line(sign).into_any_element());
+        self.line(text)
+    }
+
     /// Makes the line a button. A line without a text has nothing to press.
     pub fn on_line(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.press = Some(Rc::new(press));
@@ -226,36 +235,37 @@ impl Actions {
             .child(Text::new("page-reason".into(), text))
     }
 
-    /// The marker and the line, side by side. The line is there without a text too, because a screen reader only says changes of what it knows.
-    fn text(marker: Option<AnyElement>, said: Option<Said>, press: Option<Press>) -> Div {
+    /// The line with its sign and the mark of its cause. The line is there without a text too, because a screen reader only says changes of what it knows.
+    fn text(sign: Option<AnyElement>, said: Option<Said>, press: Option<Press>) -> Div {
         let mark = said.as_ref().and_then(cause);
         let text = said.map(|said| said.lines());
-        let text = match (press, text) {
+        match (press, text) {
             (Some(press), Some(text)) => div().flex().child(Pressed { text, press }),
             (_, text) => line(XS)
                 .items_start()
+                .children(sign)
                 .child(
                     news("page-line", text)
                         .min_w_0()
                         .debug_selector(|| "page-line".into()),
                 )
                 .children(mark),
-        };
-        // A line with less room than this goes under the marker.
-        let text = text.flex_1().min_w(u(LINE));
-        line(S)
-            .flex_wrap()
-            .items_start()
-            .children(marker)
-            .child(text)
+        }
     }
 
     /// The bar at the bottom of a page, as wide as the content above it.
     fn bar(self, layout: Layout, width: f32, cx: &App) -> Stateful<Div> {
         let reason = self.reason.map(|text| Self::why(text, cx));
-        let text = stack(XS)
-            .child(Self::text(self.marker, self.line, self.press))
-            .children(reason);
+        // A line with less room than this goes under the marker.
+        let text = Self::text(self.sign, self.line, self.press)
+            .flex_1()
+            .min_w(u(LINE));
+        let text = line(S)
+            .flex_wrap()
+            .items_start()
+            .children(self.marker)
+            .child(text);
+        let text = stack(XS).child(text).children(reason);
         let text = beside_buttons(text);
         let buttons = beside_text(line(S))
             .children(self.quiet)
@@ -313,6 +323,7 @@ impl Side {
     fn panel(self, cx: &App) -> Div {
         let Actions {
             marker,
+            sign,
             line: text,
             main,
             quiet,
@@ -331,8 +342,12 @@ impl Side {
         });
         stack(M)
             .children(self.name.map(small))
-            // One column that does not wrap keeps a long line inside the panel.
-            .children(has_text.then(|| Actions::text(marker, text, press).flex_col().flex_nowrap()))
+            // The line is as wide as the panel, so a long one goes to more lines and stays inside.
+            .children(has_text.then(|| {
+                stack(S)
+                    .children(marker)
+                    .child(Actions::text(sign, text, press))
+            }))
             .children(self.rest)
             .children(buttons)
     }

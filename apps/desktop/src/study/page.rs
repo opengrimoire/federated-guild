@@ -20,7 +20,6 @@ use super::seen::{HasLines, Seen, exposed, sees};
 use super::shows::{Action, First, OwnFile, Rows, Shows, Step, shows};
 use super::state::state;
 use crate::app::route::{Opens, View};
-use crate::assets::Icon;
 use crate::file::findings::is_open;
 use crate::format::{count, record_moment};
 use crate::parts::button::{Button, Look};
@@ -30,7 +29,6 @@ use crate::parts::doing::Doing;
 use crate::parts::focus::Borrowed;
 use crate::parts::fold::{Fold, Folds};
 use crate::parts::help::help;
-use crate::parts::icon::icon;
 use crate::parts::late::Late;
 use crate::parts::marker::marker;
 use crate::parts::page::{Actions, Layout, Page, Side};
@@ -39,7 +37,7 @@ use crate::parts::recent::Recent;
 use crate::parts::said::said;
 use crate::parts::space::{self, L, M, S, XL, XS, stack};
 use crate::parts::steps::Steps;
-use crate::parts::style::{PROSE, TextStyles, on_first_line};
+use crate::parts::style::{PROSE, TextStyles};
 use crate::result::ResultView;
 use crate::texts::faults::{self, Said};
 use crate::texts::{common, file as file_texts, history, language, study as words};
@@ -785,8 +783,7 @@ impl StudyView {
             Step::Wait | Step::Calculate | Step::Result => words::side_study(language),
         };
         let mut actions = if let Some(trouble) = self.trouble(cx) {
-            let sign = icon(Icon::Warning).text_color(theme(cx).problem);
-            Actions::new().marker(on_first_line(sign)).line(trouble)
+            Actions::new().trouble(trouble, cx)
         } else {
             let mark = marker(shows.kind, words::marks(language, shows.mark), cx);
             let actions = Actions::new().marker(mark);

@@ -14,19 +14,16 @@ use super::fields::{Fields, MeasureFields};
 use super::form::Written;
 use super::outcome::outcome;
 use super::steps::{Step, Way};
-use crate::assets::Icon;
 use crate::parts::button::{Button, Look};
 use crate::parts::doing::Doing;
 use crate::parts::focus::reveal;
-use crate::parts::icon::icon;
 use crate::parts::late::Late;
 use crate::parts::page::{Actions, Layout, Page, Side, to_top};
 use crate::parts::problem::problem;
 use crate::parts::space::{M, XL, XXL, stack};
 use crate::parts::steps::Steps;
-use crate::parts::style::{TextStyles, on_first_line};
+use crate::parts::style::TextStyles;
 use crate::texts::{common, faults, language, propose};
-use crate::theme::theme;
 use crate::work::{Loaded, Work};
 
 /// How long the form stays still before the core looks at the study.
@@ -401,12 +398,7 @@ impl ProposePage {
         let actions = Actions::new();
         let fault = self.proposing.fault().or(self.fault.as_ref());
         let actions = match (fault, errors.first_step()) {
-            (Some(fault), _) => {
-                let sign = icon(Icon::Warning).text_color(theme(cx).problem);
-                actions
-                    .marker(on_first_line(sign))
-                    .line(faults::fault(language, fault))
-            }
+            (Some(fault), _) => actions.trouble(faults::fault(language, fault), cx),
             (None, Some(step)) => {
                 let count = errors.total();
                 let line = if step == now {

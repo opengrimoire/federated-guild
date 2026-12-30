@@ -195,8 +195,8 @@ texts! {
         "Every study, who approved it and takes part, and the result when its own organization takes part.",
         "Cada estudio, quién lo aprobó y quién participa, y el resultado si su organización participa.";
     except_line: line
-        "The server, administrator and organizations do not see your numbers, except in the cases below.",
-        "El servidor, quien administra y las organizaciones no ven tus números, salvo en los casos de abajo.";
+        "None of these three sees your numbers, except in the cases below.",
+        "Ninguno de los tres ve tus números, salvo en los casos de abajo.";
     member_list_line: line
         "Invented organizations could leave yours as the one real organization.",
         "Organizaciones inventadas podrían dejar a la tuya como la única real.";
