@@ -1,28 +1,30 @@
 //! What the page shows while the data is not open, and the problems that the app meets while it works.
 
-use gpui::{AnyElement, App, Div, Entity, IntoElement, ParentElement, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, App, Entity, IntoElement, ParentElement, RenderOnce, Styled, Window, div,
+    prelude::*,
+};
 use guild_app::{Fault, GroupView, Language, Overview};
 
 use crate::assets::Icon;
 use crate::copies::RestoreForm;
 use crate::format::{list, moment};
-use crate::parts::button::Button;
+use crate::parts::button::{Button, Look, at_edge};
+use crate::parts::detail::{Detail, paragraphs};
+use crate::parts::fold::Fold;
 use crate::parts::icon::icon;
-use crate::parts::late::{Late, in_the_middle};
+use crate::parts::late::Late;
 use crate::parts::news::{news, silent_news};
-use crate::parts::problem::problem;
-use crate::parts::space::{L, M, S, XL};
-use crate::parts::style::{PROSE, TextStyles};
+use crate::parts::page::Page;
+use crate::parts::space::{L, S, XL, stack};
+use crate::parts::style::TextStyles;
 use crate::texts::{common, faults, language};
 use crate::theme::{theme, u};
 use crate::work::{Desk, Loaded};
 
-/// Texts and controls one below the other, never wider than the window.
-fn column() -> Div {
-    div().w_full().max_w(u(PROSE)).flex().flex_col().gap(M)
-}
-
 /// The page while there is no data: nothing, a wait, or why the data did not open.
+///
+/// Every fault has the same layout: what happened, what to do, one main button and the cause for the people who open it.
 pub fn without_data(
     desk: &Entity<Desk>,
     restore: Option<&Entity<RestoreForm>>,
@@ -30,37 +32,65 @@ pub fn without_data(
 ) -> AnyElement {
     let language = language(cx);
     let state = desk.read(cx);
-    let slow = state.is_slow().then(|| {
-        news("slow", Some(common::slow_keyring(language).into()))
-            .max_w_full()
-            .text_color(theme(cx).text_2)
-            .into_any_element()
-    });
-    match state.overview() {
-        Loaded::Fault(fault) => {
-            let text = faults::fault(language, fault);
-            let desk = desk.clone();
-            let again = Button::new("try-again", common::try_again(language))
-                .busy(common::loading(language), state.is_opening())
-                .on_press(move |_, _, cx| desk.update(cx, Desk::try_again));
-            let problem = problem(text.in_sight(), cx);
-            let parts = [problem.into_any_element(), again.into_any_element()];
-            let parts = parts.into_iter().chain(slow);
-            let column = column().children(parts);
-            let column = match restore {
-                None => column.items_center(),
-                // A copy can take the place of some lost data.
-                Some(restore) => column
-                    .items_start()
-                    .child(div().w_full().mt(M).child(restore.clone())),
-            };
-            in_the_middle([column.into_any_element()]).into_any_element()
-        }
-        Loaded::Waiting | Loaded::Ready(_) => match slow {
-            Some(slow) => in_the_middle([column().items_center().child(slow).into_any_element()])
+    let slow = state
+        .is_slow()
+        .then(|| news("slow", Some(common::slow_keyring(language).into())).max_w_full());
+    let Loaded::Fault(fault) = state.overview() else {
+        return match slow {
+            Some(slow) => Page::new(slow)
+                .title(common::opening(language))
+                .narrow()
                 .into_any_element(),
             None => Late::new("opening", common::opening(language)).into_any_element(),
-        },
+        };
+    };
+    let said = faults::fault(language, fault);
+    let whole = said.lines();
+    let desk = desk.clone();
+    let again = Button::new("try-again", common::try_again(language))
+        .busy(common::loading(language), state.is_opening())
+        .on_press(move |_, _, cx| desk.update(cx, Desk::try_again));
+    // A copy can take the place of some lost data, and then its file is the main way on.
+    let actions = match restore {
+        None => stack(L).items_start().child(again.look(Look::Main)),
+        Some(restore) => stack(L)
+            .items_start()
+            .child(restore.clone())
+            .child(at_edge(again.look(Look::Plain))),
+    };
+    let title = faults::title(language, fault);
+    // The title is short, so the cause starts with the whole line.
+    let cause = said
+        .cause
+        .map(|cause| Cause(Detail::new(said.happened).then(cause)));
+    let main = stack(L)
+        .children(
+            said.to_do
+                .map(|to_do| silent_news("fault", whole).max_w_full().child(to_do)),
+        )
+        .child(actions)
+        .children(slow)
+        .children(cause);
+    Page::new(main).title(title).narrow().into_any_element()
+}
+
+/// The row that opens the cause of a fault.
+#[derive(IntoElement)]
+struct Cause(Detail);
+
+impl RenderOnce for Cause {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let open = window.use_keyed_state("cause-open", cx, |_, _| false);
+        let is_open = *open.read(cx);
+        Fold::new("cause", faults::why(language(cx)))
+            .described(&self.0)
+            .detail(is_open.then(|| paragraphs(&self.0)))
+            .on_press(move |_, _, cx| {
+                open.update(cx, |open, cx| {
+                    *open = !*open;
+                    cx.notify();
+                });
+            })
     }
 }
 

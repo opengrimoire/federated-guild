@@ -91,12 +91,36 @@ texts! {
         "The study has a period that has not ended.",
         "El estudio tiene un periodo que no ha terminado.";
 
+    why: label "Why", "Por qué";
+    broken_title: title "The app has a fault", "La aplicación tiene una falla";
+    already_open_title: title "The app is already open", "La aplicación ya está abierta";
+    folder_title: title
+        "The app cannot use its folder",
+        "La aplicación no puede usar su carpeta";
+    keyring_title: title "The keyring did not answer", "El llavero no respondió";
+    key_missing_title: title "The key of your data is missing", "Falta la clave de tus datos";
+    wrong_key_title: title "The key does not open your data", "La clave no abre tus datos";
+    storage_title: title
+        "The app cannot use its data",
+        "La aplicación no puede usar sus datos";
+    damaged_data_title: title "The data of the app is damaged", "Los datos de la aplicación están dañados";
+    other_version_title: title
+        "A newer version wrote your data",
+        "Una versión más nueva escribió tus datos";
+    setup_title: title
+        "The app cannot prepare its connections",
+        "La aplicación no puede preparar sus conexiones";
+    not_open: title "The app could not open your data", "La aplicación no pudo abrir tus datos";
+
     broken: line "The app has a fault.", "La aplicación tiene una falla.";
     broken_do: line "Close it and open it again.", "Ciérrala y ábrela de nuevo.";
     already_open: line
-        "The app is already open, or another program uses its folder.",
-        "La aplicación ya está abierta, u otro programa usa su carpeta.";
-    already_open_do: line "Close it and try again.", "Cierra la que está abierta, o ese programa, e intenta de nuevo.";
+        "The app is already open.",
+        "La aplicación ya está abierta.";
+    already_open_do: line "Close it and try again.", "Ciérrala e intenta de nuevo.";
+    already_open_why: detail
+        "If you do not see it, another program uses its folder.",
+        "Si no la ves, otro programa usa su carpeta.";
     folder: line "The app cannot use its folder.", "La aplicación no puede usar su carpeta.";
     folder_do: line
         "Look if the disk is full and if your account can write there.",
@@ -288,12 +312,30 @@ texts! {
     empty: line "The file is empty.", "El archivo está vacío.";
 }
 
+/// Names a fault that stops the start of the app, for the head of its page.
+pub fn title(language: Language, fault: &Fault) -> &'static str {
+    let title = match fault {
+        Fault::Broken => broken_title,
+        Fault::AlreadyOpen => already_open_title,
+        Fault::Folder => folder_title,
+        Fault::Keyring => keyring_title,
+        Fault::KeyMissing => key_missing_title,
+        Fault::WrongKey => wrong_key_title,
+        Fault::Storage => storage_title,
+        Fault::DamagedData => damaged_data_title,
+        Fault::OtherVersion => other_version_title,
+        Fault::Setup => setup_title,
+        _ => not_open,
+    };
+    title(language)
+}
+
 /// Says a fault after something that the person asked for.
 pub fn fault(language: Language, fault: &Fault) -> Said {
     let l = language;
     match fault {
         Fault::Broken => Said::only(broken(l)).so(broken_do(l)),
-        Fault::AlreadyOpen => Said::only(already_open(l)).so(already_open_do(l)),
+        Fault::AlreadyOpen => Said::only(already_open(l)).so(already_open_do(l)).because(already_open_why(l)),
         Fault::Folder => Said::only(self::folder(l)).so(folder_do(l)),
         Fault::Keyring => Said::only(keyring(l))
             .so(keyring_do(l))
@@ -304,7 +346,7 @@ pub fn fault(language: Language, fault: &Fault) -> Said {
         Fault::WrongKey => Said::only(wrong_key(l))
             .so(from_copy(l))
             .because(changed_nothing(l)),
-        Fault::Storage => Said::only(storage(l)),
+        Fault::Storage => Said::only(storage(l)).so(folder_do(l)),
         Fault::DamagedData => Said::only(damaged_data(l)).so(from_copy(l)),
         Fault::OtherVersion => Said::only(other_version(l)).so(other_version_do(l)),
         Fault::NotACopy => Said::only(not_a_copy(l)),

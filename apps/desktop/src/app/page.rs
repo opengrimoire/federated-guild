@@ -13,7 +13,6 @@ use super::start;
 use crate::groups::start as start_page;
 use crate::parts::drop::takes_files;
 use crate::parts::page::{Page, above_with, scroll_with};
-use crate::parts::scroll::Scroll;
 use crate::propose::templates;
 use crate::texts::{
     copies as copy_texts, groups as group_texts, language, propose as propose_texts,
@@ -44,15 +43,8 @@ impl Shell {
         let content = match self.desk.read(cx).overview() {
             Loaded::Ready(overview) => content.child(self.view(overview, cx)),
             Loaded::Waiting | Loaded::Fault(_) => {
-                let alone = div().id("without-data").child(
-                    div().min_h_full().flex().flex_col().justify_center().child(
-                        start::without_data(&self.desk, self.forms.restore.as_ref(), cx),
-                    ),
-                );
-                let scroll = Scroll::new("page", alone)
-                    .track(self.route.scroll())
-                    .size_full();
-                content.child(scroll)
+                let restore = self.forms.restore.as_ref();
+                content.child(start::without_data(&self.desk, restore, cx))
             }
         };
         // A file can fall anywhere on the page of the connection.

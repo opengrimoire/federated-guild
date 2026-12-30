@@ -127,7 +127,9 @@ impl Render for RestoreForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let language = language(cx);
         let is_first = self.copy.is_none();
+        let look = if is_first { Look::Main } else { Look::Quiet };
         let choose = Button::new("choose-copy", copies::choose(language))
+            .look(look)
             .busy(
                 common::loading(language),
                 is_first && self.choosing.is_some(),

@@ -15,7 +15,7 @@ use crate::theme::{theme, u};
 pub const PATIENCE: Duration = Duration::from_millis(500);
 
 /// Something in the middle of an empty page, such as a problem and its action.
-pub fn in_the_middle(children: impl IntoIterator<Item = AnyElement>) -> Div {
+fn in_the_middle(children: impl IntoIterator<Item = AnyElement>) -> Div {
     div()
         .size_full()
         .flex()

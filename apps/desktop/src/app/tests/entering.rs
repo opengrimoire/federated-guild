@@ -2,13 +2,14 @@
 
 use std::path::PathBuf;
 
-use guild_app::{App as Guild, KeyPlace, NewGroup, Options};
+use guild_app::{App as Guild, KeyPlace, Language, NewGroup, Options};
 use guild_lab::town::{CODE, Town};
 
-use super::findings::focused;
+use super::findings::{focused, tree};
 use super::*;
 use crate::scenes::{COPY_KEY, INVITATION};
 use crate::testing::until;
+use crate::texts::faults;
 
 /// Longer than the pause after a change.
 const PAUSE: Duration = Duration::from_millis(300);
@@ -249,4 +250,42 @@ fn a_real_server_gives_a_group_and_accepts_an_invitation(cx: &mut TestAppContext
         })
     });
     engine.close();
+}
+
+#[gpui::test]
+fn each_fault_of_the_start_has_one_layout(cx: &mut TestAppContext) {
+    let faults = [
+        Fault::Broken,
+        Fault::AlreadyOpen,
+        Fault::Folder,
+        Fault::Keyring,
+        Fault::KeyMissing,
+        Fault::WrongKey,
+        Fault::Storage,
+        Fault::DamagedData,
+        Fault::OtherVersion,
+        Fault::Setup,
+    ];
+    for fault in faults {
+        let mut cx = cx.new_app();
+        let (_, cx) = example(Start::Fault(fault.clone()), &mut cx);
+        let said = faults::fault(Language::En, &fault);
+        let page = spoken(cx);
+        let title = faults::title(Language::En, &fault);
+        assert!(page.contains(title), "{fault:?}: {page}");
+        let to_do = said.to_do.expect("each fault of the start says what to do");
+        assert!(page.contains(&*to_do), "{fault:?}: {page}");
+        assert!(cx.debug_bounds("try-again").is_some(), "{fault:?}");
+        let Some(cause) = said.cause else { continue };
+        // The row says its cause before it is open, and opens it for the eyes.
+        assert!(page.contains(cause.words()), "{fault:?}: {page}");
+        for is_open in [false, true] {
+            let tree = tree(cx);
+            let mut nodes = tree["nodes"].as_object().unwrap().values();
+            let row = nodes
+                .find(|node| node["aria"]["label"] == "Why" && node["aria"]["role"] == "Button");
+            assert_eq!(row.unwrap()["aria"]["expanded"], is_open, "{fault:?}");
+            press("cause", cx);
+        }
+    }
 }
