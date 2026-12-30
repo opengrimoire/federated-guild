@@ -81,7 +81,7 @@ The approval signs the exact definition. The page can show that definition as te
 - Each answer counts at once, so there is no "Save".
 - A list that joins the texts of the file with the categories of the study shows each text once, with the number of rows only when the app counted them. A column that leaves out rows has the same list, with "Use" and "Leave out".
 - A text keeps its line after its answer, so the person can change the answer. A new text goes to the end of the list.
-- The list shows 20 texts. "Show more" adds 20, and the focus goes to the first new line.
+- The list shows 15 texts. "Show more" adds 15, and the focus goes to the first new line.
 - The app names at most 50 texts without an answer at a time. The others come when these have their answers.
 - "Leave out the ones without an answer" is there while more than one text has no answer. It also leaves out the texts that the app did not name yet.
 - In a place that is too narrow for the columns, the choice of a text stands below it.

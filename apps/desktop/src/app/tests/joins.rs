@@ -206,17 +206,19 @@ fn a_column_with_many_texts_shows_some_of_them_and_more_when_the_person_asks(
     let (shell, cx) = with_text(&folder, &many(), cx);
     let before = file(&shell, cx).unwrap();
     assert!(kinds(&before).is_empty(), "{:?}", before.mapping.segments);
-    assert_eq!(lines(&tree(cx), "Giro "), 20);
+    assert_eq!(lines(&tree(cx), "Giro "), 15);
 
-    go_to("Giro 020", cx);
+    go_to("Giro 015", cx);
     answer(MORE, cx);
-    assert_eq!(lines(&tree(cx), "Giro "), 40);
+    assert_eq!(lines(&tree(cx), "Giro "), 30);
     // The focus is on the first new line, so the next control is its choice.
     press_keys("tab", cx);
-    assert_eq!(focused(cx), "Giro 021");
+    assert_eq!(focused(cx), "Giro 016");
 
-    go_to("Giro 040", cx);
-    answer(MORE, cx);
+    for last in ["Giro 030", "Giro 045"] {
+        go_to(last, cx);
+        answer(MORE, cx);
+    }
     // The core names only the first texts of many.
     assert_eq!(lines(&tree(cx), "Giro "), 50);
     assert!(!inside(&tree(cx), KIND).contains(MORE));
@@ -226,7 +228,7 @@ fn a_column_with_many_texts_shows_some_of_them_and_more_when_the_person_asks(
 fn one_button_leaves_out_also_the_texts_that_the_core_did_not_name_yet(cx: &mut TestAppContext) {
     let folder = Folder::new();
     let (shell, cx) = with_text(&folder, &many(), cx);
-    go_to("Giro 020", cx);
+    go_to("Giro 015", cx);
     go_to(LEAVE, cx);
     press_keys("enter", cx);
     let now = file(&shell, cx).unwrap();
@@ -235,6 +237,6 @@ fn one_button_leaves_out_also_the_texts_that_the_core_did_not_name_yet(cx: &mut 
     assert!(!has(&now, is_new_text));
     assert_eq!(focused(cx), KIND);
     // The page still shows as many lines as before.
-    assert_eq!(lines(&tree(cx), "Giro "), 20);
+    assert_eq!(lines(&tree(cx), "Giro "), 15);
     assert!(inside(&tree(cx), KIND).contains(MORE));
 }

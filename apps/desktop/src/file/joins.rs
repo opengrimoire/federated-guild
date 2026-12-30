@@ -23,7 +23,7 @@ use crate::texts::{Language, file, language};
 use crate::theme::{theme, u};
 
 /// The lines on the screen before the person asks for more.
-const STEP: usize = 20;
+const STEP: usize = 15;
 /// The largest width of a list.
 pub const WIDTH: f32 = 576.0;
 /// The width of the number of rows.
