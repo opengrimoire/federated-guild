@@ -220,7 +220,7 @@ fn with_result(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) 
     shell.open(View::Study(study), cx);
     let page = shell.study_page(study, window, cx);
     cx.observe(&page, |_, page, cx| {
-        page.update(cx, |page, cx| page.show_result(cx));
+        page.update(cx, |page, cx| page.show_table(cx));
     })
     .detach();
 }

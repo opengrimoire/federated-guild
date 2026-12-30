@@ -48,6 +48,12 @@ impl<T: Clone + PartialEq + 'static> Segmented<T> {
         }
     }
 
+    /// The page shows what it asks for in another way. A screen reader still says it.
+    pub fn without_label(mut self) -> Self {
+        self.around.hides_label = true;
+        self
+    }
+
     /// The label stands beside the control and has this width, as in a row of a form. In a narrow place the control goes below it.
     pub fn beside(mut self, label: f32) -> Self {
         self.around.beside = Some(label);

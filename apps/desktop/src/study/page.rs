@@ -39,9 +39,7 @@ use crate::parts::space::{L, M, S, XL, XS, stack};
 use crate::parts::steps::Steps;
 use crate::parts::style::{PROSE, TextStyles};
 use crate::result::ResultView;
-use crate::texts::{
-    common, faults, file as file_texts, history, language, result as result_texts, study as words,
-};
+use crate::texts::{common, faults, file as file_texts, history, language, study as words};
 use crate::theme::{theme, u};
 use crate::work::{Chosen, Desk, Loaded, NoDialog, Work, choose_file};
 
@@ -186,11 +184,11 @@ impl StudyView {
         cx.notify();
     }
 
-    /// Opens everything that the result keeps closed, to show it in a scene.
+    /// Shows the table of the chosen part of the result, for a scene.
     #[cfg(any(test, feature = "scenes"))]
-    pub fn show_result(&self, cx: &mut Context<Self>) {
+    pub fn show_table(&self, cx: &mut Context<Self>) {
         if let Some(result) = &self.result {
-            result.update(cx, ResultView::open_all);
+            result.update(cx, ResultView::show_table);
         }
     }
 
@@ -756,7 +754,7 @@ impl StudyView {
                     .look(look)
                     .on_press(cx.listener(move |_, _, _, cx| cx.emit(Opens(View::Record(id)))))
             }
-            // The result has the button that saves it.
+            // The result has the button that saves it, and the side panel shows that one.
             Action::Save => return None,
         })
     }
@@ -781,7 +779,15 @@ impl StudyView {
             Step::Wait | Step::Calculate | Step::Result => words::side_study(language),
         };
         let mark = marker(shows.kind, words::marks(language, shows.mark), cx);
-        let mut actions = Actions::new().marker(mark).line(shows.sentence.clone());
+        let mut actions = Actions::new().marker(mark);
+        // The heading of the result says the sentence of a study that ended.
+        if self.result.is_none() {
+            actions = actions.line(shows.sentence.clone());
+        }
+        let save = self.result.as_ref().filter(|_| shows.can(Action::Save));
+        if let Some(save) = save.and_then(|result| result.read(cx).save()) {
+            actions = actions.main(save);
+        }
         let main = shows
             .main
             .and_then(|action| self.button(action, Look::Main, cx));
@@ -891,7 +897,7 @@ impl Render for StudyView {
             .fault()
             .map(|fault| problem_line(faults::fault(language, fault).in_sight(), cx));
         let result = self.result.clone().map(|result| {
-            part("result", result_texts::title(language), cx)
+            part("result", shows.sentence.clone(), cx)
                 .body()
                 .child(div().mt(M).child(result))
         });

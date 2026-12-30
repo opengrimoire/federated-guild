@@ -15,7 +15,7 @@ use super::*;
 use crate::file::Step;
 use crate::propose::Step as FormStep;
 use crate::testing::until_within;
-use crate::texts::{common, file, groups, history, propose, result, study};
+use crate::texts::{common, file, groups, history, propose, study};
 
 /// The person looks at the server each 30 seconds, and 19 organizations need time on a computer that also does other work.
 const ARRIVAL: Duration = Duration::from_secs(180);
@@ -131,6 +131,15 @@ pub(super) fn use_button(start: &str, limit: Duration, cx: &mut VisualTestContex
     cx.run_until_parked();
 }
 
+/// Waits for the result and reads the chart of the part whose name starts like this.
+pub(super) fn read_chart(part: &str, limit: Duration, cx: &mut VisualTestContext) {
+    find(Some("Slider"), limit, cx, "a chart", |_| true);
+    use_button(part, ARRIVAL, cx);
+    find(Some("Slider"), ARRIVAL, cx, part, |name| {
+        name.starts_with(part)
+    });
+}
+
 /// Writes in a field in place of what it has.
 fn write(field: &str, text: &str, cx: &mut VisualTestContext) {
     go_to(field, cx);
@@ -199,10 +208,7 @@ fn a_member_joins_takes_part_and_reads_the_result_and_the_record(cx: &mut TestAp
     // The list of the studies opens when the group let the organization in.
     use_button("How large is the average ticket", ARRIVAL, cx);
     take_part(&others, cx);
-    wait_for(result::title(EN), RESULT, cx);
-    find(Some("Slider"), ARRIVAL, cx, "Food", |name| {
-        name.starts_with("Food")
-    });
+    read_chart("Food", RESULT, cx);
 
     use_button(history::left_title(EN), ARRIVAL, cx);
     use_button(common::save_table(EN), ARRIVAL, cx);
@@ -251,10 +257,6 @@ fn an_administrator_asks_a_question_and_the_group_answers(cx: &mut TestAppContex
     );
     use_button(study::start(EN), ARRIVAL, cx);
     use_button(study::start(EN), ARRIVAL, cx);
-    wait_for(result::title(EN), RESULT, cx);
-    let part = "Business permit";
-    find(Some("Slider"), ARRIVAL, cx, part, |name| {
-        name.starts_with(part)
-    });
+    read_chart("Business permit", RESULT, cx);
     engine.close();
 }

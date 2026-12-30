@@ -1,8 +1,8 @@
 //! A line of a list that opens its page.
 
 use gpui::{
-    AnyElement, App, ClickEvent, Div, ElementId, FontWeight, IntoElement, ParentElement,
-    RenderOnce, Role, SharedString, Toggled, Window, div, prelude::*,
+    AnyElement, App, ClickEvent, Div, ElementId, FocusHandle, FontWeight, IntoElement,
+    ParentElement, RenderOnce, Role, SharedString, Toggled, Window, div, prelude::*,
 };
 
 use crate::parts::focus::{own_focus, place_of};
@@ -25,6 +25,7 @@ pub struct Row {
     spoken: SharedString,
     press: Option<Press>,
     is_chosen: Option<bool>,
+    focus: Option<FocusHandle>,
     content: Vec<AnyElement>,
 }
 
@@ -36,6 +37,7 @@ impl Row {
             spoken: spoken.into(),
             press: None,
             is_chosen: None,
+            focus: None,
             content: Vec::new(),
         }
     }
@@ -43,6 +45,12 @@ impl Row {
     /// The line is one of a list where a person chooses one, and this says whether it is the chosen one.
     pub fn chosen(mut self, is_chosen: bool) -> Self {
         self.is_chosen = Some(is_chosen);
+        self
+    }
+
+    /// The focus of the line, for a page that moves it from one line to another. It has to be a stop of the keyboard.
+    pub fn focus(mut self, focus: &FocusHandle) -> Self {
+        self.focus = Some(focus.clone());
         self
     }
 
@@ -65,7 +73,8 @@ impl ParentElement for Row {
 impl RenderOnce for Row {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = theme(cx);
-        let focus = own_focus(&self.id, window, cx);
+        let focus = self.focus;
+        let focus = focus.unwrap_or_else(|| own_focus(&self.id, window, cx));
         let selector = self.id.clone();
         div()
             .id(self.id)

@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use guild_app::{Language, Theme};
 
-use super::path::{find, names, use_button, wait, wait_for};
+use super::path::{find, names, read_chart, use_button, wait, wait_for};
 use super::*;
-use crate::texts::{file, result, studies, study};
+use crate::texts::{file, studies, study};
 
 /// The folders of the old app: `open`, `approved`, `done` and `again`, and the table `file.csv` of the person.
 const PLACE: &str = "GUILD_OLD_DATA";
@@ -97,11 +97,7 @@ fn a_folder_of_the_old_app_opens_with_its_group_result_record_and_file_connectio
 
     press_keys("alt-1", cx);
     open_study("Resultado", cx);
-    wait_for(result::title(ES), LIMIT, cx);
-    let part = "Business permit";
-    find(Some("Slider"), LIMIT, cx, part, |name| {
-        name.starts_with(part)
-    });
+    read_chart("Business permit", LIMIT, cx);
 
     press_keys("alt-3", cx);
     wait_for(QUESTION, LIMIT, cx);

@@ -43,6 +43,8 @@ pub(super) fn inside(tree: &Value, part: &str) -> String {
         said.extend(node["aria"]["label"].as_str());
         said.extend(node["aria"]["value"].as_str());
         let children = node["children"].as_array().into_iter().flatten();
+        // The last one of the list is the next one.
+        let children = children.rev();
         waiting.extend(children.map(|child| &nodes[child.as_str().unwrap()]));
     }
     said.join("\n")

@@ -30,18 +30,32 @@ pub struct Column {
     pub note: SharedString,
 }
 
-/// The averages of the person and of the group over the periods where both have a number.
+/// The averages of a part, without its unit: of the person and of the group over the periods where both have a number, or of the group alone when no period has both.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Totals {
-    pub own: SharedString,
     pub group: SharedString,
-    pub difference: SharedString,
-    /// The difference as a part of the average of the group, when it means something.
-    pub share: Option<SharedString>,
+    pub own: Option<OwnTotals>,
     /// Names the periods, and says in how many of them the difference has the same direction.
     pub over: SharedString,
+}
+
+/// The average of the person beside the one of the group.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OwnTotals {
+    pub average: SharedString,
+    pub difference: SharedString,
+    /// The difference as a part of the average of the group, when it means something. For a percentage, what the difference counts.
+    pub share: Option<SharedString>,
     /// The numbers are so far from each other that the column could mean something else.
     pub is_far: bool,
+}
+
+/// How many organizations the visible periods have.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Organizations {
+    /// The number alone, below the name of its column.
+    pub count: SharedString,
+    pub whole: SharedString,
 }
 
 /// One part of a result.
@@ -49,8 +63,7 @@ pub struct PartView {
     pub name: SharedString,
     pub unit: SharedString,
     pub group_name: SharedString,
-    /// How many organizations the visible periods have.
-    pub organizations: Option<SharedString>,
+    pub organizations: Option<Organizations>,
     pub totals: Option<Totals>,
     pub columns: Rc<[Column]>,
     /// Decimals of an average.
@@ -91,72 +104,111 @@ fn totals(language: Language, lines: &[ResultLine], field: &Field) -> Option<Tot
     let pair = |line: &ResultLine| Some((line.own?.average, average_of(line)?));
     let pairs: Vec<(f64, f64)> = lines.iter().filter_map(pair).collect();
     let unit = lines.first()?.period.unit();
+    let decimals = format::average_decimals(field);
     if pairs.is_empty() {
-        return None;
+        let group: Vec<f64> = lines.iter().filter_map(average_of).collect();
+        return (!group.is_empty()).then(|| Totals {
+            over: format!("{}.", words::of_group(language, unit, group.len())).into(),
+            group: number(mean(group.into_iter()), decimals).into(),
+            own: None,
+        });
     }
     let own = mean(pairs.iter().map(|(own, _)| *own));
     let group = mean(pairs.iter().map(|(_, group)| *group));
-    let decimals = format::average_decimals(field);
     let difference = difference_of(own, group, decimals);
     let side = direction(difference);
     let same =
         |(own, group): &&(f64, f64)| direction(difference_of(*own, *group, decimals)) == side;
     let same = pairs.iter().filter(same).count();
     let is_all = same == pairs.len();
-    let side = (pairs.len() > 1 && same > 0).then_some(side);
-    let side = side.and_then(|side| match side {
-        Ordering::Greater if is_all => Some(words::higher_in_all(language).to_owned()),
-        Ordering::Greater => Some(words::higher_in(language, count(same))),
-        Ordering::Less if is_all => Some(words::lower_in_all(language).to_owned()),
-        Ordering::Less => Some(words::lower_in(language, count(same))),
-        Ordering::Equal => None,
-    });
+    let has_side = pairs.len() > 1 && same > 0;
     let over = words::over(language, unit, pairs.len());
+    let over = match side {
+        Ordering::Greater if has_side && is_all => words::higher_in_all(language, over),
+        Ordering::Greater if has_side => words::higher_in(language, over, count(same)),
+        Ordering::Less if has_side && is_all => words::lower_in_all(language, over),
+        Ordering::Less if has_side => words::lower_in(language, over, count(same)),
+        _ => format!("{over}."),
+    };
     // A share needs a scale that starts at zero, and a share of a percentage confuses.
     let has_share = field.unit != PERCENT && field.min >= 0 && group > 0.0;
-    let share = has_share.then(|| {
-        let share = (difference.abs() / group * 100.0).round();
-        let text = number(share, 0);
-        match direction(difference) {
-            _ if share < 1.0 => words::same(language).to_owned(),
-            Ordering::Less => words::less(language, text),
-            _ => words::more(language, text),
-        }
-    });
-    let text = format::difference(difference, decimals);
-    let with_unit = |value: &str| with_unit(value, &field.unit).into();
+    let share = if field.unit == PERCENT {
+        Some(words::points(language).to_owned())
+    } else {
+        has_share.then(|| {
+            let share = (difference.abs() / group * 100.0).round();
+            let text = number(share, 0);
+            match direction(difference) {
+                _ if share < 1.0 => words::same(language).to_owned(),
+                Ordering::Less => words::less(language, text),
+                _ => words::more(language, text),
+            }
+        })
+    };
     Some(Totals {
-        own: with_unit(&number(own, decimals)),
-        group: with_unit(&number(group, decimals)),
-        difference: if field.unit == PERCENT {
-            words::points(language, text).into()
-        } else {
-            with_unit(&text)
-        },
-        share: share.map(Into::into),
-        over: match side {
-            Some(side) => format!("{over}. {side}"),
-            None => format!("{over}."),
-        }
-        .into(),
-        is_far: has_share && (own >= group * FAR || own * FAR <= group),
+        group: number(group, decimals).into(),
+        own: Some(OwnTotals {
+            average: number(own, decimals).into(),
+            difference: format::difference(difference, decimals).into(),
+            share: share.map(Into::into),
+            is_far: has_share && (own >= group * FAR || own * FAR <= group),
+        }),
+        over: over.into(),
     })
 }
 
 /// The fewest and the most organizations of the visible periods.
-fn organizations(language: Language, lines: &[ResultLine]) -> Option<SharedString> {
+fn organizations(language: Language, lines: &[ResultLine]) -> Option<Organizations> {
     let counts = || lines.iter().filter_map(|line| line.group);
     let least = counts().map(|group| group.organizations).min()?;
     let most = counts().map(|group| group.organizations).max()?;
-    let text = if least == most {
-        words::organizations(language, count(least))
+    let (least_text, most_text) = (count(least), count(most));
+    Some(if least == most {
+        Organizations {
+            whole: words::organizations(language, &least_text).into(),
+            count: least_text.into(),
+        }
     } else {
-        words::organizations_from(language, count(least), count(most))
-    };
-    Some(text.into())
+        Organizations {
+            whole: words::organizations_from(language, &least_text, &most_text).into(),
+            count: words::range(language, least_text, most_text).into(),
+        }
+    })
 }
 
 impl PartView {
+    /// The part in one text for a screen reader, with the unit of each number.
+    pub fn spoken(&self, language: Language) -> String {
+        let with_unit = |value: &SharedString| with_unit(value, &self.unit);
+        let totals = self.totals.as_ref();
+        let own = totals.and_then(|totals| totals.own.as_ref());
+        let average =
+            own.map(|own| format!("{}: {}", words::you(language), with_unit(&own.average)));
+        let group =
+            totals.map(|totals| format!("{}: {}", self.group_name, with_unit(&totals.group)));
+        let difference = own.map(|own| {
+            let name = words::difference(language);
+            match &own.share {
+                // A difference of percentages counts percentage points.
+                Some(points) if self.unit == PERCENT => {
+                    format!("{name}: {} {points}", own.difference)
+                }
+                Some(share) => format!("{name}: {}, {share}", with_unit(&own.difference)),
+                None => format!("{name}: {}", with_unit(&own.difference)),
+            }
+        });
+        let organizations = self.organizations.as_ref();
+        let organizations = organizations.map(|organizations| organizations.whole.to_string());
+        let texts = [
+            Some(self.name.to_string()),
+            average,
+            group,
+            difference,
+            organizations,
+        ];
+        texts.into_iter().flatten().collect::<Vec<_>>().join(". ")
+    }
+
     /// Prepares one part, if the study has its field.
     pub fn new(language: Language, part: &ResultPart, study: &Study) -> Option<Self> {
         let field = study.field(&part.part.field)?;
@@ -301,6 +353,10 @@ mod tests {
         view(lines, |_| ()).totals
     }
 
+    fn own_of(view: &PartView) -> OwnTotals {
+        view.totals.as_ref().unwrap().own.clone().unwrap()
+    }
+
     fn cells(lines: &[ResultLine]) -> Vec<Vec<String>> {
         let (_, rows) = table(ENGLISH, &part(lines), 2);
         let texts = |row: Vec<Cell>| row.iter().map(|cell| cell.text().to_string()).collect();
@@ -316,17 +372,51 @@ mod tests {
             both(70.0, 100.0),
         ];
         let expected = Totals {
-            own: "60.00 MXN".into(),
-            group: "100.00 MXN".into(),
-            difference: "-40.00 MXN".into(),
-            share: Some("40% less".into()),
-            over: "For the 2 months with both numbers. You are lower in all of them.".into(),
-            is_far: false,
+            group: "100.00".into(),
+            own: Some(OwnTotals {
+                average: "60.00".into(),
+                difference: "-40.00".into(),
+                share: Some("40% less".into()),
+                is_far: false,
+            }),
+            over: "Averages of the 2 months with both numbers: you are lower in all of them."
+                .into(),
         };
         assert_eq!(totals_of(&lines), Some(expected));
         assert_eq!(totals_of(&[line(Some(50.0), None)]), None);
-        assert_eq!(totals_of(&[line(None, Some(50.0))]), None);
         assert_eq!(totals_of(&[]), None);
+    }
+
+    #[test]
+    fn a_part_without_a_number_of_the_person_has_only_the_average_of_the_group() {
+        let lines = [line(None, Some(50.0)), line(None, None)];
+        let one = totals_of(&lines).unwrap();
+        assert_eq!(one.own, None);
+        assert_eq!(one.group, "50.00");
+        assert_eq!(one.over, "From the only month with a number.");
+        // The person has a number only where the group has none.
+        let lines = [
+            line(None, Some(50.0)),
+            line(None, Some(70.0)),
+            line(Some(900.0), None),
+        ];
+        let other = totals_of(&lines).unwrap();
+        assert_eq!(other.own, None);
+        assert_eq!(other.group, "60.00");
+        assert_eq!(other.over, "Average of the 2 months with a number.");
+    }
+
+    #[test]
+    fn a_screen_reader_says_a_part_with_the_unit_of_its_numbers() {
+        let lines = [both(50.0, 100.0)];
+        assert_eq!(
+            view(&lines, |_| ()).spoken(ENGLISH),
+            "Food, Gasto por cliente. You: 50.00 MXN. Average of the group: 100.00 MXN. Your difference: -50.00 MXN, 50% less. 6 organizations"
+        );
+        let percent = view(&lines, |field| field.unit = "%".to_owned());
+        let said = percent.spoken(ENGLISH);
+        let difference = "Your difference: -50.00 percentage points.";
+        assert!(said.contains(difference), "{said}");
     }
 
     #[test]
@@ -334,16 +424,16 @@ mod tests {
         let over = |lines: &[ResultLine]| totals_of(lines).unwrap().over;
         assert_eq!(
             over(&[both(50.0, 100.0), both(60.0, 100.0), both(110.0, 100.0)]),
-            "For the 3 months with both numbers. You are lower in 2 of them."
+            "Averages of the 3 months with both numbers: you are lower in 2 of them."
         );
         assert_eq!(
             over(&[both(50.0, 100.0)]),
-            "For the only month with both numbers."
+            "From the only month with both numbers."
         );
         // The person sees the same number two times.
         assert_eq!(
             over(&[both(100.001, 100.0), both(100.0, 100.0)]),
-            "For the 2 months with both numbers."
+            "Averages of the 2 months with both numbers."
         );
     }
 
@@ -351,42 +441,42 @@ mod tests {
     fn a_subtraction_by_hand_gives_the_same_difference() {
         let lines = [both(10.004, 8.006)];
         let totals = totals_of(&lines).unwrap();
-        assert_eq!(totals.own, "10.00 MXN");
-        assert_eq!(totals.group, "8.01 MXN");
-        assert_eq!(totals.difference, "+1.99 MXN");
+        let own = totals.own.unwrap();
+        assert_eq!(own.average, "10.00");
+        assert_eq!(totals.group, "8.01");
+        assert_eq!(own.difference, "+1.99");
         assert_eq!(cells(&lines)[0][3], "+1.99");
     }
 
     #[test]
     fn the_page_asks_to_check_the_column_when_the_numbers_are_very_far() {
-        let is_far = |own, group| totals_of(&[both(own, group)]).unwrap().is_far;
+        let is_far = |own, group| own_of(&view(&[both(own, group)], |_| ())).is_far;
         assert!(is_far(300.0, 100.0));
         assert!(!is_far(299.0, 100.0));
         assert!(is_far(33.0, 100.0));
         assert!(!is_far(34.0, 100.0));
         let percent = view(&[both(90.0, 10.0)], |field| field.unit = "%".to_owned());
-        assert!(!percent.totals.unwrap().is_far);
+        assert!(!own_of(&percent).is_far);
     }
 
     #[test]
     fn the_average_of_whole_numbers_has_one_decimal() {
-        let totals = view(&[both(12.34, 10.0)], |field| field.decimals = 0).totals;
-        let totals = totals.unwrap();
-        assert_eq!(totals.own, "12.3 MXN");
-        assert_eq!(totals.group, "10.0 MXN");
-        assert_eq!(totals.difference, "+2.3 MXN");
+        let view = view(&[both(12.34, 10.0)], |field| field.decimals = 0);
+        let own = own_of(&view);
+        assert_eq!(own.average, "12.3");
+        assert_eq!(own.difference, "+2.3");
+        assert_eq!(view.totals.unwrap().group, "10.0");
     }
 
     #[test]
     fn a_percentage_and_a_number_below_zero_have_no_share() {
         let lines = [both(12.0, 10.0)];
-        let percent = view(&lines, |field| field.unit = "%".to_owned()).totals;
-        let percent = percent.unwrap();
-        assert_eq!(percent.difference, "+2.00 percentage points");
-        assert_eq!(percent.share, None);
-        let below = view(&lines, |field| field.min = -5).totals;
-        assert_eq!(below.unwrap().share, None);
-        let same = totals_of(&[both(100.2, 100.0)]).unwrap();
+        let percent = own_of(&view(&lines, |field| field.unit = "%".to_owned()));
+        assert_eq!(percent.difference, "+2.00");
+        assert_eq!(percent.share, Some("percentage points".into()));
+        let below = own_of(&view(&lines, |field| field.min = -5));
+        assert_eq!(below.share, None);
+        let same = own_of(&view(&[both(100.2, 100.0)], |_| ()));
         assert_eq!(same.share, Some("about the same".into()));
     }
 
@@ -395,7 +485,9 @@ mod tests {
         let lines = [line(Some(4.0), None), both(5.0, 6.0), line(None, None)];
         let view = view(&lines, |_| ());
         assert_eq!(view.hidden, ["January 2025", "January 2025"]);
-        assert_eq!(view.organizations, Some("6 organizations".into()));
+        let organizations = view.organizations.unwrap();
+        assert_eq!(organizations.whole, "6 organizations");
+        assert_eq!(organizations.count, "6");
         assert_eq!(view.columns[0].group, None);
         assert_eq!(view.columns[0].most, None);
         assert_eq!(view.columns[0].note, "Too few participants");

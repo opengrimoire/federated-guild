@@ -16,7 +16,6 @@ texts! {
         Month: "Average of all months", "Promedio de todos los meses";
     }
     most: label "Most organizations", "La mayoría";
-    most_help: label "how is it calculated?", "¿cómo se calcula?";
     most_note: detail
         "The group average is the average of the averages of the organizations, so a large one does not count more. An organization counts in a part only when it has enough data there.\nThe colored band goes one standard deviation below and above it. Usually, about two of every three organizations are inside.",
         "El promedio del grupo es el promedio de los promedios de las organizaciones, así que una grande no pesa más. Una organización cuenta en una parte solo cuando tiene suficientes datos ahí.\nLa franja de color va de una desviación estándar por debajo a una por encima. Por lo común, unas dos de cada tres organizaciones quedan dentro.";
@@ -25,20 +24,33 @@ texts! {
     same: label "about the same", "casi igual";
     more(percent): label "{percent}% more", "{percent}% más";
     less(percent): label "{percent}% less", "{percent}% menos";
-    points(value): label "{value} percentage points", "{value} puntos porcentuales";
+    points: label "percentage points", "puntos porcentuales";
     over_months #(): line
-        "For the only month with both numbers", "For the {count} months with both numbers";
-        "En el único mes con ambos números", "En los {count} meses con ambos números";
+        "From the only month with both numbers", "Averages of the {count} months with both numbers";
+        "Del único mes con ambos números", "Promedios de los {count} meses con ambos números";
     over_quarters #(): line
-        "For the only quarter with both numbers", "For the {count} quarters with both numbers";
-        "En el único trimestre con ambos números", "En los {count} trimestres con ambos números";
+        "From the only quarter with both numbers", "Averages of the {count} quarters with both numbers";
+        "Del único trimestre con ambos números", "Promedios de los {count} trimestres con ambos números";
     over_years #(): line
-        "For the only year with both numbers", "For the {count} years with both numbers";
-        "En el único año con ambos números", "En los {count} años con ambos números";
-    higher_in_all: line "You are higher in all of them.", "Estás por encima en todos.";
-    lower_in_all: line "You are lower in all of them.", "Estás por debajo en todos.";
-    higher_in(some): line "You are higher in {some} of them.", "Estás por encima en {some} de ellos.";
-    lower_in(some): line "You are lower in {some} of them.", "Estás por debajo en {some} de ellos.";
+        "From the only year with both numbers", "Averages of the {count} years with both numbers";
+        "Del único año con ambos números", "Promedios de los {count} años con ambos números";
+    group_months #(): line
+        "From the only month with a number", "Average of the {count} months with a number";
+        "Del único mes con un número", "Promedio de los {count} meses con un número";
+    group_quarters #(): line
+        "From the only quarter with a number", "Average of the {count} quarters with a number";
+        "Del único trimestre con un número", "Promedio de los {count} trimestres con un número";
+    group_years #(): line
+        "From the only year with a number", "Average of the {count} years with a number";
+        "Del único año con un número", "Promedio de los {count} años con un número";
+    higher_in_all(over): line "{over}: you are higher in all of them.", "{over}: estás por encima en todos.";
+    lower_in_all(over): line "{over}: you are lower in all of them.", "{over}: estás por debajo en todos.";
+    higher_in(over, some): line
+        "{over}: you are higher in {some} of them.",
+        "{over}: estás por encima en {some} de ellos.";
+    lower_in(over, some): line
+        "{over}: you are lower in {some} of them.",
+        "{over}: estás por debajo en {some} de ellos.";
     far: line
         "With a difference this large, check that your column means the same as in the study.",
         "Con una diferencia tan grande, revisa que tu columna signifique lo mismo que en el estudio.";
@@ -56,6 +68,8 @@ texts! {
         "This result has no number of your organization.",
         "Este resultado no tiene ningún número de tu organización.";
     no_own_here: label "You have no number here", "No tienes número aquí";
+    shape: label "Chart or table", "Gráfica o tabla";
+    chart: label "Chart", "Gráfica";
     table: label "Table", "Tabla";
 
     column_period: label "Time", "Tiempo";
@@ -90,6 +104,15 @@ pub fn over(language: Language, unit: PeriodUnit, count: usize) -> String {
         PeriodUnit::Month => over_months(language, count),
         PeriodUnit::Quarter => over_quarters(language, count),
         PeriodUnit::Year => over_years(language, count),
+    }
+}
+
+/// Says how many periods an average of the group alone has.
+pub fn of_group(language: Language, unit: PeriodUnit, count: usize) -> String {
+    match unit {
+        PeriodUnit::Month => group_months(language, count),
+        PeriodUnit::Quarter => group_quarters(language, count),
+        PeriodUnit::Year => group_years(language, count),
     }
 }
 

@@ -10,7 +10,7 @@ use guild_protocol::{Attempt, Sum};
 
 use crate::app::route::{Opens, View};
 use crate::format::record_moment;
-use crate::parts::button::Button;
+use crate::parts::button::{Button, Look};
 use crate::parts::facts::fact;
 use crate::parts::fold::Folds;
 use crate::parts::late::Late;
@@ -112,7 +112,7 @@ impl RecordView {
         let content = study.content.clone();
         if self.save.is_none() {
             let title = content.title.clone();
-            self.save = Some(cx.new(|_| SaveTable::new(id, title, Contents::Sent)));
+            self.save = Some(cx.new(|_| SaveTable::new(id, title, Contents::Sent, Look::Quiet)));
         }
         let numbers = cx.new(|cx| Numbers::sent(id, content, window, cx));
         self.numbers = Some((sent, numbers));

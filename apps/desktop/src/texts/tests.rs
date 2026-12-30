@@ -595,6 +595,11 @@ const LONGEST: &[(&str, &str, &str)] = &[
     ),
     ("organizations", "12,345", "12,345"),
     ("other", "September 2026", "septiembre de 2026"),
+    (
+        "over",
+        "Averages of the 12,345 quarters with both numbers",
+        "Promedios de los 12,345 trimestres con ambos números",
+    ),
     ("own", "from 0 to 1,234,567", "de 0 a 1,234,567"),
     ("percent", "100", "100"),
     ("period", "September 2026", "septiembre de 2026"),
